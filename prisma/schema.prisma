@@ -1,0 +1,570 @@
+// KOOMPI Hardware Stock, Deployment, Inspection & Repair System
+// Prisma 7 schema for Supabase PostgreSQL
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum StaffRole {
+  ADMIN
+  WAREHOUSE
+  COORDINATOR
+  TECHNICIAN
+}
+
+enum LocationType {
+  HQ_STOCK
+  STAGING
+  REPAIR_BENCH
+  REFURBISHED
+  TRANSIT
+  SCHOOL_LAB
+  SCHOOL_SPARES
+  ALLOCATED
+  SCRAP
+}
+
+enum AllocationType {
+  SCHOOL
+  PARTNER
+  CUSTOMER
+  DONATE
+  TEAM
+  TESTING
+}
+
+enum TrackingMode {
+  SERIALIZED
+  BULK
+}
+
+enum ItemCategory {
+  MINI_PC
+  MONITOR
+  KEYBOARD
+  MOUSE
+  MOUSE_PAD
+  POWER_ADAPTER
+  CABLE
+  SPARE_PART
+  OTHER
+}
+
+enum LookupKind {
+  CATEGORY
+  BRAND
+  UNIT
+}
+
+model CatalogLookup {
+  id        String     @id @default(cuid())
+  kind      LookupKind
+  code      String
+  label     String
+  createdAt DateTime   @default(now())
+
+  @@unique([kind, code])
+  @@index([kind])
+}
+
+enum ComponentStatus {
+  IN_STOCK
+  STAGED
+  IN_TRANSIT_OUT
+  DEPLOYED
+  IN_TRANSIT_IN
+  INSPECTING
+  IN_REPAIR
+  QC_TESTING
+  REFURBISHED
+  SCRAPPED_RMA
+}
+
+enum StationStatus {
+  ACTIVE
+  INCOMPLETE
+  RETIRED
+}
+
+enum MovementType {
+  IN
+  DEPLOY_OUT
+  COLLECT_IN
+  REPAIR_CONSUME
+  WARRANTY_REPLACE_OUT
+  RETURN_TO_SCHOOL
+  SALVAGE_IN
+  TRANSFER
+  ADJUSTMENT
+  SCRAP
+}
+
+enum TicketStatus {
+  COLLECTED
+  INSPECTING
+  SCHOOL_NOTIFIED
+  IN_REPAIR
+  QC_TESTING
+  READY_TO_RETURN
+  CLOSED
+}
+
+enum ServiceDecision {
+  PENDING
+  FIX
+  REPLACE_NEW
+  OUT_OF_WARRANTY
+}
+
+enum ReplacementType {
+  FIRST_YEAR_WARRANTY
+  PAID
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  ORDERED
+  PARTIAL
+  RECEIVED
+  CANCELLED
+}
+
+model StaffUser {
+  id             String   @id @default(cuid())
+  supabaseAuthId String?  @unique
+  email          String   @unique
+  name           String
+  role           StaffRole @default(WAREHOUSE)
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  movementsPerformed StockMovement[]
+  deploymentsCreated Deployment[]
+  ticketsCreated     ServiceTicket[]    @relation("TicketCreatedBy")
+  ticketsAssigned    ServiceTicket[]    @relation("TicketTechnician")
+  auditLogs          AuditLog[]
+  purchaseOrders     PurchaseOrder[]
+  stocktakeSessions  StocktakeSession[]
+}
+
+model Supplier {
+  id          String   @id @default(cuid())
+  name        String
+  contactName String?
+  phone       String?
+  email       String?
+  rmaTerms    String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  catalogItems   ItemCatalog[]
+  components     ComponentUnit[]
+  purchaseOrders PurchaseOrder[]
+}
+
+model Founder {
+  id           String   @id @default(cuid())
+  name         String
+  organization String?
+  phone        String?
+  email        String?
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  deployments Deployment[]
+  stations    LabStation[]
+  components  ComponentUnit[]
+}
+
+model School {
+  id          String   @id @default(cuid())
+  name        String
+  code        String?  @unique
+  province    String?
+  address     String?
+  focalPerson String?
+  phone       String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  locations   Location[]
+  deployments Deployment[]
+  tickets     ServiceTicket[]
+}
+
+model Location {
+  id        String       @id @default(cuid())
+  code      String       @unique
+  name      String
+  type      LocationType
+  isSystem  Boolean      @default(false)
+  parentId  String?
+  schoolId  String?
+  mapUrl    String?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  parent      Location?       @relation("LocationTree", fields: [parentId], references: [id])
+  children    Location[]      @relation("LocationTree")
+  school      School?         @relation(fields: [schoolId], references: [id])
+  balances    StockBalance[]
+  stations    LabStation[]
+  components        ComponentUnit[]
+  deployments       Deployment[]
+  movesFrom         StockMovement[]    @relation("MovementFrom")
+  movesTo           StockMovement[]    @relation("MovementTo")
+  stocktakeSessions StocktakeSession[]
+
+  @@index([type])
+  @@index([schoolId])
+}
+
+model ItemCatalog {
+  id            String       @id @default(cuid())
+  sku           String       @unique
+  name          String
+  category      ItemCategory
+  categoryLabel String?
+  brand         String?
+  trackingMode  TrackingMode @default(SERIALIZED)
+  uom           String       @default("pcs")
+  minStockLevel Int          @default(5)
+  unitCost      Decimal?     @db.Decimal(12, 2)
+  unitPrice     Decimal?     @db.Decimal(12, 2)
+  supplierId    String?
+  model         String?
+  cpu           String?
+  ram           String?
+  storage       String?
+  os            String?
+  specs         String?
+  serialPrefix  String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  supplier   Supplier?         @relation(fields: [supplierId], references: [id])
+  balances   StockBalance[]
+  components ComponentUnit[]
+  movements         StockMovement[]
+  partUsages        RepairPartUsage[]
+  purchaseOrderItems PurchaseOrderItem[]
+  stocktakeEntries  StocktakeEntry[]
+
+  @@index([category])
+  @@index([trackingMode])
+}
+
+model StockBalance {
+  id         String   @id @default(cuid())
+  itemId     String
+  locationId String
+  quantity   Int      @default(0)
+  updatedAt  DateTime @updatedAt
+
+  item     ItemCatalog @relation(fields: [itemId], references: [id])
+  location Location    @relation(fields: [locationId], references: [id])
+
+  @@unique([itemId, locationId])
+  @@index([locationId])
+}
+
+model Deployment {
+  id             String         @id @default(cuid())
+  deploymentNo   String         @unique
+  allocationType AllocationType @default(SCHOOL)
+  founderId      String?
+  schoolId       String?
+  labLocationId  String?
+  recipientName  String?
+  recipientPhone String?
+  handoverDate   DateTime
+  warrantyMonths Int            @default(12)
+  stationCount   Int            @default(1)
+  unitPrice      Decimal?       @db.Decimal(12, 2)
+  totalAmount       Decimal?       @db.Decimal(12, 2)
+  handoverSignedBy  String?
+  handoverSignedAt  DateTime?
+  handoverSignature String?
+  returnedAt        DateTime?
+  notes          String?
+  createdById    String
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  founder     Founder?        @relation(fields: [founderId], references: [id])
+  school      School?         @relation(fields: [schoolId], references: [id])
+  labLocation Location?       @relation(fields: [labLocationId], references: [id])
+  createdBy   StaffUser       @relation(fields: [createdById], references: [id])
+  stations    LabStation[]
+  components  ComponentUnit[]
+
+  @@index([allocationType])
+  @@index([founderId])
+  @@index([schoolId])
+  @@index([labLocationId])
+}
+
+model LabStation {
+  id           String        @id @default(cuid())
+  locationId   String
+  stationCode  String
+  founderId    String?
+  deploymentId String?
+  status       StationStatus @default(ACTIVE)
+  notes        String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  location   Location        @relation(fields: [locationId], references: [id])
+  founder    Founder?        @relation(fields: [founderId], references: [id])
+  deployment Deployment?     @relation(fields: [deploymentId], references: [id])
+  components ComponentUnit[]
+  tickets    ServiceTicket[]
+
+  @@unique([locationId, stationCode])
+  @@index([status])
+  @@index([founderId])
+}
+
+model ComponentUnit {
+  id            String          @id @default(cuid())
+  itemId        String
+  serialNumber  String          @unique
+  barcode       String?
+  assetTag      String?         @unique
+  brand         String?
+  model         String?
+  cpu           String?
+  ram           String?
+  storage       String?
+  os            String?
+  status        ComponentStatus @default(IN_STOCK)
+  locationId    String
+  stationId     String?
+  founderId     String?
+  supplierId    String?
+  deploymentId  String?
+  unitCost      Decimal?        @db.Decimal(12, 2)
+  receivedAt    DateTime        @default(now())
+  warrantyStart DateTime?
+  warrantyEnd   DateTime?
+  returnedAt    DateTime?
+  remark        String?
+  notes         String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  item            ItemCatalog         @relation(fields: [itemId], references: [id])
+  location        Location            @relation(fields: [locationId], references: [id])
+  station         LabStation?         @relation(fields: [stationId], references: [id])
+  founder         Founder?            @relation(fields: [founderId], references: [id])
+  supplier        Supplier?           @relation(fields: [supplierId], references: [id])
+  deployment      Deployment?         @relation(fields: [deploymentId], references: [id])
+  movements       StockMovement[]
+  tickets         ServiceTicket[]
+  partUsages      RepairPartUsage[]
+  replacedAsOld   ReplacementRecord[] @relation("OldComponent")
+  replacedAsNew   ReplacementRecord[] @relation("NewComponent")
+
+  @@index([itemId])
+  @@index([barcode])
+  @@index([status])
+  @@index([locationId])
+  @@index([stationId])
+  @@index([founderId])
+}
+
+model StockMovement {
+  id              String       @id @default(cuid())
+  itemId          String
+  componentUnitId String?
+  fromLocationId  String?
+  toLocationId    String?
+  movementType    MovementType
+  quantity        Int
+  referenceType   String?
+  referenceId     String?
+  note            String?
+  performedById   String
+  createdAt       DateTime     @default(now())
+
+  item          ItemCatalog      @relation(fields: [itemId], references: [id])
+  componentUnit ComponentUnit?   @relation(fields: [componentUnitId], references: [id])
+  fromLocation  Location?        @relation("MovementFrom", fields: [fromLocationId], references: [id])
+  toLocation    Location?        @relation("MovementTo", fields: [toLocationId], references: [id])
+  performedBy   StaffUser        @relation(fields: [performedById], references: [id])
+  partUsage     RepairPartUsage?
+
+  @@index([itemId])
+  @@index([componentUnitId])
+  @@index([movementType])
+  @@index([createdAt])
+}
+
+model ServiceTicket {
+  id                     String          @id @default(cuid())
+  ticketNo               String          @unique
+  schoolId               String
+  stationId              String?
+  componentUnitId        String
+  reportedIssue          String
+  collectedAt            DateTime        @default(now())
+  warrantyEligible       Boolean?
+  inspectionNotes        String?
+  decision               ServiceDecision @default(PENDING)
+  schoolNotifiedAt       DateTime?
+  schoolNotificationNote String?
+  qcPassedAt             DateTime?
+  qcNotes                String?
+  status                 TicketStatus    @default(COLLECTED)
+  technicianId           String?
+  createdById            String
+  closedAt               DateTime?
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+
+  school        School             @relation(fields: [schoolId], references: [id])
+  station       LabStation?        @relation(fields: [stationId], references: [id])
+  componentUnit ComponentUnit      @relation(fields: [componentUnitId], references: [id])
+  technician    StaffUser?         @relation("TicketTechnician", fields: [technicianId], references: [id])
+  createdBy     StaffUser          @relation("TicketCreatedBy", fields: [createdById], references: [id])
+  partUsages    RepairPartUsage[]
+  replacement   ReplacementRecord?
+
+  @@index([status])
+  @@index([schoolId])
+  @@index([componentUnitId])
+  @@index([decision])
+}
+
+model RepairPartUsage {
+  id              String   @id @default(cuid())
+  serviceTicketId String
+  itemId          String
+  componentUnitId String?
+  quantity        Int
+  unitCost        Decimal? @db.Decimal(12, 2)
+  stockMovementId String?  @unique
+  createdAt       DateTime @default(now())
+
+  serviceTicket ServiceTicket  @relation(fields: [serviceTicketId], references: [id])
+  item          ItemCatalog    @relation(fields: [itemId], references: [id])
+  componentUnit ComponentUnit? @relation(fields: [componentUnitId], references: [id])
+  stockMovement StockMovement? @relation(fields: [stockMovementId], references: [id])
+
+  @@index([serviceTicketId])
+  @@index([itemId])
+}
+
+model ReplacementRecord {
+  id              String          @id @default(cuid())
+  serviceTicketId String          @unique
+  oldComponentId  String
+  newComponentId  String
+  replacementType ReplacementType @default(FIRST_YEAR_WARRANTY)
+  notes           String?
+  createdAt       DateTime        @default(now())
+
+  serviceTicket ServiceTicket @relation(fields: [serviceTicketId], references: [id])
+  oldComponent  ComponentUnit @relation("OldComponent", fields: [oldComponentId], references: [id])
+  newComponent  ComponentUnit @relation("NewComponent", fields: [newComponentId], references: [id])
+
+  @@index([oldComponentId])
+  @@index([newComponentId])
+}
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  entityType    String
+  entityId      String
+  action        String
+  summary       String
+  beforeData    Json?
+  afterData     Json?
+  reason        String?
+  performedById String
+  createdAt     DateTime @default(now())
+
+  performedBy StaffUser @relation(fields: [performedById], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@index([performedById])
+}
+
+model PurchaseOrder {
+  id           String              @id @default(cuid())
+  poNumber     String              @unique
+  supplierId   String?
+  status       PurchaseOrderStatus @default(ORDERED)
+  orderDate    DateTime            @default(now())
+  expectedDate DateTime?
+  receivedAt   DateTime?
+  notes        String?
+  createdById  String
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  supplier  Supplier?           @relation(fields: [supplierId], references: [id])
+  createdBy StaffUser           @relation(fields: [createdById], references: [id])
+  items     PurchaseOrderItem[]
+
+  @@index([supplierId])
+  @@index([status])
+}
+
+model PurchaseOrderItem {
+  id          String  @id @default(cuid())
+  poId        String
+  itemId      String
+  orderedQty  Int
+  receivedQty Int     @default(0)
+  unitCost    Decimal @db.Decimal(12, 2)
+
+  purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+  item          ItemCatalog   @relation(fields: [itemId], references: [id])
+
+  @@index([poId])
+  @@index([itemId])
+}
+
+model StocktakeSession {
+  id          String           @id @default(cuid())
+  sessionNo   String           @unique
+  locationId  String
+  notes       String?
+  createdById String
+  completedAt DateTime         @default(now())
+
+  location  Location         @relation(fields: [locationId], references: [id])
+  createdBy StaffUser        @relation(fields: [createdById], references: [id])
+  entries   StocktakeEntry[]
+
+  @@index([locationId])
+  @@index([completedAt])
+}
+
+model StocktakeEntry {
+  id          String  @id @default(cuid())
+  sessionId   String
+  itemId      String
+  expectedQty Int
+  countedQty  Int
+  variance    Int
+  notes       String?
+
+  session StocktakeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  item    ItemCatalog      @relation(fields: [itemId], references: [id])
+
+  @@index([sessionId])
+  @@index([itemId])
+}

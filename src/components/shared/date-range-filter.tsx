@@ -1,0 +1,399 @@
+"use client";
+
+import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Popover } from "@base-ui/react/popover";
+import {
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DATE_RANGE_PRESETS,
+  endOfDay,
+  formatDisplayRange,
+  resolveDateRange,
+  startOfDay,
+  toYmd,
+  type DateRangePreset,
+} from "@/lib/date-range";
+import { cn } from "@/lib/utils";
+
+interface DateRangeFilterProps {
+  preserveParams?: Record<string, string | undefined>;
+  className?: string;
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+interface CalendarCell {
+  date: Date;
+  inMonth: boolean;
+}
+
+function buildMonthCells(year: number, month: number): CalendarCell[] {
+  const firstDay = new Date(year, month, 1);
+  const startOffset = firstDay.getDay();
+  const cells: CalendarCell[] = [];
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(year, month, 1 - startOffset + i);
+    cells.push({
+      date: d,
+      inMonth: d.getMonth() === month && d.getFullYear() === year,
+    });
+  }
+  return cells;
+}
+
+function sameDay(a: Date | undefined, b: Date | undefined): boolean {
+  if (!a || !b) return false;
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+export function DateRangeFilter({
+  preserveParams,
+  className,
+}: DateRangeFilterProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const active = resolveDateRange({
+    range: searchParams.get("range") ?? undefined,
+    from: searchParams.get("from") ?? undefined,
+    to: searchParams.get("to") ?? undefined,
+  });
+
+  const [open, setOpen] = useState(false);
+  const [draftPreset, setDraftPreset] = useState<DateRangePreset>(active.preset);
+  const [draftFrom, setDraftFrom] = useState<Date | undefined>(active.from);
+  const [draftTo, setDraftTo] = useState<Date | undefined>(active.to);
+
+  // Right calendar month (left shows rightMonth - 1)
+  const [rightMonth, setRightMonth] = useState<{ year: number; month: number }>(
+    () => {
+      const ref = active.to ?? new Date();
+      return { year: ref.getFullYear(), month: ref.getMonth() };
+    }
+  );
+
+  function handleOpenChange(nextOpen: boolean) {
+    if (nextOpen) {
+      setDraftPreset(active.preset);
+      setDraftFrom(active.from);
+      setDraftTo(active.to);
+      const ref = active.to ?? new Date();
+      setRightMonth({ year: ref.getFullYear(), month: ref.getMonth() });
+    }
+    setOpen(nextOpen);
+  }
+
+  function shiftMonths(delta: number) {
+    setRightMonth((prev) => {
+      const d = new Date(prev.year, prev.month + delta, 1);
+      return { year: d.getFullYear(), month: d.getMonth() };
+    });
+  }
+
+  function selectPreset(preset: Exclude<DateRangePreset, "custom">) {
+    const resolved = resolveDateRange({ range: preset });
+    setDraftPreset(preset);
+    setDraftFrom(resolved.from);
+    setDraftTo(resolved.to);
+    if (resolved.to) {
+      setRightMonth({
+        year: resolved.to.getFullYear(),
+        month: resolved.to.getMonth(),
+      });
+    }
+  }
+
+  function handleDayClick(day: Date) {
+    const todayEnd = endOfDay(new Date());
+    if (day.getTime() > todayEnd.getTime()) return;
+
+    if (!draftFrom || (draftFrom && draftTo)) {
+      setDraftPreset("custom");
+      setDraftFrom(startOfDay(day));
+      setDraftTo(undefined);
+      return;
+    }
+
+    const from = startOfDay(day.getTime() < draftFrom.getTime() ? day : draftFrom);
+    const to = endOfDay(day.getTime() < draftFrom.getTime() ? draftFrom : day);
+    setDraftPreset("custom");
+    setDraftFrom(from);
+    setDraftTo(to);
+  }
+
+  function handleApply() {
+    const params = new URLSearchParams(searchParams.toString());
+    if (preserveParams) {
+      for (const [k, v] of Object.entries(preserveParams)) {
+        if (v) params.set(k, v);
+      }
+    }
+
+    if (draftPreset === "all") {
+      params.delete("range");
+      params.delete("from");
+      params.delete("to");
+    } else if (draftPreset === "custom") {
+      if (!draftFrom && !draftTo) {
+        params.delete("range");
+        params.delete("from");
+        params.delete("to");
+      } else {
+        const finalFrom = draftFrom ?? draftTo;
+        const finalTo = draftTo ?? draftFrom;
+        params.set("range", "custom");
+        if (finalFrom) params.set("from", toYmd(finalFrom));
+        if (finalTo) params.set("to", toYmd(finalTo));
+      }
+    } else {
+      params.set("range", draftPreset);
+      params.delete("from");
+      params.delete("to");
+    }
+
+    setOpen(false);
+    const qs = params.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname);
+  }
+
+  const today = startOfDay(new Date());
+  const leftMonthDate = new Date(rightMonth.year, rightMonth.month - 1, 1);
+  const months = [
+    {
+      year: leftMonthDate.getFullYear(),
+      month: leftMonthDate.getMonth(),
+      side: "left" as const,
+    },
+    {
+      year: rightMonth.year,
+      month: rightMonth.month,
+      side: "right" as const,
+    },
+  ];
+
+  const draftSummary =
+    draftPreset === "all"
+      ? "All time"
+      : formatDisplayRange(draftFrom, draftTo ?? draftFrom);
+
+  return (
+    <Popover.Root open={open} onOpenChange={handleOpenChange}>
+      <Popover.Trigger
+        className={cn(
+          "clay-pill inline-flex h-8.5 items-center gap-2 rounded-full border border-white/85 px-3 text-xs text-slate-700 transition-all hover:text-slate-900 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          className
+        )}
+      >
+        <CalendarDays className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+        <span className="font-medium text-zinc-900">
+          {active.preset === "custom" ? "Custom" : active.label}
+        </span>
+        {active.preset !== "all" ? (
+          <>
+            <span className="h-3.5 w-px bg-zinc-200" />
+            <span className="font-mono text-[11px] text-zinc-500">
+              {active.displayRange}
+            </span>
+          </>
+        ) : null}
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+      </Popover.Trigger>
+
+      <Popover.Portal>
+        <Popover.Positioner
+          align="start"
+          side="bottom"
+          sideOffset={6}
+          className="z-50"
+        >
+          <Popover.Popup className="clay-surface w-[min(94vw,660px)] overflow-hidden rounded-2xl border border-white/85 outline-none">
+            <div className="flex flex-col sm:flex-row">
+              {/* Left Preset Sidebar */}
+              <div className="flex shrink-0 flex-wrap gap-1 border-b border-slate-200/60 bg-slate-50/50 p-2.5 sm:w-44 sm:flex-col sm:border-r sm:border-b-0">
+                {DATE_RANGE_PRESETS.map((preset) => {
+                  const isSelected = draftPreset === preset.value;
+                  return (
+                    <button
+                      key={preset.value}
+                      type="button"
+                      onClick={() => selectPreset(preset.value)}
+                      className={cn(
+                        "flex h-7.5 items-center justify-between rounded-xl px-2.5 text-left text-xs transition-all",
+                        isSelected
+                          ? "clay-pill ui-nav-active rounded-xl border border-white/85 font-semibold text-slate-900"
+                          : "text-slate-600 hover:bg-slate-200/50 hover:text-slate-900"
+                      )}
+                    >
+                      <span>{preset.label}</span>
+                      {isSelected ? (
+                        <Check className="h-3.5 w-3.5 text-sky-600" />
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Right Dual-Month Calendar + Footer */}
+              <div className="flex flex-1 flex-col justify-between">
+                <div className="grid grid-cols-1 gap-5 p-4 sm:grid-cols-2">
+                  {months.map((m) => {
+                    const cells = buildMonthCells(m.year, m.month);
+                    return (
+                      <div key={`${m.year}-${m.month}`} className="space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          {m.side === "left" ? (
+                            <button
+                              type="button"
+                              onClick={() => shiftMonths(-1)}
+                              aria-label="Previous month"
+                              className="flex h-6 w-6 items-center justify-center rounded text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                            >
+                              <ChevronLeft className="h-3.5 w-3.5" />
+                            </button>
+                          ) : (
+                            <span className="w-6" />
+                          )}
+
+                          <span className="text-xs font-semibold text-zinc-900">
+                            {MONTH_NAMES[m.month]} {m.year}
+                          </span>
+
+                          {m.side === "right" ? (
+                            <button
+                              type="button"
+                              onClick={() => shiftMonths(1)}
+                              aria-label="Next month"
+                              className="flex h-6 w-6 items-center justify-center rounded text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                            >
+                              <ChevronRight className="h-3.5 w-3.5" />
+                            </button>
+                          ) : (
+                            <span className="w-6" />
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-7 text-center">
+                          {WEEKDAYS.map((w) => (
+                            <span
+                              key={w}
+                              className="py-1 text-[10px] font-medium text-zinc-400"
+                            >
+                              {w}
+                            </span>
+                          ))}
+
+                          {cells.map((cell) => {
+                            const dayStart = startOfDay(cell.date);
+                            const isFuture =
+                              dayStart.getTime() > today.getTime();
+                            const rangeStart = draftFrom
+                              ? startOfDay(draftFrom)
+                              : undefined;
+                            const rangeEnd = draftTo
+                              ? startOfDay(draftTo)
+                              : rangeStart;
+
+                            const isStart = sameDay(dayStart, rangeStart);
+                            const isEnd = sameDay(dayStart, rangeEnd);
+                            const isEdge = isStart || isEnd;
+                            const inRange =
+                              Boolean(rangeStart && rangeEnd) &&
+                              dayStart.getTime() > rangeStart!.getTime() &&
+                              dayStart.getTime() < rangeEnd!.getTime();
+
+                            return (
+                              <div
+                                key={dayStart.toISOString()}
+                                className={cn(
+                                  "relative flex h-7 items-center justify-center",
+                                  inRange && "bg-blue-50",
+                                  isStart &&
+                                    rangeEnd &&
+                                    !sameDay(rangeStart, rangeEnd) &&
+                                    "rounded-l-full bg-blue-50",
+                                  isEnd &&
+                                    rangeStart &&
+                                    !sameDay(rangeStart, rangeEnd) &&
+                                    "rounded-r-full bg-blue-50"
+                                )}
+                              >
+                                <button
+                                  type="button"
+                                  disabled={isFuture}
+                                  onClick={() => handleDayClick(cell.date)}
+                                  className={cn(
+                                    "relative z-10 flex h-7 w-7 items-center justify-center rounded-full font-mono text-[11px] tabular-nums transition-colors",
+                                    isEdge
+                                      ? "bg-blue-600 font-semibold text-white"
+                                      : isFuture
+                                        ? "cursor-not-allowed text-zinc-300 line-through"
+                                        : cell.inMonth
+                                          ? inRange
+                                            ? "font-medium text-blue-900 hover:bg-blue-100"
+                                            : "text-zinc-800 hover:bg-zinc-100"
+                                          : "text-zinc-300 hover:bg-zinc-50"
+                                  )}
+                                >
+                                  {cell.date.getDate()}
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center justify-between border-t border-zinc-100 bg-zinc-50/50 px-4 py-2.5">
+                  <span className="font-mono text-[11px] text-zinc-500">
+                    {draftSummary}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => setOpen(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button type="button" size="xs" onClick={handleApply}>
+                      Apply
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}

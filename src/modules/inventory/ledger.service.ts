@@ -1,0 +1,1127 @@
+import {
+  ComponentStatus,
+  ItemCategory,
+  LocationType,
+  LookupKind,
+  MovementType,
+  Prisma,
+  TrackingMode,
+} from "@/generated/prisma/client";
+import { normalizeCategoryCode } from "@/lib/categories";
+import { prisma } from "@/lib/prisma";
+import { recordAuditLog } from "@/modules/audit/audit.service";
+import type {
+  batchUpdateUnitsSchema,
+  createInlineLocationSchema,
+  createLookupSchema,
+  quickCreateItemSchema,
+  stockAdjustSchema,
+  stockInSchema,
+  updateItemSerialPrefixSchema,
+} from "@/modules/inventory/inventory.schema";
+import type { z } from "zod";
+
+export type DbTx = Prisma.TransactionClient;
+
+const SYSTEM_LOCATION_FALLBACKS: Record<
+  string,
+  { name: string; type: LocationType }
+> = {
+  "HQ-STOCK": { name: "KOOMPI Main Stockroom", type: LocationType.HQ_STOCK },
+  "HQ-STAGING": { name: "Staging & Assembly", type: LocationType.STAGING },
+  "HQ-BENCH": { name: "Inspection & Repair Bench", type: LocationType.REPAIR_BENCH },
+  "HQ-REFURB": { name: "Refurbished / Tested Stock", type: LocationType.REFURBISHED },
+  "HQ-SCRAP": { name: "Broken / Scrap", type: LocationType.SCRAP },
+  "TRANSIT-OUT": { name: "In Transit (Outbound)", type: LocationType.TRANSIT },
+  "TRANSIT-IN": { name: "In Transit (Inbound)", type: LocationType.TRANSIT },
+  "EXTERNAL-ALLOC": { name: "Partner / Customer / External", type: LocationType.ALLOCATED },
+};
+
+export async function getSystemLocation(tx: DbTx, code: string) {
+  const loc = await tx.location.findUnique({ where: { code } });
+  if (loc) return loc;
+
+  const fallback = SYSTEM_LOCATION_FALLBACKS[code];
+  if (!fallback) {
+    throw new Error(`System location ${code} not found. Run db:seed first.`);
+  }
+
+  const byType = await tx.location.findFirst({
+    where: { type: fallback.type },
+    orderBy: { createdAt: "asc" },
+  });
+  if (byType) return byType;
+
+  return tx.location.create({
+    data: {
+      code,
+      name: fallback.name,
+      type: fallback.type,
+      isSystem: true,
+    },
+  });
+}
+
+export async function applyStockDelta(
+  tx: DbTx,
+  params: {
+    itemId: string;
+    locationId: string;
+    delta: number;
+  }
+) {
+  const existing = await tx.stockBalance.findUnique({
+    where: {
+      itemId_locationId: {
+        itemId: params.itemId,
+        locationId: params.locationId,
+      },
+    },
+  });
+
+  const currentQty = existing?.quantity ?? 0;
+  const nextQty = currentQty + params.delta;
+
+  if (nextQty < 0) {
+    throw new Error(
+      `Insufficient stock at location (available: ${currentQty}, needed: ${Math.abs(params.delta)})`
+    );
+  }
+
+  return tx.stockBalance.upsert({
+    where: {
+      itemId_locationId: {
+        itemId: params.itemId,
+        locationId: params.locationId,
+      },
+    },
+    update: { quantity: nextQty },
+    create: {
+      itemId: params.itemId,
+      locationId: params.locationId,
+      quantity: nextQty,
+    },
+  });
+}
+
+export async function recordMovement(
+  tx: DbTx,
+  params: {
+    itemId: string;
+    componentUnitId?: string | null;
+    fromLocationId?: string | null;
+    toLocationId?: string | null;
+    movementType: MovementType;
+    quantity: number;
+    referenceType?: string | null;
+    referenceId?: string | null;
+    note?: string | null;
+    performedById: string;
+  }
+) {
+  return tx.stockMovement.create({
+    data: {
+      itemId: params.itemId,
+      componentUnitId: params.componentUnitId ?? null,
+      fromLocationId: params.fromLocationId ?? null,
+      toLocationId: params.toLocationId ?? null,
+      movementType: params.movementType,
+      quantity: params.quantity,
+      referenceType: params.referenceType ?? null,
+      referenceId: params.referenceId ?? null,
+      note: params.note ?? null,
+      performedById: params.performedById,
+    },
+  });
+}
+
+export async function stockIn(
+  input: z.infer<typeof stockInSchema>,
+  performedById: string
+) {
+  return prisma.$transaction(async (tx) => {
+    const item = await tx.itemCatalog.findUnique({
+      where: { id: input.itemId },
+    });
+    if (!item) throw new Error("Item SKU not found");
+
+    const unitCost = input.unitCost ? input.unitCost : item.unitCost;
+    const catalogPatch: Prisma.ItemCatalogUpdateInput = {};
+    if (input.unitPrice !== undefined && input.unitPrice !== null && input.unitPrice !== "") {
+      catalogPatch.unitPrice = input.unitPrice;
+    }
+    if (input.unitCost !== undefined && input.unitCost !== null && input.unitCost !== "") {
+      catalogPatch.unitCost = input.unitCost;
+    }
+    if (input.brand && !item.brand) catalogPatch.brand = input.brand;
+    if (input.model && !item.model) catalogPatch.model = input.model;
+    if (input.cpu && !item.cpu) catalogPatch.cpu = input.cpu;
+    if (input.ram && !item.ram) catalogPatch.ram = input.ram;
+    if (input.storage && !item.storage) catalogPatch.storage = input.storage;
+    if (input.os && !item.os) catalogPatch.os = input.os;
+    if (input.specs) catalogPatch.specs = input.specs;
+
+    if (Object.keys(catalogPatch).length > 0) {
+      await tx.itemCatalog.update({
+        where: { id: item.id },
+        data: catalogPatch,
+      });
+    }
+
+    if (item.trackingMode === TrackingMode.SERIALIZED) {
+      const rawEntries =
+        input.unitEntries && input.unitEntries.length > 0
+          ? input.unitEntries.map((u) => ({
+              serialNumber: u.serialNumber.trim(),
+              barcode: u.barcode?.trim() || null,
+              assetTag: u.assetTag?.trim() || null,
+            }))
+          : (input.serialNumbers ?? []).map((s) => ({
+              serialNumber: s.trim(),
+              barcode: null,
+              assetTag: null,
+            }));
+
+      const seen = new Set<string>();
+      const entries = rawEntries.filter((e) => {
+        if (!e.serialNumber || seen.has(e.serialNumber)) return false;
+        seen.add(e.serialNumber);
+        return true;
+      });
+      const serials = entries.map((e) => e.serialNumber);
+
+      if (serials.length === 0) {
+        throw new Error("At least one serial number is required for serialized items");
+      }
+
+      const existing = await tx.componentUnit.findMany({
+        where: { serialNumber: { in: serials } },
+        select: { serialNumber: true },
+      });
+      if (existing.length > 0) {
+        throw new Error(
+          `Serial already exists: ${existing.map((e) => e.serialNumber).join(", ")}`
+        );
+      }
+
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        const serialNumber = entry.serialNumber;
+        const unitAssetTag =
+          entry.assetTag ||
+          (input.assetTag
+            ? entries.length === 1
+              ? input.assetTag
+              : `${input.assetTag}-${String(i + 1).padStart(2, "0")}`
+            : null);
+        const unit = await tx.componentUnit.create({
+          data: {
+            itemId: item.id,
+            serialNumber,
+            assetTag: unitAssetTag,
+            barcode: entry.barcode || input.barcode || null,
+            brand: input.brand || item.brand || null,
+            model: input.model || item.model || null,
+            cpu: input.cpu || item.cpu || null,
+            ram: input.ram || item.ram || null,
+            storage: input.storage || item.storage || null,
+            os: input.os || item.os || null,
+            remark: input.remark || null,
+            status: ComponentStatus.IN_STOCK,
+            locationId: input.locationId,
+            unitCost,
+          },
+        });
+
+        await recordMovement(tx, {
+          itemId: item.id,
+          componentUnitId: unit.id,
+          toLocationId: input.locationId,
+          movementType: MovementType.IN,
+          quantity: 1,
+          referenceType: "STOCK_IN",
+          referenceId: input.referenceId || null,
+          note: input.note || null,
+          performedById,
+        });
+      }
+
+      await applyStockDelta(tx, {
+        itemId: item.id,
+        locationId: input.locationId,
+        delta: serials.length,
+      });
+
+      await recordAuditLog(tx, {
+        entityType: "StockMovement",
+        entityId: item.id,
+        action: "STOCK_IN_SERIALIZED",
+        summary: `Stocked in ${serials.length} unit(s) of ${item.sku}`,
+        afterData: {
+          sku: item.sku,
+          count: serials.length,
+          serials,
+          locationId: input.locationId,
+        },
+        reason: input.note || null,
+        performedById,
+      });
+
+      return { count: serials.length };
+    }
+
+    const qty = input.quantity ?? 0;
+    if (qty < 1) {
+      throw new Error("Quantity must be at least 1 for bulk items");
+    }
+
+    const prevBulk = await tx.stockBalance.findUnique({
+      where: {
+        itemId_locationId: { itemId: item.id, locationId: input.locationId },
+      },
+      select: { quantity: true },
+    });
+    const beforeQty = prevBulk?.quantity ?? 0;
+
+    await applyStockDelta(tx, {
+      itemId: item.id,
+      locationId: input.locationId,
+      delta: qty,
+    });
+
+    await recordMovement(tx, {
+      itemId: item.id,
+      toLocationId: input.locationId,
+      movementType: MovementType.IN,
+      quantity: qty,
+      referenceType: "STOCK_IN",
+      referenceId: input.referenceId || null,
+      note: input.note || null,
+      performedById,
+    });
+
+    await recordAuditLog(tx, {
+      entityType: "StockMovement",
+      entityId: item.id,
+      action: "STOCK_IN_BULK",
+      summary: `Stocked in ${qty} ${item.uom} of ${item.sku}`,
+      beforeData: { sku: item.sku, locationId: input.locationId, quantity: beforeQty },
+      afterData: { sku: item.sku, locationId: input.locationId, quantity: beforeQty + qty },
+      reason: input.note || null,
+      performedById,
+    });
+
+    return { count: qty };
+  });
+}
+
+export async function adjustBulkStock(
+  input: z.infer<typeof stockAdjustSchema>,
+  performedById: string
+) {
+  return prisma.$transaction(async (tx) => {
+    const item = await tx.itemCatalog.findUnique({
+      where: { id: input.itemId },
+    });
+    if (!item) throw new Error("Item SKU not found");
+    if (item.trackingMode !== TrackingMode.BULK) {
+      throw new Error("Manual quantity adjustments apply to bulk SKUs only");
+    }
+
+    const prevBal = await tx.stockBalance.findUnique({
+      where: {
+        itemId_locationId: { itemId: item.id, locationId: input.locationId },
+      },
+      select: { quantity: true },
+    });
+    const beforeQty = prevBal?.quantity ?? 0;
+
+    await applyStockDelta(tx, {
+      itemId: item.id,
+      locationId: input.locationId,
+      delta: input.quantityDelta,
+    });
+
+    await recordMovement(tx, {
+      itemId: item.id,
+      fromLocationId: input.quantityDelta < 0 ? input.locationId : null,
+      toLocationId: input.quantityDelta > 0 ? input.locationId : null,
+      movementType: MovementType.ADJUSTMENT,
+      quantity: Math.abs(input.quantityDelta),
+      referenceType: "ADJUSTMENT",
+      note: input.note,
+      performedById,
+    });
+
+    await recordAuditLog(tx, {
+      entityType: "StockBalance",
+      entityId: item.id,
+      action: "BULK_ADJUSTMENT",
+      summary: `Adjusted ${item.sku} by ${input.quantityDelta >= 0 ? "+" : ""}${input.quantityDelta} (${beforeQty} -> ${beforeQty + input.quantityDelta})`,
+      beforeData: { sku: item.sku, locationId: input.locationId, quantity: beforeQty },
+      afterData: { sku: item.sku, locationId: input.locationId, quantity: beforeQty + input.quantityDelta },
+      reason: input.note,
+      performedById,
+    });
+  });
+}
+
+export async function getStockLevelsData() {
+  const [catalogItems, locations, batchLocations] = await Promise.all([
+    prisma.itemCatalog.findMany({
+      include: {
+        balances: {
+          where: { quantity: { gt: 0 } },
+          select: {
+            quantity: true,
+            locationId: true,
+            location: { select: { type: true, name: true } },
+          },
+        },
+        components: {
+          select: {
+            id: true,
+            serialNumber: true,
+            barcode: true,
+            assetTag: true,
+            model: true,
+            cpu: true,
+            ram: true,
+            storage: true,
+            os: true,
+            remark: true,
+            notes: true,
+            returnedAt: true,
+            status: true,
+            warrantyEnd: true,
+            location: {
+              select: {
+                name: true,
+                type: true,
+                school: { select: { name: true } },
+              },
+            },
+            deployment: {
+              select: {
+                deploymentNo: true,
+                allocationType: true,
+                recipientName: true,
+                recipientPhone: true,
+                unitPrice: true,
+              },
+            },
+            founder: { select: { name: true } },
+            station: { select: { stationCode: true } },
+          },
+          orderBy: { serialNumber: "asc" },
+        },
+      },
+      orderBy: [{ category: "asc" }, { sku: "asc" }],
+    }),
+    prisma.location.findMany({
+      where: {
+        type: { in: ["HQ_STOCK", "STAGING", "REFURBISHED"] },
+      },
+      select: { id: true, code: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.location.findMany({
+      where: {
+        type: {
+          in: [
+            "HQ_STOCK",
+            "STAGING",
+            "REPAIR_BENCH",
+            "REFURBISHED",
+            "SCHOOL_LAB",
+            "ALLOCATED",
+            "SCRAP",
+          ],
+        },
+      },
+      select: { id: true, code: true, name: true, type: true },
+      orderBy: [{ isSystem: "desc" }, { name: "asc" }],
+    }),
+  ]);
+
+  const categoryTotals: Record<string, number> = {};
+
+  const items = catalogItems.map((item) => {
+    let hqQuantity = 0;
+    let schoolQuantity = 0;
+    let repairQuantity = 0;
+    let scrappedQuantity = 0;
+
+    for (const b of item.balances) {
+      if (b.location.type === "HQ_STOCK" || b.location.type === "REFURBISHED") {
+        hqQuantity += b.quantity;
+      } else if (
+        b.location.type === "SCHOOL_LAB" ||
+        b.location.type === "ALLOCATED"
+      ) {
+        schoolQuantity += b.quantity;
+      } else if (b.location.type === "REPAIR_BENCH") {
+        repairQuantity += b.quantity;
+      }
+    }
+
+    if (item.trackingMode === TrackingMode.SERIALIZED) {
+      hqQuantity = item.components.filter(
+        (c) =>
+          c.status === ComponentStatus.IN_STOCK ||
+          c.status === ComponentStatus.REFURBISHED
+      ).length;
+      schoolQuantity = item.components.filter(
+        (c) =>
+          c.status === ComponentStatus.DEPLOYED ||
+          c.status === ComponentStatus.IN_TRANSIT_OUT
+      ).length;
+      repairQuantity = item.components.filter(
+        (c) =>
+          c.status === ComponentStatus.IN_REPAIR ||
+          c.status === ComponentStatus.INSPECTING ||
+          c.status === ComponentStatus.QC_TESTING ||
+          c.status === ComponentStatus.IN_TRANSIT_IN
+      ).length;
+      scrappedQuantity = item.components.filter(
+        (c) => c.status === ComponentStatus.SCRAPPED_RMA
+      ).length;
+    }
+
+    categoryTotals[item.category] =
+      (categoryTotals[item.category] ?? 0) + hqQuantity;
+
+    return {
+      id: item.id,
+      sku: item.sku,
+      name: item.name,
+      category: item.category,
+      trackingMode: item.trackingMode,
+      uom: item.uom,
+      minStockLevel: item.minStockLevel,
+      unitCost: item.unitCost ? item.unitCost.toString() : null,
+      unitPrice: item.unitPrice ? item.unitPrice.toString() : null,
+      model: item.model,
+      cpu: item.cpu,
+      ram: item.ram,
+      storage: item.storage,
+      os: item.os,
+      specs: item.specs,
+      hqQuantity,
+      schoolQuantity,
+      repairQuantity,
+      scrappedQuantity,
+      components: item.components.map((c) => ({
+        id: c.id,
+        serialNumber: c.serialNumber,
+        assetTag: c.assetTag ?? null,
+        barcode: c.barcode ?? c.assetTag ?? null,
+        model: c.model ?? item.model ?? null,
+        cpu: c.cpu ?? item.cpu ?? null,
+        ram: c.ram ?? item.ram ?? null,
+        storage: c.storage ?? item.storage ?? null,
+        os: c.os ?? item.os ?? null,
+        unitPrice: c.deployment?.unitPrice
+          ? c.deployment.unitPrice.toString()
+          : item.unitPrice
+            ? item.unitPrice.toString()
+            : null,
+        allocationType: c.deployment?.allocationType ?? null,
+        recipientName:
+          c.deployment?.recipientName ??
+          c.founder?.name ??
+          c.location.school?.name ??
+          null,
+        recipientPhone: c.deployment?.recipientPhone ?? null,
+        deploymentNo: c.deployment?.deploymentNo ?? null,
+        remark: c.remark ?? c.notes ?? null,
+        returnedAt: c.returnedAt,
+        status: c.status,
+        warrantyEnd: c.warrantyEnd,
+        locationName: c.location.name,
+        schoolName: c.location.school?.name ?? null,
+        stationCode: c.station?.stationCode ?? null,
+      })),
+    };
+  });
+
+  const reconciled = items.reduce(
+    (acc, row) => {
+      const price = row.unitPrice ? Number(row.unitPrice) : 0;
+      const hqVal = row.hqQuantity * price;
+      if (row.trackingMode === TrackingMode.SERIALIZED) {
+        acc.serializedHqCount += row.hqQuantity;
+        acc.serializedOutCount += row.schoolQuantity;
+        acc.serializedRepairCount += row.repairQuantity;
+        acc.scrappedCount += row.scrappedQuantity;
+        acc.serializedHqValue += hqVal;
+      } else {
+        acc.bulkHqCount += row.hqQuantity;
+        acc.bulkOutCount += row.schoolQuantity;
+        acc.bulkRepairCount += row.repairQuantity;
+        acc.bulkHqValue += hqVal;
+      }
+      acc.totalHqValue += hqVal;
+      return acc;
+    },
+    {
+      serializedHqCount: 0,
+      bulkHqCount: 0,
+      serializedOutCount: 0,
+      bulkOutCount: 0,
+      serializedRepairCount: 0,
+      bulkRepairCount: 0,
+      scrappedCount: 0,
+      serializedHqValue: 0,
+      bulkHqValue: 0,
+      totalHqValue: 0,
+    }
+  );
+
+  return { items, categoryTotals, locations, batchLocations, reconciled };
+}
+
+export async function listStockMovements(dateFilter?: {
+  gte?: Date;
+  lte?: Date;
+}) {
+  return prisma.stockMovement.findMany({
+    where: dateFilter ? { createdAt: dateFilter } : undefined,
+    take: 200,
+    include: {
+      item: { select: { sku: true, name: true } },
+      componentUnit: { select: { id: true, serialNumber: true } },
+      fromLocation: { select: { name: true, code: true } },
+      toLocation: { select: { name: true, code: true } },
+      performedBy: { select: { name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export async function getStockInFormData() {
+  const [balances, items, locations, existingSerialRows, lookups] =
+    await Promise.all([
+      prisma.stockBalance.findMany({
+        where: { quantity: { gt: 0 } },
+        select: { itemId: true, locationId: true, quantity: true },
+      }),
+      prisma.itemCatalog.findMany({
+        select: {
+          id: true,
+          sku: true,
+          name: true,
+          category: true,
+          categoryLabel: true,
+          brand: true,
+          trackingMode: true,
+          uom: true,
+          minStockLevel: true,
+          unitCost: true,
+          unitPrice: true,
+          model: true,
+          cpu: true,
+          ram: true,
+          storage: true,
+          os: true,
+          specs: true,
+          serialPrefix: true,
+        },
+        orderBy: { name: "asc" },
+      }),
+      prisma.location.findMany({
+        where: {
+          type: { in: ["HQ_STOCK", "STAGING", "REFURBISHED"] },
+        },
+        select: { id: true, code: true, name: true },
+        orderBy: [{ isSystem: "desc" }, { name: "asc" }],
+      }),
+      prisma.componentUnit.findMany({
+        select: { serialNumber: true },
+      }),
+      prisma.catalogLookup.findMany({
+        orderBy: { label: "asc" },
+      }),
+    ]);
+
+  return {
+    balances,
+    items: items.map((i) => ({
+      ...i,
+      unitCost: i.unitCost ? i.unitCost.toString() : null,
+      unitPrice: i.unitPrice ? i.unitPrice.toString() : null,
+    })),
+    locations,
+    existingSerials: existingSerialRows.map((u) => u.serialNumber),
+    lookups: {
+      categories: lookups.filter((l) => l.kind === LookupKind.CATEGORY),
+      brands: lookups.filter((l) => l.kind === LookupKind.BRAND),
+      units: lookups.filter((l) => l.kind === LookupKind.UNIT),
+    },
+  };
+}
+
+export async function createCatalogLookup(
+  input: z.infer<typeof createLookupSchema>
+) {
+  const label = input.label.trim();
+  const code =
+    input.kind === LookupKind.UNIT
+      ? label.toLowerCase().replace(/[^a-z0-9_-]+/g, "") || label.toLowerCase()
+      : normalizeCategoryCode(label);
+
+  const existing = await prisma.catalogLookup.findFirst({
+    where: {
+      kind: input.kind,
+      OR: [
+        { label: { equals: label, mode: "insensitive" } },
+        { code: { equals: code, mode: "insensitive" } },
+      ],
+    },
+  });
+
+  if (existing) {
+    const kindLabel =
+      input.kind === LookupKind.CATEGORY
+        ? "Category"
+        : input.kind === LookupKind.BRAND
+          ? "Brand"
+          : "Unit";
+    throw new Error(`${kindLabel} "${existing.label}" already exists`);
+  }
+
+  return prisma.catalogLookup.create({
+    data: { kind: input.kind, code, label },
+  });
+}
+
+export async function createInlineLocation(
+  input: z.infer<typeof createInlineLocationSchema>
+) {
+  const name = input.name.trim();
+  const existing = await prisma.location.findFirst({
+    where: { name: { equals: name, mode: "insensitive" } },
+  });
+  if (existing) {
+    throw new Error(`Location "${existing.name}" already exists`);
+  }
+
+  const baseCode = `LOC-${normalizeCategoryCode(name).slice(0, 18)}`;
+  const codeConflict = await prisma.location.findUnique({
+    where: { code: baseCode },
+    select: { id: true },
+  });
+  const code = codeConflict
+    ? `${baseCode}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`
+    : baseCode;
+
+  return prisma.location.create({
+    data: {
+      code,
+      name,
+      type: LocationType.HQ_STOCK,
+      isSystem: false,
+    },
+    select: { id: true, code: true, name: true },
+  });
+}
+
+const KNOWN_ITEM_CATEGORIES = new Set<string>(Object.values(ItemCategory));
+
+export async function createInlineCatalogItem(
+  input: z.infer<typeof quickCreateItemSchema>
+) {
+  const name = input.name.trim();
+  const requestedSku = input.sku?.trim().toUpperCase() || null;
+
+  const existing = await prisma.itemCatalog.findFirst({
+    where: {
+      OR: [
+        { name: { equals: name, mode: "insensitive" } },
+        ...(requestedSku
+          ? [{ sku: { equals: requestedSku, mode: "insensitive" as const } }]
+          : []),
+      ],
+    },
+  });
+  if (existing) {
+    throw new Error(`Item "${existing.name}" (${existing.sku}) already exists`);
+  }
+
+  const baseSku =
+    requestedSku ||
+    `KMP-${normalizeCategoryCode(name).slice(0, 10)}-${Math.random()
+      .toString(36)
+      .slice(2, 5)
+      .toUpperCase()}`;
+
+  const mappedCategory = KNOWN_ITEM_CATEGORIES.has(input.categoryCode)
+    ? (input.categoryCode as ItemCategory)
+    : ItemCategory.OTHER;
+  const customLabel = KNOWN_ITEM_CATEGORIES.has(input.categoryCode)
+    ? null
+    : input.categoryLabel?.trim() || input.categoryCode;
+
+  const created = await prisma.itemCatalog.create({
+    data: {
+      sku: baseSku,
+      name,
+      category: mappedCategory,
+      categoryLabel: customLabel,
+      brand: input.brand || null,
+      model: input.model || null,
+      uom: input.uom || "pcs",
+      trackingMode: input.trackingMode,
+      minStockLevel: 5,
+    },
+  });
+
+  return {
+    ...created,
+    unitCost: created.unitCost ? created.unitCost.toString() : null,
+    unitPrice: created.unitPrice ? created.unitPrice.toString() : null,
+  };
+}
+
+export async function updateItemSerialPrefix(
+  input: z.infer<typeof updateItemSerialPrefixSchema>
+) {
+  const prefix = input.serialPrefix?.trim() || null;
+  return prisma.itemCatalog.update({
+    where: { id: input.itemId },
+    data: { serialPrefix: prefix },
+    select: { id: true, serialPrefix: true },
+  });
+}
+
+export async function getAdjustBulkFormData() {
+  const [items, locations, balances] = await Promise.all([
+    prisma.itemCatalog.findMany({
+      where: { trackingMode: TrackingMode.BULK },
+      select: { id: true, sku: true, name: true },
+      orderBy: { sku: "asc" },
+    }),
+    prisma.location.findMany({
+      where: {
+        type: { in: ["HQ_STOCK", "STAGING", "REFURBISHED"] },
+      },
+      select: { id: true, code: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.stockBalance.findMany({
+      where: { quantity: { gt: 0 }, item: { trackingMode: TrackingMode.BULK } },
+      select: { itemId: true, locationId: true, quantity: true },
+    }),
+  ]);
+
+  return { items, locations, balances };
+}
+
+export async function listComponentUnits(filters?: {
+  q?: string;
+  status?: string;
+  category?: string;
+}) {
+  const q = filters?.q?.trim();
+  const status = filters?.status?.trim();
+  const category = filters?.category?.trim();
+
+  return prisma.componentUnit.findMany({
+    where: {
+      ...(status && status !== "ALL"
+        ? { status: status as ComponentStatus }
+        : {}),
+      ...(category && category !== "ALL"
+        ? { item: { category: category as ItemCategory } }
+        : {}),
+      ...(q
+        ? {
+            OR: [
+              { serialNumber: { contains: q, mode: "insensitive" } },
+              { barcode: { contains: q, mode: "insensitive" } },
+              { assetTag: { contains: q, mode: "insensitive" } },
+              { model: { contains: q, mode: "insensitive" } },
+              { item: { sku: { contains: q, mode: "insensitive" } } },
+              { item: { name: { contains: q, mode: "insensitive" } } },
+              { item: { model: { contains: q, mode: "insensitive" } } },
+            ],
+          }
+        : {}),
+    },
+    include: {
+      item: {
+        select: {
+          sku: true,
+          name: true,
+          category: true,
+          uom: true,
+          unitPrice: true,
+          model: true,
+          cpu: true,
+          ram: true,
+          storage: true,
+          os: true,
+        },
+      },
+      location: { select: { id: true, name: true, type: true, school: { select: { id: true, name: true } } } },
+      station: { select: { id: true, stationCode: true } },
+      founder: { select: { id: true, name: true } },
+      deployment: {
+        select: {
+          id: true,
+          deploymentNo: true,
+          allocationType: true,
+          recipientName: true,
+          recipientPhone: true,
+          unitPrice: true,
+        },
+      },
+    },
+    orderBy: { updatedAt: "desc" },
+    take: 150,
+  });
+}
+
+export async function returnComponentToStock(
+  componentUnitId: string,
+  note: string | undefined,
+  performedById: string
+) {
+  return prisma.$transaction(async (tx) => {
+    const unit = await tx.componentUnit.findUnique({
+      where: { id: componentUnitId },
+    });
+    if (!unit) throw new Error("Component unit not found");
+    if (
+      unit.status === ComponentStatus.IN_STOCK ||
+      unit.status === ComponentStatus.REFURBISHED
+    ) {
+      throw new Error("Unit is already in HQ stock");
+    }
+
+    const hqStock = await getSystemLocation(tx, "HQ-STOCK");
+    const fromLocationId = unit.locationId;
+    const now = new Date();
+
+    const updated = await tx.componentUnit.update({
+      where: { id: unit.id },
+      data: {
+        status: ComponentStatus.IN_STOCK,
+        locationId: hqStock.id,
+        stationId: null,
+        returnedAt: now,
+        remark: note?.trim() || unit.remark || "Returned to HQ stock",
+      },
+    });
+
+    if (fromLocationId !== hqStock.id) {
+      const fromBal = await tx.stockBalance.findUnique({
+        where: {
+          itemId_locationId: { itemId: unit.itemId, locationId: fromLocationId },
+        },
+      });
+      if (fromBal && fromBal.quantity > 0) {
+        await applyStockDelta(tx, {
+          itemId: unit.itemId,
+          locationId: fromLocationId,
+          delta: -1,
+        });
+      }
+      await applyStockDelta(tx, {
+        itemId: unit.itemId,
+        locationId: hqStock.id,
+        delta: 1,
+      });
+    }
+
+    await recordMovement(tx, {
+      itemId: unit.itemId,
+      componentUnitId: unit.id,
+      fromLocationId,
+      toLocationId: hqStock.id,
+      movementType: MovementType.COLLECT_IN,
+      quantity: 1,
+      referenceType: "RETURN",
+      referenceId: unit.serialNumber,
+      note: note?.trim() || "Returned to HQ stock",
+      performedById,
+    });
+
+    await recordAuditLog(tx, {
+      entityType: "ComponentUnit",
+      entityId: unit.id,
+      action: "RETURN_TO_STOCK",
+      summary: `Returned ${unit.serialNumber} to HQ Stock`,
+      beforeData: { status: unit.status, locationId: fromLocationId },
+      afterData: { status: ComponentStatus.IN_STOCK, locationId: hqStock.id },
+      reason: note?.trim() || "Returned to HQ stock",
+      performedById,
+    });
+
+    return updated;
+  });
+}
+
+const COMPONENT_DETAIL_INCLUDE = {
+  item: true,
+  location: { include: { school: true } },
+  station: true,
+  founder: true,
+  deployment: true,
+  movements: {
+    include: {
+      fromLocation: true,
+      toLocation: true,
+      performedBy: { select: { name: true } },
+    },
+    orderBy: { createdAt: "desc" as const },
+  },
+  tickets: {
+    include: { school: { select: { name: true } } },
+    orderBy: { createdAt: "desc" as const },
+  },
+  replacedAsOld: {
+    include: { newComponent: { select: { id: true, serialNumber: true } } },
+  },
+  replacedAsNew: {
+    include: { oldComponent: { select: { id: true, serialNumber: true } } },
+  },
+};
+
+export async function batchUpdateUnits(
+  input: z.infer<typeof batchUpdateUnitsSchema>,
+  performedById: string
+) {
+  return prisma.$transaction(async (tx) => {
+    const targetLocation = input.locationId
+      ? await tx.location.findUnique({
+          where: { id: input.locationId },
+          select: { id: true, name: true, type: true },
+        })
+      : null;
+
+    if (input.locationId && !targetLocation) {
+      throw new Error("Target location not found");
+    }
+
+    const units = await tx.componentUnit.findMany({
+      where: { id: { in: input.unitIds } },
+    });
+    if (units.length === 0) {
+      throw new Error("No matching units found");
+    }
+
+    let updatedCount = 0;
+
+    for (const unit of units) {
+      const nextStatus = input.status ?? unit.status;
+      const nextLocationId = targetLocation?.id ?? unit.locationId;
+      const statusChanged = nextStatus !== unit.status;
+      const locationChanged = nextLocationId !== unit.locationId;
+
+      if (!statusChanged && !locationChanged) {
+        continue;
+      }
+
+      const movingOffStation =
+        locationChanged ||
+        nextStatus === ComponentStatus.IN_STOCK ||
+        nextStatus === ComponentStatus.STAGED ||
+        nextStatus === ComponentStatus.REFURBISHED ||
+        nextStatus === ComponentStatus.SCRAPPED_RMA;
+
+      await tx.componentUnit.update({
+        where: { id: unit.id },
+        data: {
+          status: nextStatus,
+          locationId: nextLocationId,
+          ...(movingOffStation && unit.stationId ? { stationId: null } : {}),
+          ...(input.note?.trim() ? { remark: input.note.trim() } : {}),
+        },
+      });
+
+      if (locationChanged) {
+        const fromBal = await tx.stockBalance.findUnique({
+          where: {
+            itemId_locationId: {
+              itemId: unit.itemId,
+              locationId: unit.locationId,
+            },
+          },
+        });
+        if (fromBal && fromBal.quantity > 0) {
+          await applyStockDelta(tx, {
+            itemId: unit.itemId,
+            locationId: unit.locationId,
+            delta: -1,
+          });
+        }
+        await applyStockDelta(tx, {
+          itemId: unit.itemId,
+          locationId: nextLocationId,
+          delta: 1,
+        });
+      }
+
+      const movementType =
+        nextStatus === ComponentStatus.SCRAPPED_RMA
+          ? MovementType.SCRAP
+          : locationChanged
+            ? MovementType.TRANSFER
+            : MovementType.ADJUSTMENT;
+
+      await recordMovement(tx, {
+        itemId: unit.itemId,
+        componentUnitId: unit.id,
+        fromLocationId: unit.locationId,
+        toLocationId: nextLocationId,
+        movementType,
+        quantity: 1,
+        referenceType: "BATCH_UPDATE",
+        note:
+          input.note?.trim() ||
+          `Batch update${statusChanged ? ` -> ${nextStatus}` : ""}${
+            targetLocation ? ` @ ${targetLocation.name}` : ""
+          }`,
+        performedById,
+      });
+
+      updatedCount += 1;
+    }
+
+    if (updatedCount > 0) {
+      await recordAuditLog(tx, {
+        entityType: "ComponentUnit",
+        entityId: units[0].id,
+        action: "BATCH_UPDATE",
+        summary: `Batch updated ${updatedCount} unit(s)`,
+        afterData: {
+          unitCount: updatedCount,
+          status: input.status ?? null,
+          location: targetLocation?.name ?? null,
+        },
+        reason: input.note?.trim() || "Inventory batch status/location update",
+        performedById,
+      });
+    }
+
+    return { count: updatedCount };
+  });
+}
+
+export async function getComponentTimeline(id: string) {
+  return prisma.componentUnit.findUnique({
+    where: { id },
+    include: COMPONENT_DETAIL_INCLUDE,
+  });
+}
+
+export async function getComponentBySerialOrId(serialOrId: string) {
+  const decoded = decodeURIComponent(serialOrId).trim();
+  return prisma.componentUnit.findFirst({
+    where: {
+      OR: [{ serialNumber: decoded }, { id: decoded }],
+    },
+    include: COMPONENT_DETAIL_INCLUDE,
+  });
+}
