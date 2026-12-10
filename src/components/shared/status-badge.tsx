@@ -4,15 +4,23 @@ type Tone = "green" | "amber" | "red" | "blue" | "gray";
 
 const TONE_CLASSES: Record<Tone, string> = {
   green:
-    "bg-gradient-to-br from-emerald-50 to-emerald-100/90 text-emerald-700 shadow-[0_2px_6px_-1px_rgba(16,185,129,0.16),inset_0_1.5px_2px_rgba(255,255,255,0.9),inset_0_-1.5px_3px_rgba(16,185,129,0.15)]",
+    "bg-emerald-50/95 text-emerald-700 ring-1 ring-inset ring-emerald-200/75",
   amber:
-    "bg-gradient-to-br from-amber-50 to-amber-100/90 text-amber-800 shadow-[0_2px_6px_-1px_rgba(245,158,11,0.16),inset_0_1.5px_2px_rgba(255,255,255,0.9),inset_0_-1.5px_3px_rgba(245,158,11,0.16)]",
+    "bg-amber-50/95 text-amber-800 ring-1 ring-inset ring-amber-200/80",
   red:
-    "bg-gradient-to-br from-rose-50 to-rose-100/90 text-rose-700 shadow-[0_2px_6px_-1px_rgba(244,63,94,0.16),inset_0_1.5px_2px_rgba(255,255,255,0.9),inset_0_-1.5px_3px_rgba(244,63,94,0.15)]",
+    "bg-rose-50/95 text-rose-700 ring-1 ring-inset ring-rose-200/80",
   blue:
-    "bg-gradient-to-br from-sky-50 to-sky-100/90 text-sky-700 shadow-[0_2px_6px_-1px_rgba(14,165,233,0.16),inset_0_1.5px_2px_rgba(255,255,255,0.9),inset_0_-1.5px_3px_rgba(14,165,233,0.15)]",
+    "bg-sky-50/95 text-sky-700 ring-1 ring-inset ring-sky-200/75",
   gray:
-    "bg-gradient-to-br from-slate-100 to-slate-200/80 text-slate-700 shadow-[0_2px_6px_-1px_rgba(100,116,139,0.12),inset_0_1.5px_2px_rgba(255,255,255,0.9),inset_0_-1.5px_3px_rgba(100,116,139,0.14)]",
+    "bg-slate-100/95 text-slate-700 ring-1 ring-inset ring-slate-200/85",
+};
+
+const DOT_CLASSES: Record<Tone, string> = {
+  green: "bg-emerald-500",
+  amber: "bg-amber-500",
+  red: "bg-rose-500",
+  blue: "bg-sky-500",
+  gray: "bg-slate-400",
 };
 
 const STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
@@ -88,6 +96,7 @@ interface StatusBadgeProps {
   value: string;
   label?: string;
   tone?: Tone;
+  dot?: boolean;
   className?: string;
 }
 
@@ -95,6 +104,7 @@ export function StatusBadge({
   value,
   label,
   tone,
+  dot = true,
   className,
 }: StatusBadgeProps) {
   const mapped = STATUS_MAP[value];
@@ -105,11 +115,17 @@ export function StatusBadge({
     <span
       data-tone={resolvedTone}
       className={cn(
-        "ui-status-badge inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold leading-none tracking-tight whitespace-nowrap",
+        "ui-status-badge inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold leading-tight tracking-tight whitespace-nowrap",
         TONE_CLASSES[resolvedTone],
         className
       )}
     >
+      {dot ? (
+        <span
+          aria-hidden="true"
+          className={cn("h-1.5 w-1.5 shrink-0 rounded-full", DOT_CLASSES[resolvedTone])}
+        />
+      ) : null}
       {resolvedLabel}
     </span>
   );

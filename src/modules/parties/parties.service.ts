@@ -6,6 +6,7 @@ import {
   TicketStatus,
   TrackingMode,
 } from "@/generated/prisma/client";
+import { buildBaseCodeFromName, resolveUniqueCode } from "@/lib/categories";
 import { prisma } from "@/lib/prisma";
 import { recordAuditLog } from "@/modules/audit/audit.service";
 import { calculateWarrantyEnd } from "@/lib/warranty";
@@ -49,7 +50,55 @@ export async function createFounder(
   });
 }
 
+async function ensureUnlinkedSchoolLocationsLinked() {
+  const unlinked = await prisma.location.findMany({
+    where: {
+      type: LocationType.SCHOOL_LAB,
+      schoolId: null,
+      isSystem: false,
+    },
+    orderBy: { createdAt: "asc" },
+  });
+  if (unlinked.length === 0) return;
+
+  await prisma.$transaction(async (tx) => {
+    for (const loc of unlinked) {
+      let school = await tx.school.findFirst({
+        where: { name: { equals: loc.name.trim(), mode: "insensitive" } },
+      });
+      if (!school) {
+        const schoolCode = await resolveUniqueCode(
+          buildBaseCodeFromName(loc.name, "SCH"),
+          async (candidate) => {
+            const hit = await tx.school.findFirst({
+              where: { code: { equals: candidate, mode: "insensitive" } },
+              select: { id: true },
+            });
+            return Boolean(hit);
+          }
+        );
+        school = await tx.school.create({
+          data: {
+            name: loc.name.trim(),
+            code: schoolCode,
+            address: loc.mapUrl || null,
+          },
+        });
+      }
+      await tx.location.update({
+        where: { id: loc.id },
+        data: {
+          schoolId: school.id,
+          name: "Computer Lab 1",
+        },
+      });
+    }
+  });
+}
+
 export async function listSchools() {
+  await ensureUnlinkedSchoolLocationsLinked();
+
   const schools = await prisma.school.findMany({
     include: {
       locations: {
@@ -88,6 +137,9 @@ export async function listSchools() {
         c.status === ComponentStatus.QC_TESTING ||
         c.status === ComponentStatus.IN_TRANSIT_IN
     ).length;
+    const mapUrl =
+      s.locations.find((l) => l.mapUrl)?.mapUrl ??
+      (s.address?.startsWith("http") ? s.address : null);
 
     return {
       id: s.id,
@@ -96,6 +148,7 @@ export async function listSchools() {
       province: s.province,
       focalPerson: s.focalPerson,
       phone: s.phone,
+      mapUrl,
       labCount: s.locations.length,
       totalItems: labComponents.length + bulkTotal,
       inRepairCount,
@@ -105,32 +158,103 @@ export async function listSchools() {
   });
 }
 
+export async function listUnlinkedSchoolLocations() {
+  return prisma.location.findMany({
+    where: {
+      isSystem: false,
+      schoolId: null,
+    },
+    select: {
+      id: true,
+      name: true,
+      type: true,
+      typeLabel: true,
+      mapUrl: true,
+    },
+    orderBy: [{ type: "asc" }, { name: "asc" }],
+  });
+}
+
 export async function createSchool(
   input: z.infer<typeof createSchoolSchema>
 ) {
   return prisma.$transaction(async (tx) => {
+    const existingById = input.locationId
+      ? await tx.location.findFirst({
+          where: { id: input.locationId, schoolId: null, isSystem: false },
+        })
+      : null;
+
+    const existingByName =
+      !existingById
+        ? await tx.location.findFirst({
+            where: {
+              schoolId: null,
+              isSystem: false,
+              name: { equals: input.name.trim(), mode: "insensitive" },
+            },
+          })
+        : null;
+
+    const linkedLoc = existingById ?? existingByName;
+
+    const requestedCode = input.code?.trim().toUpperCase() || null;
+    const generatedCode =
+      requestedCode ??
+      (await resolveUniqueCode(
+        buildBaseCodeFromName(input.name, "SCH"),
+        async (candidate) => {
+          const hit = await tx.school.findFirst({
+            where: { code: { equals: candidate, mode: "insensitive" } },
+            select: { id: true },
+          });
+          return Boolean(hit);
+        }
+      ));
+
     const school = await tx.school.create({
       data: {
-        name: input.name,
-        code: input.code ? input.code.toUpperCase() : null,
+        name: input.name.trim(),
+        code: generatedCode,
         province: input.province || null,
-        address: input.address || null,
+        address: input.address || linkedLoc?.mapUrl || null,
         focalPerson: input.focalPerson || null,
         phone: input.phone || null,
       },
     });
 
-    const labName = input.initialLabName?.trim() || "Computer Lab 1";
-    const baseCode = (school.code || school.id.slice(-6)).toUpperCase();
-    await tx.location.create({
-      data: {
-        code: `SCH-${baseCode}-LAB1`,
-        name: labName,
-        type: LocationType.SCHOOL_LAB,
-        schoolId: school.id,
-        isSystem: false,
-      },
-    });
+    if (linkedLoc) {
+      await tx.location.update({
+        where: { id: linkedLoc.id },
+        data: {
+          schoolId: school.id,
+          type: LocationType.SCHOOL_LAB,
+          name: input.initialLabName?.trim() || linkedLoc.name,
+        },
+      });
+    } else {
+      const labName = input.initialLabName?.trim() || "Computer Lab 1";
+      const baseCode = (school.code || school.id.slice(-6)).toUpperCase();
+      const labCode = await resolveUniqueCode(
+        `SCH-${baseCode}-LAB1`,
+        async (candidate) => {
+          const hit = await tx.location.findFirst({
+            where: { code: { equals: candidate, mode: "insensitive" } },
+            select: { id: true },
+          });
+          return Boolean(hit);
+        }
+      );
+      await tx.location.create({
+        data: {
+          code: labCode,
+          name: labName,
+          type: LocationType.SCHOOL_LAB,
+          schoolId: school.id,
+          isSystem: false,
+        },
+      });
+    }
 
     return school;
   });
@@ -147,16 +271,28 @@ export async function createSchoolLab(
   });
   if (!school) throw new Error("School not found");
 
+  const nextName = input.name.trim();
+  const duplicate = school.locations.find(
+    (l) => l.name.toLowerCase() === nextName.toLowerCase()
+  );
+  if (duplicate) {
+    throw new Error(`Lab "${duplicate.name}" already exists in this school`);
+  }
+
   const nextNum = school.locations.length + 1;
   const baseCode = (school.code || school.id.slice(-6)).toUpperCase();
   const suffix = Math.random().toString(36).slice(2, 5).toUpperCase();
+  const inheritedMapUrl =
+    school.locations.find((l) => l.mapUrl)?.mapUrl ??
+    (school.address?.startsWith("http") ? school.address : null);
 
   return prisma.location.create({
     data: {
       code: `SCH-${baseCode}-LAB${nextNum}-${suffix}`,
-      name: input.name,
+      name: nextName,
       type: LocationType.SCHOOL_LAB,
       schoolId: school.id,
+      mapUrl: inheritedMapUrl,
       isSystem: false,
     },
   });
@@ -499,9 +635,21 @@ export async function updateSchoolContacts(
         province: input.province?.trim() || null,
         focalPerson: input.focalPerson?.trim() || null,
         phone: input.phone?.trim() || null,
-        address: input.address?.trim() || null,
+        ...(input.address !== undefined
+          ? { address: input.address?.trim() || null }
+          : {}),
       },
     });
+
+    if (input.address !== undefined) {
+      await tx.location.updateMany({
+        where: {
+          schoolId: input.schoolId,
+          type: LocationType.SCHOOL_LAB,
+        },
+        data: { mapUrl: input.address?.trim() || null },
+      });
+    }
 
     await recordAuditLog(tx, {
       entityType: "School",

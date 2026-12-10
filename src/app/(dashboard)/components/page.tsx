@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { Cpu } from "lucide-react";
+import { ChevronRight, Cpu } from "lucide-react";
 import { DbSetupBanner } from "@/components/shared/db-setup-banner";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  buildSpecTags,
   CodePill,
   PageHeader,
   rowActionClassName,
+  SpecTags,
   TableSection,
 } from "@/components/shared/page-palette";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -42,11 +44,6 @@ export default async function ComponentsPage({
       <PageHeader
         title="Serial Search"
         subtitle="Find any item by S/N across HQ, schools, and repairs"
-        badge={
-          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-slate-600">
-            {units.length}
-          </span>
-        }
       />
 
       <ComponentsFilterBar
@@ -73,89 +70,94 @@ export default async function ComponentsPage({
             </>
           }
         >
-          <Table>
+          <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-12 text-center">No.</TableHead>
-                <TableHead>Item</TableHead>
-                <TableHead>Model</TableHead>
+                <TableHead className="w-8 text-center">No.</TableHead>
+                <TableHead>Item / Model</TableHead>
                 <TableHead>S/N</TableHead>
-                <TableHead>Barcode</TableHead>
-                <TableHead>CPU</TableHead>
-                <TableHead>RAM</TableHead>
-                <TableHead>Storage</TableHead>
+                <TableHead>Specs</TableHead>
                 <TableHead className="text-right">Price</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Recipient / Location</TableHead>
-                <TableHead>1-Yr Warranty</TableHead>
-                <TableHead>Remark</TableHead>
-                <TableHead className="text-right">Details</TableHead>
+                <TableHead>Location</TableHead>
+                <TableHead>Warranty</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {units.map((unit, idx) => {
                 const warranty = formatWarrantySummary(unit.warrantyEnd);
-                const model = unit.model ?? unit.item.model ?? "—";
-                const barcode = unit.barcode ?? unit.assetTag ?? null;
-                const cpu = unit.cpu ?? unit.item.cpu ?? "—";
-                const ram = unit.ram ?? unit.item.ram ?? "—";
-                const storage = unit.storage ?? unit.item.storage ?? "—";
+                const model = unit.model ?? unit.item.model ?? null;
+                const specTags = buildSpecTags(
+                  [
+                    unit.cpu ?? unit.item.cpu,
+                    unit.ram ?? unit.item.ram,
+                    unit.storage ?? unit.item.storage,
+                  ],
+                  unit.item.specs
+                );
                 const price =
                   unit.deployment?.unitPrice?.toString() ??
                   unit.item.unitPrice?.toString() ??
                   null;
+                const locationLabel = unit.location.school
+                  ? unit.location.school.name.toLowerCase() ===
+                    unit.location.name.toLowerCase()
+                    ? unit.location.school.name
+                    : `${unit.location.school.name} · ${unit.location.name}`
+                  : unit.deployment?.recipientName
+                    ? `${unit.deployment.recipientName}${
+                        unit.deployment.recipientPhone
+                          ? ` (${unit.deployment.recipientPhone})`
+                          : ""
+                      }`
+                    : unit.location.name;
+
                 return (
-                  <TableRow key={unit.id} className="h-10 text-xs">
+                  <TableRow key={unit.id} className="h-11 text-xs">
                     <TableCell className="text-center font-mono text-slate-400 tabular-nums">
                       {idx + 1}
                     </TableCell>
-                    <TableCell className="font-medium text-slate-900">
-                      {unit.item.name}
+                    <TableCell className="max-w-[125px]">
+                      <div className="truncate font-semibold text-slate-900" title={unit.item.name}>
+                        {unit.item.name}
+                      </div>
+                      {model ? (
+                        <div className="truncate text-[11px] text-slate-500" title={model}>
+                          {model}
+                        </div>
+                      ) : null}
                     </TableCell>
-                    <TableCell className="text-slate-600">{model}</TableCell>
                     <TableCell>
                       <CodePill
                         href={`/inventory/units/${encodeURIComponent(unit.serialNumber)}`}
+                        className="px-1.5 py-0.5 text-[10.5px]"
                       >
                         {unit.serialNumber}
                       </CodePill>
                     </TableCell>
-                    <TableCell>
-                      {barcode ? (
-                        <CodePill>{barcode}</CodePill>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
+                    <TableCell className="max-w-[145px] whitespace-normal">
+                      <SpecTags tags={specTags} />
                     </TableCell>
-                    <TableCell className="text-slate-600">{cpu}</TableCell>
-                    <TableCell className="font-mono text-slate-700">{ram}</TableCell>
-                    <TableCell className="font-mono text-slate-700">{storage}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums text-slate-700">
+                    <TableCell className="text-right font-mono font-medium tabular-nums text-slate-800">
                       {price ? formatCurrency(price) : "—"}
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1">
                         <StatusBadge value={unit.status} />
                         {unit.returnedAt ? <StatusBadge value="RETURNED" /> : null}
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="max-w-[105px] truncate text-slate-700" title={locationLabel}>
                       {unit.location.school ? (
                         <Link
                           href={`/schools/${unit.location.school.id}`}
-                          className="hover:underline"
+                          className="hover:text-sky-700 hover:underline"
                         >
-                          {unit.location.school.name} · {unit.location.name}
+                          {locationLabel}
                         </Link>
-                      ) : unit.deployment?.recipientName ? (
-                        <span>
-                          {unit.deployment.recipientName}
-                          {unit.deployment.recipientPhone
-                            ? ` (${unit.deployment.recipientPhone})`
-                            : ""}
-                        </span>
                       ) : (
-                        unit.location.name
+                        locationLabel
                       )}
                     </TableCell>
                     <TableCell>
@@ -169,18 +171,13 @@ export default async function ComponentsPage({
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
-                    <TableCell
-                      className="max-w-40 truncate text-muted-foreground"
-                      title={unit.remark ?? unit.notes ?? undefined}
-                    >
-                      {unit.remark ?? unit.notes ?? "—"}
-                    </TableCell>
                     <TableCell className="text-right">
                       <Link
                         href={`/inventory/units/${encodeURIComponent(unit.serialNumber)}`}
-                        className={rowActionClassName}
+                        className={`${rowActionClassName} h-7 px-2.5 text-[11px]`}
                       >
                         View
+                        <ChevronRight className="h-3 w-3" />
                       </Link>
                     </TableCell>
                   </TableRow>

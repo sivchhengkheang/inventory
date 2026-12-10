@@ -5,7 +5,9 @@ import { Package, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  buildSpecTags,
   PageHeader,
+  SpecTags,
   TableSection,
 } from "@/components/shared/page-palette";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -339,12 +341,11 @@ export function CatalogView({
             <EmptyState icon={Package} title="No items found" />
           </div>
         ) : (
-          <Table>
+          <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-12 text-center">No.</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Model</TableHead>
+                <TableHead className="w-10 text-center">No.</TableHead>
+                <TableHead>Item / Model</TableHead>
                 <TableHead>Specs</TableHead>
                 <TableHead>Category</TableHead>
                 <TableHead>Mode</TableHead>
@@ -358,21 +359,29 @@ export function CatalogView({
             <TableBody>
               {filtered.map((item, idx) => {
                 const low = item.hqQuantity <= item.minStockLevel;
-                const specsSummary =
-                  [item.cpu, item.ram, item.storage, item.os]
-                    .filter(Boolean)
-                    .join(" · ") || "—";
+                const specTags = buildSpecTags([
+                  item.cpu,
+                  item.ram,
+                  item.storage,
+                  item.os,
+                ]);
                 return (
-                  <TableRow key={item.id} className="h-9 text-xs">
+                  <TableRow key={item.id} className="h-11 text-xs">
                     <TableCell className="text-center font-mono text-slate-400 tabular-nums">
                       {idx + 1}
                     </TableCell>
-                    <TableCell className="font-medium text-slate-900">{item.name}</TableCell>
-                    <TableCell className="text-slate-600">
-                      {item.model ?? "—"}
+                    <TableCell className="max-w-[190px]">
+                      <div className="truncate font-semibold text-slate-900" title={item.name}>
+                        {item.name}
+                      </div>
+                      {item.model ? (
+                        <div className="truncate text-[11px] text-slate-500" title={item.model}>
+                          {item.model}
+                        </div>
+                      ) : null}
                     </TableCell>
-                    <TableCell className="max-w-56 truncate text-slate-600" title={specsSummary}>
-                      {specsSummary}
+                    <TableCell className="max-w-[220px] whitespace-normal">
+                      <SpecTags tags={specTags} />
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {item.category.replaceAll("_", " ")}

@@ -1,22 +1,46 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
-import { Plus } from "lucide-react";
-import { toast } from "sonner";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
-  CodePill,
+  ExternalLink,
+  MapPin,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  School,
+  Search,
+  Tag,
+  Trash2,
+} from "lucide-react";
+import { toast } from "sonner";
+import { EmptyState } from "@/components/shared/empty-state";
+import {
   PageHeader,
   TableSection,
+  rowActionClassName,
 } from "@/components/shared/page-palette";
+import {
+  SortableTableHead,
+  type SortDirection,
+} from "@/components/shared/sortable-head";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { StyledSelect } from "@/components/shared/styled-select";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -27,44 +51,222 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { createLocationAction } from "@/modules/settings/settings.actions";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatCategoryLabel } from "@/lib/categories";
+import { cn } from "@/lib/utils";
+import {
+  ConfirmDeleteDialog,
+  LookupTabPanel,
+  type StockListLocationRow,
+  type StockListLookupRow,
+} from "@/modules/settings/components/stock-list-shared";
+import {
+  createLocationAction,
+  deleteLocationAction,
+  updateLocationAction,
+} from "@/modules/settings/settings.actions";
 
-interface LocationRow {
-  id: string;
-  code: string;
-  name: string;
-  type: string;
-  isSystem: boolean;
-  school?: { name: string } | null;
-}
+type LocationsTabKey = "locations" | "types";
 
-const LOCATION_TYPE_OPTIONS = [
-  { value: "HQ_STOCK", label: "HQ Stock" },
-  { value: "STAGING", label: "Staging" },
-  { value: "REPAIR_BENCH", label: "Repair Bench" },
-  { value: "REFURBISHED", label: "Refurbished" },
-  { value: "SCRAP", label: "Broken / Scrap" },
-];
-
-export function LocationsView({ locations }: { locations: LocationRow[] }) {
+export function LocationsView({
+  locations,
+  locationTypes,
+  initialTab,
+}: {
+  locations: StockListLocationRow[];
+  locationTypes: StockListLookupRow[];
+  initialTab?: string;
+}) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [open, setOpen] = useState(false);
-  const [code, setCode] = useState("");
-  const [name, setName] = useState("");
-  const [type, setType] = useState("HQ_STOCK");
+  const [activeTab, setActiveTab] = useState<LocationsTabKey>(
+    initialTab === "types" || initialTab === "location-types"
+      ? "types"
+      : "locations"
+  );
 
-  function handleSubmit(e: FormEvent) {
+  const [query, setQuery] = useState("");
+  const [sortField, setSortField] = useState<"name" | "stock" | null>(null);
+  const [sortDir, setSortDir] = useState<SortDirection>("asc");
+
+  const [locDialogOpen, setLocDialogOpen] = useState(false);
+  const [editingLocation, setEditingLocation] =
+    useState<StockListLocationRow | null>(null);
+  const [deletingLocation, setDeletingLocation] =
+    useState<StockListLocationRow | null>(null);
+  const [locName, setLocName] = useState("");
+  const [locType, setLocType] = useState("HQ_STOCK");
+  const [locMapUrl, setLocMapUrl] = useState("");
+  const [locSchoolName, setLocSchoolName] = useState("");
+  const [locProvince, setLocProvince] = useState("");
+  const [locFocalPerson, setLocFocalPerson] = useState("");
+  const [locPhone, setLocPhone] = useState("");
+  const [locInitialLabName, setLocInitialLabName] = useState("Computer Lab 1");
+
+  function refreshAll() {
+    router.refresh();
+  }
+
+  function toggleSort(field: "name" | "stock") {
+    if (sortField === field) {
+      setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDir("asc");
+    }
+  }
+
+  const locationTypeSelectOptions = (() => {
+    const map = new Map<string, { value: string; label: string }>();
+    for (const lt of locationTypes) {
+      map.set(lt.code, { value: lt.code, label: lt.label });
+    }
+    if (locType && !map.has(locType)) {
+      map.set(locType, {
+        value: locType,
+        label: formatCategoryLabel(locType),
+      });
+    }
+    return Array.from(map.values());
+  })();
+
+  const typeLabelByCode = new Map(
+    locationTypes.map((lt) => [lt.code, lt.label] as const)
+  );
+
+  const isSchoolLocationForm =
+    locType === "SCHOOL_LAB" || Boolean(editingLocation?.school);
+
+  const filteredLocations = locations
+    .filter((loc) => {
+      const q = query.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        loc.name.toLowerCase().includes(q) ||
+        loc.code.toLowerCase().includes(q) ||
+        (loc.school?.name ?? "").toLowerCase().includes(q) ||
+        (loc.school?.province ?? "").toLowerCase().includes(q) ||
+        (loc.school?.focalPerson ?? "").toLowerCase().includes(q) ||
+        (loc.typeLabel || typeLabelByCode.get(loc.type) || loc.type)
+          .toLowerCase()
+          .includes(q)
+      );
+    })
+    .sort((a, b) => {
+      if (!sortField) return 0;
+      const mult = sortDir === "asc" ? 1 : -1;
+      if (sortField === "name") {
+        const aName = a.school?.name ?? a.name;
+        const bName = b.school?.name ?? b.name;
+        return aName.localeCompare(bName) * mult;
+      }
+      return (a.stockQuantity - b.stockQuantity) * mult;
+    });
+
+  function openNewLocationDialog() {
+    setEditingLocation(null);
+    setLocName("");
+    setLocType(locationTypes[0]?.code ?? "HQ_STOCK");
+    setLocMapUrl("");
+    setLocSchoolName("");
+    setLocProvince("");
+    setLocFocalPerson("");
+    setLocPhone("");
+    setLocInitialLabName("Computer Lab 1");
+    setLocDialogOpen(true);
+  }
+
+  function openEditLocationDialog(loc: StockListLocationRow) {
+    setEditingLocation(loc);
+    setLocName(loc.name);
+    const matchingType = locationTypes.find(
+      (lt) =>
+        (loc.typeLabel &&
+          lt.label.toLowerCase() === loc.typeLabel.toLowerCase()) ||
+        (!loc.typeLabel && lt.code === loc.type)
+    );
+    setLocType(matchingType?.code ?? loc.type);
+    setLocMapUrl(loc.mapUrl ?? "");
+    setLocSchoolName(
+      loc.school?.name ?? (loc.type === "SCHOOL_LAB" ? loc.name : "")
+    );
+    setLocProvince(loc.school?.province ?? "");
+    setLocFocalPerson(loc.school?.focalPerson ?? "");
+    setLocPhone(loc.school?.phone ?? "");
+    setLocInitialLabName(loc.name);
+    setLocDialogOpen(true);
+  }
+
+  function handleSaveLocation(e: FormEvent) {
     e.preventDefault();
+    const selectedType = locationTypes.find((lt) => lt.code === locType);
+    const isSchoolType =
+      locType === "SCHOOL_LAB" || Boolean(editingLocation?.school);
+
     startTransition(async () => {
-      const res = await createLocationAction({ code, name, type });
+      const res = editingLocation
+        ? await updateLocationAction({
+            id: editingLocation.id,
+            name: locName,
+            type: editingLocation.isSystem ? undefined : locType,
+            typeLabel: editingLocation.isSystem
+              ? undefined
+              : selectedType?.label ?? null,
+            mapUrl: locMapUrl || null,
+            ...(isSchoolType
+              ? {
+                  schoolName: locSchoolName || locName,
+                  province: locProvince || null,
+                  focalPerson: locFocalPerson || null,
+                  phone: locPhone || null,
+                }
+              : {}),
+          })
+        : await createLocationAction({
+            name: locName,
+            type: locType,
+            typeLabel: selectedType?.label ?? null,
+            mapUrl: locMapUrl || null,
+            ...(locType === "SCHOOL_LAB"
+              ? {
+                  province: locProvince || null,
+                  focalPerson: locFocalPerson || null,
+                  phone: locPhone || null,
+                  initialLabName: locInitialLabName || "Computer Lab 1",
+                }
+              : {}),
+          });
       if (!res.ok) {
         toast.error(res.error);
         return;
       }
-      toast.success("Location added");
-      setCode("");
-      setName("");
-      setOpen(false);
+      toast.success(
+        editingLocation
+          ? "Location updated"
+          : locType === "SCHOOL_LAB"
+            ? "School & lab added"
+            : "Location added"
+      );
+      setLocDialogOpen(false);
+      refreshAll();
+    });
+  }
+
+  function confirmDeleteLocation() {
+    if (!deletingLocation) return;
+    const target = deletingLocation;
+    startTransition(async () => {
+      const res = await deleteLocationAction({
+        id: target.id,
+        force: target.isSystem || !target.canDelete,
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(`Location "${target.name}" removed`);
+      setDeletingLocation(null);
+      refreshAll();
     });
   }
 
@@ -72,42 +274,387 @@ export function LocationsView({ locations }: { locations: LocationRow[] }) {
     <div className="space-y-4">
       <PageHeader
         title="Locations"
-        subtitle="Stockrooms, repair desks, and school labs"
+        subtitle="Manage HQ stockrooms, school labs, Google Maps links, and location types"
+        actions={
+          <Link
+            href="/schools"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "h-9 gap-1.5 text-xs"
+            )}
+          >
+            <School className="h-3.5 w-3.5" />
+            Go to Schools
+          </Link>
+        }
       />
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+      <Tabs
+        value={activeTab}
+        onValueChange={(next) => setActiveTab(next as LocationsTabKey)}
+        className="space-y-3"
+      >
+        <TabsList>
+          <TabsTrigger value="locations">
+            <MapPin className="h-3.5 w-3.5" />
+            Locations
+          </TabsTrigger>
+          <TabsTrigger value="types">
+            <Tag className="h-3.5 w-3.5" />
+            Location Types
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="locations">
+          <TableSection
+            commandBar={
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-9 px-4 text-[13px]"
+                    onClick={openNewLocationDialog}
+                  >
+                    <Plus className="h-4 w-4" />
+                    New Location
+                  </Button>
+                  <div className="relative min-w-[200px] sm:w-64">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <Input
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Search location, school, province..."
+                      className="h-9 pl-8 text-xs"
+                    />
+                  </div>
+                </div>
+                <span className="text-[13px] text-slate-500">
+                  <strong className="font-mono font-medium text-slate-700">
+                    {filteredLocations.length}
+                  </strong>{" "}
+                  locations
+                </span>
+              </>
+            }
+          >
+            {filteredLocations.length === 0 ? (
+              <div className="p-4">
+                <EmptyState icon={MapPin} title="No matching locations" />
+              </div>
+            ) : (
+              <Table compact>
+                <TableHeader>
+                  <TableRow className="h-9 text-xs">
+                    <TableHead className="w-9 text-center">No.</TableHead>
+                    <SortableTableHead
+                      label="Name"
+                      active={sortField === "name"}
+                      direction={sortDir}
+                      onSort={() => toggleSort("name")}
+                    />
+                    <TableHead>Type</TableHead>
+                    <TableHead>Google Map</TableHead>
+                    <TableHead>Scope</TableHead>
+                    <SortableTableHead
+                      label="Stock"
+                      align="right"
+                      active={sortField === "stock"}
+                      direction={sortDir}
+                      onSort={() => toggleSort("stock")}
+                    />
+                    <TableHead className="w-24 text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredLocations.map((loc, idx) => (
+                    <TableRow key={loc.id} className="h-11 text-xs">
+                      <TableCell className="text-center font-mono text-slate-400 tabular-nums">
+                        {idx + 1}
+                      </TableCell>
+                      <TableCell
+                        className="max-w-[240px]"
+                        title={
+                          loc.school ? `${loc.school.name} · ${loc.name}` : loc.name
+                        }
+                      >
+                        {loc.school ? (
+                          <div className="min-w-0">
+                            <Link
+                              href={`/schools/${loc.school.id}`}
+                              className="block truncate font-semibold text-slate-900 hover:text-sky-700 hover:underline"
+                            >
+                              {loc.school.name}
+                            </Link>
+                            <div className="truncate text-[11px] text-slate-500">
+                              {[
+                                loc.name,
+                                loc.school.province,
+                                loc.school.focalPerson,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="block truncate font-semibold text-slate-900">
+                            {loc.name}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge
+                          value={loc.type}
+                          label={loc.typeLabel || typeLabelByCode.get(loc.type)}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        {loc.mapUrl ? (
+                          <a
+                            href={loc.mapUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="clay-pill inline-flex h-7 items-center gap-1 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-2.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100/80"
+                          >
+                            <MapPin className="h-3 w-3" />
+                            Open Map
+                            <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => openEditLocationDialog(loc)}
+                            className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-slate-200 px-2.5 text-[11px] text-slate-400 hover:border-sky-300 hover:text-sky-700"
+                          >
+                            <Plus className="h-3 w-3" />
+                            Add Map URL
+                          </button>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-slate-500">
+                        {loc.isSystem ? "System" : "Custom"}
+                      </TableCell>
+                      <TableCell className="text-right font-mono tabular-nums text-slate-700">
+                        {loc.stockQuantity}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            className={cn(rowActionClassName, "h-7 px-2.5")}
+                            disabled={pending}
+                            onClick={() => openEditLocationDialog(loc)}
+                          >
+                            <Pencil className="h-3 w-3" />
+                            Edit
+                          </button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              aria-label={`More actions for ${loc.name}`}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-400 opacity-75 transition-all hover:bg-slate-200/70 hover:text-slate-800 group-hover/row:opacity-100 data-popup-open:bg-slate-200/70 data-popup-open:opacity-100"
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-40">
+                              <DropdownMenuItem
+                                onClick={() => openEditLocationDialog(loc)}
+                                className="text-xs"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                                Edit Location
+                              </DropdownMenuItem>
+                              {loc.school ? (
+                                <DropdownMenuItem className="p-0 text-xs">
+                                  <Link
+                                    href={`/schools/${loc.school.id}`}
+                                    className="flex w-full items-center gap-1.5 px-2 py-1.5"
+                                  >
+                                    <ExternalLink className="h-3.5 w-3.5" />
+                                    Open School Page
+                                  </Link>
+                                </DropdownMenuItem>
+                              ) : null}
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                variant="destructive"
+                                onClick={() => setDeletingLocation(loc)}
+                                className="text-xs"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </TableSection>
+        </TabsContent>
+
+        <TabsContent value="types">
+          <LookupTabPanel
+            kind="LOCATION_TYPE"
+            singularLabel="Location Type"
+            placeholder="e.g. Showroom, Office Room, Branch..."
+            usageColumnLabel="Used By Locations"
+            rows={locationTypes}
+            onMutated={refreshAll}
+          />
+        </TabsContent>
+      </Tabs>
+
+      <Dialog open={locDialogOpen} onOpenChange={setLocDialogOpen}>
+        <DialogContent className={isSchoolLocationForm ? "sm:max-w-lg" : undefined}>
           <DialogHeader>
-            <DialogTitle className="text-sm">New Location</DialogTitle>
+            <DialogTitle className="flex items-center justify-between gap-2 pr-6 text-sm">
+              <span>
+                {editingLocation
+                  ? isSchoolLocationForm
+                    ? "Edit School & Lab"
+                    : "Edit Location"
+                  : isSchoolLocationForm
+                    ? "New School & Lab"
+                    : "New Location"}
+              </span>
+              {editingLocation?.school ? (
+                <Link
+                  href={`/schools/${editingLocation.school.id}`}
+                  onClick={() => setLocDialogOpen(false)}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:underline"
+                >
+                  Open School Page
+                  <ExternalLink className="h-3 w-3" />
+                </Link>
+              ) : null}
+            </DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-3">
-            <div className="space-y-1">
-              <Label className="text-xs">Code</Label>
-              <Input
-                required
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="HQ-SHELF-A"
-                className="h-9 font-mono text-xs uppercase"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Name</Label>
-              <Input
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="HQ Shelf A"
-                className="h-9 text-sm"
-              />
-            </div>
+          <form onSubmit={handleSaveLocation} className="space-y-3">
             <div className="space-y-1">
               <Label className="text-xs">Type</Label>
               <StyledSelect
-                value={type}
-                onValueChange={setType}
-                options={LOCATION_TYPE_OPTIONS}
+                value={locType}
+                disabled={Boolean(editingLocation?.isSystem)}
+                onValueChange={setLocType}
+                options={locationTypeSelectOptions}
               />
+            </div>
+
+            {editingLocation && isSchoolLocationForm ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label className="text-xs">School Name *</Label>
+                  <Input
+                    required
+                    value={locSchoolName}
+                    onChange={(e) => setLocSchoolName(e.target.value)}
+                    placeholder="e.g. Hun Sen Saang Height School"
+                    className="h-9 text-sm"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Lab Name *</Label>
+                  <Input
+                    required
+                    value={locName}
+                    onChange={(e) => setLocName(e.target.value)}
+                    placeholder="Computer Lab 1"
+                    className="h-9 text-sm"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <Label className="text-xs">
+                  {isSchoolLocationForm ? "School Name *" : "Name *"}
+                </Label>
+                <Input
+                  required
+                  value={locName}
+                  onChange={(e) => setLocName(e.target.value)}
+                  placeholder={
+                    isSchoolLocationForm
+                      ? "e.g. Hun Sen Saang Height School"
+                      : "e.g. KOOMPI Main Stockroom"
+                  }
+                  className="h-9 text-sm"
+                />
+              </div>
+            )}
+
+            {isSchoolLocationForm ? (
+              <>
+                <div
+                  className={cn(
+                    "grid gap-3",
+                    editingLocation ? "sm:grid-cols-1" : "sm:grid-cols-2"
+                  )}
+                >
+                  <div className="space-y-1">
+                    <Label className="text-xs">Province</Label>
+                    <Input
+                      value={locProvince}
+                      onChange={(e) => setLocProvince(e.target.value)}
+                      placeholder="e.g. Kandal"
+                      className="h-9 text-sm"
+                    />
+                  </div>
+                  {!editingLocation ? (
+                    <div className="space-y-1">
+                      <Label className="text-xs">First Lab Name</Label>
+                      <Input
+                        value={locInitialLabName}
+                        onChange={(e) => setLocInitialLabName(e.target.value)}
+                        placeholder="Computer Lab 1"
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs">
+                      Focal Person (Teacher Contact)
+                    </Label>
+                    <Input
+                      value={locFocalPerson}
+                      onChange={(e) => setLocFocalPerson(e.target.value)}
+                      placeholder="IT Teacher / Principal"
+                      className="h-9 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Phone</Label>
+                    <Input
+                      value={locPhone}
+                      onChange={(e) => setLocPhone(e.target.value)}
+                      placeholder="012 345 678"
+                      className="h-9 text-sm"
+                    />
+                  </div>
+                </div>
+              </>
+            ) : null}
+
+            <div className="space-y-1">
+              <Label htmlFor="location-map-url" className="text-xs">
+                Google Maps URL (Optional)
+              </Label>
+              <Input
+                id="location-map-url"
+                type="url"
+                value={locMapUrl}
+                onChange={(e) => setLocMapUrl(e.target.value)}
+                placeholder="https://maps.google.com/?q=..."
+                className="h-9 text-xs"
+              />
+              <p className="text-[11px] text-slate-400">
+                Paste the Google Maps link so staff can open the school or office location in 1 click.
+              </p>
             </div>
             <Button
               type="submit"
@@ -115,68 +662,31 @@ export function LocationsView({ locations }: { locations: LocationRow[] }) {
               className="h-9 w-full text-xs"
               disabled={pending}
             >
-              Save Location
+              {editingLocation
+                ? "Save Changes"
+                : isSchoolLocationForm
+                  ? "Add School & Location"
+                  : "Add Location"}
             </Button>
           </form>
         </DialogContent>
       </Dialog>
 
-      <TableSection
-        commandBar={
-          <>
-            <Button
-              type="button"
-              size="sm"
-              className="h-9 px-4 text-[13px]"
-              onClick={() => setOpen(true)}
-            >
-              <Plus className="h-4 w-4" />
-              New Location
-            </Button>
-            <span className="text-[13px] text-slate-500">
-              <strong className="font-mono font-medium text-slate-700">
-                {locations.length}
-              </strong>{" "}
-              locations
-            </span>
-          </>
+      <ConfirmDeleteDialog
+        open={Boolean(deletingLocation)}
+        title="Delete Location"
+        targetName={deletingLocation?.name ?? ""}
+        warning={
+          deletingLocation &&
+          (deletingLocation.isSystem || !deletingLocation.canDelete)
+            ? `This is a default location or has stock (${deletingLocation.stockQuantity} in stock) or lab/history links. Deleting it removes the location and clears its links.`
+            : undefined
         }
-      >
-        <Table>
-          <TableHeader>
-            <TableRow className="h-9 text-xs">
-              <TableHead className="w-12 text-center">No.</TableHead>
-              <TableHead>Code</TableHead>
-              <TableHead>Name</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>School</TableHead>
-              <TableHead>Scope</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {locations.map((loc, idx) => (
-              <TableRow key={loc.id} className="h-10 text-xs">
-                <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                  {idx + 1}
-                </TableCell>
-                <TableCell>
-                  <CodePill>{loc.code}</CodePill>
-                </TableCell>
-                <TableCell className="font-medium">{loc.name}</TableCell>
-                <TableCell>
-                  <StatusBadge value={loc.type} />
-                </TableCell>
-                <TableCell className="text-muted-foreground">
-                  {loc.school?.name ?? "—"}
-                </TableCell>
-                <TableCell className="text-muted-foreground">
-                  {loc.isSystem ? "System" : "Custom"}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableSection>
+        confirmLabel="Delete Location"
+        pending={pending}
+        onClose={() => setDeletingLocation(null)}
+        onConfirm={confirmDeleteLocation}
+      />
     </div>
   );
 }

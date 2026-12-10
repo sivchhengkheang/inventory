@@ -154,6 +154,8 @@ function CategoryIcon({ category }: { category: string }) {
       return <Keyboard className={cls} />;
     case "MOUSE_PAD":
       return <RectangleHorizontal className={cls} />;
+    case "SPARE_PART":
+      return <Wrench className={cls} />;
     default:
       return <Package className={cls} />;
   }
@@ -433,23 +435,11 @@ export function StationDetailView({
                   onClick={() => setActiveCategory("ALL")}
                   className={filterPillClassName(activeCategory === "ALL")}
                 >
-                  <Boxes className="h-3.5 w-3.5" />
                   <span>All Items</span>
-                  <span
-                    className={cn(
-                      "font-mono text-xs tabular-nums",
-                      activeCategory === "ALL"
-                        ? "text-sky-100"
-                        : "text-slate-400"
-                    )}
-                  >
-                    {totalUnits}
-                  </span>
                 </button>
 
                 {stripCategories.map((cat) => {
                   const active = activeCategory === cat.value;
-                  const count = categoryTotals[cat.value] ?? 0;
                   return (
                     <button
                       key={cat.value}
@@ -457,16 +447,7 @@ export function StationDetailView({
                       onClick={() => setActiveCategory(cat.value)}
                       className={filterPillClassName(active)}
                     >
-                      <CategoryIcon category={cat.value} />
                       <span>{cat.label}</span>
-                      <span
-                        className={cn(
-                          "font-mono text-xs tabular-nums",
-                          active ? "text-sky-100" : "text-slate-400"
-                        )}
-                      >
-                        {count}
-                      </span>
                     </button>
                   );
                 })}

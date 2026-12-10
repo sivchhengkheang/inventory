@@ -3,7 +3,11 @@
 import * as React from "react"
 import { cn } from "cn"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({
+  className,
+  compact,
+  ...props
+}: React.ComponentProps<"table"> & { compact?: boolean }) {
   return (
     <div
       data-slot="table-container"
@@ -11,6 +15,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
     >
       <table
         data-slot="table"
+        data-compact={compact ? "true" : undefined}
         className={cn("w-full caption-bottom text-sm", className)}
         {...props}
       />
@@ -23,7 +28,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
     <thead
       data-slot="table-header"
       className={cn(
-        "bg-slate-100/65 [&_tr]:border-b [&_tr]:border-slate-200/70 [&_tr]:hover:bg-transparent",
+        "bg-slate-50/90 [&_tr]:border-b [&_tr]:border-slate-200/80 [&_tr]:hover:bg-transparent",
         className
       )}
       {...props}
@@ -59,7 +64,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-slate-100/90 bg-white/70 transition-colors hover:bg-sky-50/50 has-aria-expanded:bg-sky-50/40 data-[state=selected]:bg-sky-50/60",
+        "group/row border-b border-[#F1F5F9] bg-white/80 transition-colors hover:bg-[#F8FAFC] has-aria-expanded:bg-[#F8FAFC] data-[state=selected]:bg-sky-50/70",
         className
       )}
       {...props}
@@ -72,7 +77,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-11 px-4 text-left align-middle text-xs font-semibold uppercase tracking-wider whitespace-nowrap text-slate-500 [&:has([role=checkbox])]:pr-0",
+        "h-11 px-4 [[data-compact=true]_&:not(:first-child):not(:last-child)]:px-2 first:pl-5 last:pr-5 text-left align-middle text-xs font-semibold uppercase tracking-wider whitespace-nowrap text-slate-500 [&:has([role=checkbox])]:pr-2",
         className
       )}
       {...props}
@@ -85,7 +90,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "px-4 py-3.5 text-[13px] align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "px-4 py-3.5 [[data-compact=true]_&:not(:first-child):not(:last-child)]:px-2 first:pl-5 last:pr-5 text-[13px] tabular-nums align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-2",
         className
       )}
       {...props}

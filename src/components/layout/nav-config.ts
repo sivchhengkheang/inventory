@@ -2,15 +2,13 @@ import type { LucideIcon } from "lucide-react";
 import {
   BarChart3,
   Boxes,
-  ClipboardCheck,
-  History,
   LayoutDashboard,
+  MapPin,
   PackagePlus,
   School,
   Send,
   Settings,
   ShieldCheck,
-  ShoppingCart,
   SlidersHorizontal,
   UserCog,
   Users,
@@ -44,24 +42,21 @@ export const SIDEBAR_GROUPS: NavGroup[] = [
     title: "Inventory",
     icon: Boxes,
     items: [
-      { label: "Stock Levels", href: "/inventory", icon: Boxes },
+      { label: "Stock Lists", href: "/inventory", icon: Boxes },
       { label: "Stock In", href: "/inventory/stock-in", icon: PackagePlus },
-      { label: "Purchasing", href: "/purchasing", icon: ShoppingCart },
-      { label: "Stock Count", href: "/inventory/stocktake", icon: ClipboardCheck },
-      { label: "Movement Log", href: "/inventory/ledger", icon: History },
     ],
   },
   {
-    title: "Schools",
+    title: "One Lab",
     icon: School,
     items: [
-      { label: "Founders", href: "/founders", icon: Users },
       { label: "Schools & Labs", href: "/schools", icon: School },
+      { label: "Founders", href: "/founders", icon: Users },
       { label: "Deployments", href: "/deployments", icon: Send },
     ],
   },
   {
-    title: "Workshop",
+    title: "Prepare",
     icon: Wrench,
     items: [
       {
@@ -78,17 +73,22 @@ export const SIDEBAR_GROUPS: NavGroup[] = [
     icon: SlidersHorizontal,
     items: [
       {
-        label: "Items & Locations",
+        label: "Product",
         href: "/settings/stock-lists",
         icon: SlidersHorizontal,
       },
       {
-        label: "Staff & Roles",
+        label: "Locations",
+        href: "/settings/locations",
+        icon: MapPin,
+      },
+      {
+        label: "Team",
         href: "/settings/team",
         icon: UserCog,
       },
       {
-        label: "Activity Log",
+        label: "Log",
         href: "/settings/audit",
         icon: ShieldCheck,
       },
@@ -124,7 +124,7 @@ export function resolveHeaderContext(pathname: string): HeaderContext {
     return { title: "Inventory / Unit Detail" };
   }
   if (pathname === "/inventory/ledger") {
-    return { title: "Inventory / Movement Log" };
+    return { title: "Manage / Log" };
   }
   if (pathname === "/inventory/adjust") {
     return { title: "Inventory / Adjust Qty" };
@@ -142,34 +142,34 @@ export function resolveHeaderContext(pathname: string): HeaderContext {
     return { title: "Inventory / Serial Lookup" };
   }
   if (pathname.startsWith("/founders")) {
-    return { title: "Schools / Founders" };
+    return { title: "One Lab / Founders" };
   }
   if (pathname.startsWith("/schools")) {
-    return { title: "Schools / Schools & Labs" };
+    return { title: "One Lab / Schools & Labs" };
   }
   if (pathname.startsWith("/deployments")) {
-    return { title: "Schools / Deployments" };
+    return { title: "One Lab / Deployments" };
   }
   if (pathname === "/service/new") {
-    return { title: "Workshop / Collect Faulty" };
+    return { title: "Prepare / Collect Faulty" };
   }
   if (pathname.startsWith("/service")) {
-    return { title: "Workshop / Service Tickets" };
+    return { title: "Prepare / Service Tickets" };
   }
   if (pathname.startsWith("/reports")) {
-    return { title: "Workshop / Reports" };
+    return { title: "Prepare / Reports" };
   }
   if (pathname.startsWith("/settings/stock-lists")) {
-    return { title: "Manage / Items & Locations" };
+    return { title: "Manage / Product" };
   }
   if (pathname.startsWith("/settings/locations")) {
-    return { title: "Manage / Items & Locations" };
+    return { title: "Manage / Locations" };
   }
   if (pathname.startsWith("/settings/team")) {
-    return { title: "Manage / Staff & Roles" };
+    return { title: "Manage / Team" };
   }
   if (pathname.startsWith("/settings/audit")) {
-    return { title: "Manage / Activity Log" };
+    return { title: "Manage / Log" };
   }
   if (pathname.startsWith("/settings/appearance")) {
     return { title: "Settings / Appearance" };

@@ -1,4 +1,4 @@
-import { ItemCategory } from "@/generated/prisma/client";
+import { ComponentStatus, ItemCategory, TrackingMode } from "@/generated/prisma/client";
 import { formatCategoryLabel, normalizeCategoryCode } from "@/lib/categories";
 import { prisma } from "@/lib/prisma";
 import type {
@@ -33,6 +33,14 @@ export async function listCatalogItems() {
       balances: {
         select: { quantity: true, location: { select: { type: true } } },
       },
+      components: {
+        where: {
+          status: {
+            in: [ComponentStatus.IN_STOCK, ComponentStatus.REFURBISHED],
+          },
+        },
+        select: { id: true },
+      },
       _count: {
         select: {
           components: true,
@@ -48,12 +56,19 @@ export async function listCatalogItems() {
 
   return {
     items: items.map((item) => {
-      const hqQuantity = item.balances
-        .filter((b) => b.location.type === "HQ_STOCK")
+      const bulkHqQuantity = item.balances
+        .filter(
+          (b) =>
+            b.location.type === "HQ_STOCK" || b.location.type === "REFURBISHED"
+        )
         .reduce((sum, b) => sum + b.quantity, 0);
+      const hqQuantity =
+        item.trackingMode === TrackingMode.SERIALIZED
+          ? item.components.length
+          : bulkHqQuantity;
       const totalBalance = item.balances.reduce((sum, b) => sum + b.quantity, 0);
       const hasHistory =
-        totalBalance > 0 ||
+        (item.trackingMode === TrackingMode.BULK && totalBalance > 0) ||
         item._count.components > 0 ||
         item._count.movements > 0 ||
         item._count.partUsages > 0 ||

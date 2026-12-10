@@ -699,7 +699,7 @@ export function NewDeploymentForm({
               <div className="space-y-2 border-t pt-4">
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-semibold">
-                    Accessories (Keyboard, Mouse Pad & Bulk)
+                    Accessories (Keyboard & Mouse, Mouse Pad & Spare Parts)
                   </Label>
                   <span className="text-[11px] text-muted-foreground">
                     {isSchool

@@ -437,7 +437,7 @@ export function StockBulkPicker({
               ? "No bulk accessories in HQ stock"
               : selectedItems.length > 0
                 ? `${selectedItems.length} accessory item(s) picked — click to add more`
-                : "Select accessory from HQ stock (Keyboard, Mouse Pad...)"}
+                : "Select accessory from HQ stock (Keyboard & Mouse, Mouse Pad, Spare Part...)"}
           </span>
           <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         </Popover.Trigger>
@@ -460,7 +460,7 @@ export function StockBulkPicker({
                     setActiveIndex(0);
                   }}
                   onKeyDown={handleSearchKeyDown}
-                  placeholder="Search Keyboard, Mouse Pad, model..."
+                  placeholder="Search Keyboard & Mouse, Mouse Pad, Spare Part..."
                   className="h-6 w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
                 />
               </div>

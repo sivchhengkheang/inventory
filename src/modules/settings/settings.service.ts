@@ -1,4 +1,10 @@
-import { ItemCategory, LookupKind } from "@/generated/prisma/client";
+import { ItemCategory, LocationType, LookupKind } from "@/generated/prisma/client";
+import {
+  buildBaseCodeFromName,
+  formatCategoryLabel,
+  normalizeCategoryCode,
+  resolveUniqueCode,
+} from "@/lib/categories";
 import { prisma } from "@/lib/prisma";
 import { listCatalogItems } from "@/modules/catalog/catalog.service";
 import type {
@@ -10,7 +16,39 @@ import type {
 } from "@/modules/settings/settings.schema";
 import type { z } from "zod";
 
-const CORE_CATEGORY_CODES = new Set(["MINI_PC", "MONITOR", "KEYBOARD", "MOUSE_PAD"]);
+const CORE_CATEGORY_CODES = new Set([
+  "MINI_PC",
+  "MONITOR",
+  "KEYBOARD",
+  "MOUSE_PAD",
+  "SPARE_PART",
+]);
+
+const CORE_LOCATION_TYPE_CODES = new Set(["HQ_STOCK", "SCHOOL_LAB"]);
+const KNOWN_LOCATION_TYPES = new Set<string>(Object.values(LocationType));
+
+async function resolveLocationType(
+  typeCode: string,
+  typeLabel?: string | null
+): Promise<{ type: LocationType; typeLabel: string | null }> {
+  const normalized = normalizeCategoryCode(typeCode);
+  const lookup = await prisma.catalogLookup.findFirst({
+    where: { kind: LookupKind.LOCATION_TYPE, code: normalized },
+    select: { label: true },
+  });
+  const resolvedLabel = typeLabel?.trim() || lookup?.label || null;
+
+  if (KNOWN_LOCATION_TYPES.has(normalized)) {
+    return {
+      type: normalized as LocationType,
+      typeLabel: resolvedLabel,
+    };
+  }
+  return {
+    type: LocationType.HQ_STOCK,
+    typeLabel: resolvedLabel || formatCategoryLabel(typeCode),
+  };
+}
 
 export async function listLocations() {
   const rows = await prisma.location.findMany({
@@ -19,7 +57,10 @@ export async function listLocations() {
       school: true,
       balances: {
         where: { quantity: { gt: 0 } },
-        select: { quantity: true },
+        select: {
+          quantity: true,
+          item: { select: { trackingMode: true } },
+        },
       },
       _count: {
         select: {
@@ -36,8 +77,11 @@ export async function listLocations() {
   });
 
   return rows.map((loc) => {
+    const bulkStockQty = loc.balances
+      .filter((b) => b.item.trackingMode === "BULK")
+      .reduce((sum, b) => sum + b.quantity, 0);
     const hasHistory =
-      loc.balances.length > 0 ||
+      bulkStockQty > 0 ||
       loc._count.components > 0 ||
       loc._count.movesFrom > 0 ||
       loc._count.movesTo > 0 ||
@@ -49,10 +93,11 @@ export async function listLocations() {
       code: loc.code,
       name: loc.name,
       type: loc.type,
+      typeLabel: loc.typeLabel,
       isSystem: loc.isSystem,
       school: loc.school,
       mapUrl: loc.mapUrl,
-      stockQuantity: loc.balances.reduce((sum, b) => sum + b.quantity, 0),
+      stockQuantity: loc._count.components + bulkStockQty,
       canDelete: !loc.isSystem && !hasHistory,
     };
   });
@@ -82,6 +127,12 @@ export async function listStockListsData() {
       usedCount = catalog.items.filter(
         (i) => i.brand && i.brand.toLowerCase() === labelLower
       ).length;
+    } else if (row.kind === LookupKind.LOCATION_TYPE) {
+      usedCount = locations.filter((loc) =>
+        loc.typeLabel
+          ? loc.typeLabel.toLowerCase() === labelLower
+          : loc.type === row.code
+      ).length;
     } else {
       usedCount = catalog.items.filter(
         (i) =>
@@ -91,7 +142,9 @@ export async function listStockListsData() {
     }
 
     const isCore =
-      row.kind === LookupKind.CATEGORY && CORE_CATEGORY_CODES.has(row.code);
+      (row.kind === LookupKind.CATEGORY && CORE_CATEGORY_CODES.has(row.code)) ||
+      (row.kind === LookupKind.LOCATION_TYPE &&
+        CORE_LOCATION_TYPE_CODES.has(row.code));
 
     return {
       id: row.id,
@@ -111,6 +164,7 @@ export async function listStockListsData() {
     categories: enriched.filter((l) => l.kind === LookupKind.CATEGORY),
     brands: enriched.filter((l) => l.kind === LookupKind.BRAND),
     units: enriched.filter((l) => l.kind === LookupKind.UNIT),
+    locationTypes: enriched.filter((l) => l.kind === LookupKind.LOCATION_TYPE),
     locations,
   };
 }
@@ -124,27 +178,121 @@ export async function listStaffUsers() {
 export async function createLocation(
   input: z.infer<typeof createLocationSchema>
 ) {
-  const code = input.code.trim().toUpperCase();
   const name = input.name.trim();
-  const existing = await prisma.location.findFirst({
+  const resolvedType = await resolveLocationType(input.type, input.typeLabel);
+  const mapUrl = input.mapUrl?.trim() || null;
+
+  if (resolvedType.type === LocationType.SCHOOL_LAB) {
+    const labName = input.initialLabName?.trim() || "Computer Lab 1";
+    const requestedCode = input.code?.trim().toUpperCase();
+
+    return prisma.$transaction(async (tx) => {
+      const duplicateSchool = await tx.school.findFirst({
+        where: { name: { equals: name, mode: "insensitive" } },
+      });
+      if (duplicateSchool) {
+        throw new Error(`School "${duplicateSchool.name}" already exists`);
+      }
+
+      const schoolCode = await resolveUniqueCode(
+        buildBaseCodeFromName(name, "SCH"),
+        async (candidate) => {
+          const hit = await tx.school.findFirst({
+            where: { code: { equals: candidate, mode: "insensitive" } },
+            select: { id: true },
+          });
+          return Boolean(hit);
+        }
+      );
+
+      const school = await tx.school.create({
+        data: {
+          name,
+          code: schoolCode,
+          province: input.province?.trim() || null,
+          focalPerson: input.focalPerson?.trim() || null,
+          phone: input.phone?.trim() || null,
+          address: mapUrl,
+        },
+      });
+
+      let labCode = requestedCode;
+      if (labCode) {
+        const duplicateCode = await tx.location.findFirst({
+          where: { code: { equals: labCode, mode: "insensitive" } },
+        });
+        if (duplicateCode) {
+          throw new Error(
+            `Location "${duplicateCode.name}" (${duplicateCode.code}) already exists`
+          );
+        }
+      } else {
+        labCode = await resolveUniqueCode(
+          `SCH-${schoolCode}-LAB1`,
+          async (candidate) => {
+            const hit = await tx.location.findFirst({
+              where: { code: { equals: candidate, mode: "insensitive" } },
+              select: { id: true },
+            });
+            return Boolean(hit);
+          }
+        );
+      }
+
+      return tx.location.create({
+        data: {
+          code: labCode,
+          name: labName,
+          type: LocationType.SCHOOL_LAB,
+          typeLabel: resolvedType.typeLabel,
+          parentId: input.parentId || null,
+          schoolId: school.id,
+          mapUrl,
+          isSystem: false,
+        },
+      });
+    });
+  }
+
+  const duplicateName = await prisma.location.findFirst({
     where: {
-      OR: [
-        { code: { equals: code, mode: "insensitive" } },
-        { name: { equals: name, mode: "insensitive" } },
-      ],
+      schoolId: null,
+      name: { equals: name, mode: "insensitive" },
     },
   });
-  if (existing) {
-    throw new Error(`Location "${existing.name}" (${existing.code}) already exists`);
+  if (duplicateName) {
+    throw new Error(`Location "${duplicateName.name}" already exists`);
+  }
+
+  let code = input.code?.trim().toUpperCase();
+  if (code) {
+    const duplicateCode = await prisma.location.findFirst({
+      where: { code: { equals: code, mode: "insensitive" } },
+    });
+    if (duplicateCode) {
+      throw new Error(
+        `Location "${duplicateCode.name}" (${duplicateCode.code}) already exists`
+      );
+    }
+  } else {
+    const base = buildBaseCodeFromName(name, "LOC");
+    code = await resolveUniqueCode(base, async (candidate) => {
+      const hit = await prisma.location.findFirst({
+        where: { code: { equals: candidate, mode: "insensitive" } },
+        select: { id: true },
+      });
+      return Boolean(hit);
+    });
   }
 
   return prisma.location.create({
     data: {
       code,
       name,
-      type: input.type,
+      type: resolvedType.type,
+      typeLabel: resolvedType.typeLabel,
       parentId: input.parentId || null,
-      mapUrl: input.mapUrl?.trim() || null,
+      mapUrl,
       isSystem: false,
     },
   });
@@ -155,6 +303,7 @@ export async function updateLocation(
 ) {
   const existing = await prisma.location.findUnique({
     where: { id: input.id },
+    include: { school: true },
   });
   if (!existing) {
     throw new Error("Location not found");
@@ -163,16 +312,148 @@ export async function updateLocation(
   const nextName = input.name.trim();
   const nextCode = existing.isSystem
     ? existing.code
-    : (input.code?.trim().toUpperCase() || existing.code);
-  const nextType = existing.isSystem
-    ? existing.type
-    : (input.type ?? existing.type);
+    : input.code?.trim().toUpperCase() || existing.code;
+  const resolvedType =
+    existing.isSystem || !input.type
+      ? { type: existing.type, typeLabel: existing.typeLabel }
+      : await resolveLocationType(input.type, input.typeLabel);
+  const nextMapUrl =
+    input.mapUrl !== undefined ? input.mapUrl?.trim() || null : existing.mapUrl;
+
+  if (existing.schoolId) {
+    return prisma.$transaction(async (tx) => {
+      const duplicateLab = await tx.location.findFirst({
+        where: {
+          id: { not: existing.id },
+          schoolId: existing.schoolId,
+          name: { equals: nextName, mode: "insensitive" },
+        },
+      });
+      if (duplicateLab) {
+        throw new Error(
+          `Lab "${duplicateLab.name}" already exists in this school`
+        );
+      }
+
+      const duplicateCode = await tx.location.findFirst({
+        where: {
+          id: { not: existing.id },
+          code: { equals: nextCode, mode: "insensitive" },
+        },
+      });
+      if (duplicateCode) {
+        throw new Error(
+          `Location "${duplicateCode.name}" (${duplicateCode.code}) already exists`
+        );
+      }
+
+      const nextSchoolName = input.schoolName?.trim();
+      if (nextSchoolName) {
+        const duplicateSchool = await tx.school.findFirst({
+          where: {
+            id: { not: existing.schoolId! },
+            name: { equals: nextSchoolName, mode: "insensitive" },
+          },
+        });
+        if (duplicateSchool) {
+          throw new Error(`School "${duplicateSchool.name}" already exists`);
+        }
+      }
+
+      if (
+        nextSchoolName !== undefined ||
+        input.province !== undefined ||
+        input.focalPerson !== undefined ||
+        input.phone !== undefined ||
+        input.mapUrl !== undefined
+      ) {
+        await tx.school.update({
+          where: { id: existing.schoolId! },
+          data: {
+            ...(nextSchoolName ? { name: nextSchoolName } : {}),
+            ...(input.province !== undefined
+              ? { province: input.province?.trim() || null }
+              : {}),
+            ...(input.focalPerson !== undefined
+              ? { focalPerson: input.focalPerson?.trim() || null }
+              : {}),
+            ...(input.phone !== undefined
+              ? { phone: input.phone?.trim() || null }
+              : {}),
+            ...(input.mapUrl !== undefined ? { address: nextMapUrl } : {}),
+          },
+        });
+      }
+
+      return tx.location.update({
+        where: { id: existing.id },
+        data: {
+          name: nextName,
+          code: nextCode,
+          type: resolvedType.type,
+          typeLabel: resolvedType.typeLabel,
+          ...(input.mapUrl !== undefined ? { mapUrl: nextMapUrl } : {}),
+        },
+      });
+    });
+  }
+
+  if (resolvedType.type === LocationType.SCHOOL_LAB && !existing.isSystem) {
+    const targetSchoolName = input.schoolName?.trim() || nextName;
+    const targetLabName =
+      nextName.toLowerCase() === targetSchoolName.toLowerCase()
+        ? "Computer Lab 1"
+        : nextName;
+
+    return prisma.$transaction(async (tx) => {
+      let school = await tx.school.findFirst({
+        where: { name: { equals: targetSchoolName, mode: "insensitive" } },
+      });
+      if (!school) {
+        const schoolCode = await resolveUniqueCode(
+          buildBaseCodeFromName(targetSchoolName, "SCH"),
+          async (candidate) => {
+            const hit = await tx.school.findFirst({
+              where: { code: { equals: candidate, mode: "insensitive" } },
+              select: { id: true },
+            });
+            return Boolean(hit);
+          }
+        );
+        school = await tx.school.create({
+          data: {
+            name: targetSchoolName,
+            code: schoolCode,
+            province: input.province?.trim() || null,
+            focalPerson: input.focalPerson?.trim() || null,
+            phone: input.phone?.trim() || null,
+            address: nextMapUrl,
+          },
+        });
+      }
+
+      return tx.location.update({
+        where: { id: existing.id },
+        data: {
+          name: targetLabName,
+          code: nextCode,
+          type: LocationType.SCHOOL_LAB,
+          typeLabel: resolvedType.typeLabel,
+          schoolId: school.id,
+          ...(input.mapUrl !== undefined ? { mapUrl: nextMapUrl } : {}),
+        },
+      });
+    });
+  }
 
   const duplicate = await prisma.location.findFirst({
     where: {
       id: { not: existing.id },
       OR: [
-        { name: { equals: nextName, mode: "insensitive" } },
+        {
+          schoolId: null,
+          name: { equals: nextName, mode: "insensitive" },
+        },
         { code: { equals: nextCode, mode: "insensitive" } },
       ],
     },
@@ -186,10 +467,9 @@ export async function updateLocation(
     data: {
       name: nextName,
       code: nextCode,
-      type: nextType,
-      ...(input.mapUrl !== undefined
-        ? { mapUrl: input.mapUrl?.trim() || null }
-        : {}),
+      type: resolvedType.type,
+      typeLabel: resolvedType.typeLabel,
+      ...(input.mapUrl !== undefined ? { mapUrl: nextMapUrl } : {}),
     },
   });
 }
@@ -310,7 +590,25 @@ export async function deleteLocation(id: string, force = false) {
     }
 
     await tx.stockBalance.deleteMany({ where: { locationId: id } });
-    return tx.location.delete({ where: { id } });
+    const deleted = await tx.location.delete({ where: { id } });
+
+    if (existing.schoolId) {
+      const [remainingLocations, remainingDeployments, remainingTickets] =
+        await Promise.all([
+          tx.location.count({ where: { schoolId: existing.schoolId } }),
+          tx.deployment.count({ where: { schoolId: existing.schoolId } }),
+          tx.serviceTicket.count({ where: { schoolId: existing.schoolId } }),
+        ]);
+      if (
+        remainingLocations === 0 &&
+        remainingDeployments === 0 &&
+        remainingTickets === 0
+      ) {
+        await tx.school.delete({ where: { id: existing.schoolId } });
+      }
+    }
+
+    return deleted;
   });
 }
 
@@ -376,6 +674,23 @@ export async function updateCatalogLookup(
         },
         data: { categoryLabel: label },
       });
+    } else if (
+      existing.kind === LookupKind.LOCATION_TYPE &&
+      existing.label !== label
+    ) {
+      await tx.location.updateMany({
+        where: { typeLabel: existing.label },
+        data: { typeLabel: label },
+      });
+      if (KNOWN_LOCATION_TYPES.has(existing.code)) {
+        await tx.location.updateMany({
+          where: {
+            type: existing.code as LocationType,
+            typeLabel: null,
+          },
+          data: { typeLabel: label },
+        });
+      }
     }
 
     return updated;
@@ -397,6 +712,13 @@ export async function deleteCatalogLookup(id: string) {
     throw new Error("Core categories cannot be deleted");
   }
 
+  if (
+    existing.kind === LookupKind.LOCATION_TYPE &&
+    CORE_LOCATION_TYPE_CODES.has(existing.code)
+  ) {
+    throw new Error("Core location types cannot be deleted");
+  }
+
   let usedCount = 0;
   if (existing.kind === LookupKind.CATEGORY) {
     usedCount = await prisma.itemCatalog.count({
@@ -413,6 +735,22 @@ export async function deleteCatalogLookup(id: string) {
     usedCount = await prisma.itemCatalog.count({
       where: { brand: { equals: existing.label, mode: "insensitive" } },
     });
+  } else if (existing.kind === LookupKind.LOCATION_TYPE) {
+    usedCount = await prisma.location.count({
+      where: {
+        OR: [
+          ...(KNOWN_LOCATION_TYPES.has(existing.code)
+            ? [{ type: existing.code as LocationType, typeLabel: null }]
+            : []),
+          { typeLabel: { equals: existing.label, mode: "insensitive" } },
+        ],
+      },
+    });
+    if (usedCount > 0) {
+      throw new Error(
+        `In use by ${usedCount} location(s) — update those locations first`
+      );
+    }
   } else {
     usedCount = await prisma.itemCatalog.count({
       where: {

@@ -395,7 +395,7 @@ export function StocktakeView({
             />
           </div>
         ) : (
-          <Table>
+          <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
                 <TableHead className="w-12 text-center">No.</TableHead>
@@ -461,8 +461,8 @@ export function StocktakeView({
         )}
       </TableSection>
 
-      <TableSection title="Past Counts" count={recentSessions.length}>
-        <Table>
+      <TableSection title="Past Counts">
+        <Table compact>
           <TableHeader>
             <TableRow className="h-9 text-xs">
               <TableHead className="w-12 text-center">No.</TableHead>

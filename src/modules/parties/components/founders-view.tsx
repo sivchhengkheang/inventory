@@ -2,9 +2,11 @@
 
 import { useMemo, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Boxes,
   ChevronRight,
+  MoreHorizontal,
   Pencil,
   Plus,
   Send,
@@ -18,6 +20,10 @@ import {
   rowActionClassName,
   TableSection,
 } from "@/components/shared/page-palette";
+import {
+  SortableTableHead,
+  type SortDirection,
+} from "@/components/shared/sortable-head";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,6 +31,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -54,26 +66,82 @@ interface FounderRow {
 }
 
 export function FoundersView({ founders }: { founders: FounderRow[] }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [sortField, setSortField] = useState<"name" | "orders" | "items" | null>(
+    null
+  );
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  const [editingFounder, setEditingFounder] = useState<FounderRow | null>(null);
+  const [editOrg, setEditOrg] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editEmail, setEditEmail] = useState("");
 
   const [name, setName] = useState("");
   const [organization, setOrganization] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
 
+  function toggleSort(field: "name" | "orders" | "items") {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDirection("asc");
+    }
+  }
+
+  function openEditFounder(f: FounderRow) {
+    setEditingFounder(f);
+    setEditOrg(f.organization ?? "");
+    setEditPhone(f.phone ?? "");
+    setEditEmail(f.email ?? "");
+  }
+
+  function handleSaveFounderEdit(e: FormEvent) {
+    e.preventDefault();
+    if (!editingFounder) return;
+    startTransition(async () => {
+      const res = await updateFounderContactsAction({
+        founderId: editingFounder.id,
+        organization: editOrg,
+        phone: editPhone,
+        email: editEmail,
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(`Updated ${editingFounder.name} contacts`);
+      setEditingFounder(null);
+      router.refresh();
+    });
+  }
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return founders;
-    return founders.filter(
-      (f) =>
-        f.name.toLowerCase().includes(q) ||
-        (f.organization ?? "").toLowerCase().includes(q) ||
-        (f.phone ?? "").toLowerCase().includes(q) ||
-        (f.email ?? "").toLowerCase().includes(q)
-    );
-  }, [founders, query]);
+    const list = q
+      ? founders.filter(
+          (f) =>
+            f.name.toLowerCase().includes(q) ||
+            (f.organization ?? "").toLowerCase().includes(q) ||
+            (f.phone ?? "").toLowerCase().includes(q) ||
+            (f.email ?? "").toLowerCase().includes(q)
+        )
+      : [...founders];
+
+    if (!sortField) return list;
+    const mult = sortDirection === "asc" ? 1 : -1;
+    return list.sort((a, b) => {
+      if (sortField === "name") return a.name.localeCompare(b.name) * mult;
+      if (sortField === "orders") {
+        return (a._count.deployments - b._count.deployments) * mult;
+      }
+      return (a._count.components - b._count.components) * mult;
+    });
+  }, [founders, query, sortField, sortDirection]);
 
   const totalDeployments = founders.reduce(
     (sum, f) => sum + f._count.deployments,
@@ -272,15 +340,31 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
             />
           </div>
         ) : (
-          <Table>
+          <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-12 text-center">No.</TableHead>
-                <TableHead>Founder</TableHead>
-                <TableHead>Organization</TableHead>
+                <TableHead className="w-10 text-center">No.</TableHead>
+                <SortableTableHead
+                  label="Founder / Org"
+                  active={sortField === "name"}
+                  direction={sortDirection}
+                  onSort={() => toggleSort("name")}
+                />
                 <TableHead>Contact</TableHead>
-                <TableHead className="text-right">Orders</TableHead>
-                <TableHead className="text-right">Items</TableHead>
+                <SortableTableHead
+                  label="Orders"
+                  align="right"
+                  active={sortField === "orders"}
+                  direction={sortDirection}
+                  onSort={() => toggleSort("orders")}
+                />
+                <SortableTableHead
+                  label="Items"
+                  align="right"
+                  active={sortField === "items"}
+                  direction={sortDirection}
+                  onSort={() => toggleSort("items")}
+                />
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -290,34 +374,37 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
                   [f.phone, f.email].filter(Boolean).join(" · ") || "—";
 
                 return (
-                  <TableRow key={f.id} className="h-10 text-xs">
+                  <TableRow key={f.id} className="h-11 text-xs">
                     <TableCell className="text-center font-mono text-slate-400 tabular-nums">
                       {idx + 1}
                     </TableCell>
-                    <TableCell className="font-medium">
+                    <TableCell className="max-w-[240px]">
                       <Link
                         href={`/founders/${f.id}`}
                         className="flex items-center gap-2.5 text-slate-900 hover:text-sky-700"
                       >
                         <InitialAvatar name={f.name} />
-                        <span>{f.name}</span>
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold">{f.name}</div>
+                          {f.organization ? (
+                            <div className="truncate text-[11px] text-slate-500">
+                              {f.organization}
+                            </div>
+                          ) : null}
+                        </div>
                       </Link>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {f.organization ?? "—"}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="max-w-[220px] truncate text-slate-600" title={contact}>
                       {contact}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-right font-mono tabular-nums text-slate-700">
                       {f._count.deployments}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-right font-mono font-medium tabular-nums text-slate-900">
                       {f._count.components}
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <EditFounderContactButton founder={f} />
+                      <div className="flex items-center justify-end gap-1">
                         <Link
                           href={`/founders/${f.id}`}
                           className={rowActionClassName}
@@ -325,6 +412,23 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
                           View
                           <ChevronRight className="h-3.5 w-3.5" />
                         </Link>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            aria-label={`More actions for ${f.name}`}
+                            className="inline-flex h-8 w-7 items-center justify-center rounded-full text-slate-400 opacity-75 transition-all hover:bg-slate-200/70 hover:text-slate-800 group-hover/row:opacity-100 data-popup-open:bg-slate-200/70 data-popup-open:opacity-100"
+                          >
+                            <MoreHorizontal className="h-4 w-4" />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-40">
+                            <DropdownMenuItem
+                              onClick={() => openEditFounder(f)}
+                              className="text-xs"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              Edit Contacts
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -334,58 +438,25 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
           </Table>
         )}
       </TableSection>
-    </div>
-  );
-}
 
-function EditFounderContactButton({ founder }: { founder: FounderRow }) {
-  const [open, setOpen] = useState(false);
-  const [pending, startTransition] = useTransition();
-  const [organization, setOrganization] = useState(founder.organization ?? "");
-  const [phone, setPhone] = useState(founder.phone ?? "");
-  const [email, setEmail] = useState(founder.email ?? "");
-
-  function handleSave(e: FormEvent) {
-    e.preventDefault();
-    startTransition(async () => {
-      const res = await updateFounderContactsAction({
-        founderId: founder.id,
-        organization,
-        phone,
-        email,
-      });
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success(`Updated ${founder.name} contacts`);
-      setOpen(false);
-    });
-  }
-
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+      <Dialog
+        open={Boolean(editingFounder)}
+        onOpenChange={(v) => {
+          if (!v) setEditingFounder(null);
+        }}
       >
-        <Pencil className="h-3 w-3" />
-        Edit
-      </button>
-      <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-sm">
-              Edit Contacts · {founder.name}
+              Edit Contacts · {editingFounder?.name}
             </DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSave} className="space-y-3">
+          <form onSubmit={handleSaveFounderEdit} className="space-y-3">
             <div className="space-y-1">
               <Label className="text-xs">Organization</Label>
               <Input
-                value={organization}
-                onChange={(e) => setOrganization(e.target.value)}
+                value={editOrg}
+                onChange={(e) => setEditOrg(e.target.value)}
                 className="h-9 text-xs"
               />
             </div>
@@ -393,8 +464,8 @@ function EditFounderContactButton({ founder }: { founder: FounderRow }) {
               <div className="space-y-1">
                 <Label className="text-xs">Phone</Label>
                 <Input
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
                   className="h-9 text-xs"
                 />
               </div>
@@ -402,8 +473,8 @@ function EditFounderContactButton({ founder }: { founder: FounderRow }) {
                 <Label className="text-xs">Email</Label>
                 <Input
                   type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
                   className="h-9 text-xs"
                 />
               </div>
@@ -419,6 +490,6 @@ function EditFounderContactButton({ founder }: { founder: FounderRow }) {
           </form>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }

@@ -2,7 +2,22 @@
 
 import { useMemo, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
-import { ChevronRight, ExternalLink, List, MapPin, Pencil, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  Boxes,
+  Building2,
+  ChevronRight,
+  ExternalLink,
+  List,
+  MapPin,
+  Monitor,
+  Pencil,
+  Plus,
+  Search,
+  Send,
+  ShieldCheck,
+  Wrench,
+} from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
@@ -88,6 +103,7 @@ interface SchoolDetailProps {
     name: string;
     code: string | null;
     province: string | null;
+    address: string | null;
     focalPerson: string | null;
     phone: string | null;
     locations: LabLocation[];
@@ -124,12 +140,8 @@ type UnifiedLabItemRow =
       openTicket: null;
     };
 
-function getLabItemCount(lab: LabLocation): number {
-  const bulkCount = lab.balances.reduce((sum, b) => sum + b.quantity, 0);
-  return lab.components.length + bulkCount;
-}
-
 export function SchoolDetailView({ school }: SchoolDetailProps) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [selectedLabId, setSelectedLabId] = useState(
     school.locations[0]?.id ?? ""
@@ -142,6 +154,10 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
   const [province, setProvince] = useState(school.province ?? "");
   const [focalPerson, setFocalPerson] = useState(school.focalPerson ?? "");
   const [phone, setPhone] = useState(school.phone ?? "");
+  const [mapUrl, setMapUrl] = useState(
+    school.locations.find((l) => l.mapUrl)?.mapUrl ??
+      (school.address?.startsWith("http") ? school.address : "")
+  );
 
   function handleSaveContacts(e: FormEvent) {
     e.preventDefault();
@@ -151,6 +167,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
         province,
         focalPerson,
         phone,
+        address: mapUrl || null,
       });
       if (!res.ok) {
         toast.error(res.error);
@@ -158,6 +175,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
       }
       toast.success("School contacts updated");
       setContactOpen(false);
+      router.refresh();
     });
   }
 
@@ -168,6 +186,33 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
 
   const activeLab =
     school.locations.find((l) => l.id === selectedLabId) ?? school.locations[0];
+
+  const schoolMapUrl =
+    activeLab?.mapUrl ??
+    school.locations.find((l) => l.mapUrl)?.mapUrl ??
+    (school.address?.startsWith("http") ? school.address : null);
+
+  const totalSchoolItems = useMemo(() => {
+    return school.locations.reduce((sum, loc) => {
+      const bulk = loc.balances.reduce((bSum, b) => bSum + b.quantity, 0);
+      return sum + loc.components.length + bulk;
+    }, 0);
+  }, [school.locations]);
+
+  const schoolRepairCount = useMemo(() => {
+    return school.locations.reduce((sum, loc) => {
+      return (
+        sum +
+        loc.components.filter(
+          (c) =>
+            c.status === "IN_REPAIR" ||
+            c.status === "INSPECTING" ||
+            c.status === "QC_TESTING" ||
+            c.status === "IN_TRANSIT_IN"
+        ).length
+      );
+    }, 0);
+  }, [school.locations]);
 
   const allLabRows = useMemo<UnifiedLabItemRow[]>(() => {
     if (!activeLab) return [];
@@ -268,33 +313,119 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
       setLabName("");
       setLabOpen(false);
       handleSelectLab(res.data.id);
+      router.refresh();
     });
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         title={school.name}
         backHref="/schools"
-        badge={school.code ? <CodePill>{school.code}</CodePill> : undefined}
+        badge={
+          school.province ? (
+            <StatusBadge value="INFO" label={school.province} tone="gray" />
+          ) : undefined
+        }
         subtitle={
-          [school.province, school.focalPerson, school.phone]
-            .filter(Boolean)
-            .join(" · ") || "No contact info"
+          [school.focalPerson, school.phone].filter(Boolean).join(" · ") ||
+          "No teacher contact added yet"
         }
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 text-xs"
-            onClick={() => setContactOpen(true)}
-          >
-            <Pencil className="h-3.5 w-3.5" />
-            Edit Contacts
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {schoolMapUrl ? (
+              <a
+                href={schoolMapUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "h-9 gap-1.5 text-xs text-emerald-700"
+                )}
+              >
+                <MapPin className="h-3.5 w-3.5" />
+                Open Map
+                <ExternalLink className="h-3 w-3 opacity-70" />
+              </a>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 text-xs"
+              onClick={() => setContactOpen(true)}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit Contacts
+            </Button>
+          </div>
         }
       />
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
+          <div>
+            <p className="text-xs font-medium text-slate-500">Lab Rooms</p>
+            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-sky-700">
+              {school.locations.length}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Active computer labs
+            </p>
+          </div>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+            <Building2 className="h-4 w-4" />
+          </span>
+        </div>
+
+        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
+          <div>
+            <p className="text-xs font-medium text-slate-500">Items in School</p>
+            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-700">
+              {totalSchoolItems}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Deployed across all labs
+            </p>
+          </div>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+            <Boxes className="h-4 w-4" />
+          </span>
+        </div>
+
+        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
+          <div>
+            <p className="text-xs font-medium text-slate-500">Hardware Status</p>
+            <p
+              className={cn(
+                "mt-1 font-mono text-2xl font-bold tabular-nums",
+                schoolRepairCount > 0 ? "text-rose-600" : "text-slate-900"
+              )}
+            >
+              {schoolRepairCount > 0 ? `${schoolRepairCount} Issue${schoolRepairCount === 1 ? "" : "s"}` : "All Good"}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              {schoolRepairCount > 0
+                ? "Units currently in repair"
+                : "No open repair items"}
+            </p>
+          </div>
+          <span
+            className={cn(
+              "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
+              schoolRepairCount > 0
+                ? "bg-rose-50 text-rose-600"
+                : "bg-slate-100 text-slate-600"
+            )}
+          >
+            {schoolRepairCount > 0 ? (
+              <Wrench className="h-4 w-4" />
+            ) : (
+              <ShieldCheck className="h-4 w-4" />
+            )}
+          </span>
+        </div>
+      </div>
 
       <Dialog open={contactOpen} onOpenChange={setContactOpen}>
         <DialogContent>
@@ -329,6 +460,16 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                 className="h-9 text-xs"
               />
             </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Google Maps URL</Label>
+              <Input
+                type="url"
+                value={mapUrl}
+                onChange={(e) => setMapUrl(e.target.value)}
+                placeholder="https://maps.google.com/?q=..."
+                className="h-9 text-xs"
+              />
+            </div>
             <Button
               type="submit"
               size="sm"
@@ -353,7 +494,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                 required
                 value={labName}
                 onChange={(e) => setLabName(e.target.value)}
-                placeholder="Computer Lab 2"
+                placeholder={`Computer Lab ${school.locations.length + 1}`}
                 className="h-9 text-sm"
               />
             </div>
@@ -369,47 +510,87 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
         </DialogContent>
       </Dialog>
 
-      <TableSection
-        commandBar={
-          <>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href={`/deployments/new?schoolId=${school.id}${
-                  activeLab ? `&labId=${activeLab.id}` : ""
-                }`}
+      <div className="clay-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/80 p-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {school.locations.map((lab) => {
+            const active = lab.id === activeLab?.id;
+            return (
+              <button
+                key={lab.id}
+                type="button"
+                onClick={() => handleSelectLab(lab.id)}
                 className={cn(
-                  buttonVariants({ size: "sm" }),
-                  "h-9 px-4 text-[13px]"
+                  "inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-medium transition-all",
+                  active
+                    ? "clay-btn-primary ui-btn-primary text-white shadow-sm"
+                    : "text-slate-600 hover:bg-white/75 hover:text-slate-900"
                 )}
               >
-                <Plus className="h-4 w-4" />
-                Send Items to Lab
-              </Link>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-9 px-3.5 text-[13px]"
-                onClick={() => setLabOpen(true)}
-              >
-                <Plus className="h-4 w-4 text-sky-600" />
-                Add Lab
-              </Button>
-              {activeLab?.mapUrl ? (
-                <a
-                  href={activeLab.mapUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={cn(
-                    buttonVariants({ variant: "outline", size: "sm" }),
-                    "h-9 gap-1.5 px-3.5 text-[13px] text-emerald-700"
-                  )}
+                <Monitor className="h-3.5 w-3.5 opacity-85" />
+                <span>{lab.name}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setLabOpen(true)}
+            className="inline-flex h-9 items-center gap-1 rounded-xl border border-dashed border-slate-300 bg-white/60 px-3 text-[13px] font-medium text-slate-600 transition-colors hover:border-sky-300 hover:bg-sky-50/60 hover:text-sky-700"
+          >
+            <Plus className="h-3.5 w-3.5 text-sky-600" />
+            <span>Add Lab</span>
+          </button>
+        </div>
+
+        <Link
+          href={`/deployments/new?schoolId=${school.id}${
+            activeLab ? `&labId=${activeLab.id}` : ""
+          }`}
+          className={cn(
+            buttonVariants({ size: "sm" }),
+            "h-9 gap-1.5 px-4 text-[13px]"
+          )}
+        >
+          <Send className="h-3.5 w-3.5" />
+          Send Items to Lab
+        </Link>
+      </div>
+
+      <TableSection
+        filterBar={
+          <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[200px] flex-1 sm:w-64 sm:flex-none">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <Input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search S/N, item, model..."
+                  className="h-9 pl-8 text-[13px]"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory("ALL")}
+                  className={filterPillClassName(selectedCategory === "ALL")}
                 >
-                  <MapPin className="h-3.5 w-3.5" />
-                  Open Map
-                  <ExternalLink className="h-3 w-3 opacity-70" />
-                </a>
-              ) : null}
+                  <span>All</span>
+                </button>
+                {categoryFilters.map((cat) => {
+                  const active = selectedCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat)}
+                      className={filterPillClassName(active)}
+                    >
+                      <span>{formatCategoryLabel(cat)}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <span className="text-[13px] text-slate-500">
@@ -421,105 +602,47 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                 {activeLab?.name ?? "Lab"}
               </span>
             </span>
-          </>
-        }
-        filterBar={
-          <div className="flex w-full flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                {school.locations.map((lab) => {
-                  const active = lab.id === activeLab?.id;
-                  const totalInLab = getLabItemCount(lab);
-                  return (
-                    <button
-                      key={lab.id}
-                      type="button"
-                      onClick={() => handleSelectLab(lab.id)}
-                      className={filterPillClassName(active)}
-                    >
-                      <span>{lab.name}</span>
-                      <span
-                        className={cn(
-                          "font-mono text-xs tabular-nums",
-                          active ? "text-sky-100" : "text-slate-400"
-                        )}
-                      >
-                        {totalInLab}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter S/N, item, model, sponsor..."
-                className="h-9 w-72 text-[13px]"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
-              <button
-                type="button"
-                onClick={() => setSelectedCategory("ALL")}
-                className={filterPillClassName(selectedCategory === "ALL")}
-              >
-                <span>All Categories</span>
-                <span
-                  className={cn(
-                    "font-mono text-xs tabular-nums",
-                    selectedCategory === "ALL" ? "text-sky-100" : "text-slate-400"
-                  )}
-                >
-                  {activeLab ? getLabItemCount(activeLab) : 0}
-                </span>
-              </button>
-              {categoryFilters.map((cat) => {
-                const count = categoryCounts.get(cat) ?? 0;
-                const active = selectedCategory === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat)}
-                    className={filterPillClassName(active)}
-                  >
-                    <span>{formatCategoryLabel(cat)}</span>
-                    <span
-                      className={cn(
-                        "font-mono text-xs tabular-nums",
-                        active ? "text-sky-100" : "text-slate-400"
-                      )}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
           </div>
         }
       >
         {!activeLab || filteredRows.length === 0 ? (
-          <div className="p-4">
+          <div className="p-5">
             <EmptyState
               icon={List}
               title={
                 q || selectedCategory !== "ALL"
                   ? "No items match this filter"
-                  : "No items in this lab yet"
+                  : `No items in ${activeLab?.name ?? "this lab"} yet`
+              }
+              action={
+                !q && selectedCategory === "ALL" && activeLab ? (
+                  <div className="flex flex-col items-center gap-2.5">
+                    <p className="text-xs text-slate-500">
+                      Send Mini PCs, monitors, keyboards, or spare parts from HQ Stock to equip this lab.
+                    </p>
+                    <Link
+                      href={`/deployments/new?schoolId=${school.id}&labId=${activeLab.id}`}
+                      className={cn(
+                        buttonVariants({ size: "sm" }),
+                        "h-8 gap-1.5 text-xs"
+                      )}
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      Send Items to {activeLab.name}
+                    </Link>
+                  </div>
+                ) : undefined
               }
             />
           </div>
         ) : (
-          <Table>
+          <Table compact>
             <TableHeader>
-              <TableRow>
-                <TableHead className="w-12 text-center">No.</TableHead>
+              <TableRow className="h-9 text-xs">
+                <TableHead className="w-10 text-center">No.</TableHead>
                 <TableHead>Category</TableHead>
                 <TableHead>Item / Model</TableHead>
-                <TableHead>S/N or Bulk Qty</TableHead>
+                <TableHead>S/N / Qty</TableHead>
                 <TableHead>Sponsor</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Warranty / Service</TableHead>
@@ -534,21 +657,21 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                     : null;
 
                 return (
-                  <TableRow key={`${row.kind}-${row.id}`}>
+                  <TableRow key={`${row.kind}-${row.id}`} className="h-11 text-xs">
                     <TableCell className="text-center font-mono text-slate-400 tabular-nums">
                       {idx + 1}
                     </TableCell>
                     <TableCell>
-                      <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                      <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 whitespace-nowrap">
                         {formatCategoryLabel(row.category)}
                       </span>
                     </TableCell>
-                    <TableCell>
-                      <div className="font-medium text-slate-900">
+                    <TableCell className="max-w-[210px]">
+                      <div className="truncate font-medium text-slate-900" title={row.name}>
                         {row.name}
                       </div>
                       {row.model ? (
-                        <div className="text-xs text-muted-foreground">
+                        <div className="truncate text-[11px] text-muted-foreground" title={row.model}>
                           {row.model}
                         </div>
                       ) : null}
@@ -566,7 +689,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                         </span>
                       )}
                     </TableCell>
-                    <TableCell className="text-slate-700">
+                    <TableCell className="max-w-[120px] truncate text-slate-700" title={row.sponsorName ?? ""}>
                       {row.sponsorName ?? "—"}
                     </TableCell>
                     <TableCell>

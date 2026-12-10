@@ -44,7 +44,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import {
   createPurchaseOrderAction,
   receivePurchaseOrderItemAction,
@@ -226,19 +226,6 @@ export function PurchasingView({
     0
   );
 
-  const statusCounts = useMemo(() => {
-    const counts: Record<string, number> = {
-      ALL: orders.length,
-      ORDERED: 0,
-      PARTIAL: 0,
-      RECEIVED: 0,
-    };
-    for (const po of orders) {
-      counts[po.status] = (counts[po.status] ?? 0) + 1;
-    }
-    return counts;
-  }, [orders]);
-
   const q = query.trim().toLowerCase();
   const filteredOrders = useMemo(() => {
     return orders.filter((po) => {
@@ -327,7 +314,7 @@ export function PurchasingView({
       </div>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-sm">New Order</DialogTitle>
           </DialogHeader>
@@ -607,7 +594,6 @@ export function PurchasingView({
               <div className="flex flex-wrap items-center gap-1.5">
                 {ORDER_STATUS_FILTERS.map((opt) => {
                   const active = statusFilter === opt.value;
-                  const count = statusCounts[opt.value] ?? 0;
                   return (
                     <button
                       key={opt.value}
@@ -616,14 +602,6 @@ export function PurchasingView({
                       className={filterPillClassName(active)}
                     >
                       <span>{opt.label}</span>
-                      <span
-                        className={cn(
-                          "font-mono text-xs tabular-nums",
-                          active ? "text-sky-100" : "text-slate-400"
-                        )}
-                      >
-                        {count}
-                      </span>
                     </button>
                   );
                 })}
@@ -664,7 +642,7 @@ export function PurchasingView({
             />
           </div>
         ) : (
-          <Table>
+          <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
                 <TableHead className="w-12 text-center">No.</TableHead>

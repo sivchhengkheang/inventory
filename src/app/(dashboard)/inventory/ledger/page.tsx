@@ -1,8 +1,4 @@
-import { DbSetupBanner } from "@/components/shared/db-setup-banner";
-import { resolveDateRange, toPrismaDateFilter } from "@/lib/date-range";
-import { isDatabaseConfigured } from "@/lib/prisma";
-import { LedgerView } from "@/modules/inventory/components/ledger-view";
-import { listStockMovements } from "@/modules/inventory/ledger.service";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -11,12 +7,10 @@ export default async function InventoryLedgerPage({
 }: {
   searchParams: Promise<{ range?: string; from?: string; to?: string }>;
 }) {
-  if (!isDatabaseConfigured()) {
-    return <DbSetupBanner />;
-  }
-
   const params = await searchParams;
-  const dateFilter = toPrismaDateFilter(resolveDateRange(params));
-  const movements = await listStockMovements(dateFilter);
-  return <LedgerView movements={movements} />;
+  const qs = new URLSearchParams({ tab: "movements" });
+  if (params.range) qs.set("range", params.range);
+  if (params.from) qs.set("from", params.from);
+  if (params.to) qs.set("to", params.to);
+  redirect(`/settings/audit?${qs.toString()}`);
 }

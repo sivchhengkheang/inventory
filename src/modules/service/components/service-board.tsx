@@ -20,6 +20,10 @@ import {
   rowActionClassName,
   TableSection,
 } from "@/components/shared/page-palette";
+import {
+  SortableTableHead,
+  type SortDirection,
+} from "@/components/shared/sortable-head";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -100,6 +104,19 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
   const [statusFilter, setStatusFilter] = useState("OPEN");
   const [viewMode, setViewMode] = useState<"list" | "kanban">("list");
   const [query, setQuery] = useState("");
+  const [sortField, setSortField] = useState<
+    "ticket" | "school" | "status" | "collected" | null
+  >(null);
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+
+  function toggleSort(field: "ticket" | "school" | "status" | "collected") {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDirection("asc");
+    }
+  }
 
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = {
@@ -115,7 +132,7 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return tickets.filter((t) => {
+    const list = tickets.filter((t) => {
       if (statusFilter === "OPEN" && t.status === "CLOSED") return false;
       if (
         statusFilter !== "ALL" &&
@@ -133,7 +150,18 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
         t.reportedIssue.toLowerCase().includes(q)
       );
     });
-  }, [tickets, statusFilter, query]);
+    if (!sortField) return list;
+    const mult = sortDirection === "asc" ? 1 : -1;
+    return [...list].sort((a, b) => {
+      if (sortField === "ticket") return a.ticketNo.localeCompare(b.ticketNo) * mult;
+      if (sortField === "school") return a.school.name.localeCompare(b.school.name) * mult;
+      if (sortField === "status") return a.status.localeCompare(b.status) * mult;
+      return (
+        (new Date(a.collectedAt).getTime() - new Date(b.collectedAt).getTime()) *
+        mult
+      );
+    });
+  }, [tickets, statusFilter, query, sortField, sortDirection]);
 
   const kanbanBase = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -298,14 +326,6 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
                       className={filterPillClassName(active)}
                     >
                       <span>{s.label}</span>
-                      <span
-                        className={cn(
-                          "font-mono text-xs tabular-nums",
-                          active ? "text-sky-100" : "text-slate-400"
-                        )}
-                      >
-                        {count}
-                      </span>
                     </button>
                   );
                 })}
@@ -389,17 +409,37 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
             />
           </div>
         ) : (
-          <Table className="[&_[data-slot=table-head]]:px-1.5 [&_[data-slot=table-cell]]:px-1.5">
+          <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-8 text-center">No.</TableHead>
-                <TableHead>Ticket</TableHead>
+                <TableHead className="w-10 text-center">No.</TableHead>
+                <SortableTableHead
+                  label="Ticket"
+                  active={sortField === "ticket"}
+                  direction={sortDirection}
+                  onSort={() => toggleSort("ticket")}
+                />
                 <TableHead>Item / S/N</TableHead>
-                <TableHead>School</TableHead>
+                <SortableTableHead
+                  label="School"
+                  active={sortField === "school"}
+                  direction={sortDirection}
+                  onSort={() => toggleSort("school")}
+                />
                 <TableHead>Warranty</TableHead>
-                <TableHead>Status</TableHead>
+                <SortableTableHead
+                  label="Status"
+                  active={sortField === "status"}
+                  direction={sortDirection}
+                  onSort={() => toggleSort("status")}
+                />
                 <TableHead>Tech</TableHead>
-                <TableHead>Collected</TableHead>
+                <SortableTableHead
+                  label="Collected"
+                  active={sortField === "collected"}
+                  direction={sortDirection}
+                  onSort={() => toggleSort("collected")}
+                />
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -411,7 +451,7 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
                     : null
                 );
                 return (
-                  <TableRow key={t.id} className="h-10 text-xs">
+                  <TableRow key={t.id} className="h-11 text-xs">
                     <TableCell className="text-center font-mono text-slate-400 tabular-nums">
                       {idx + 1}
                     </TableCell>
@@ -423,20 +463,20 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
                         {t.ticketNo}
                       </CodePill>
                     </TableCell>
-                    <TableCell className="max-w-[140px]">
-                      <div>
-                        <Link
+                    <TableCell className="max-w-[145px]">
+                      <div className="truncate font-semibold text-slate-900">
+                        {t.componentUnit.item.name}
+                      </div>
+                      <div className="mt-0.5">
+                        <CodePill
                           href={`/inventory/units/${encodeURIComponent(t.componentUnit.serialNumber)}`}
-                          className="block truncate font-mono text-[11px] font-semibold text-slate-900 hover:text-sky-700 hover:underline"
+                          className="px-1.5 py-0 text-[10.5px]"
                         >
                           {t.componentUnit.serialNumber}
-                        </Link>
-                        <p className="truncate text-[10.5px] text-muted-foreground">
-                          {t.componentUnit.item.name}
-                        </p>
+                        </CodePill>
                       </div>
                     </TableCell>
-                    <TableCell className="max-w-[125px] truncate text-slate-700">
+                    <TableCell className="max-w-[115px] truncate text-slate-700">
                       {t.school.name}
                     </TableCell>
                     <TableCell>

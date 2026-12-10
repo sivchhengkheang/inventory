@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { InlineCopyIcon } from "@/components/shared/copy-button";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -11,33 +12,107 @@ export const rowActionClassName =
 /** Shared category/tab filter pill class matching the active layout style. */
 export function filterPillClassName(active: boolean): string {
   return active
-    ? "clay-btn-primary ui-btn-primary inline-flex h-8.5 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap"
-    : "clay-pill inline-flex h-8.5 items-center gap-1.5 rounded-full border border-white/80 px-3.5 text-[13px] font-medium text-slate-600 hover:text-slate-900 active:scale-[0.98] whitespace-nowrap";
+    ? "clay-btn-primary ui-btn-primary inline-flex h-8 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap transition-all"
+    : "inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3.5 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98] whitespace-nowrap";
+}
+
+/** Clean segmented tab track container for plain-text filter tabs. */
+export const filterTabTrackClassName =
+  "inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-100/85 p-1";
+
+/** Segmented tab item inside `filterTabTrackClassName` (plain text, crisp active state). */
+export function filterTabClassName(active: boolean): string {
+  return active
+    ? "inline-flex h-7 items-center justify-center rounded-lg bg-white px-3 text-xs font-semibold text-sky-700 shadow-xs ring-1 ring-slate-200/70 whitespace-nowrap transition-all"
+    : "inline-flex h-7 items-center justify-center rounded-lg px-3 text-xs font-medium text-slate-600 transition-colors hover:bg-white/60 hover:text-slate-900 whitespace-nowrap";
 }
 
 /** Shared compact monospace badge pill for serial numbers, SKUs, codes, and batch IDs. */
 export function CodePill({
   children,
   href,
+  copyText,
+  copyable = true,
   className,
 }: {
   children: ReactNode;
   href?: string;
+  copyText?: string;
+  copyable?: boolean;
   className?: string;
 }) {
+  const resolvedCopyText =
+    copyText ?? (typeof children === "string" ? children.trim() : undefined);
+  const showCopy = copyable && Boolean(resolvedCopyText);
+
   const base = cn(
-    "clay-pill ui-code-pill inline-flex items-center rounded-lg border border-white/80 bg-gradient-to-br from-slate-50 to-slate-100/90 px-2.5 py-1 font-mono text-xs font-medium text-slate-700 whitespace-nowrap",
-    href && "from-sky-50/90 to-sky-100/70 text-sky-700 hover:brightness-[0.98]",
+    "clay-pill ui-code-pill inline-flex items-center gap-1 rounded-lg border border-slate-200/80 bg-slate-50/90 px-2.5 py-1 font-mono text-xs font-medium tabular-nums text-slate-700 whitespace-nowrap",
+    href && "border-sky-200/75 bg-sky-50/75 text-sky-700",
     className
   );
   if (href) {
     return (
-      <Link href={href} className={base}>
-        {children}
-      </Link>
+      <span className={base}>
+        <Link href={href} className="hover:underline">
+          {children}
+        </Link>
+        {showCopy && resolvedCopyText ? (
+          <InlineCopyIcon value={resolvedCopyText} />
+        ) : null}
+      </span>
     );
   }
-  return <span className={base}>{children}</span>;
+  return (
+    <span className={base}>
+      <span>{children}</span>
+      {showCopy && resolvedCopyText ? (
+        <InlineCopyIcon value={resolvedCopyText} />
+      ) : null}
+    </span>
+  );
+}
+
+/** Split specs fields or slash/dot-separated spec string into compact tag tokens. */
+export function buildSpecTags(
+  parts: Array<string | null | undefined>,
+  fallbackSpecs?: string | null
+): string[] {
+  const direct = parts
+    .map((p) => p?.trim())
+    .filter((p): p is string => Boolean(p));
+  if (direct.length > 0) return direct;
+
+  if (!fallbackSpecs) return [];
+  return fallbackSpecs
+    .split(/\s*(?:\/|·|\|)\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** Light-gray inline specification pills so hardware specs read cleanly without truncation. */
+export function SpecTags({
+  tags,
+  className,
+}: {
+  tags: string[];
+  className?: string;
+}) {
+  if (tags.length === 0) {
+    return <span className="text-muted-foreground">—</span>;
+  }
+  return (
+    <div className={cn("flex flex-wrap items-center gap-1", className)}>
+      {tags.map((tag, idx) => (
+        <span
+          key={`${tag}-${idx}`}
+          className="inline-flex max-w-[155px] truncate rounded border border-slate-200/80 bg-slate-100/90 px-1.5 py-0.5 font-mono text-[10.5px] leading-tight font-medium text-slate-700"
+          title={tag}
+        >
+          {tag}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 interface PageHeaderProps {

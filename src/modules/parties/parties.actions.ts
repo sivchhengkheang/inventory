@@ -53,6 +53,7 @@ export async function createSchoolAction(
     const created = await partiesService.createSchool(parsed.data);
     revalidatePath("/schools");
     revalidatePath("/deployments/new");
+    revalidatePath("/settings/stock-lists");
     return actionOk({ id: created.id });
   } catch (err) {
     return actionErr(err);
@@ -76,6 +77,8 @@ export async function createSchoolLabAction(
     revalidatePath(`/schools/${parsed.data.schoolId}`);
     revalidatePath("/schools");
     revalidatePath("/deployments/new");
+    revalidatePath("/settings/stock-lists");
+    revalidatePath("/settings/locations");
     return actionOk({ id: created.id, name: created.name, code: created.code });
   } catch (err) {
     return actionErr(err);
@@ -170,6 +173,8 @@ export async function updateSchoolContactsAction(
     await partiesService.updateSchoolContacts(parsed.data, staff.id);
     revalidatePath("/schools");
     revalidatePath(`/schools/${parsed.data.schoolId}`);
+    revalidatePath("/settings/stock-lists");
+    revalidatePath("/settings/locations");
     revalidatePath("/settings/audit");
     return actionOk(undefined);
   } catch (err) {

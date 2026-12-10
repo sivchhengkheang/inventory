@@ -62,7 +62,7 @@ export function TopHeader({
         </h1>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
           onClick={onOpenSearch}
@@ -76,11 +76,15 @@ export function TopHeader({
             Ctrl K
           </kbd>
         </button>
-
+      </div>
+      <div className="flex items-center gap-3">
         {ctx.actionLabel && ctx.actionHref ? (
           <Link
             href={ctx.actionHref}
-            className={cn(buttonVariants({ size: "sm" }), "ui-btn-primary h-10 rounded-full px-4 text-[13px]")}
+            className={cn(
+              buttonVariants({ size: "sm" }),
+              "ui-btn-primary h-10 rounded-full px-4 text-[13px]",
+            )}
           >
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">{ctx.actionLabel}</span>
@@ -113,7 +117,9 @@ export function TopHeader({
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => router.push("/settings/appearance")}>
+            <DropdownMenuItem
+              onClick={() => router.push("/settings/appearance")}
+            >
               <Palette className="mr-2 h-3.5 w-3.5" />
               Appearance Style
             </DropdownMenuItem>

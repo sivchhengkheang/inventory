@@ -59,6 +59,7 @@ enum LookupKind {
   CATEGORY
   BRAND
   UNIT
+  LOCATION_TYPE
 }
 
 model CatalogLookup {
@@ -206,6 +207,7 @@ model Location {
   code      String       @unique
   name      String
   type      LocationType
+  typeLabel String?
   isSystem  Boolean      @default(false)
   parentId  String?
   schoolId  String?

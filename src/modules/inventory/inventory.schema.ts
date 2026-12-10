@@ -9,7 +9,10 @@ export const stockInSchema = z.object({
   referenceId: z.string().trim().max(80).optional(),
   note: z.string().trim().max(300).optional(),
   quantity: z.coerce.number().int().min(1).max(10000).optional(),
-  serialNumbers: z.array(z.string().trim().min(1)).optional(),
+  serialNumbers: z
+    .array(z.string().trim().min(1))
+    .max(5000, "Maximum 5,000 serial numbers per save")
+    .optional(),
   unitEntries: z
     .array(
       z.object({
@@ -18,6 +21,7 @@ export const stockInSchema = z.object({
         assetTag: z.string().trim().max(80).optional().nullable(),
       })
     )
+    .max(5000, "Maximum 5,000 serial numbers per save")
     .optional(),
   assetTag: z.string().trim().max(80).optional().nullable(),
   barcode: z.string().trim().max(100).optional().nullable(),
@@ -76,6 +80,30 @@ export const batchUpdateUnitsSchema = z
   .refine((data) => Boolean(data.status || data.locationId), {
     message: "Select a status or location to update",
   });
+
+export const updateUnitSchema = z.object({
+  id: z.string().min(1, "Unit ID required"),
+  serialNumber: z.string().trim().min(1, "Serial number required").max(80),
+  model: z.string().trim().max(100).optional().nullable(),
+  brand: z.string().trim().max(80).optional().nullable(),
+  cpu: z.string().trim().max(100).optional().nullable(),
+  ram: z.string().trim().max(60).optional().nullable(),
+  storage: z.string().trim().max(60).optional().nullable(),
+  os: z.string().trim().max(60).optional().nullable(),
+  barcode: z.string().trim().max(100).optional().nullable(),
+  assetTag: z.string().trim().max(80).optional().nullable(),
+  status: z.nativeEnum(ComponentStatus),
+  locationId: z.string().min(1, "Location required"),
+  remark: z.string().trim().max(300).optional().nullable(),
+});
+
+export const deleteUnitsSchema = z.object({
+  unitIds: z.array(z.string().min(1)).min(1, "Select at least one unit"),
+});
+
+export const clearBulkStockSchema = z.object({
+  itemId: z.string().min(1, "Item ID required"),
+});
 
 export const stocktakeSchema = z.object({
   locationId: z.string().min(1, "Select stockroom location"),

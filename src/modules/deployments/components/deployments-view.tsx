@@ -8,9 +8,11 @@ import {
   DollarSign,
   Download,
   FileCheck2,
+  MoreHorizontal,
   Plus,
   Printer,
   RotateCcw,
+  School,
   Send,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,6 +25,10 @@ import {
   rowActionClassName,
   TableSection,
 } from "@/components/shared/page-palette";
+import {
+  SortableTableHead,
+  type SortDirection,
+} from "@/components/shared/sortable-head";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -31,6 +37,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -93,9 +106,22 @@ export function DeploymentsView({
   const [pending, startTransition] = useTransition();
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [query, setQuery] = useState("");
+  const [sortField, setSortField] = useState<"order" | "items" | "total" | null>(
+    null
+  );
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [slipDeployment, setSlipDeployment] = useState<DeploymentRow | null>(
     null
   );
+
+  function toggleSort(field: "order" | "items" | "total") {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDirection("asc");
+    }
+  }
 
   const filterCounts = useMemo(() => {
     const counts: Record<string, number> = {
@@ -111,7 +137,7 @@ export function DeploymentsView({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return deployments.filter((d) => {
+    const list = deployments.filter((d) => {
       if (typeFilter === "RETURNED") {
         if (!d.returnedAt) return false;
       } else if (typeFilter !== "ALL" && d.allocationType !== typeFilter) {
@@ -129,7 +155,22 @@ export function DeploymentsView({
         (d.notes ?? "").toLowerCase().includes(q)
       );
     });
-  }, [deployments, typeFilter, query]);
+    if (!sortField) return list;
+    const mult = sortDirection === "asc" ? 1 : -1;
+    return [...list].sort((a, b) => {
+      if (sortField === "order") {
+        return a.deploymentNo.localeCompare(b.deploymentNo) * mult;
+      }
+      if (sortField === "items") {
+        const qa = a.activeUnitsOut ?? (a._count.components || a.stationCount);
+        const qb = b.activeUnitsOut ?? (b._count.components || b.stationCount);
+        return (qa - qb) * mult;
+      }
+      const ta = a.totalAmount ? Number(a.totalAmount) : 0;
+      const tb = b.totalAmount ? Number(b.totalAmount) : 0;
+      return (ta - tb) * mult;
+    });
+  }, [deployments, typeFilter, query, sortField, sortDirection]);
 
   const totalUnits = filtered.reduce(
     (sum, d) =>
@@ -295,14 +336,6 @@ export function DeploymentsView({
                     className={filterPillClassName(active)}
                   >
                     <span>{opt.label}</span>
-                    <span
-                      className={cn(
-                        "font-mono text-xs tabular-nums",
-                        active ? "text-sky-100" : "text-slate-400"
-                      )}
-                    >
-                      {count}
-                    </span>
                   </button>
                 );
               })}
@@ -333,16 +366,33 @@ export function DeploymentsView({
             />
           </div>
         ) : (
-          <Table className="[&_[data-slot=table-head]]:px-1.5 [&_[data-slot=table-cell]]:px-1.5">
+          <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-8 text-center">No.</TableHead>
-                <TableHead>Order / Date</TableHead>
+                <TableHead className="w-10 text-center">No.</TableHead>
+                <SortableTableHead
+                  label="Order / Date"
+                  active={sortField === "order"}
+                  direction={sortDirection}
+                  onSort={() => toggleSort("order")}
+                />
                 <TableHead>Type</TableHead>
                 <TableHead>Recipient</TableHead>
                 <TableHead>Destination</TableHead>
-                <TableHead className="text-right">Items</TableHead>
-                <TableHead className="text-right">Total</TableHead>
+                <SortableTableHead
+                  label="Items"
+                  align="right"
+                  active={sortField === "items"}
+                  direction={sortDirection}
+                  onSort={() => toggleSort("items")}
+                />
+                <SortableTableHead
+                  label="Total"
+                  align="right"
+                  active={sortField === "total"}
+                  direction={sortDirection}
+                  onSort={() => toggleSort("total")}
+                />
                 <TableHead>Warranty / Sign</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -367,7 +417,7 @@ export function DeploymentsView({
                   qty > 0;
 
                 return (
-                  <TableRow key={d.id} className="h-10 text-xs">
+                  <TableRow key={d.id} className="h-11 text-xs">
                     <TableCell className="text-center font-mono text-slate-400 tabular-nums">
                       {idx + 1}
                     </TableCell>
@@ -382,8 +432,8 @@ export function DeploymentsView({
                     <TableCell>
                       <StatusBadge value={d.allocationType} />
                     </TableCell>
-                    <TableCell className="max-w-[125px]">
-                      <div className="truncate font-medium text-slate-900">
+                    <TableCell className="max-w-[115px]">
+                      <div className="truncate font-semibold text-slate-900">
                         {recipient}
                       </div>
                       {phone ? (
@@ -393,7 +443,7 @@ export function DeploymentsView({
                       ) : null}
                     </TableCell>
                     <TableCell
-                      className="max-w-[140px] truncate text-slate-700"
+                      className="max-w-[125px] truncate text-slate-700"
                       title={destination}
                     >
                       {destination}
@@ -431,38 +481,68 @@ export function DeploymentsView({
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setSlipDeployment(d)}
-                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                          title="View Handover Slip"
-                        >
-                          <FileCheck2 className="h-3.5 w-3.5" />
-                          Slip
-                        </button>
+                      <div className="flex items-center justify-end gap-1">
                         {d.school ? (
                           <Link
                             href={`/schools/${d.school.id}`}
-                            className={rowActionClassName}
+                            className={cn(rowActionClassName, "h-7 px-2.5")}
                           >
                             View
                             <ChevronRight className="h-3.5 w-3.5" />
                           </Link>
-                        ) : canReturn ? (
-                          <Button
+                        ) : (
+                          <button
                             type="button"
-                            variant="outline"
-                            size="xs"
-                            disabled={pending}
-                            onClick={() =>
-                              handleMarkReturned(d.id, d.deploymentNo)
-                            }
+                            onClick={() => setSlipDeployment(d)}
+                            className={cn(rowActionClassName, "h-7 px-2.5")}
                           >
-                            <RotateCcw className="h-3 w-3" />
-                            Return
-                          </Button>
-                        ) : null}
+                            <FileCheck2 className="h-3 w-3" />
+                            Slip
+                          </button>
+                        )}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            aria-label={`More actions for ${d.deploymentNo}`}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-400 opacity-75 transition-all hover:bg-slate-200/70 hover:text-slate-800 group-hover/row:opacity-100 data-popup-open:bg-slate-200/70 data-popup-open:opacity-100"
+                          >
+                            <MoreHorizontal className="h-4 w-4" />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-40">
+                            <DropdownMenuItem
+                              onClick={() => setSlipDeployment(d)}
+                              className="text-xs"
+                            >
+                              <FileCheck2 className="h-3.5 w-3.5" />
+                              Handover Slip
+                            </DropdownMenuItem>
+                            {d.school ? (
+                              <DropdownMenuItem className="p-0 text-xs">
+                                <Link
+                                  href={`/schools/${d.school.id}`}
+                                  className="flex w-full items-center gap-1.5 px-2 py-1.5"
+                                >
+                                  <School className="h-3.5 w-3.5" />
+                                  Open School
+                                </Link>
+                              </DropdownMenuItem>
+                            ) : null}
+                            {canReturn ? (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  disabled={pending}
+                                  onClick={() =>
+                                    handleMarkReturned(d.id, d.deploymentNo)
+                                  }
+                                  className="text-xs"
+                                >
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                  Mark Returned
+                                </DropdownMenuItem>
+                              </>
+                            ) : null}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -479,7 +559,7 @@ export function DeploymentsView({
           if (!v) setSlipDeployment(null);
         }}
       >
-        <DialogContent className="max-w-lg">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between pr-8 text-sm">
               <span>Handover Slip · {slipDeployment?.deploymentNo}</span>

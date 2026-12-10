@@ -11,6 +11,7 @@ export const createFounderSchema = z.object({
 export const createSchoolSchema = z.object({
   name: z.string().trim().min(2, "School name required").max(160),
   code: z.string().trim().max(30).optional(),
+  locationId: z.string().trim().optional().nullable(),
   province: z.string().trim().max(80).optional(),
   address: z.string().trim().max(240).optional(),
   focalPerson: z.string().trim().max(100).optional(),

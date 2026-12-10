@@ -175,14 +175,6 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
                   className={filterPillClassName(typeFilter === "ALL")}
                 >
                   <span>All</span>
-                  <span
-                    className={cn(
-                      "font-mono text-xs tabular-nums",
-                      typeFilter === "ALL" ? "text-sky-100" : "text-slate-400"
-                    )}
-                  >
-                    {movements.length}
-                  </span>
                 </button>
                 {presentTypes.map((opt) => {
                   const active = typeFilter === opt.value;
@@ -197,14 +189,6 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
                       className={filterPillClassName(active)}
                     >
                       <span>{opt.label}</span>
-                      <span
-                        className={cn(
-                          "font-mono text-xs tabular-nums",
-                          active ? "text-sky-100" : "text-slate-400"
-                        )}
-                      >
-                        {opt.count}
-                      </span>
                     </button>
                   );
                 })}
@@ -233,17 +217,17 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
           </div>
         ) : (
           <>
-            <Table className="[&_[data-slot=table-head]]:px-2.5 [&_[data-slot=table-cell]]:px-2.5">
+            <Table compact>
               <TableHeader>
                 <TableRow className="h-9 text-xs">
-                  <TableHead className="w-10 text-center">No.</TableHead>
-                  <TableHead className="w-[126px]">Time</TableHead>
-                  <TableHead className="w-[100px]">Type</TableHead>
+                  <TableHead className="w-12 text-center">No.</TableHead>
+                  <TableHead className="w-[122px]">Time</TableHead>
+                  <TableHead className="w-[96px]">Type</TableHead>
                   <TableHead>Item / S/N</TableHead>
                   <TableHead>Route</TableHead>
                   <TableHead className="w-11 text-right">Qty</TableHead>
                   <TableHead>Ref / Note</TableHead>
-                  <TableHead className="w-[108px]">By</TableHead>
+                  <TableHead className="w-[116px]">By</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -263,7 +247,7 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
                       <TableCell>
                         <StatusBadge value={m.movementType} />
                       </TableCell>
-                      <TableCell className="min-w-0 max-w-[170px]">
+                      <TableCell className="min-w-0 max-w-[160px]">
                         <div className="truncate font-medium text-slate-900">
                           {m.item.name}
                         </div>
@@ -279,7 +263,7 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
                         ) : null}
                       </TableCell>
                       <TableCell
-                        className="max-w-[165px] truncate text-muted-foreground"
+                        className="max-w-[145px] truncate text-muted-foreground"
                         title={routeText}
                       >
                         {routeText}
@@ -288,7 +272,7 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
                         {m.quantity}
                       </TableCell>
                       <TableCell
-                        className="max-w-[165px] truncate text-muted-foreground"
+                        className="max-w-[145px] truncate text-muted-foreground"
                         title={noteText === "—" ? undefined : noteText}
                       >
                         {noteText}

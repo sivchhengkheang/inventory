@@ -6,13 +6,16 @@ import { actionErr, actionOk, type ActionResult } from "@/lib/action-result";
 import { requireStaffAction } from "@/lib/auth";
 import {
   batchUpdateUnitsSchema,
+  clearBulkStockSchema,
   createInlineLocationSchema,
   createLookupSchema,
+  deleteUnitsSchema,
   quickCreateItemSchema,
   stockAdjustSchema,
   stockInSchema,
   stocktakeSchema,
   updateItemSerialPrefixSchema,
+  updateUnitSchema,
 } from "@/modules/inventory/inventory.schema";
 import * as ledgerService from "@/modules/inventory/ledger.service";
 import * as stocktakeService from "@/modules/inventory/stocktake.service";
@@ -133,6 +136,7 @@ export async function returnComponentToStockAction(
     revalidatePath(`/components/${componentUnitId}`);
     revalidatePath("/deployments");
     revalidatePath("/inventory/ledger");
+    revalidatePath("/settings/audit");
     revalidatePath("/");
     return actionOk(undefined);
   } catch (err) {
@@ -156,6 +160,7 @@ export async function stockInAction(
     revalidatePath("/inventory");
     revalidatePath("/inventory/stock-in");
     revalidatePath("/inventory/ledger");
+    revalidatePath("/settings/audit");
     revalidatePath("/components");
     revalidatePath("/catalog");
     revalidatePath("/");
@@ -234,6 +239,85 @@ export async function batchUpdateUnitsAction(
     revalidatePath("/inventory/ledger");
     revalidatePath("/components");
     revalidatePath("/schools");
+    revalidatePath("/settings/audit");
+    revalidatePath("/");
+    return actionOk(res);
+  } catch (err) {
+    return actionErr(err);
+  }
+}
+
+export async function updateStockUnitAction(
+  raw: unknown
+): Promise<ActionResult<{ id: string; serialNumber: string }>> {
+  try {
+    const staff = await requireStaffAction([
+      StaffRole.ADMIN,
+      StaffRole.WAREHOUSE,
+    ]);
+    const parsed = updateUnitSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
+    }
+    const updated = await ledgerService.updateStockUnit(parsed.data, staff.id);
+    revalidatePath("/inventory");
+    revalidatePath("/inventory/ledger");
+    revalidatePath("/inventory/stock-in");
+    revalidatePath("/components");
+    revalidatePath("/schools");
+    revalidatePath("/settings/stock-lists");
+    revalidatePath("/settings/audit");
+    revalidatePath("/");
+    return actionOk({ id: updated.id, serialNumber: updated.serialNumber });
+  } catch (err) {
+    return actionErr(err);
+  }
+}
+
+export async function deleteStockUnitsAction(
+  raw: unknown
+): Promise<ActionResult<{ count: number }>> {
+  try {
+    const staff = await requireStaffAction([
+      StaffRole.ADMIN,
+      StaffRole.WAREHOUSE,
+    ]);
+    const parsed = deleteUnitsSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
+    }
+    const res = await ledgerService.deleteStockUnits(parsed.data, staff.id);
+    revalidatePath("/inventory");
+    revalidatePath("/inventory/ledger");
+    revalidatePath("/inventory/stock-in");
+    revalidatePath("/components");
+    revalidatePath("/schools");
+    revalidatePath("/service");
+    revalidatePath("/settings/stock-lists");
+    revalidatePath("/settings/audit");
+    revalidatePath("/");
+    return actionOk(res);
+  } catch (err) {
+    return actionErr(err);
+  }
+}
+
+export async function clearBulkStockAction(
+  raw: unknown
+): Promise<ActionResult<{ cleared: number }>> {
+  try {
+    const staff = await requireStaffAction([
+      StaffRole.ADMIN,
+      StaffRole.WAREHOUSE,
+    ]);
+    const parsed = clearBulkStockSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
+    }
+    const res = await ledgerService.clearBulkStock(parsed.data, staff.id);
+    revalidatePath("/inventory");
+    revalidatePath("/inventory/ledger");
+    revalidatePath("/settings/stock-lists");
     revalidatePath("/settings/audit");
     revalidatePath("/");
     return actionOk(res);

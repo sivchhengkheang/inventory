@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { DbSetupBanner } from "@/components/shared/db-setup-banner";
 import { isDatabaseConfigured } from "@/lib/prisma";
 import { StockListsView } from "@/modules/settings/components/stock-lists-view";
@@ -10,14 +11,19 @@ export default async function SettingsStockListsPage({
 }: {
   searchParams: Promise<{ tab?: string }>;
 }) {
+  const { tab } = await searchParams;
+  if (tab === "locations") {
+    redirect("/settings/locations");
+  }
+  if (tab === "location-types") {
+    redirect("/settings/locations?tab=types");
+  }
+
   if (!isDatabaseConfigured()) {
     return <DbSetupBanner />;
   }
 
-  const [{ tab }, data] = await Promise.all([
-    searchParams,
-    listStockListsData(),
-  ]);
+  const data = await listStockListsData();
 
   return (
     <StockListsView
@@ -25,7 +31,6 @@ export default async function SettingsStockListsPage({
       categories={data.categories}
       brands={data.brands}
       units={data.units}
-      locations={data.locations}
       initialTab={tab}
     />
   );

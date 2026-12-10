@@ -21,6 +21,9 @@ function revalidateStockSettingPaths() {
   revalidatePath("/inventory");
   revalidatePath("/inventory/stock-in");
   revalidatePath("/catalog");
+  revalidatePath("/schools");
+  revalidatePath("/deployments");
+  revalidatePath("/deployments/new");
 }
 
 export async function createLocationAction(

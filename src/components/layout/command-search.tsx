@@ -23,19 +23,19 @@ interface SearchHit {
 
 const QUICK_ROUTES: Array<{ label: string; href: string }> = [
   { label: "Overview", href: "/" },
-  { label: "All Stock", href: "/inventory" },
+  { label: "Stock Lists", href: "/inventory" },
   { label: "Stock In", href: "/inventory/stock-in" },
-  { label: "Stock History", href: "/inventory/ledger" },
   { label: "Serial Lookup", href: "/components" },
   { label: "Founders", href: "/founders" },
   { label: "Schools & Labs", href: "/schools" },
+  { label: "Deployments", href: "/deployments" },
   { label: "Deploy to School Lab", href: "/deployments/new" },
   { label: "Service Tickets", href: "/service" },
   { label: "Collect Faulty Item", href: "/service/new" },
-  { label: "Manage · Items & Locations", href: "/settings/stock-lists" },
-  { label: "Manage · Locations & Maps", href: "/settings/stock-lists?tab=locations" },
-  { label: "Manage · Staff & Roles", href: "/settings/team" },
-  { label: "Manage · Activity Log", href: "/settings/audit" },
+  { label: "Manage · Product", href: "/settings/stock-lists" },
+  { label: "Manage · Locations", href: "/settings/locations" },
+  { label: "Manage · Team", href: "/settings/team" },
+  { label: "Manage · Log", href: "/settings/audit" },
   { label: "Settings · Appearance", href: "/settings/appearance" },
 ];
 

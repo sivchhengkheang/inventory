@@ -1,34 +1,31 @@
 "use client";
 
-import { useMemo, useState, useTransition, type FormEvent } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Boxes,
   Building2,
   ChevronRight,
-  Plus,
+  ExternalLink,
+  MapPin,
   School,
 } from "lucide-react";
-import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import { InitialAvatar } from "@/components/shared/initial-avatar";
 import {
-  CodePill,
   filterPillClassName,
   PageHeader,
   rowActionClassName,
   TableSection,
 } from "@/components/shared/page-palette";
-import { StatusBadge } from "@/components/shared/status-badge";
-import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  SortableTableHead,
+  type SortDirection,
+} from "@/components/shared/sortable-head";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -38,7 +35,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { createSchoolAction } from "@/modules/parties/parties.actions";
 
 interface SchoolSummaryRow {
   id: string;
@@ -47,6 +43,7 @@ interface SchoolSummaryRow {
   province: string | null;
   focalPerson: string | null;
   phone: string | null;
+  mapUrl?: string | null;
   labCount: number;
   totalItems: number;
   inRepairCount: number;
@@ -63,34 +60,26 @@ function getSchoolStatusKey(s: SchoolSummaryRow): SchoolStatusFilter {
 }
 
 export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
-  const [pending, startTransition] = useTransition();
-  const [open, setOpen] = useState(false);
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<SchoolStatusFilter>("ALL");
+  const [sortField, setSortField] = useState<"name" | "labs" | "items" | null>(
+    null
+  );
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
 
-  const [name, setName] = useState("");
-  const [code, setCode] = useState("");
-  const [province, setProvince] = useState("");
-  const [focalPerson, setFocalPerson] = useState("");
-  const [phone, setPhone] = useState("");
-  const [initialLabName, setInitialLabName] = useState("Computer Lab 1");
-
-  const statusCounts = useMemo(() => {
-    const counts: Record<SchoolStatusFilter, number> = {
-      ALL: schools.length,
-      GOOD: 0,
-      REPAIR: 0,
-      EMPTY: 0,
-    };
-    for (const s of schools) {
-      counts[getSchoolStatusKey(s)] += 1;
+  function toggleSort(field: "name" | "labs" | "items") {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDirection("asc");
     }
-    return counts;
-  }, [schools]);
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return schools.filter((s) => {
+    const list = schools.filter((s) => {
       if (statusFilter !== "ALL" && getSchoolStatusKey(s) !== statusFilter) {
         return false;
       }
@@ -103,52 +92,23 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
         (s.phone ?? "").toLowerCase().includes(q)
       );
     });
-  }, [schools, query, statusFilter]);
+    if (!sortField) return list;
+    const mult = sortDirection === "asc" ? 1 : -1;
+    return [...list].sort((a, b) => {
+      if (sortField === "name") return a.name.localeCompare(b.name) * mult;
+      if (sortField === "labs") return (a.labCount - b.labCount) * mult;
+      return (a.totalItems - b.totalItems) * mult;
+    });
+  }, [schools, query, statusFilter, sortField, sortDirection]);
 
   const totalLabs = schools.reduce((sum, s) => sum + s.labCount, 0);
   const totalItemsInLabs = schools.reduce((sum, s) => sum + s.totalItems, 0);
-
-  function handleCreate(e: FormEvent) {
-    e.preventDefault();
-    startTransition(async () => {
-      const res = await createSchoolAction({
-        name,
-        code,
-        province,
-        focalPerson,
-        phone,
-        initialLabName,
-      });
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success("School & initial lab created");
-      setName("");
-      setCode("");
-      setProvince("");
-      setFocalPerson("");
-      setPhone("");
-      setOpen(false);
-    });
-  }
 
   return (
     <div className="space-y-4">
       <PageHeader
         title="Schools & Labs"
-        subtitle="Partner schools, labs, and deployed items"
-        actions={
-          <Button
-            type="button"
-            size="sm"
-            className="h-9 px-4 text-[13px]"
-            onClick={() => setOpen(true)}
-          >
-            <Plus className="h-4 w-4" />
-            New School
-          </Button>
-        }
+        subtitle="Partner schools created from Locations, lab rooms, and deployed items"
       />
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -198,84 +158,6 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
         </div>
       </div>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="text-sm">New School</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleCreate} className="space-y-3">
-            <div className="grid grid-cols-3 gap-2">
-              <div className="col-span-2 space-y-1">
-                <Label className="text-xs">School Name *</Label>
-                <Input
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Kampong Cham High School"
-                  className="h-9 text-sm"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Code</Label>
-                <Input
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  placeholder="KCH-HS"
-                  className="h-9 font-mono text-xs uppercase"
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <Label className="text-xs">Province</Label>
-                <Input
-                  value={province}
-                  onChange={(e) => setProvince(e.target.value)}
-                  placeholder="Kampong Cham"
-                  className="h-9 text-sm"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">First Lab Name</Label>
-                <Input
-                  value={initialLabName}
-                  onChange={(e) => setInitialLabName(e.target.value)}
-                  className="h-9 text-sm"
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <Label className="text-xs">Focal Person</Label>
-                <Input
-                  value={focalPerson}
-                  onChange={(e) => setFocalPerson(e.target.value)}
-                  placeholder="IT Teacher / Principal"
-                  className="h-9 text-sm"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Phone</Label>
-                <Input
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="012 345 678"
-                  className="h-9 text-sm"
-                />
-              </div>
-            </div>
-            <Button
-              type="submit"
-              size="sm"
-              className="h-9 w-full text-xs"
-              disabled={pending}
-            >
-              Save School
-            </Button>
-          </form>
-        </DialogContent>
-      </Dialog>
-
       <TableSection
         filterBar={
           <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
@@ -304,14 +186,6 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
                       className={filterPillClassName(active)}
                     >
                       <span>{opt.label}</span>
-                      <span
-                        className={cn(
-                          "font-mono text-xs tabular-nums",
-                          active ? "text-sky-100" : "text-slate-400"
-                        )}
-                      >
-                        {statusCounts[opt.value]}
-                      </span>
                     </button>
                   );
                 })}
@@ -334,65 +208,99 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
               title={
                 query.trim() || statusFilter !== "ALL"
                   ? "No schools match this filter"
-                  : "No schools added"
+                  : "No schools added yet"
               }
               action={
                 schools.length === 0 ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-8 text-xs"
-                    onClick={() => setOpen(true)}
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    New School
-                  </Button>
+                  <div className="flex flex-col items-center gap-2">
+                    <p className="text-xs text-slate-500">
+                      Add schools in Manage → Locations with type School Lab.
+                    </p>
+                    <Link
+                      href="/settings/locations"
+                      className={cn(
+                        buttonVariants({ size: "sm" }),
+                        "h-8 text-xs"
+                      )}
+                    >
+                      Go to Locations
+                    </Link>
+                  </div>
                 ) : undefined
               }
             />
           </div>
         ) : (
-          <Table>
+          <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-12 text-center">No.</TableHead>
-                <TableHead>School</TableHead>
-                <TableHead>Province</TableHead>
+                <TableHead className="w-10 text-center">No.</TableHead>
+                <SortableTableHead
+                  label="School"
+                  active={sortField === "name"}
+                  direction={sortDirection}
+                  onSort={() => toggleSort("name")}
+                />
+                <TableHead>Province &amp; Map</TableHead>
                 <TableHead>Focal Contact</TableHead>
-                <TableHead className="text-right">Labs</TableHead>
-                <TableHead className="text-right">Items</TableHead>
+                <SortableTableHead
+                  label="Labs"
+                  align="right"
+                  active={sortField === "labs"}
+                  direction={sortDirection}
+                  onSort={() => toggleSort("labs")}
+                />
+                <SortableTableHead
+                  label="Items"
+                  align="right"
+                  active={sortField === "items"}
+                  direction={sortDirection}
+                  onSort={() => toggleSort("items")}
+                />
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.map((s, idx) => (
-                <TableRow key={s.id} className="h-10 text-xs">
+                <TableRow
+                  key={s.id}
+                  className="h-11 cursor-pointer text-xs"
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest("a, button")) return;
+                    router.push(`/schools/${s.id}`);
+                  }}
+                >
                   <TableCell className="text-center font-mono text-slate-400 tabular-nums">
                     {idx + 1}
                   </TableCell>
-                  <TableCell className="font-medium">
+                  <TableCell className="max-w-[230px] font-medium">
                     <Link
                       href={`/schools/${s.id}`}
-                      className="inline-flex items-center gap-2.5 text-slate-900 hover:text-sky-700"
+                      className="inline-flex max-w-full items-center gap-2 text-slate-900 hover:text-sky-700"
                     >
                       <InitialAvatar name={s.name} />
-                      <div className="min-w-0">
-                        <div className="truncate">{s.name}</div>
-                        {s.code ? (
-                          <div className="mt-0.5">
-                            <CodePill className="px-1.5 py-0 text-[10px]">
-                              {s.code}
-                            </CodePill>
-                          </div>
-                        ) : null}
-                      </div>
+                      <span className="truncate">{s.name}</span>
                     </Link>
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    {s.province ?? "—"}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span>{s.province ?? "—"}</span>
+                      {s.mapUrl ? (
+                        <a
+                          href={s.mapUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="clay-pill inline-flex h-6 items-center gap-1 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-2 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100/80"
+                        >
+                          <MapPin className="h-3 w-3" />
+                          Map
+                          <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                        </a>
+                      ) : null}
+                    </div>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="max-w-[170px] truncate text-muted-foreground" title={[s.focalPerson, s.phone].filter(Boolean).join(" · ")}>
                     {[s.focalPerson, s.phone].filter(Boolean).join(" · ") || "—"}
                   </TableCell>
                   <TableCell className="text-right font-mono tabular-nums">

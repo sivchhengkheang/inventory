@@ -10,26 +10,39 @@ import {
   ChevronRight,
   Cpu,
   DollarSign,
+  Download,
   ExternalLink,
   Keyboard,
+  MapPin,
   Monitor,
+  MoreHorizontal,
   Package,
+  Pencil,
   Plus,
   RectangleHorizontal,
+  Search,
   Send,
   SlidersHorizontal,
+  Trash2,
   Wrench,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  buildSpecTags,
   CodePill,
-  filterPillClassName,
+  filterTabClassName,
+  filterTabTrackClassName,
   PageHeader,
   rowActionClassName,
+  SpecTags,
   TableSection,
 } from "@/components/shared/page-palette";
+import {
+  SortableTableHead,
+  type SortDirection,
+} from "@/components/shared/sortable-head";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { StyledSelect } from "@/components/shared/styled-select";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -39,8 +52,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   Table,
   TableBody,
@@ -54,6 +81,9 @@ import { cn, formatCurrency } from "@/lib/utils";
 import {
   adjustBulkStockAction,
   batchUpdateUnitsAction,
+  clearBulkStockAction,
+  deleteStockUnitsAction,
+  updateStockUnitAction,
 } from "@/modules/inventory/inventory.actions";
 
 interface SerialUnitSummary {
@@ -61,6 +91,7 @@ interface SerialUnitSummary {
   serialNumber: string;
   assetTag: string | null;
   barcode: string | null;
+  brand: string | null;
   model: string | null;
   cpu: string | null;
   ram: string | null;
@@ -75,6 +106,7 @@ interface SerialUnitSummary {
   returnedAt: Date | string | null;
   status: string;
   warrantyEnd: Date | string | null;
+  locationId: string;
   locationName: string;
   schoolName: string | null;
   stationCode: string | null;
@@ -113,6 +145,8 @@ function CategoryIcon({ category }: { category: string }) {
       return <Keyboard className={cls} />;
     case "MOUSE_PAD":
       return <RectangleHorizontal className={cls} />;
+    case "SPARE_PART":
+      return <Wrench className={cls} />;
     default:
       return <Package className={cls} />;
   }
@@ -132,7 +166,7 @@ export type ReconciledSummary = {
 };
 
 const BATCH_STATUS_OPTIONS = [
-  { value: "", label: "Keep current status" },
+  { value: "", label: "Change Status..." },
   { value: "IN_STOCK", label: "In Stock" },
   { value: "STAGED", label: "Staged" },
   { value: "DEPLOYED", label: "Deployed" },
@@ -142,28 +176,54 @@ const BATCH_STATUS_OPTIONS = [
   { value: "SCRAPPED_RMA", label: "Broken" },
 ];
 
-function formatUnitSpecs(item: StockItemRow, unit: SerialUnitSummary): string {
+function getUnitSpecTags(
+  item: StockItemRow,
+  unit: SerialUnitSummary
+): string[] {
   if (item.category === "MONITOR") {
-    return item.specs ?? "—";
+    return buildSpecTags([], item.specs);
   }
-  return (
-    [unit.cpu, unit.ram, unit.storage].filter(Boolean).join(" / ") ||
-    item.specs ||
-    "—"
-  );
+  return buildSpecTags([unit.cpu, unit.ram, unit.storage], item.specs);
+}
+
+function formatUnitSpecs(item: StockItemRow, unit: SerialUnitSummary): string {
+  const tags = getUnitSpecTags(item, unit);
+  return tags.length > 0 ? tags.join(" / ") : "—";
 }
 
 function formatUnitLocation(unit: SerialUnitSummary): string {
+  const schoolLabLabel =
+    unit.schoolName &&
+    unit.schoolName.toLowerCase() === unit.locationName.toLowerCase()
+      ? unit.schoolName
+      : unit.schoolName
+        ? `${unit.schoolName} · ${unit.locationName}`
+        : unit.locationName;
+
   if (unit.recipientName && unit.schoolName) {
-    return `${unit.schoolName} · ${unit.locationName}`;
+    return schoolLabLabel;
   }
   if (unit.recipientName) {
     return unit.recipientName;
   }
-  if (unit.schoolName) {
-    return `${unit.schoolName} · ${unit.locationName}`;
-  }
-  return unit.locationName;
+  return schoolLabLabel;
+}
+
+const STATUS_SORT_PRIORITY: Record<string, number> = {
+  IN_STOCK: 0,
+  REFURBISHED: 1,
+  STAGED: 2,
+  DEPLOYED: 3,
+  IN_TRANSIT_OUT: 4,
+  IN_REPAIR: 5,
+  INSPECTING: 6,
+  QC_TESTING: 7,
+  IN_TRANSIT_IN: 8,
+  SCRAPPED_RMA: 9,
+};
+
+function getStatusSortRank(status: string): number {
+  return STATUS_SORT_PRIORITY[status] ?? 99;
 }
 
 export function StockLevelsView({
@@ -190,17 +250,53 @@ export function StockLevelsView({
   const activeCategory = initialCategory || "ALL";
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
+  const [sortField, setSortField] = useState<
+    "item" | "price" | "status" | "location" | null
+  >(null);
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
 
   // Bulk selection & batch update state
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [batchStatus, setBatchStatus] = useState("");
   const [batchLocationId, setBatchLocationId] = useState("");
 
+  // Quick Move modal
+  const [moveEntry, setMoveEntry] = useState<{
+    item: StockItemRow;
+    unit: SerialUnitSummary;
+  } | null>(null);
+  const [moveLocationId, setMoveLocationId] = useState("");
+
   // Unit Details modal
   const [detailEntry, setDetailEntry] = useState<{
     item: StockItemRow;
     unit: SerialUnitSummary;
   } | null>(null);
+
+  // Edit Unit modal
+  const [editEntry, setEditEntry] = useState<{
+    item: StockItemRow;
+    unit: SerialUnitSummary;
+  } | null>(null);
+  const [editSerial, setEditSerial] = useState("");
+  const [editModel, setEditModel] = useState("");
+  const [editBrand, setEditBrand] = useState("");
+  const [editCpu, setEditCpu] = useState("");
+  const [editRam, setEditRam] = useState("");
+  const [editStorage, setEditStorage] = useState("");
+  const [editOs, setEditOs] = useState("");
+  const [editBarcode, setEditBarcode] = useState("");
+  const [editAssetTag, setEditAssetTag] = useState("");
+  const [editStatus, setEditStatus] = useState("IN_STOCK");
+  const [editLocationId, setEditLocationId] = useState("");
+  const [editRemark, setEditRemark] = useState("");
+
+  // Delete confirmation modal (single unit, batch units, or bulk item stock)
+  const [deleteTarget, setDeleteTarget] = useState<
+    | { kind: "units"; ids: string[]; label: string }
+    | { kind: "bulk"; item: StockItemRow }
+    | null
+  >(null);
 
   // Adjust Bulk modal
   const [adjustItem, setAdjustItem] = useState<StockItemRow | null>(null);
@@ -254,26 +350,6 @@ export function StockLevelsView({
 
   const totalHq = Object.values(categoryTotals).reduce((a, b) => a + b, 0);
 
-  function getCategoryCount(categoryValue: string): number {
-    return items
-      .filter(
-        (i) => categoryValue === "ALL" || i.category === categoryValue
-      )
-      .reduce((sum, i) => {
-        if (i.trackingMode === "SERIALIZED") {
-          return (
-            sum +
-            i.components.filter((u) => matchesStatus(u.status, statusFilter))
-              .length
-          );
-        }
-        if (statusFilter === "IN_STOCK") return sum + i.hqQuantity;
-        if (statusFilter === "DEPLOYED") return sum + i.schoolQuantity;
-        if (statusFilter === "IN_REPAIR") return sum + i.repairQuantity;
-        return sum + (i.hqQuantity + i.schoolQuantity + i.repairQuantity > 0 ? 1 : 0);
-      }, 0);
-  }
-
   function selectCategory(cat: string) {
     setPage(1);
     if (cat === "ALL") {
@@ -290,6 +366,12 @@ export function StockLevelsView({
       return false;
     }
     if (item.trackingMode === "BULK") {
+      if (
+        statusFilter === "ALL" &&
+        item.hqQuantity + item.schoolQuantity + item.repairQuantity <= 0
+      ) {
+        return false;
+      }
       if (statusFilter === "IN_STOCK" && item.hqQuantity <= 0) return false;
       if (statusFilter === "DEPLOYED" && item.schoolQuantity <= 0) return false;
       if (statusFilter === "IN_REPAIR" && item.repairQuantity <= 0) return false;
@@ -312,12 +394,11 @@ export function StockLevelsView({
     );
   });
 
-  const filteredUnits = items
+  const unitsInCategory = items
     .filter((item) => activeCategory === "ALL" || item.category === activeCategory)
     .flatMap((item) =>
       item.components
         .filter((unit) => {
-          if (!matchesStatus(unit.status, statusFilter)) return false;
           if (!query) return true;
           return (
             item.name.toLowerCase().includes(query) ||
@@ -337,28 +418,111 @@ export function StockLevelsView({
         .map((unit) => ({ item, unit }))
     );
 
-  const allStatusUnitsCount = items.reduce(
-    (sum, i) => sum + i.components.length,
-    0
-  );
-  const inStockUnitsCount = items.reduce(
-    (sum, i) =>
-      sum +
-      i.components.filter((u) => matchesStatus(u.status, "IN_STOCK")).length,
-    0
-  );
-  const deployedUnitsCount = items.reduce(
-    (sum, i) =>
-      sum +
-      i.components.filter((u) => matchesStatus(u.status, "DEPLOYED")).length,
-    0
-  );
-  const repairUnitsCount = items.reduce(
-    (sum, i) =>
-      sum +
-      i.components.filter((u) => matchesStatus(u.status, "IN_REPAIR")).length,
-    0
-  );
+  const filteredUnits = unitsInCategory
+    .filter(({ unit }) => matchesStatus(unit.status, statusFilter))
+    .sort((a, b) => {
+      const rankDiff =
+        getStatusSortRank(a.unit.status) - getStatusSortRank(b.unit.status);
+
+      if (!sortField) {
+        if (rankDiff !== 0) return rankDiff;
+        const nameCmp = a.item.name.localeCompare(b.item.name);
+        if (nameCmp !== 0) return nameCmp;
+        return a.unit.serialNumber.localeCompare(b.unit.serialNumber);
+      }
+
+      const mult = sortDirection === "asc" ? 1 : -1;
+      if (sortField === "price") {
+        const pa = a.unit.unitPrice ? Number(a.unit.unitPrice) : 0;
+        const pb = b.unit.unitPrice ? Number(b.unit.unitPrice) : 0;
+        return (pa - pb) * mult;
+      }
+      if (sortField === "item") {
+        const cmp = a.item.name.localeCompare(b.item.name);
+        if (cmp !== 0) return cmp * mult;
+        return (a.unit.model ?? "").localeCompare(b.unit.model ?? "") * mult;
+      }
+      if (sortField === "status") {
+        if (rankDiff !== 0) return rankDiff * mult;
+        return a.unit.serialNumber.localeCompare(b.unit.serialNumber) * mult;
+      }
+      return (
+        formatUnitLocation(a.unit).localeCompare(formatUnitLocation(b.unit)) * mult
+      );
+    });
+
+  function toggleSort(field: "item" | "price" | "status" | "location") {
+    setPage(1);
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDirection("asc");
+    }
+  }
+
+  function handleExportSelected() {
+    if (selectedIds.length === 0) return;
+    const selectedRows = filteredUnits.filter(({ unit }) =>
+      selectedSet.has(unit.id)
+    );
+    const escapeCsv = (val: string) =>
+      `"${val.replaceAll('"', '""')}"`;
+    const header = [
+      "Serial Number",
+      "Item",
+      "Model",
+      "Specs",
+      "Price",
+      "Status",
+      "Location",
+    ];
+    const lines = [
+      header.join(","),
+      ...selectedRows.map(({ item, unit }) =>
+        [
+          unit.serialNumber,
+          item.name,
+          unit.model ?? "",
+          formatUnitSpecs(item, unit),
+          unit.unitPrice ?? "",
+          unit.status,
+          formatUnitLocation(unit),
+        ]
+          .map(escapeCsv)
+          .join(",")
+      ),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `koompi-stock-selected-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${selectedRows.length} selected item(s)`);
+  }
+
+  function handleConfirmQuickMove(e: FormEvent) {
+    e.preventDefault();
+    if (!moveEntry || !moveLocationId) return;
+    startTransition(async () => {
+      const res = await batchUpdateUnitsAction({
+        unitIds: [moveEntry.unit.id],
+        status: null,
+        locationId: moveLocationId,
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(`Moved ${moveEntry.unit.serialNumber}`);
+      setMoveEntry(null);
+      router.refresh();
+    });
+  }
 
   function handleBatchApply() {
     if (selectedIds.length === 0) return;
@@ -385,6 +549,77 @@ export function StockLevelsView({
       setSelectedIds([]);
       setBatchStatus("");
       setBatchLocationId("");
+      router.refresh();
+    });
+  }
+
+  function openEditUnitDialog(item: StockItemRow, unit: SerialUnitSummary) {
+    setEditEntry({ item, unit });
+    setEditSerial(unit.serialNumber);
+    setEditModel(unit.model ?? "");
+    setEditBrand(unit.brand ?? "");
+    setEditCpu(unit.cpu ?? "");
+    setEditRam(unit.ram ?? "");
+    setEditStorage(unit.storage ?? "");
+    setEditOs(unit.os ?? "");
+    setEditBarcode(unit.barcode ?? "");
+    setEditAssetTag(unit.assetTag ?? "");
+    setEditStatus(unit.status);
+    setEditLocationId(unit.locationId);
+    setEditRemark(unit.remark ?? "");
+  }
+
+  function handleSaveUnitEdit(e: FormEvent) {
+    e.preventDefault();
+    if (!editEntry) return;
+    startTransition(async () => {
+      const res = await updateStockUnitAction({
+        id: editEntry.unit.id,
+        serialNumber: editSerial,
+        model: editModel || null,
+        brand: editBrand || null,
+        cpu: editCpu || null,
+        ram: editRam || null,
+        storage: editStorage || null,
+        os: editOs || null,
+        barcode: editBarcode || null,
+        assetTag: editAssetTag || null,
+        status: editStatus,
+        locationId: editLocationId,
+        remark: editRemark || null,
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(`Updated ${res.data.serialNumber}`);
+      setEditEntry(null);
+      router.refresh();
+    });
+  }
+
+  function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    startTransition(async () => {
+      if (target.kind === "units") {
+        const res = await deleteStockUnitsAction({ unitIds: target.ids });
+        if (!res.ok) {
+          toast.error(res.error);
+          return;
+        }
+        toast.success(`Deleted ${res.data.count} item(s) from stock`);
+        const deletedSet = new Set(target.ids);
+        setSelectedIds((prev) => prev.filter((id) => !deletedSet.has(id)));
+      } else {
+        const res = await clearBulkStockAction({ itemId: target.item.id });
+        if (!res.ok) {
+          toast.error(res.error);
+          return;
+        }
+        toast.success(`Cleared ${target.item.name} from stock`);
+      }
+      setDeleteTarget(null);
       router.refresh();
     });
   }
@@ -422,7 +657,14 @@ export function StockLevelsView({
       (sum, i) => sum + i.hqQuantity * (i.unitPrice ? Number(i.unitPrice) : 0),
       0
     );
-  const bulkItems = filtered.filter((i) => i.trackingMode === "BULK");
+  const bulkItems = filtered
+    .filter((i) => i.trackingMode === "BULK")
+    .sort((a, b) => {
+      const aHasHq = a.hqQuantity > 0 ? 1 : 0;
+      const bHasHq = b.hqQuantity > 0 ? 1 : 0;
+      if (aHasHq !== bHasHq) return bHasHq - aHasHq;
+      return a.name.localeCompare(b.name);
+    });
 
   return (
     <div className="space-y-4">
@@ -523,103 +765,83 @@ export function StockLevelsView({
           <div className="flex w-full flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  value={filter}
-                  onChange={(e) => {
-                    setFilter(e.target.value);
-                    setPage(1);
-                  }}
-                  placeholder="Search S/N, item, model, location..."
-                  className="h-9 w-64 text-[13px] sm:w-72"
-                />
+                <div className="relative min-w-[200px] sm:w-64">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <Input
+                    value={filter}
+                    onChange={(e) => {
+                      setFilter(e.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="Search S/N, item, model, location..."
+                    className="h-9 pl-8 text-[13px]"
+                  />
+                </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className={filterTabTrackClassName}>
                   <button
                     type="button"
                     onClick={() => selectCategory("ALL")}
-                    className={filterPillClassName(activeCategory === "ALL")}
+                    className={filterTabClassName(activeCategory === "ALL")}
                   >
-                    <Boxes className="h-3.5 w-3.5" />
-                    <span>All</span>
-                    <span
-                      className={cn(
-                        "font-mono text-xs tabular-nums",
-                        activeCategory === "ALL" ? "text-sky-100" : "text-slate-400"
-                      )}
-                    >
-                      {getCategoryCount("ALL")}
-                    </span>
+                    All
                   </button>
 
                   {presentCategories.map((cat) => {
                     const active = activeCategory === cat.value;
-                    const count = getCategoryCount(cat.value);
                     return (
                       <button
                         key={cat.value}
                         type="button"
                         onClick={() => selectCategory(cat.value)}
-                        className={filterPillClassName(active)}
+                        className={filterTabClassName(active)}
                       >
-                        <CategoryIcon category={cat.value} />
-                        <span>{cat.label}</span>
-                        <span
-                          className={cn(
-                            "font-mono text-xs tabular-nums",
-                            active ? "text-sky-100" : "text-slate-400"
-                          )}
-                        >
-                          {count}
-                        </span>
+                        {cat.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                  Status
+                </span>
+                <div className={filterTabTrackClassName}>
+                  {(
+                    [
+                      { value: "ALL", label: "All" },
+                      { value: "IN_STOCK", label: "In Stock" },
+                      { value: "DEPLOYED", label: "Deployed" },
+                      { value: "IN_REPAIR", label: "In Repair" },
+                    ] as const
+                  ).map((opt) => {
+                    const active = statusFilter === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => {
+                          setStatusFilter(opt.value);
+                          setPage(1);
+                        }}
+                        className={filterTabClassName(active)}
+                      >
+                        {opt.label}
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              <span className="text-[13px] text-slate-500">
+              <span className="text-[13px] whitespace-nowrap text-slate-500">
                 <strong className="font-mono font-medium text-slate-700">
                   {filteredUnits.length + bulkItems.length}
                 </strong>{" "}
                 {filteredUnits.length + bulkItems.length === 1 ? "item" : "items"}
               </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
-              <span className="mr-1 text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                Status
-              </span>
-              {(
-                [
-                  { value: "ALL", label: "All", count: allStatusUnitsCount },
-                  { value: "IN_STOCK", label: "In Stock", count: inStockUnitsCount },
-                  { value: "DEPLOYED", label: "Deployed", count: deployedUnitsCount },
-                  { value: "IN_REPAIR", label: "In Repair", count: repairUnitsCount },
-                ] as const
-              ).map((opt) => {
-                const active = statusFilter === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => {
-                      setStatusFilter(opt.value);
-                      setPage(1);
-                    }}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors",
-                      active
-                        ? "border-sky-300 bg-sky-50 font-semibold text-sky-800"
-                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                    )}
-                  >
-                    <span>{opt.label}</span>
-                    <span className="font-mono text-[11px] text-slate-400 tabular-nums">
-                      {opt.count}
-                    </span>
-                  </button>
-                );
-              })}
             </div>
           </div>
         }
@@ -696,7 +918,7 @@ export function StockLevelsView({
                             value={batchStatus}
                             onValueChange={setBatchStatus}
                             options={BATCH_STATUS_OPTIONS}
-                            placeholder="Status..."
+                            placeholder="Change Status..."
                             className="h-8 text-xs"
                           />
                         </div>
@@ -705,13 +927,13 @@ export function StockLevelsView({
                             value={batchLocationId}
                             onValueChange={setBatchLocationId}
                             options={[
-                              { value: "", label: "Keep current location" },
+                              { value: "", label: "Assign Location..." },
                               ...availableBatchLocations.map((l) => ({
                                 value: l.id,
                                 label: l.name,
                               })),
                             ]}
-                            placeholder="Location..."
+                            placeholder="Assign Location..."
                             className="h-8 text-xs"
                           />
                         </div>
@@ -725,14 +947,41 @@ export function StockLevelsView({
                           <Check className="h-3.5 w-3.5" />
                           Apply Update
                         </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 bg-white px-3 text-xs"
+                          onClick={handleExportSelected}
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          Export Selected
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          className="h-8 px-3 text-xs"
+                          disabled={pending}
+                          onClick={() =>
+                            setDeleteTarget({
+                              kind: "units",
+                              ids: selectedIds,
+                              label: `${selectedIds.length} selected item(s)`,
+                            })
+                          }
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
+                        </Button>
                       </div>
                     </div>
                   ) : null}
 
-                  <Table className="[&_[data-slot=table-head]]:px-2 [&_[data-slot=table-cell]]:px-2">
+                  <Table compact>
                     <TableHeader>
                       <TableRow className="h-9 text-xs">
-                        <TableHead className="w-8 text-center">
+                        <TableHead className="w-9 text-center">
                           <input
                             type="checkbox"
                             aria-label="Select all visible rows"
@@ -745,27 +994,46 @@ export function StockLevelsView({
                           />
                         </TableHead>
                         <TableHead className="w-8 text-center">No.</TableHead>
-                        <TableHead>Item / Model</TableHead>
+                        <SortableTableHead
+                          label="Item"
+                          active={sortField === "item"}
+                          direction={sortDirection}
+                          onSort={() => toggleSort("item")}
+                        />
                         <TableHead>S/N</TableHead>
                         <TableHead>Specs</TableHead>
-                        <TableHead className="text-right">Price</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Location</TableHead>
-                        <TableHead className="text-right">Details</TableHead>
+                        <SortableTableHead
+                          label="Price"
+                          align="right"
+                          active={sortField === "price"}
+                          direction={sortDirection}
+                          onSort={() => toggleSort("price")}
+                        />
+                        <SortableTableHead
+                          label="Status"
+                          active={sortField === "status"}
+                          direction={sortDirection}
+                          onSort={() => toggleSort("status")}
+                        />
+                        <SortableTableHead
+                          label="Location"
+                          active={sortField === "location"}
+                          direction={sortDirection}
+                          onSort={() => toggleSort("location")}
+                        />
+                        <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {pagedUnits.map(({ item, unit }, idx) => {
-                        const specsText = formatUnitSpecs(item, unit);
+                        const specTags = getUnitSpecTags(item, unit);
                         const locationText = formatUnitLocation(unit);
                         const checked = selectedSet.has(unit.id);
                         return (
                           <TableRow
                             key={unit.id}
-                            className={cn(
-                              "h-10 text-xs",
-                              checked && "bg-sky-50/55"
-                            )}
+                            data-state={checked ? "selected" : undefined}
+                            className="h-11 text-xs"
                           >
                             <TableCell className="text-center">
                               <input
@@ -779,17 +1047,17 @@ export function StockLevelsView({
                             <TableCell className="text-center font-mono text-slate-400 tabular-nums">
                               {startIndex + idx + 1}
                             </TableCell>
-                            <TableCell className="min-w-0 max-w-[160px]">
+                            <TableCell className="min-w-0 max-w-[135px]">
                               <div className="flex items-center gap-1.5">
                                 <span className="text-slate-400">
                                   <CategoryIcon category={item.category} />
                                 </span>
-                                <span className="truncate font-medium text-slate-900">
+                                <span className="truncate font-semibold text-slate-900" title={item.name}>
                                   {item.name}
                                 </span>
                               </div>
                               {unit.model ? (
-                                <div className="truncate pl-5 text-[11px] text-slate-500">
+                                <div className="truncate pl-5 text-[11px] text-slate-500" title={unit.model}>
                                   {unit.model}
                                 </div>
                               ) : null}
@@ -797,22 +1065,19 @@ export function StockLevelsView({
                             <TableCell>
                               <CodePill
                                 href={`/inventory/units/${encodeURIComponent(unit.serialNumber)}`}
-                                className="px-2 py-0.5 text-[11px]"
+                                className="px-1.5 py-0.5 text-[10.5px]"
                               >
                                 {unit.serialNumber}
                               </CodePill>
                             </TableCell>
-                            <TableCell
-                              className="max-w-[140px] truncate font-mono text-[11px] text-slate-700"
-                              title={specsText}
-                            >
-                              {specsText}
+                            <TableCell className="max-w-[165px] whitespace-normal">
+                              <SpecTags tags={specTags} />
                             </TableCell>
-                            <TableCell className="text-right font-mono tabular-nums text-slate-700">
+                            <TableCell className="text-right font-mono font-medium tabular-nums text-slate-800">
                               {unit.unitPrice ? formatCurrency(unit.unitPrice) : "—"}
                             </TableCell>
                             <TableCell>
-                              <div className="flex items-center gap-1">
+                              <div className="flex flex-wrap items-center gap-1">
                                 <StatusBadge value={unit.status} />
                                 {unit.returnedAt ? (
                                   <StatusBadge value="RETURNED" />
@@ -820,20 +1085,64 @@ export function StockLevelsView({
                               </div>
                             </TableCell>
                             <TableCell
-                              className="max-w-[180px] truncate text-muted-foreground"
+                              className="max-w-[115px] truncate text-slate-600"
                               title={locationText}
                             >
                               {locationText}
                             </TableCell>
                             <TableCell className="text-right">
-                              <button
-                                type="button"
-                                onClick={() => setDetailEntry({ item, unit })}
-                                className={cn(rowActionClassName, "h-7 px-2.5")}
-                              >
-                                View
-                                <ChevronRight className="h-3.5 w-3.5" />
-                              </button>
+                              <div className="flex items-center justify-end gap-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setDetailEntry({ item, unit })}
+                                  className={cn(rowActionClassName, "h-7 px-2 text-[11px]")}
+                                >
+                                  View
+                                  <ChevronRight className="h-3 w-3" />
+                                </button>
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger
+                                    aria-label={`More actions for ${unit.serialNumber}`}
+                                    className="inline-flex h-7 w-6 items-center justify-center rounded-full text-slate-400 opacity-75 transition-all hover:bg-slate-200/70 hover:text-slate-800 group-hover/row:opacity-100 data-popup-open:bg-slate-200/70 data-popup-open:opacity-100"
+                                  >
+                                    <MoreHorizontal className="h-3.5 w-3.5" />
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end" className="w-40">
+                                    <DropdownMenuItem
+                                      onClick={() => openEditUnitDialog(item, unit)}
+                                      className="text-xs"
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" />
+                                      Edit Unit
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() => {
+                                        setMoveEntry({ item, unit });
+                                        setMoveLocationId(unit.locationId);
+                                      }}
+                                      className="text-xs"
+                                    >
+                                      <MapPin className="h-3.5 w-3.5" />
+                                      Move Location
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                      variant="destructive"
+                                      onClick={() =>
+                                        setDeleteTarget({
+                                          kind: "units",
+                                          ids: [unit.id],
+                                          label: unit.serialNumber,
+                                        })
+                                      }
+                                      className="text-xs"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                      Delete
+                                    </DropdownMenuItem>
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              </div>
                             </TableCell>
                           </TableRow>
                         );
@@ -922,22 +1231,19 @@ export function StockLevelsView({
                   <div className="flex items-center gap-2">
                     <Boxes className="h-4 w-4 text-sky-600" />
                     <span className="text-xs font-semibold uppercase tracking-wide text-slate-700">
-                      Keyboard & Mouse Pad
-                    </span>
-                    <span className="rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700">
-                      {bulkItems.length}
+                      Accessories & Spare Parts
                     </span>
                   </div>
                   <span className="text-[11px] text-slate-500">
                     Counted by qty
                   </span>
                 </div>
-                <Table>
+                <Table compact>
                   <TableHeader>
                     <TableRow className="h-9 text-xs">
-                      <TableHead className="w-12 text-center">No.</TableHead>
-                      <TableHead>Item</TableHead>
-                      <TableHead>Model / Specs</TableHead>
+                      <TableHead className="w-10 text-center">No.</TableHead>
+                      <TableHead>Item / Model</TableHead>
+                      <TableHead>Specs</TableHead>
                       <TableHead>Unit</TableHead>
                       <TableHead className="text-right">In HQ</TableHead>
                       <TableHead className="text-right">Out</TableHead>
@@ -952,24 +1258,32 @@ export function StockLevelsView({
                       const low = row.hqQuantity <= row.minStockLevel;
                       const unitPriceNum = row.unitPrice ? Number(row.unitPrice) : 0;
                       const stockValue = unitPriceNum * row.hqQuantity;
-                      const specLine =
-                        [row.model, row.specs, row.storage].filter(Boolean).join(" · ") ||
-                        "—";
+                      const bulkSpecTags = buildSpecTags(
+                        [row.storage],
+                        row.specs
+                      );
                       return (
-                        <TableRow key={row.id} className="h-9 text-xs">
+                        <TableRow key={row.id} className="h-11 text-xs">
                           <TableCell className="text-center font-mono text-slate-400 tabular-nums">
                             {idx + 1}
                           </TableCell>
-                          <TableCell className="font-medium text-slate-900">
+                          <TableCell className="max-w-[190px]">
                             <div className="flex items-center gap-2">
                               <span className="text-slate-400">
                                 <CategoryIcon category={row.category} />
                               </span>
-                              <span>{row.name}</span>
+                              <span className="truncate font-semibold text-slate-900" title={row.name}>
+                                {row.name}
+                              </span>
                             </div>
+                            {row.model ? (
+                              <div className="truncate pl-5.5 text-[11px] text-slate-500" title={row.model}>
+                                {row.model}
+                              </div>
+                            ) : null}
                           </TableCell>
-                          <TableCell className="max-w-52 truncate text-slate-600" title={specLine}>
-                            {specLine}
+                          <TableCell className="max-w-[200px] whitespace-normal">
+                            <SpecTags tags={bulkSpecTags} />
                           </TableCell>
                           <TableCell className="font-mono text-slate-600">
                             {row.uom}
@@ -998,14 +1312,44 @@ export function StockLevelsView({
                             )}
                           </TableCell>
                           <TableCell className="text-right">
-                            <button
-                              type="button"
-                              onClick={() => setAdjustItem(row)}
-                              className={rowActionClassName}
-                            >
-                              <SlidersHorizontal className="h-3 w-3" />
-                              Adjust
-                            </button>
+                            <div className="flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                onClick={() => setAdjustItem(row)}
+                                className={cn(rowActionClassName, "h-7 px-2.5")}
+                              >
+                                <SlidersHorizontal className="h-3 w-3" />
+                                Adjust
+                              </button>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger
+                                  aria-label={`More actions for ${row.name}`}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-400 opacity-75 transition-all hover:bg-slate-200/70 hover:text-slate-800 group-hover/row:opacity-100 data-popup-open:bg-slate-200/70 data-popup-open:opacity-100"
+                                >
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-36">
+                                  <DropdownMenuItem
+                                    onClick={() => setAdjustItem(row)}
+                                    className="text-xs"
+                                  >
+                                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                                    Adjust Qty
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    variant="destructive"
+                                    onClick={() =>
+                                      setDeleteTarget({ kind: "bulk", item: row })
+                                    }
+                                    className="text-xs"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                    Clear Stock
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
                           </TableCell>
                         </TableRow>
                       );
@@ -1018,87 +1362,138 @@ export function StockLevelsView({
         )}
       </TableSection>
 
-      {/* Unit Details Modal (Barcode / Code, OS, Remark, Specs & Timeline link) */}
-      <Dialog
+      {/* Unit Details Drawer (Barcode / Code, OS, Remark, Specs & Timeline link) */}
+      <Sheet
         open={Boolean(detailEntry)}
         onOpenChange={(open) => {
           if (!open) setDetailEntry(null);
         }}
       >
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-sm">
-              <span className="font-mono">
+        <SheetContent side="right" className="w-full overflow-y-auto bg-white p-0 sm:max-w-md">
+          <SheetHeader className="border-b border-slate-200/70 bg-slate-50/70 px-5 py-4">
+            <SheetTitle className="flex flex-wrap items-center gap-2 pr-8 text-base">
+              <span className="font-mono break-all">
                 {detailEntry?.unit.serialNumber}
               </span>
               {detailEntry ? (
                 <StatusBadge value={detailEntry.unit.status} />
               ) : null}
-            </DialogTitle>
-          </DialogHeader>
+            </SheetTitle>
+            <SheetDescription className="text-xs text-slate-500">
+              {detailEntry
+                ? `${detailEntry.item.name}${detailEntry.unit.model ? ` · ${detailEntry.unit.model}` : ""}`
+                : ""}
+            </SheetDescription>
+          </SheetHeader>
 
           {detailEntry ? (
-            <div className="space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-                <div>
+            <div className="space-y-5 p-5 text-xs">
+              <div className="grid grid-cols-1 gap-3.5 rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 sm:grid-cols-2">
+                <div className="min-w-0 sm:col-span-2">
                   <p className="text-slate-400">Item / Model</p>
-                  <p className="mt-0.5 font-medium text-slate-900">
+                  <p className="mt-0.5 break-words font-semibold text-slate-900">
                     {detailEntry.item.name}
                     {detailEntry.unit.model
                       ? ` · ${detailEntry.unit.model}`
                       : ""}
                   </p>
                 </div>
-                <div>
+                <div className="min-w-0 sm:col-span-2">
                   <p className="text-slate-400">Specs</p>
-                  <p className="mt-0.5 font-mono text-slate-800">
-                    {formatUnitSpecs(detailEntry.item, detailEntry.unit)}
-                  </p>
+                  <div className="mt-1">
+                    <SpecTags
+                      tags={getUnitSpecTags(detailEntry.item, detailEntry.unit)}
+                    />
+                  </div>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-slate-400">Barcode / Code</p>
-                  <p className="mt-0.5 font-mono text-slate-800">
+                  <p className="mt-0.5 break-all font-mono text-slate-800">
                     {detailEntry.unit.barcode ?? detailEntry.unit.assetTag ?? "—"}
                   </p>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-slate-400">OS</p>
-                  <p className="mt-0.5 text-slate-800">
+                  <p className="mt-0.5 break-words text-slate-800">
                     {detailEntry.unit.os ?? "—"}
                   </p>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-slate-400">Price</p>
-                  <p className="mt-0.5 font-mono text-slate-800">
+                  <p className="mt-0.5 font-mono font-medium tabular-nums text-slate-800">
                     {detailEntry.unit.unitPrice
                       ? formatCurrency(detailEntry.unit.unitPrice)
                       : "—"}
                   </p>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-slate-400">Recipient / Location</p>
-                  <p className="mt-0.5 text-slate-800">
+                  <p className="mt-0.5 break-words text-slate-800">
                     {formatUnitLocation(detailEntry.unit)}
                   </p>
                 </div>
-                <div className="col-span-2">
+                <div className="min-w-0 sm:col-span-2">
                   <p className="text-slate-400">Remark</p>
-                  <p className="mt-0.5 text-slate-700">
+                  <p className="mt-0.5 break-words text-slate-700">
                     {detailEntry.unit.remark ?? "—"}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-9 px-4 text-xs"
-                  onClick={() => setDetailEntry(null)}
-                >
-                  Close
-                </Button>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9 gap-1.5 px-3 text-xs"
+                    disabled={pending}
+                    onClick={() => {
+                      const entry = detailEntry;
+                      setDetailEntry(null);
+                      openEditUnitDialog(entry.item, entry.unit);
+                    }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9 gap-1.5 px-3 text-xs"
+                    disabled={pending}
+                    onClick={() => {
+                      const entry = detailEntry;
+                      setDetailEntry(null);
+                      setMoveEntry(entry);
+                      setMoveLocationId(entry.unit.locationId);
+                    }}
+                  >
+                    <MapPin className="h-3.5 w-3.5" />
+                    Move
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 gap-1.5 px-3 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+                    disabled={pending}
+                    onClick={() => {
+                      const entry = detailEntry;
+                      setDetailEntry(null);
+                      setDeleteTarget({
+                        kind: "units",
+                        ids: [entry.unit.id],
+                        label: entry.unit.serialNumber,
+                      });
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete
+                  </Button>
+                </div>
+
                 <Link
                   href={`/inventory/units/${encodeURIComponent(detailEntry.unit.serialNumber)}`}
                   className={cn(
@@ -1112,6 +1507,54 @@ export function StockLevelsView({
               </div>
             </div>
           ) : null}
+        </SheetContent>
+      </Sheet>
+
+      {/* Quick Move Location Modal */}
+      <Dialog
+        open={Boolean(moveEntry)}
+        onOpenChange={(open) => {
+          if (!open) setMoveEntry(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-sm">
+              Move Unit · {moveEntry?.unit.serialNumber}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleConfirmQuickMove} className="space-y-3">
+            <div className="space-y-1">
+              <Label className="text-xs">New Location</Label>
+              <StyledSelect
+                value={moveLocationId}
+                onValueChange={setMoveLocationId}
+                options={availableBatchLocations.map((l) => ({
+                  value: l.id,
+                  label: l.name,
+                }))}
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                onClick={() => setMoveEntry(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                disabled={pending || !moveLocationId}
+              >
+                Move Unit
+              </Button>
+            </div>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -1171,6 +1614,222 @@ export function StockLevelsView({
               Save Adjustment
             </Button>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Serialized Unit Modal */}
+      <Dialog
+        open={Boolean(editEntry)}
+        onOpenChange={(open) => {
+          if (!open) setEditEntry(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="pr-8 text-base">
+              Edit Unit · {editEntry?.item.name}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSaveUnitEdit} className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Serial Number *</Label>
+                <Input
+                  required
+                  value={editSerial}
+                  onChange={(e) => setEditSerial(e.target.value)}
+                  className="h-9 font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Model</Label>
+                <Input
+                  value={editModel}
+                  onChange={(e) => setEditModel(e.target.value)}
+                  className="h-9 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Status</Label>
+                <StyledSelect
+                  value={editStatus}
+                  onValueChange={setEditStatus}
+                  options={BATCH_STATUS_OPTIONS.filter((o) => o.value !== "")}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Location</Label>
+                <StyledSelect
+                  value={editLocationId}
+                  onValueChange={setEditLocationId}
+                  options={availableBatchLocations.map((l) => ({
+                    value: l.id,
+                    label: l.name,
+                  }))}
+                />
+              </div>
+            </div>
+
+            {editEntry?.item.category === "MINI_PC" ? (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">CPU</Label>
+                  <Input
+                    value={editCpu}
+                    onChange={(e) => setEditCpu(e.target.value)}
+                    className="h-9 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">RAM</Label>
+                  <Input
+                    value={editRam}
+                    onChange={(e) => setEditRam(e.target.value)}
+                    className="h-9 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Storage</Label>
+                  <Input
+                    value={editStorage}
+                    onChange={(e) => setEditStorage(e.target.value)}
+                    className="h-9 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">OS</Label>
+                  <Input
+                    value={editOs}
+                    onChange={(e) => setEditOs(e.target.value)}
+                    className="h-9 text-xs"
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Brand</Label>
+                <Input
+                  value={editBrand}
+                  onChange={(e) => setEditBrand(e.target.value)}
+                  className="h-9 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Barcode / Code</Label>
+                <Input
+                  value={editBarcode}
+                  onChange={(e) => setEditBarcode(e.target.value)}
+                  className="h-9 font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Asset Tag</Label>
+                <Input
+                  value={editAssetTag}
+                  onChange={(e) => setEditAssetTag(e.target.value)}
+                  className="h-9 font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs">Remark</Label>
+              <Input
+                value={editRemark}
+                onChange={(e) => setEditRemark(e.target.value)}
+                placeholder="Optional note..."
+                className="h-9 text-xs"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                disabled={pending}
+                onClick={() => setEditEntry(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                disabled={pending}
+              >
+                Save Changes
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Stock Confirmation Modal */}
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-sm">
+              {deleteTarget?.kind === "bulk"
+                ? "Clear Item Stock"
+                : "Delete from Stock"}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 text-xs text-slate-600">
+            <p>
+              {deleteTarget?.kind === "bulk" ? (
+                <>
+                  Clear all stock quantity for{" "}
+                  <strong className="font-semibold text-slate-900">
+                    {deleteTarget.item.name}
+                  </strong>{" "}
+                  from Stock Levels?
+                </>
+              ) : (
+                <>
+                  Permanently delete{" "}
+                  <strong className="font-semibold text-slate-900">
+                    {deleteTarget?.label}
+                  </strong>{" "}
+                  and its movement history from stock?
+                </>
+              )}
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                disabled={pending}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                disabled={pending}
+                onClick={handleConfirmDelete}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {deleteTarget?.kind === "bulk" ? "Clear Stock" : "Delete"}
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

@@ -7,17 +7,24 @@ import {
   Prisma,
   TrackingMode,
 } from "@/generated/prisma/client";
-import { normalizeCategoryCode } from "@/lib/categories";
+import {
+  buildBaseCodeFromName,
+  normalizeCategoryCode,
+  resolveUniqueCode,
+} from "@/lib/categories";
 import { prisma } from "@/lib/prisma";
 import { recordAuditLog } from "@/modules/audit/audit.service";
 import type {
   batchUpdateUnitsSchema,
+  clearBulkStockSchema,
   createInlineLocationSchema,
   createLookupSchema,
+  deleteUnitsSchema,
   quickCreateItemSchema,
   stockAdjustSchema,
   stockInSchema,
   updateItemSerialPrefixSchema,
+  updateUnitSchema,
 } from "@/modules/inventory/inventory.schema";
 import type { z } from "zod";
 
@@ -139,7 +146,8 @@ export async function stockIn(
   input: z.infer<typeof stockInSchema>,
   performedById: string
 ) {
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction(
+    async (tx) => {
     const item = await tx.itemCatalog.findUnique({
       where: { id: input.itemId },
     });
@@ -204,45 +212,51 @@ export async function stockIn(
         );
       }
 
-      for (let i = 0; i < entries.length; i++) {
-        const entry = entries[i];
-        const serialNumber = entry.serialNumber;
-        const unitAssetTag =
+      const unitRows = entries.map((entry, i) => ({
+        itemId: item.id,
+        serialNumber: entry.serialNumber,
+        assetTag:
           entry.assetTag ||
           (input.assetTag
             ? entries.length === 1
               ? input.assetTag
               : `${input.assetTag}-${String(i + 1).padStart(2, "0")}`
-            : null);
-        const unit = await tx.componentUnit.create({
-          data: {
-            itemId: item.id,
-            serialNumber,
-            assetTag: unitAssetTag,
-            barcode: entry.barcode || input.barcode || null,
-            brand: input.brand || item.brand || null,
-            model: input.model || item.model || null,
-            cpu: input.cpu || item.cpu || null,
-            ram: input.ram || item.ram || null,
-            storage: input.storage || item.storage || null,
-            os: input.os || item.os || null,
-            remark: input.remark || null,
-            status: ComponentStatus.IN_STOCK,
-            locationId: input.locationId,
-            unitCost,
-          },
+            : null),
+        barcode: entry.barcode || input.barcode || null,
+        brand: input.brand || item.brand || null,
+        model: input.model || item.model || null,
+        cpu: input.cpu || item.cpu || null,
+        ram: input.ram || item.ram || null,
+        storage: input.storage || item.storage || null,
+        os: input.os || item.os || null,
+        remark: input.remark || null,
+        status: ComponentStatus.IN_STOCK,
+        locationId: input.locationId,
+        unitCost,
+      }));
+
+      // Insert in 500-row batches to avoid per-item timeouts and stay below Postgres parameter limits
+      const BATCH_SIZE = 500;
+      for (let start = 0; start < unitRows.length; start += BATCH_SIZE) {
+        const batch = unitRows.slice(start, start + BATCH_SIZE);
+        const createdUnits = await tx.componentUnit.createManyAndReturn({
+          data: batch,
+          select: { id: true },
         });
 
-        await recordMovement(tx, {
-          itemId: item.id,
-          componentUnitId: unit.id,
-          toLocationId: input.locationId,
-          movementType: MovementType.IN,
-          quantity: 1,
-          referenceType: "STOCK_IN",
-          referenceId: input.referenceId || null,
-          note: input.note || null,
-          performedById,
+        await tx.stockMovement.createMany({
+          data: createdUnits.map((unit) => ({
+            itemId: item.id,
+            componentUnitId: unit.id,
+            fromLocationId: null,
+            toLocationId: input.locationId,
+            movementType: MovementType.IN,
+            quantity: 1,
+            referenceType: "STOCK_IN",
+            referenceId: input.referenceId || null,
+            note: input.note || null,
+            performedById,
+          })),
         });
       }
 
@@ -312,7 +326,9 @@ export async function stockIn(
     });
 
     return { count: qty };
-  });
+  },
+  { maxWait: 10000, timeout: 30000 }
+  );
 }
 
 export async function adjustBulkStock(
@@ -384,6 +400,7 @@ export async function getStockLevelsData() {
             serialNumber: true,
             barcode: true,
             assetTag: true,
+            brand: true,
             model: true,
             cpu: true,
             ram: true,
@@ -394,6 +411,7 @@ export async function getStockLevelsData() {
             returnedAt: true,
             status: true,
             warrantyEnd: true,
+            locationId: true,
             location: {
               select: {
                 name: true,
@@ -516,6 +534,7 @@ export async function getStockLevelsData() {
         serialNumber: c.serialNumber,
         assetTag: c.assetTag ?? null,
         barcode: c.barcode ?? c.assetTag ?? null,
+        brand: c.brand ?? item.brand ?? null,
         model: c.model ?? item.model ?? null,
         cpu: c.cpu ?? item.cpu ?? null,
         ram: c.ram ?? item.ram ?? null,
@@ -538,6 +557,7 @@ export async function getStockLevelsData() {
         returnedAt: c.returnedAt,
         status: c.status,
         warrantyEnd: c.warrantyEnd,
+        locationId: c.locationId,
         locationName: c.location.name,
         schoolName: c.location.school?.name ?? null,
         stationCode: c.station?.stationCode ?? null,
@@ -686,7 +706,9 @@ export async function createCatalogLookup(
         ? "Category"
         : input.kind === LookupKind.BRAND
           ? "Brand"
-          : "Unit";
+          : input.kind === LookupKind.LOCATION_TYPE
+            ? "Location Type"
+            : "Unit";
     throw new Error(`${kindLabel} "${existing.label}" already exists`);
   }
 
@@ -706,14 +728,16 @@ export async function createInlineLocation(
     throw new Error(`Location "${existing.name}" already exists`);
   }
 
-  const baseCode = `LOC-${normalizeCategoryCode(name).slice(0, 18)}`;
-  const codeConflict = await prisma.location.findUnique({
-    where: { code: baseCode },
-    select: { id: true },
-  });
-  const code = codeConflict
-    ? `${baseCode}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`
-    : baseCode;
+  const code = await resolveUniqueCode(
+    buildBaseCodeFromName(name, "LOC"),
+    async (candidate) => {
+      const hit = await prisma.location.findFirst({
+        where: { code: { equals: candidate, mode: "insensitive" } },
+        select: { id: true },
+      });
+      return Boolean(hit);
+    }
+  );
 
   return prisma.location.create({
     data: {
@@ -861,6 +885,7 @@ export async function listComponentUnits(filters?: {
           ram: true,
           storage: true,
           os: true,
+          specs: true,
         },
       },
       location: { select: { id: true, name: true, type: true, school: { select: { id: true, name: true } } } },
@@ -1106,6 +1131,292 @@ export async function batchUpdateUnits(
     }
 
     return { count: updatedCount };
+  });
+}
+
+export async function updateStockUnit(
+  input: z.infer<typeof updateUnitSchema>,
+  performedById: string
+) {
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.componentUnit.findUnique({
+      where: { id: input.id },
+      include: { item: { select: { sku: true, name: true } } },
+    });
+    if (!existing) {
+      throw new Error("Unit not found");
+    }
+
+    const nextSerial = input.serialNumber.trim();
+    if (nextSerial !== existing.serialNumber) {
+      const duplicate = await tx.componentUnit.findUnique({
+        where: { serialNumber: nextSerial },
+        select: { id: true },
+      });
+      if (duplicate) {
+        throw new Error(`Serial number "${nextSerial}" already exists`);
+      }
+    }
+
+    const targetLocation = await tx.location.findUnique({
+      where: { id: input.locationId },
+      select: { id: true, name: true },
+    });
+    if (!targetLocation) {
+      throw new Error("Target location not found");
+    }
+
+    const locationChanged = input.locationId !== existing.locationId;
+    const statusChanged = input.status !== existing.status;
+    const movingOffStation =
+      locationChanged ||
+      input.status === ComponentStatus.IN_STOCK ||
+      input.status === ComponentStatus.STAGED ||
+      input.status === ComponentStatus.REFURBISHED ||
+      input.status === ComponentStatus.SCRAPPED_RMA;
+
+    const updated = await tx.componentUnit.update({
+      where: { id: existing.id },
+      data: {
+        serialNumber: nextSerial,
+        model: input.model?.trim() || null,
+        brand: input.brand?.trim() || null,
+        cpu: input.cpu?.trim() || null,
+        ram: input.ram?.trim() || null,
+        storage: input.storage?.trim() || null,
+        os: input.os?.trim() || null,
+        barcode: input.barcode?.trim() || null,
+        assetTag: input.assetTag?.trim() || null,
+        status: input.status,
+        locationId: input.locationId,
+        remark: input.remark?.trim() || null,
+        ...(movingOffStation && existing.stationId ? { stationId: null } : {}),
+      },
+    });
+
+    if (locationChanged) {
+      const fromBal = await tx.stockBalance.findUnique({
+        where: {
+          itemId_locationId: {
+            itemId: existing.itemId,
+            locationId: existing.locationId,
+          },
+        },
+      });
+      if (fromBal && fromBal.quantity > 0) {
+        await applyStockDelta(tx, {
+          itemId: existing.itemId,
+          locationId: existing.locationId,
+          delta: -1,
+        });
+      }
+      await applyStockDelta(tx, {
+        itemId: existing.itemId,
+        locationId: input.locationId,
+        delta: 1,
+      });
+    }
+
+    if (statusChanged || locationChanged) {
+      const movementType =
+        input.status === ComponentStatus.SCRAPPED_RMA
+          ? MovementType.SCRAP
+          : locationChanged
+            ? MovementType.TRANSFER
+            : MovementType.ADJUSTMENT;
+
+      await recordMovement(tx, {
+        itemId: existing.itemId,
+        componentUnitId: existing.id,
+        fromLocationId: existing.locationId,
+        toLocationId: input.locationId,
+        movementType,
+        quantity: 1,
+        referenceType: "UNIT_EDIT",
+        referenceId: nextSerial,
+        note:
+          input.remark?.trim() ||
+          `Edited ${nextSerial}${statusChanged ? ` (${existing.status} -> ${input.status})` : ""}`,
+        performedById,
+      });
+    }
+
+    await recordAuditLog(tx, {
+      entityType: "ComponentUnit",
+      entityId: existing.id,
+      action: "UNIT_UPDATED",
+      summary: `Updated unit ${nextSerial} (${existing.item.name})`,
+      beforeData: {
+        serialNumber: existing.serialNumber,
+        model: existing.model,
+        status: existing.status,
+        locationId: existing.locationId,
+      },
+      afterData: {
+        serialNumber: updated.serialNumber,
+        model: updated.model,
+        status: updated.status,
+        locationId: updated.locationId,
+      },
+      reason: "Edited unit from Stock Levels",
+      performedById,
+    });
+
+    return updated;
+  });
+}
+
+export async function deleteStockUnits(
+  input: z.infer<typeof deleteUnitsSchema>,
+  performedById: string
+) {
+  return prisma.$transaction(async (tx) => {
+    const units = await tx.componentUnit.findMany({
+      where: { id: { in: input.unitIds } },
+      select: {
+        id: true,
+        itemId: true,
+        locationId: true,
+        serialNumber: true,
+      },
+    });
+    if (units.length === 0) {
+      throw new Error("No matching units found");
+    }
+
+    const unitIds = units.map((u) => u.id);
+    const serials = units.map((u) => u.serialNumber);
+
+    const tickets = await tx.serviceTicket.findMany({
+      where: { componentUnitId: { in: unitIds } },
+      select: { id: true },
+    });
+    const ticketIds = tickets.map((t) => t.id);
+
+    await tx.replacementRecord.deleteMany({
+      where: {
+        OR: [
+          { oldComponentId: { in: unitIds } },
+          { newComponentId: { in: unitIds } },
+          ...(ticketIds.length ? [{ serviceTicketId: { in: ticketIds } }] : []),
+        ],
+      },
+    });
+
+    await tx.repairPartUsage.deleteMany({
+      where: {
+        OR: [
+          { componentUnitId: { in: unitIds } },
+          ...(ticketIds.length ? [{ serviceTicketId: { in: ticketIds } }] : []),
+        ],
+      },
+    });
+
+    if (ticketIds.length > 0) {
+      await tx.serviceTicket.deleteMany({
+        where: { id: { in: ticketIds } },
+      });
+    }
+
+    await tx.stockMovement.deleteMany({
+      where: { componentUnitId: { in: unitIds } },
+    });
+
+    const decrements = new Map<string, { itemId: string; locationId: string; count: number }>();
+    for (const u of units) {
+      const key = `${u.itemId}:${u.locationId}`;
+      const entry = decrements.get(key) ?? {
+        itemId: u.itemId,
+        locationId: u.locationId,
+        count: 0,
+      };
+      entry.count += 1;
+      decrements.set(key, entry);
+    }
+
+    for (const dec of decrements.values()) {
+      const bal = await tx.stockBalance.findUnique({
+        where: {
+          itemId_locationId: { itemId: dec.itemId, locationId: dec.locationId },
+        },
+        select: { quantity: true },
+      });
+      if (bal && bal.quantity > 0) {
+        await applyStockDelta(tx, {
+          itemId: dec.itemId,
+          locationId: dec.locationId,
+          delta: -Math.min(bal.quantity, dec.count),
+        });
+      }
+    }
+
+    await tx.componentUnit.deleteMany({
+      where: { id: { in: unitIds } },
+    });
+
+    await recordAuditLog(tx, {
+      entityType: "ComponentUnit",
+      entityId: units[0].itemId,
+      action: "UNIT_DELETED",
+      summary: `Deleted ${units.length} unit(s) from stock`,
+      beforeData: { count: units.length, serials },
+      reason: "Deleted from Stock Levels",
+      performedById,
+    });
+
+    return { count: units.length };
+  });
+}
+
+export async function clearBulkStock(
+  input: z.infer<typeof clearBulkStockSchema>,
+  performedById: string
+) {
+  return prisma.$transaction(async (tx) => {
+    const item = await tx.itemCatalog.findUnique({
+      where: { id: input.itemId },
+      select: { id: true, sku: true, name: true, trackingMode: true, uom: true },
+    });
+    if (!item) throw new Error("Item not found");
+    if (item.trackingMode !== TrackingMode.BULK) {
+      throw new Error("Only bulk items can be cleared here");
+    }
+
+    const nonZeroBalances = await tx.stockBalance.findMany({
+      where: { itemId: item.id, quantity: { gt: 0 } },
+      select: { locationId: true, quantity: true },
+    });
+
+    for (const bal of nonZeroBalances) {
+      await applyStockDelta(tx, {
+        itemId: item.id,
+        locationId: bal.locationId,
+        delta: -bal.quantity,
+      });
+      await recordMovement(tx, {
+        itemId: item.id,
+        fromLocationId: bal.locationId,
+        movementType: MovementType.ADJUSTMENT,
+        quantity: bal.quantity,
+        referenceType: "CLEAR_STOCK",
+        note: `Cleared ${bal.quantity} ${item.uom} from Stock Levels`,
+        performedById,
+      });
+    }
+
+    await recordAuditLog(tx, {
+      entityType: "StockBalance",
+      entityId: item.id,
+      action: "BULK_STOCK_CLEARED",
+      summary: `Cleared bulk stock for ${item.name} (${item.sku})`,
+      beforeData: {
+        clearedQty: nonZeroBalances.reduce((s, b) => s + b.quantity, 0),
+      },
+      reason: "Cleared from Stock Levels",
+      performedById,
+    });
+
+    return { cleared: nonZeroBalances.reduce((s, b) => s + b.quantity, 0) };
   });
 }
 

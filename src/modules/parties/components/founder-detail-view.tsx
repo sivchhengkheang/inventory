@@ -22,7 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCategoryLabel, ITEM_CATEGORY_META } from "@/lib/categories";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import { formatWarrantySummary } from "@/lib/warranty";
 
 type FounderDetailProps = {
@@ -300,17 +300,8 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
                 className={filterPillClassName(selectedCategory === "ALL")}
               >
                 <span>All</span>
-                <span
-                  className={cn(
-                    "font-mono text-xs tabular-nums",
-                    selectedCategory === "ALL" ? "text-sky-100" : "text-slate-400"
-                  )}
-                >
-                  {founder.components.length}
-                </span>
               </button>
               {categoryFilters.map((cat) => {
-                const count = categoryCounts.get(cat) ?? 0;
                 const active = selectedCategory === cat;
                 return (
                   <button
@@ -320,14 +311,6 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
                     className={filterPillClassName(active)}
                   >
                     <span>{formatCategoryLabel(cat)}</span>
-                    <span
-                      className={cn(
-                        "font-mono text-xs tabular-nums",
-                        active ? "text-sky-100" : "text-slate-400"
-                      )}
-                    >
-                      {count}
-                    </span>
                   </button>
                 );
               })}

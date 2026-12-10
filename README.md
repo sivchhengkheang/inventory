@@ -380,3 +380,54 @@ The interface is designed as a **utilitarian internal operations tool**—clean,
 * **Service Ticket Stepper (`/service/[id]`):** 5-step horizontal progress bar (`1. Collected` → `2. Inspected` → `3. School Notified` → `4. Fix / Replace` → `5. Returned`) displaying only the controls for the active step.
 * **Scanner-Friendly Batch Entry:** Single focused input on `Stock In` and `Deployments` where pressing `Enter` after scanning a serial number appends directly to the batch list.
 * **Tabbed Sub-Views:** Group related views into page tabs (`/inventory` → `Balances | Ledger | Stock In`, `/service` → `Open | Inspecting | Waiting Return | Closed`) to keep the sidebar minimal.
+
+---
+
+## 12. Local Development & Prisma Database Setup
+
+Run these commands from the project root (`/home/chheng/workspace/stock-management`).
+
+### 1. Start the Local Prisma Database
+
+This project uses a local **Prisma Postgres** server named **`koompi-stock`** (ports `51214–51215`, configured via `.env` and `prisma7.config.ts`).
+
+* **Start the database:**
+  ```bash
+  npx prisma dev start koompi-stock
+  ```
+* **Check database status:**
+  ```bash
+  npx prisma dev ls
+  ```
+* **Stop the database:**
+  ```bash
+  npx prisma dev stop koompi-stock
+  ```
+* **Open Prisma Studio (browse/edit database tables in browser):**
+  ```bash
+  npx prisma studio --config prisma7.config.ts
+  ```
+
+### 2. Schema & Seed Commands (First-Time or After Schema Changes)
+
+```bash
+npm run db:generate   # Generate Prisma Client
+npm run db:migrate    # Apply migrations (or npm run db:push)
+npm run db:seed       # Seed initial KOOMPI HQ locations, admin & sample items
+```
+
+### 3. Run the Application
+
+Make sure `koompi-stock` is running first, then start Next.js:
+
+* **Development mode:**
+  ```bash
+  npm run dev
+  ```
+* **Production build & start:**
+  ```bash
+  npm run build && npm run start
+  ```
+
+> **Troubleshooting (`ECONNREFUSED`):** If the app fails to load data after a computer/server restart, the local Prisma Postgres server has stopped. Run `npx prisma dev start koompi-stock` and refresh `http://localhost:3000`.
+

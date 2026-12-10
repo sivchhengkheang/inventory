@@ -274,13 +274,13 @@ export function OverviewView({
             >
               <TabsList>
                 <TabsTrigger value="inspect">
-                  Inspect ({pendingInspection.length})
+                  Inspect
                 </TabsTrigger>
                 <TabsTrigger value="notify">
-                  Notify School ({needSchoolNotice.length})
+                  Notify School
                 </TabsTrigger>
                 <TabsTrigger value="low">
-                  Low Stock ({lowStockSkus.length})
+                  Low Stock
                 </TabsTrigger>
               </TabsList>
 
@@ -442,7 +442,7 @@ export function OverviewView({
           className="lg:col-span-2"
           actions={
             <Link
-              href="/inventory/ledger"
+              href="/settings/audit?tab=movements"
               className="text-xs font-medium text-sky-700 hover:underline"
             >
               View all
