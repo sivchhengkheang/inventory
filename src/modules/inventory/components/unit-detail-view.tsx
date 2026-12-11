@@ -105,7 +105,7 @@ export function UnitDetailView({
         </div>
         <div>
           <p className="text-muted-foreground">Received / Handover</p>
-          <p className="mt-0.5 font-mono">
+          <p className="tabular-nums mt-0.5">
             {formatDate(unit.receivedAt)} / {formatDate(unit.warrantyStart)}
           </p>
         </div>
@@ -151,7 +151,7 @@ export function UnitDetailView({
         </div>
         <div>
           <p className="text-muted-foreground">Price / Returned</p>
-          <p className="mt-0.5 font-mono">
+          <p className="tabular-nums mt-0.5">
             {formatCurrency(
               unit.deployment?.unitPrice?.toString() ??
                 unit.item.unitPrice?.toString()
@@ -214,7 +214,7 @@ export function UnitDetailView({
                 <TableCell className="text-center font-mono text-slate-400 tabular-nums">
                   {idx + 1}
                 </TableCell>
-                <TableCell className="whitespace-nowrap font-mono text-muted-foreground">
+                <TableCell className="tabular-nums whitespace-nowrap text-muted-foreground">
                   {formatDateTime(m.createdAt)}
                 </TableCell>
                 <TableCell>
@@ -270,7 +270,7 @@ export function UnitDetailView({
                   <TableCell>
                     <StatusBadge value={t.decision} />
                   </TableCell>
-                  <TableCell className="font-mono text-muted-foreground">
+                  <TableCell className="tabular-nums text-muted-foreground">
                     {formatDate(t.collectedAt)}
                   </TableCell>
                 </TableRow>

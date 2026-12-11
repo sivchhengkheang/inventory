@@ -33,7 +33,7 @@ export function AppShell({
       </div>
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="ui-sidebar w-64 border-none p-0 print:hidden" showCloseButton={false}>
+        <SheetContent side="left" className="ui-sidebar w-60 border-none p-0 print:hidden" showCloseButton={false}>
           <AppSidebar
             collapsed={false}
             onToggleCollapse={() => {}}
@@ -51,8 +51,8 @@ export function AppShell({
             onOpenMobileMenu={() => setMobileOpen(true)}
           />
         </div>
-        <main className="flex-1 overflow-y-auto p-5 md:p-6 print:overflow-visible print:p-0">
-          <div className="w-full space-y-5 print:space-y-0">{children}</div>
+        <main className="flex-1 overflow-y-auto px-4 py-5 md:px-6 md:py-6 print:overflow-visible print:p-0">
+          <div className="mx-auto w-full max-w-[1600px] space-y-5 print:max-w-none print:space-y-0">{children}</div>
         </main>
       </div>
 

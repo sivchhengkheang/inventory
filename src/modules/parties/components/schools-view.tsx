@@ -115,7 +115,7 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Schools</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
               {schools.length}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -130,7 +130,7 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Total Labs</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-sky-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-sky-700">
               {totalLabs}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -145,7 +145,7 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Items in Labs</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
               {totalItemsInLabs}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -303,7 +303,7 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
                   <TableCell className="max-w-[170px] truncate text-muted-foreground" title={[s.focalPerson, s.phone].filter(Boolean).join(" · ")}>
                     {[s.focalPerson, s.phone].filter(Boolean).join(" · ") || "—"}
                   </TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">
+                  <TableCell className="text-right tabular-nums">
                     {s.labCount}
                   </TableCell>
                   <TableCell className="text-right font-mono tabular-nums">

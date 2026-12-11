@@ -124,12 +124,12 @@ export function ProfitLossPill({
   className?: string;
 }) {
   if (diff === null || diff === undefined || !Number.isFinite(diff)) {
-    return <span className={cn("font-mono text-slate-400", className)}>—</span>;
+    return <span className={cn("text-slate-400", className)}>—</span>;
   }
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums",
+        "inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold tabular-nums",
         diff > 0
           ? "bg-emerald-50 text-emerald-700"
           : diff < 0
@@ -187,7 +187,7 @@ export function PageHeader({
           <div className="flex flex-wrap items-center gap-2">
             <h2
               className={cn(
-                "truncate text-[22px] font-bold tracking-tight text-slate-900",
+                "truncate text-xl font-semibold tracking-tight text-slate-900",
                 monoTitle && "font-mono"
               )}
             >
@@ -196,7 +196,7 @@ export function PageHeader({
             {badge}
           </div>
           {subtitle ? (
-            <p className="mt-1 truncate text-[13px] text-slate-500">
+            <p className="mt-0.5 truncate text-[13px] text-slate-500">
               {subtitle}
             </p>
           ) : null}
@@ -221,7 +221,7 @@ export function PageToolbar({ left, right, className }: PageToolbarProps) {
   return (
     <div
       className={cn(
-        "clay-surface flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/80 px-5 py-3.5",
+        "clay-surface flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/80 px-4 py-3",
         className
       )}
     >
@@ -271,26 +271,26 @@ export function TableSection({
       )}
     >
       {commandBar ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/60 px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
           {commandBar}
         </div>
       ) : null}
 
       {filterBar ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/60 bg-slate-50/40 px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/40 px-5 py-3">
           {filterBar}
         </div>
       ) : null}
 
       {showHeader ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3">
           <div className="flex min-w-0 items-center gap-2">
-            {icon ? <span className="text-slate-500">{icon}</span> : null}
+            {icon ? <span className="text-slate-400">{icon}</span> : null}
             {title ? (
-              <h3 className="text-[13px] font-semibold text-slate-900">{title}</h3>
+              <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
             ) : null}
             {count !== undefined ? (
-              <span className="ui-count-chip rounded-full bg-slate-100/90 px-2.5 py-0.5 font-mono text-xs font-medium tabular-nums text-slate-600 shadow-[inset_0_1px_2px_rgba(148,163,184,0.2)]">
+              <span className="ui-count-chip rounded-full bg-slate-100/90 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-600">
                 {count}
               </span>
             ) : null}
@@ -340,14 +340,14 @@ export function SurfaceSection({
       )}
     >
       {showHeader ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3">
           <div className="flex items-center gap-2">
-            {icon ? <span className="text-slate-500">{icon}</span> : null}
+            {icon ? <span className="text-slate-400">{icon}</span> : null}
             {title ? (
-              <h3 className="text-[13px] font-semibold text-slate-900">{title}</h3>
+              <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
             ) : null}
             {count !== undefined ? (
-              <span className="ui-count-chip rounded-full bg-slate-100/90 px-2.5 py-0.5 font-mono text-xs font-medium tabular-nums text-slate-600 shadow-[inset_0_1px_2px_rgba(148,163,184,0.2)]">
+              <span className="ui-count-chip rounded-full bg-slate-100/90 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-600">
                 {count}
               </span>
             ) : null}

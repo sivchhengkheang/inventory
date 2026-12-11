@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, Menu, Palette, Plus, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, LogOut, Menu, Palette, Plus, Search } from "lucide-react";
 import { resolveHeaderContext } from "@/components/layout/nav-config";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -45,46 +45,62 @@ export function TopHeader({
     router.refresh();
   }
 
+  const crumbs = ctx.title.split(" / ");
+  const current = crumbs[crumbs.length - 1];
+  const parents = crumbs.slice(0, -1);
+
   return (
-    <header className="ui-header sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b px-5 md:px-6">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="ui-header sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b px-4 md:px-6">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         <Button
           variant="ghost"
           size="icon-sm"
-          className="md:hidden"
+          className="-ml-1 md:hidden"
           onClick={onOpenMobileMenu}
           aria-label="Open menu"
         >
           <Menu className="h-4.5 w-4.5" />
         </Button>
-        <h1 className="truncate text-[15px] font-semibold tracking-tight text-slate-900">
-          {ctx.title}
-        </h1>
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
+          {parents.map((p) => (
+            <span key={p} className="hidden shrink-0 items-center gap-1.5 text-slate-400 sm:flex">
+              {p}
+              <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
+            </span>
+          ))}
+          <h1 className="truncate font-semibold tracking-tight text-slate-900">{current}</h1>
+        </nav>
       </div>
 
-      <div className="flex min-w-0 items-center gap-3">
-        <button
-          type="button"
+      <button
+        type="button"
+        onClick={onOpenSearch}
+        className="clay-inset hidden h-9 w-64 shrink-0 items-center justify-between gap-2 border px-3 text-[13px] text-slate-400 transition-colors hover:border-slate-300 hover:text-slate-600 md:flex lg:w-80"
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <Search className="h-4 w-4 shrink-0" />
+          <span className="truncate">Search serial, ticket, school…</span>
+        </span>
+        <kbd className="rounded-md border border-slate-200 bg-white px-1.5 py-px font-sans text-[10.5px] font-medium text-slate-500">
+          Ctrl K
+        </kbd>
+      </button>
+
+      <div className="flex flex-1 items-center justify-end gap-2">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="text-slate-500 md:hidden"
           onClick={onOpenSearch}
-          className="clay-inset flex h-10 w-52 items-center justify-between gap-2 rounded-full border border-white/75 px-3.5 text-[13px] text-slate-500 transition-colors hover:text-slate-700 sm:w-72"
+          aria-label="Search"
         >
-          <span className="flex items-center gap-2 truncate">
-            <Search className="h-4 w-4 shrink-0 text-slate-400" />
-            <span className="truncate">Serial, ticket, school...</span>
-          </span>
-          <kbd className="clay-pill hidden rounded-full border border-white/80 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-500 sm:inline">
-            Ctrl K
-          </kbd>
-        </button>
-      </div>
-      <div className="flex items-center gap-3">
+          <Search className="h-4 w-4" />
+        </Button>
+
         {ctx.actionLabel && ctx.actionHref ? (
           <Link
             href={ctx.actionHref}
-            className={cn(
-              buttonVariants({ size: "sm" }),
-              "ui-btn-primary h-10 rounded-full px-4 text-[13px]",
-            )}
+            className={cn(buttonVariants({ size: "sm" }), "ui-btn-primary h-8 px-3 text-[13px]")}
           >
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">{ctx.actionLabel}</span>
@@ -96,32 +112,32 @@ export function TopHeader({
             render={
               <button
                 type="button"
-                className="clay-pill flex h-10 items-center gap-2.5 rounded-full border border-white/85 px-3 text-[13px] hover:brightness-[0.99]"
+                className="flex h-9 items-center gap-2 rounded-lg pr-2 pl-1 text-[13px] transition-colors hover:bg-slate-100/80"
               />
             }
           >
-            <span className="ui-avatar-circle flex h-6.5 w-6.5 items-center justify-center rounded-full font-mono text-[11px] font-semibold text-white">
+            <span className="ui-avatar-circle flex h-7 w-7 items-center justify-center rounded-full text-[11.5px] font-semibold text-white">
               {staff.name.slice(0, 1).toUpperCase()}
             </span>
-            <span className="hidden max-w-32 truncate font-medium text-slate-800 lg:inline">
-              {staff.name}
+            <span className="hidden max-w-32 flex-col items-start leading-tight lg:flex">
+              <span className="max-w-32 truncate font-medium text-slate-800">{staff.name}</span>
+              <span className="text-[11px] text-slate-400 capitalize">{staff.role.toLowerCase()}</span>
             </span>
+            <ChevronDown className="hidden h-3.5 w-3.5 text-slate-400 lg:block" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuGroup>
               <DropdownMenuLabel className="space-y-0.5">
-                <p className="truncate text-xs font-medium">{staff.name}</p>
-                <p className="truncate font-mono text-[11px] font-normal text-muted-foreground">
-                  {staff.role} · {staff.email}
+                <p className="truncate text-xs font-medium text-slate-900">{staff.name}</p>
+                <p className="truncate text-[11px] font-normal text-muted-foreground">
+                  {staff.email}
                 </p>
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={() => router.push("/settings/appearance")}
-            >
+            <DropdownMenuItem onClick={() => router.push("/settings/appearance")}>
               <Palette className="mr-2 h-3.5 w-3.5" />
-              Appearance Style
+              Appearance
             </DropdownMenuItem>
             <DropdownMenuItem onClick={handleSignOut}>
               <LogOut className="mr-2 h-3.5 w-3.5" />

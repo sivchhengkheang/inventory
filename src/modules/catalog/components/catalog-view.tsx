@@ -400,10 +400,10 @@ export function CatalogView({
                     <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
                       {item.minStockLevel}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-right tabular-nums">
                       {formatCurrency(item.unitCost)}
                     </TableCell>
-                    <TableCell className="text-right font-mono font-medium tabular-nums">
+                    <TableCell className="text-right font-medium tabular-nums">
                       {formatCurrency(item.unitPrice)}
                     </TableCell>
                   </TableRow>

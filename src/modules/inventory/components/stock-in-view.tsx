@@ -1064,7 +1064,7 @@ export function StockInView({
                 ) : null}
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Price</span>
-                  <span className="font-mono font-medium">
+                  <span className="tabular-nums font-medium">
                     {unitPrice ? formatCurrency(unitPrice) : "—"}
                   </span>
                 </div>
@@ -1118,13 +1118,13 @@ export function StockInView({
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Adding</span>
-                  <span className="font-mono font-semibold text-emerald-700 tabular-nums">
+                  <span className="font-semibold text-emerald-700 tabular-nums">
                     +{incomingCount} {uom || selectedItem.uom}
                   </span>
                 </div>
                 <div className="flex items-center justify-between border-t border-slate-200/80 pt-2">
                   <span className="font-medium text-slate-700">New Total</span>
-                  <span className="font-mono text-sm font-bold tabular-nums text-slate-900">
+                  <span className="text-sm font-bold tabular-nums text-slate-900">
                     {currentLocationStock + incomingCount}{" "}
                     {uom || selectedItem.uom}
                   </span>
@@ -1132,7 +1132,7 @@ export function StockInView({
                 {unitPrice && incomingCount > 0 ? (
                   <div className="flex items-center justify-between">
                     <span className="text-muted-foreground">Batch Value</span>
-                    <span className="font-mono font-semibold text-emerald-700 tabular-nums">
+                    <span className="font-semibold text-emerald-700 tabular-nums">
                       {formatCurrency(Number(unitPrice) * incomingCount)}
                     </span>
                   </div>

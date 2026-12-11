@@ -443,7 +443,7 @@ export function UnifiedLogView({
                           <TableCell className="text-center font-mono text-slate-400 tabular-nums">
                             {movStartIndex + idx + 1}
                           </TableCell>
-                          <TableCell className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">
+                          <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-muted-foreground">
                             {formatDateTime(m.createdAt)}
                           </TableCell>
                           <TableCell>
@@ -470,7 +470,7 @@ export function UnifiedLogView({
                           >
                             {routeText}
                           </TableCell>
-                          <TableCell className="text-right font-mono font-semibold tabular-nums text-slate-900">
+                          <TableCell className="text-right font-semibold tabular-nums text-slate-900">
                             {m.quantity}
                           </TableCell>
                           <TableCell
@@ -597,7 +597,7 @@ export function UnifiedLogView({
                         <TableCell className="text-center font-mono text-slate-400 tabular-nums">
                           {auditStartIndex + idx + 1}
                         </TableCell>
-                        <TableCell className="whitespace-nowrap font-mono text-[10.5px] text-muted-foreground">
+                        <TableCell className="tabular-nums whitespace-nowrap text-[10.5px] text-muted-foreground">
                           {formatDateTime(log.createdAt)}
                         </TableCell>
                         <TableCell className="max-w-[95px]">

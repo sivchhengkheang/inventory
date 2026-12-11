@@ -139,7 +139,7 @@ export function AppearanceView() {
         icon={<LayoutGrid className="h-4 w-4" />}
         count={LAYOUT_STYLE_OPTIONS.length}
       >
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {LAYOUT_STYLE_OPTIONS.map((option) => {
             const active = option.id === style;
             return (

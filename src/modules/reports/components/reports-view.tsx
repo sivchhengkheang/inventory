@@ -98,7 +98,7 @@ export function ReportsView({
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">S/N Value</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
               {formatCurrency(reconciled.serializedHqValue)}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -113,7 +113,7 @@ export function ReportsView({
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Bulk Value</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-sky-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-sky-700">
               {formatCurrency(reconciled.bulkHqValue)}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -130,7 +130,7 @@ export function ReportsView({
             <p className="text-xs font-medium text-slate-500">
               Total HQ Value
             </p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
               {formatCurrency(reconciled.totalHqValue)}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -145,7 +145,7 @@ export function ReportsView({
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Out / Logs</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
               {reconciled.serializedOutCount + reconciled.bulkOutCount} out
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -201,10 +201,10 @@ export function ReportsView({
                 <TableCell className="text-right font-mono tabular-nums text-slate-400">
                   {row.scrappedQuantity}
                 </TableCell>
-                <TableCell className="text-right font-mono tabular-nums">
+                <TableCell className="text-right tabular-nums">
                   {row.unitPrice > 0 ? formatCurrency(row.unitPrice) : "—"}
                 </TableCell>
-                <TableCell className="text-right font-mono tabular-nums">
+                <TableCell className="text-right tabular-nums">
                   {row.schoolQuantity > 0 && row.saleCost !== null
                     ? formatCurrency(row.saleCost)
                     : "—"}
@@ -214,7 +214,7 @@ export function ReportsView({
                     diff={row.schoolQuantity > 0 ? row.profitLoss : null}
                   />
                 </TableCell>
-                <TableCell className="text-right font-mono font-semibold tabular-nums text-emerald-700">
+                <TableCell className="text-right font-semibold tabular-nums text-emerald-700">
                   {row.hqValue > 0 ? formatCurrency(row.hqValue) : "—"}
                 </TableCell>
               </TableRow>
@@ -259,7 +259,7 @@ export function ReportsView({
                 <TableCell className="text-right font-mono font-semibold tabular-nums text-sky-700">
                   {f.activeOut}
                 </TableCell>
-                <TableCell className="text-right font-mono font-semibold tabular-nums text-emerald-700">
+                <TableCell className="text-right font-semibold tabular-nums text-emerald-700">
                   {formatCurrency(f.totalValue)}
                 </TableCell>
                 <TableCell className="text-right">

@@ -330,7 +330,7 @@ export function LookupTabPanel({
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums text-slate-600">
+                    <TableCell className="text-right tabular-nums text-slate-600">
                       {row.usedCount}
                     </TableCell>
                     <TableCell className="text-right">

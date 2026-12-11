@@ -555,7 +555,7 @@ export function StationDetailView({
                       {formatCategoryLabel(row.category)}
                     </TableCell>
                     <TableCell className="text-slate-700">
-                      <span className="font-mono font-medium tabular-nums">
+                      <span className="font-medium tabular-nums">
                         {row.quantity} pcs
                       </span>
                       <span className="ml-1.5 text-muted-foreground">

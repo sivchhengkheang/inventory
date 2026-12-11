@@ -366,7 +366,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Lab Rooms</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-sky-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-sky-700">
               {school.locations.length}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -381,7 +381,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Items in School</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
               {totalSchoolItems}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -398,7 +398,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
             <p className="text-xs font-medium text-slate-500">Hardware Status</p>
             <p
               className={cn(
-                "mt-1 font-mono text-2xl font-bold tabular-nums",
+                "mt-1 text-2xl font-semibold tracking-tight tabular-nums",
                 schoolRepairCount > 0 ? "text-rose-600" : "text-slate-900"
               )}
             >
@@ -684,7 +684,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                           {row.serialNumber}
                         </CodePill>
                       ) : (
-                        <span className="inline-flex rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
+                        <span className="tabular-nums inline-flex rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700">
                           {row.qtyLabel}
                         </span>
                       )}

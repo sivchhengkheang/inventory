@@ -195,19 +195,19 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
       <div className="grid gap-3 sm:grid-cols-4">
         <div className="clay-surface rounded-2xl border border-white/80 px-4 py-3">
           <p className="text-xs font-medium text-slate-500">Schools</p>
-          <p className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-900">
+          <p className="mt-1 text-xl font-semibold tracking-tight tabular-nums text-slate-900">
             {uniqueSchools.size}
           </p>
         </div>
         <div className="clay-surface rounded-2xl border border-white/80 px-4 py-3">
           <p className="text-xs font-medium text-slate-500">Labs</p>
-          <p className="mt-1 font-mono text-xl font-bold tabular-nums text-sky-700">
+          <p className="mt-1 text-xl font-semibold tracking-tight tabular-nums text-sky-700">
             {uniqueLabIds.size}
           </p>
         </div>
         <div className="clay-surface rounded-2xl border border-white/80 px-4 py-3">
           <p className="text-xs font-medium text-slate-500">Items Out</p>
-          <p className="mt-1 font-mono text-xl font-bold tabular-nums text-emerald-700">
+          <p className="mt-1 text-xl font-semibold tracking-tight tabular-nums text-emerald-700">
             {activeUnits.length}
             <span className="ml-1.5 text-xs font-normal text-slate-400">
               / {founder.components.length} total
@@ -216,7 +216,7 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
         </div>
         <div className="clay-surface rounded-2xl border border-white/80 px-4 py-3">
           <p className="text-xs font-medium text-slate-500">Total Value</p>
-          <p className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-900">
+          <p className="mt-1 text-xl font-semibold tracking-tight tabular-nums text-slate-900">
             {formatCurrency(totalInvestment)}
           </p>
         </div>
@@ -275,10 +275,10 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
                   <TableCell>
                     <StatusBadge value={d.allocationType} />
                   </TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">
+                  <TableCell className="text-right tabular-nums">
                     {d.components.length || d.stationCount} items
                   </TableCell>
-                  <TableCell className="font-mono text-muted-foreground">
+                  <TableCell className="tabular-nums text-muted-foreground">
                     {formatDate(d.handoverDate)}
                   </TableCell>
                 </TableRow>

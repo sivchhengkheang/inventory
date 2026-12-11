@@ -182,7 +182,7 @@ export function StocktakeView({
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Should Have</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
               {locationSerials.length}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -197,7 +197,7 @@ export function StocktakeView({
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Found</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
               {matchedSerials.length}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -212,7 +212,7 @@ export function StocktakeView({
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Missing</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-amber-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-amber-700">
               {missingSerials.length}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -227,7 +227,7 @@ export function StocktakeView({
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Extra</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-rose-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-rose-700">
               {unexpectedSerials.length}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -496,7 +496,7 @@ export function StocktakeView({
                     <TableCell className="font-mono font-semibold text-slate-900">
                       {s.sessionNo}
                     </TableCell>
-                    <TableCell className="font-mono text-muted-foreground">
+                    <TableCell className="tabular-nums text-muted-foreground">
                       {formatDateTime(s.completedAt)}
                     </TableCell>
                     <TableCell>{s.location.name}</TableCell>

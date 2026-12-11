@@ -241,7 +241,7 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
                       <TableCell className="text-center font-mono text-slate-400 tabular-nums">
                         {startIndex + idx + 1}
                       </TableCell>
-                      <TableCell className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">
+                      <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-muted-foreground">
                         {formatDateTime(m.createdAt)}
                       </TableCell>
                       <TableCell>
@@ -268,7 +268,7 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
                       >
                         {routeText}
                       </TableCell>
-                      <TableCell className="text-right font-mono font-medium tabular-nums">
+                      <TableCell className="text-right font-medium tabular-nums">
                         {m.quantity}
                       </TableCell>
                       <TableCell

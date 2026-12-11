@@ -355,7 +355,7 @@ export function DeploymentsView({
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Orders</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
               {filtered.length}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -370,7 +370,7 @@ export function DeploymentsView({
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Items Out</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-sky-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-sky-700">
               {totalUnits}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -387,7 +387,7 @@ export function DeploymentsView({
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Total Value</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
               {formatCurrency(totalValue)}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -404,7 +404,7 @@ export function DeploymentsView({
             <p className="text-xs font-medium text-slate-500">
               Demo / Returned
             </p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
               <span className="text-amber-600">{activeTesting}</span>
               <span className="mx-1.5 text-sm font-normal text-slate-400">
                 /
@@ -543,7 +543,7 @@ export function DeploymentsView({
                       <CodePill className="px-1.5 py-0.5 text-[10.5px]">
                         {d.deploymentNo}
                       </CodePill>
-                      <div className="mt-0.5 font-mono text-[10.5px] text-muted-foreground">
+                      <div className="tabular-nums mt-0.5 text-[10.5px] text-muted-foreground">
                         {formatDate(d.handoverDate)}
                       </div>
                     </TableCell>
@@ -566,7 +566,7 @@ export function DeploymentsView({
                     >
                       {destination}
                     </TableCell>
-                    <TableCell className="text-right font-mono font-semibold tabular-nums">
+                    <TableCell className="text-right font-semibold tabular-nums">
                       <span>{qty}</span>
                       {(d.scrappedUnits ?? 0) > 0 ? (
                         <span className="ml-1 text-[10px] font-normal text-slate-400">
@@ -574,7 +574,7 @@ export function DeploymentsView({
                         </span>
                       ) : null}
                     </TableCell>
-                    <TableCell className="text-right font-mono font-semibold tabular-nums text-slate-900">
+                    <TableCell className="text-right font-semibold tabular-nums text-slate-900">
                       {d.totalAmount ? formatCurrency(d.totalAmount) : "—"}
                     </TableCell>
                     <TableCell>

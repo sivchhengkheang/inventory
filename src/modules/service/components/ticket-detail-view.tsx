@@ -344,7 +344,7 @@ export function TicketDetailView({
         </div>
         <div>
           <p className="text-muted-foreground">Collected</p>
-          <p className="mt-0.5 font-mono">{formatDate(ticket.collectedAt)}</p>
+          <p className="tabular-nums mt-0.5">{formatDate(ticket.collectedAt)}</p>
         </div>
         <div className="border-t pt-2.5 sm:col-span-4">
           <p className="text-muted-foreground">Reported Issue</p>
@@ -631,7 +631,7 @@ export function TicketDetailView({
                   Parts Used ({ticket.partUsages.length})
                 </p>
                 {partsTotalCost > 0 ? (
-                  <span className="font-mono font-medium">
+                  <span className="tabular-nums font-medium">
                     {formatCurrency(partsTotalCost)}
                   </span>
                 ) : null}
@@ -646,7 +646,7 @@ export function TicketDetailView({
                         <span className="font-mono">{p.item.sku}</span> ×{" "}
                         {p.quantity}
                       </span>
-                      <span className="font-mono text-muted-foreground">
+                      <span className="tabular-nums text-muted-foreground">
                         {formatCurrency(p.unitCost)}
                       </span>
                     </div>

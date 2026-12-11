@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Inter } from "next/font/google";
 import { cookies } from "next/headers";
 import { LayoutStyleProvider } from "@/components/layout/layout-style-provider";
 import { Toaster } from "@/components/ui/sonner";
@@ -7,9 +7,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { LAYOUT_STYLE_COOKIE, parseLayoutStyle } from "@/lib/layout-style";
 import "./globals.css";
 
-const geistSans = Geist({
+const inter = Inter({
   variable: "--font-sans",
   subsets: ["latin"],
+  display: "swap",
 });
 
 const geistMono = Geist_Mono({
@@ -30,7 +31,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       data-layout-style={initialStyle}
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-background text-foreground flex flex-col font-sans">
         <LayoutStyleProvider initialStyle={initialStyle}>

@@ -888,14 +888,14 @@ export function NewDeploymentForm({
               </div>
               <div className="rounded-xl border bg-slate-50 p-3">
                 <p className="text-muted-foreground">Price (Get In)</p>
-                <p className="mt-1 font-mono text-lg font-bold text-slate-900">
+                <p className="tabular-nums mt-1 text-lg font-bold text-slate-900">
                   {totalBuyValue > 0 ? formatCurrency(totalBuyValue) : "—"}
                 </p>
                 <p className="text-[11px] text-slate-500">Stock cost basis</p>
               </div>
               <div className="rounded-xl border bg-emerald-50/60 p-3">
                 <p className="text-emerald-700">Cost (Sale Total)</p>
-                <p className="mt-1 font-mono text-lg font-bold text-emerald-800">
+                <p className="tabular-nums mt-1 text-lg font-bold text-emerald-800">
                   {hasAnySaleCost ? formatCurrency(totalSaleValue) : "—"}
                 </p>
                 <p className="text-[11px] text-emerald-700/80">
@@ -960,10 +960,10 @@ export function NewDeploymentForm({
                               : row.subtitle}
                           </div>
                         </TableCell>
-                        <TableCell className="text-right font-mono font-semibold tabular-nums text-slate-800">
+                        <TableCell className="text-right font-semibold tabular-nums text-slate-800">
                           {row.qty}
                         </TableCell>
-                        <TableCell className="text-right font-mono tabular-nums text-slate-700">
+                        <TableCell className="text-right tabular-nums text-slate-700">
                           {row.buyUnitPrice !== null
                             ? formatCurrency(row.buyUnitPrice)
                             : "—"}
@@ -993,7 +993,7 @@ export function NewDeploymentForm({
                         <TableCell className="text-right">
                           <ProfitLossPill diff={linePl} />
                         </TableCell>
-                        <TableCell className="text-right font-mono font-semibold tabular-nums text-slate-900">
+                        <TableCell className="text-right font-semibold tabular-nums text-slate-900">
                           {lineSaleTotal !== null
                             ? formatCurrency(lineSaleTotal)
                             : "—"}

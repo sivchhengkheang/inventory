@@ -268,7 +268,7 @@ export function PurchasingView({
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">All Orders</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
               {orders.length}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -285,7 +285,7 @@ export function PurchasingView({
             <p className="text-xs font-medium text-slate-500">
               Waiting Delivery
             </p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-sky-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-sky-700">
               {openOrders}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -300,7 +300,7 @@ export function PurchasingView({
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Total Cost</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
               {formatCurrency(totalValue)}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -467,7 +467,7 @@ export function PurchasingView({
 
             <div className="flex items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs">
               <span className="text-muted-foreground">Order Total</span>
-              <span className="font-mono font-semibold text-emerald-700">
+              <span className="tabular-nums font-semibold text-emerald-700">
                 {formatCurrency(draftOrderTotal)}
               </span>
             </div>
@@ -673,7 +673,7 @@ export function PurchasingView({
                     <TableCell className="py-3">
                       <StatusBadge value={po.status} />
                     </TableCell>
-                    <TableCell className="py-3 font-mono text-muted-foreground">
+                    <TableCell className="tabular-nums py-3 text-muted-foreground">
                       <div>{formatDate(po.orderDate)}</div>
                       {po.expectedDate ? (
                         <div className="text-[11px]">
@@ -694,7 +694,7 @@ export function PurchasingView({
                                 <span className="font-medium text-slate-800">
                                   {line.item.name}
                                 </span>{" "}
-                                <span className="font-mono text-[11px] text-slate-600">
+                                <span className="tabular-nums text-[11px] text-slate-600">
                                   ({line.receivedQty}/{line.orderedQty}{" "}
                                   {line.item.uom})
                                 </span>
@@ -719,7 +719,7 @@ export function PurchasingView({
                         })}
                       </div>
                     </TableCell>
-                    <TableCell className="py-3 text-right font-mono font-semibold tabular-nums">
+                    <TableCell className="py-3 text-right font-semibold tabular-nums">
                       {formatCurrency(poTotal)}
                     </TableCell>
                   </TableRow>

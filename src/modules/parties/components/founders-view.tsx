@@ -196,7 +196,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Founders</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
               {founders.length}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -211,7 +211,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Orders Funded</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-sky-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-sky-700">
               {totalDeployments}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -226,7 +226,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Items Linked</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
               {totalItems}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -397,10 +397,10 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
                     <TableCell className="max-w-[220px] truncate text-slate-600" title={contact}>
                       {contact}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums text-slate-700">
+                    <TableCell className="text-right tabular-nums text-slate-700">
                       {f._count.deployments}
                     </TableCell>
-                    <TableCell className="text-right font-mono font-medium tabular-nums text-slate-900">
+                    <TableCell className="text-right font-medium tabular-nums text-slate-900">
                       {f._count.components}
                     </TableCell>
                     <TableCell className="text-right">

@@ -1,9 +1,9 @@
-export type LayoutStyle = "flat" | "clay" | "classic";
+export type LayoutStyle = "modern" | "flat" | "clay" | "classic";
 
-export const DEFAULT_LAYOUT_STYLE: LayoutStyle = "flat";
+export const DEFAULT_LAYOUT_STYLE: LayoutStyle = "modern";
 
-export const LAYOUT_STYLE_COOKIE = "koompi-layout-style";
-export const LAYOUT_STYLE_STORAGE_KEY = "koompi-layout-style";
+export const LAYOUT_STYLE_COOKIE = "koompi-layout-style-v2";
+export const LAYOUT_STYLE_STORAGE_KEY = "koompi-layout-style-v2";
 
 export interface LayoutStyleOption {
   id: LayoutStyle;
@@ -26,10 +26,28 @@ export interface LayoutStyleOption {
 
 export const LAYOUT_STYLE_OPTIONS: LayoutStyleOption[] = [
   {
+    id: "modern",
+    name: "Modern Minimal",
+    tagline: "Premium minimalist SaaS",
+    badge: "Default",
+    description:
+      "Soft light-gray canvas, white surfaces with hairline borders and soft shadows, deep navy actions, purple accents, Inter typography and compact data tables.",
+    highlights: ["Navy & purple accents", "Soft shadows, 10px corners", "Compact table rows"],
+    preview: {
+      canvas: "#f5f6f8",
+      sidebar: "#ffffff",
+      surface: "#ffffff",
+      border: "#e6e8ee",
+      primary: "#141f45",
+      muted: "#ede9fe",
+      radiusClass: "rounded-lg",
+      shadowClass: "shadow-sm",
+    },
+  },
+  {
     id: "flat",
     name: "Flat Modern",
     tagline: "Pure 2D minimal geometry",
-    badge: "New Default",
     description:
       "Crisp solid surfaces, hairline 1px borders, borderless color-fill status tags, and zero drop shadows or gradients for maximum scanning clarity.",
     highlights: ["Zero box shadows", "Sharp 6px–8px corners", "Solid color fills"],
@@ -83,7 +101,7 @@ export const LAYOUT_STYLE_OPTIONS: LayoutStyleOption[] = [
 ];
 
 export function parseLayoutStyle(value?: string | null): LayoutStyle {
-  if (value === "flat" || value === "clay" || value === "classic") {
+  if (value === "modern" || value === "flat" || value === "clay" || value === "classic") {
     return value;
   }
   return DEFAULT_LAYOUT_STYLE;

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { PageHeader } from "@/components/shared/page-palette";
 import { StyledSelect } from "@/components/shared/styled-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,6 +50,12 @@ export function AdjustBulkView({
   }
 
   return (
+    <div className="space-y-5">
+    <PageHeader
+      title="Adjust Quantity"
+      subtitle="Correct bulk stock counts with a reason"
+      backHref="/inventory"
+    />
     <div className="grid items-start gap-5 lg:grid-cols-5">
       <div className="clay-surface rounded-2xl border border-white/80 p-5 lg:col-span-3">
         <form
@@ -121,7 +128,7 @@ export function AdjustBulkView({
         </h3>
         <div className="flex items-center justify-between">
           <span className="text-muted-foreground">Current Balance</span>
-          <span className="font-mono tabular-nums">{currentQty}</span>
+          <span className="tabular-nums">{currentQty}</span>
         </div>
         <div className="flex items-center justify-between">
           <span className="text-muted-foreground">Delta</span>
@@ -131,11 +138,12 @@ export function AdjustBulkView({
         </div>
         <div className="flex items-center justify-between border-t pt-2.5">
           <span className="text-muted-foreground">Resulting Balance</span>
-          <span className="font-mono text-sm font-semibold tabular-nums">
+          <span className="text-sm font-semibold tabular-nums">
             {currentQty + deltaNum}
           </span>
         </div>
       </div>
+    </div>
     </div>
   );
 }

@@ -149,9 +149,9 @@ function EditProductPricesForm({
                 </div>
                 <div className="mt-0.5 truncate text-[11px] text-slate-500">
                   {product.subtitle ? `${product.subtitle} · ` : ""}
-                  Price: <span className="font-mono text-slate-700">{product.unitPrice ? formatCurrency(product.unitPrice) : "—"}</span>
+                  Price: <span className="tabular-nums text-slate-700">{product.unitPrice ? formatCurrency(product.unitPrice) : "—"}</span>
                   {" · "}
-                  Cost: <span className="font-mono text-slate-700">{product.saleCost ? formatCurrency(product.saleCost) : "—"}</span>
+                  Cost: <span className="tabular-nums text-slate-700">{product.saleCost ? formatCurrency(product.saleCost) : "—"}</span>
                 </div>
               </div>
 

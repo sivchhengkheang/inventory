@@ -142,7 +142,7 @@ export function OverviewView({
   ];
 
   const iconToneMap = {
-    slate: "bg-slate-100 text-slate-600",
+    slate: "bg-slate-100 text-slate-700",
     sky: "bg-sky-50 text-sky-600",
     amber: "bg-amber-50 text-amber-600",
     emerald: "bg-emerald-50 text-emerald-600",
@@ -203,7 +203,7 @@ export function OverviewView({
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {tiles.map((tile) => {
           const Icon = tile.icon;
           return (
@@ -211,40 +211,35 @@ export function OverviewView({
               key={tile.label}
               href={tile.href}
               className={cn(
-                "clay-surface group flex items-start justify-between gap-3 rounded-2xl border border-white/85 px-4 py-3.5 transition-all hover:-translate-y-0.5",
+                "clay-surface group flex flex-col gap-3 rounded-2xl border border-white/85 p-4",
                 tile.alert && "border-rose-200/80"
               )}
             >
-              <div>
-                <p className="text-xs font-medium text-slate-500">
-                  {tile.label}
-                </p>
-                <p
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[13px] font-medium text-slate-500">{tile.label}</p>
+                <span
                   className={cn(
-                    "mt-1 font-mono text-2xl font-bold tabular-nums",
-                    tile.alert
-                      ? "text-rose-600"
-                      : tile.tone === "sky"
-                        ? "text-sky-700"
-                        : tile.tone === "amber"
-                          ? "text-amber-700"
-                          : "text-slate-900"
+                    "ui-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
+                    tile.alert ? "bg-rose-50 text-rose-600" : iconToneMap[tile.tone]
                   )}
                 >
-                  {tile.value}
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  {tile.sublabel}
-                </p>
+                  <Icon className="h-4 w-4" />
+                </span>
               </div>
-              <span
-                className={cn(
-                  "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
-                  tile.alert ? "bg-rose-50 text-rose-600" : iconToneMap[tile.tone]
-                )}
-              >
-                <Icon className="h-4 w-4" />
-              </span>
+              <div className="flex items-end justify-between gap-2">
+                <div>
+                  <p
+                    className={cn(
+                      "text-[26px] leading-none font-semibold tracking-tight tabular-nums",
+                      tile.alert ? "text-rose-600" : "text-slate-900"
+                    )}
+                  >
+                    {tile.value.toLocaleString()}
+                  </p>
+                  <p className="mt-1.5 text-xs text-slate-500">{tile.sublabel}</p>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500" />
+              </div>
             </Link>
           );
         })}
@@ -255,7 +250,7 @@ export function OverviewView({
           <SurfaceSection
             title="Needs Action"
             actions={
-              <span className="ui-count-chip rounded-full bg-slate-100/90 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-600">
+              <span className="ui-count-chip rounded-full bg-slate-100/90 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
                 {rangeLabel}
               </span>
             }
@@ -307,7 +302,7 @@ export function OverviewView({
                           · {t.school.name}
                         </span>
                       </div>
-                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                      <span className="tabular-nums shrink-0 text-[11px] text-muted-foreground">
                         {formatRelativeTime(t.collectedAt)}
                       </span>
                     </Link>
@@ -405,7 +400,7 @@ export function OverviewView({
                       </div>
                       <p className="mt-0.5 text-[11px] text-slate-500">
                         {s.labCount} {s.labCount === 1 ? "lab" : "labs"} ·{" "}
-                        <span className="font-mono font-medium text-slate-700">
+                        <span className="tabular-nums font-medium text-slate-700">
                           {s.itemCount}
                         </span>{" "}
                         {s.itemCount === 1 ? "item" : "items"}
@@ -485,7 +480,7 @@ export function OverviewView({
                       {m.note ? ` · ${m.note}` : ""}
                     </p>
                   </div>
-                  <div className="shrink-0 text-right font-mono text-[11px] text-muted-foreground">
+                  <div className="tabular-nums shrink-0 text-right text-[11px] text-muted-foreground">
                     <p>{formatDateTime(m.createdAt)}</p>
                     <p className="text-[10px] text-slate-400">
                       {formatRelativeTime(m.createdAt)}

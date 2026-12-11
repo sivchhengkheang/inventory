@@ -207,7 +207,7 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Open Tickets</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-amber-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-amber-700">
               {openCount}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -222,7 +222,7 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">In Repair</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-sky-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-sky-700">
               {inRepairCount}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -239,7 +239,7 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
             <p className="text-xs font-medium text-slate-500">
               Ready to Return
             </p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
               {readyCount}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -385,7 +385,7 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
                           </p>
                           <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
                             <span>{t.technician?.name ?? "Unassigned"}</span>
-                            <span className="font-mono">
+                            <span className=""tabular-nums >
                               {formatDate(t.collectedAt)}
                             </span>
                           </div>
@@ -496,7 +496,7 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
                     <TableCell className="max-w-[90px] truncate text-muted-foreground">
                       {t.technician?.name ?? "Unassigned"}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">
+                    <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-muted-foreground">
                       {formatDate(t.collectedAt)}
                     </TableCell>
                     <TableCell className="text-right">

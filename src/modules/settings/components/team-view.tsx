@@ -119,7 +119,7 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Total Staff</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
               {staff.length}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -134,7 +134,7 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Active</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
               {activeCount}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
@@ -149,7 +149,7 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Active Admins</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-sky-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-sky-700">
               {adminCount}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">

@@ -764,7 +764,7 @@ export function StockLevelsView({
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">In HQ Stock</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
               {totalHq}
             </p>
             {reconciled ? (
@@ -781,7 +781,7 @@ export function StockLevelsView({
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">Items Out</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-sky-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-sky-700">
               {totalOut}
             </p>
             {reconciled ? (
@@ -798,7 +798,7 @@ export function StockLevelsView({
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">In Repair</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-amber-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-amber-700">
               {totalRepair}
             </p>
             {reconciled && reconciled.scrappedCount > 0 ? (
@@ -819,7 +819,7 @@ export function StockLevelsView({
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
             <p className="text-xs font-medium text-slate-500">HQ Value</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-700">
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
               {formatCurrency(totalHqValue)}
             </p>
             {reconciled ? (
@@ -1168,10 +1168,10 @@ export function StockLevelsView({
                             <TableCell className="max-w-[140px] whitespace-normal">
                               <SpecTags tags={specTags} />
                             </TableCell>
-                            <TableCell className="text-right font-mono font-medium tabular-nums text-slate-800">
+                            <TableCell className="text-right font-medium tabular-nums text-slate-800">
                               {unit.unitPrice ? formatCurrency(unit.unitPrice) : "—"}
                             </TableCell>
-                            <TableCell className="text-right font-mono font-medium tabular-nums text-slate-800">
+                            <TableCell className="text-right font-medium tabular-nums text-slate-800">
                               {unitSaleCost ? formatCurrency(unitSaleCost) : "—"}
                             </TableCell>
                             <TableCell className="text-right">
@@ -1402,16 +1402,16 @@ export function StockLevelsView({
                           <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
                             {row.schoolQuantity}
                           </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums text-slate-700">
+                          <TableCell className="text-right tabular-nums text-slate-700">
                             {row.unitPrice ? formatCurrency(row.unitPrice) : "—"}
                           </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums text-slate-700">
+                          <TableCell className="text-right tabular-nums text-slate-700">
                             {bulkSaleCost ? formatCurrency(bulkSaleCost) : "—"}
                           </TableCell>
                           <TableCell className="text-right">
                             <ProfitLossPill diff={bulkProfitLoss} />
                           </TableCell>
-                          <TableCell className="text-right font-mono font-medium tabular-nums text-slate-900">
+                          <TableCell className="text-right font-medium tabular-nums text-slate-900">
                             {unitPriceNum > 0 ? formatCurrency(stockValue) : "—"}
                           </TableCell>
                           <TableCell>
@@ -1552,7 +1552,7 @@ export function StockLevelsView({
                 </div>
                 <div className="min-w-0">
                   <p className="text-slate-400">Price (Get In)</p>
-                  <p className="mt-0.5 font-mono font-medium tabular-nums text-slate-800">
+                  <p className="mt-0.5 font-medium tabular-nums text-slate-800">
                     {detailEntry.unit.unitPrice
                       ? formatCurrency(detailEntry.unit.unitPrice)
                       : "—"}
@@ -1560,7 +1560,7 @@ export function StockLevelsView({
                 </div>
                 <div className="min-w-0">
                   <p className="text-slate-400">Cost (Sale)</p>
-                  <p className="mt-0.5 font-mono font-medium tabular-nums text-slate-800">
+                  <p className="mt-0.5 font-medium tabular-nums text-slate-800">
                     {detailEntry.unit.isDeployed && detailEntry.unit.saleCost
                       ? formatCurrency(detailEntry.unit.saleCost)
                       : "—"}

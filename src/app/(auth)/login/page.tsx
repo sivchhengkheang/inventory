@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import {
   createSupabaseBrowserClient,
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
+import logo from "../../../../public/koompi-stock-logo.png";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -49,21 +51,23 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#eef3f8] p-4">
-      <div className="clay-surface w-full max-w-sm rounded-3xl border border-white/85 p-6">
-        <div className="mb-5 flex items-center gap-3">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-sky-600 font-mono text-xs font-bold text-white shadow-[0_6px_14px_-3px_rgba(2,132,199,0.35),inset_0_2px_2px_rgba(255,255,255,0.4)]">
-            K
-          </span>
-          <div>
-            <h1 className="text-sm font-semibold text-slate-900">
-              KOOMPI Stock & Service
-            </h1>
-            <p className="text-xs text-muted-foreground">Internal staff sign in</p>
-          </div>
+    <div className="ui-canvas relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(60%_100%_at_50%_0%,var(--color-sky-100),transparent)]"
+      />
+      <div className="clay-surface relative w-full max-w-[380px] rounded-3xl border border-white/85 p-7">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <Image src={logo} alt="KOOMPI" className="mb-3 h-10 w-10 object-contain" priority />
+          <h1 className="text-lg font-semibold tracking-tight text-slate-900">
+            Welcome back
+          </h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            Sign in to KOOMPI Stock &amp; Service
+          </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="email" className="text-xs">
               Email
@@ -95,12 +99,12 @@ export default function LoginPage() {
           </div>
 
           {error ? (
-            <p className="rounded border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
+            <p className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
               {error}
             </p>
           ) : null}
 
-          <Button type="submit" className="h-9 w-full text-xs" disabled={loading}>
+          <Button type="submit" className="h-9 w-full text-[13px]" disabled={loading}>
             {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
             {supabaseReady ? "Sign in" : "Continue (Dev Mode)"}
           </Button>
