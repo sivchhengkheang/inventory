@@ -24,6 +24,7 @@ export default async function FounderDetailPage({
     deployments: founder.deployments.map((d) => ({
       ...d,
       unitPrice: d.unitPrice ? d.unitPrice.toString() : null,
+      totalAmount: d.totalAmount ? d.totalAmount.toString() : null,
       components: d.components.map((c) => ({
         ...c,
         item: {
@@ -34,6 +35,9 @@ export default async function FounderDetailPage({
     })),
     components: founder.components.map((c) => ({
       ...c,
+      unitCost: c.unitCost ? c.unitCost.toString() : null,
+      purchasePrice: c.purchasePrice ? c.purchasePrice.toString() : null,
+      saleCost: c.saleCost ? c.saleCost.toString() : null,
       item: {
         ...c.item,
         unitPrice: c.item.unitPrice ? c.item.unitPrice.toString() : null,

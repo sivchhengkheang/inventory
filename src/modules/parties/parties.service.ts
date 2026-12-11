@@ -351,26 +351,6 @@ export async function getSchoolDetail(schoolId: string) {
           },
         },
       },
-      deployments: {
-        include: {
-          founder: { select: { name: true } },
-          labLocation: { select: { name: true } },
-        },
-        orderBy: { handoverDate: "desc" },
-      },
-      tickets: {
-        where: { status: { not: "CLOSED" } },
-        include: {
-          componentUnit: {
-            select: {
-              serialNumber: true,
-              item: { select: { name: true } },
-            },
-          },
-          station: { select: { stationCode: true } },
-        },
-        orderBy: { collectedAt: "desc" },
-      },
     },
   });
 }

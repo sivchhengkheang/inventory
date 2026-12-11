@@ -918,13 +918,13 @@ export async function getNewDeploymentFormData() {
           loc.balances.reduce((sum, b) => sum + b.quantity, 0),
       })),
     })),
-    availableComponents: availableComponents.map((c) => ({
+    availableComponents: availableComponents.map(({ purchasePrice, ...c }) => ({
       ...c,
       locationName: c.location.name,
       item: {
         ...c.item,
-        unitPrice: c.purchasePrice
-          ? c.purchasePrice.toString()
+        unitPrice: purchasePrice
+          ? purchasePrice.toString()
           : c.item.unitPrice
             ? c.item.unitPrice.toString()
             : null,
