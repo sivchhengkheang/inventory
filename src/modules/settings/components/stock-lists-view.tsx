@@ -4,6 +4,8 @@ import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Check,
+  DollarSign,
   MoreHorizontal,
   Package,
   PackagePlus,
@@ -13,12 +15,18 @@ import {
   Search,
   Tag,
   Trash2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  EditProductPricesDialog,
+  normalizePriceDraft,
+} from "@/components/shared/edit-product-prices-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   buildSpecTags,
   PageHeader,
+  ProfitLossPill,
   SpecTags,
   TableSection,
   filterPillClassName,
@@ -56,11 +64,12 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCategoryLabel } from "@/lib/categories";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn, computeProfitLoss, formatCurrency } from "@/lib/utils";
 import {
   createCatalogItemAction,
   deleteCatalogItemAction,
   updateCatalogItemAction,
+  updateCatalogPricesAction,
 } from "@/modules/catalog/catalog.actions";
 import {
   ConfirmDeleteDialog,
@@ -80,6 +89,7 @@ export interface StockListItemRow {
   minStockLevel: number;
   unitCost: string | null;
   unitPrice: string | null;
+  saleCost: string | null;
   model: string | null;
   cpu: string | null;
   ram: string | null;
@@ -88,6 +98,8 @@ export interface StockListItemRow {
   specs: string | null;
   serialPrefix: string | null;
   hqQuantity: number;
+  deployedQuantity: number;
+  deployedProfitLoss: number | null;
   hasSerialUnits: boolean;
   canDelete: boolean;
 }
@@ -116,6 +128,7 @@ interface ItemFormState {
   brand: string;
   model: string;
   unitPrice: string;
+  saleCost: string;
   unitCost: string;
   uom: string;
   minStockLevel: string;
@@ -144,6 +157,7 @@ function createInitialItemForm(
       brand: "KOOMPI",
       model: "",
       unitPrice: "",
+      saleCost: "",
       unitCost: "",
       uom: defaultUnit,
       minStockLevel: "5",
@@ -163,6 +177,7 @@ function createInitialItemForm(
     brand: item.brand ?? "",
     model: item.model ?? "",
     unitPrice: item.unitPrice ?? "",
+    saleCost: item.saleCost ?? "",
     unitCost: item.unitCost ?? "",
     uom: item.uom || defaultUnit,
     minStockLevel: String(item.minStockLevel ?? 5),
@@ -200,11 +215,20 @@ export function StockListsView({
   // Items tab state
   const [itemQuery, setItemQuery] = useState("");
   const [itemCategoryFilter, setItemCategoryFilter] = useState("ALL");
-  const [itemSortField, setItemSortField] = useState<"name" | "price" | "stock" | null>(null);
+  const [itemSortField, setItemSortField] = useState<
+    "name" | "price" | "cost" | "stock" | null
+  >(null);
   const [itemSortDir, setItemSortDir] = useState<SortDirection>("asc");
   const [itemDialogOpen, setItemDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<StockListItemRow | null>(null);
   const [deletingItem, setDeletingItem] = useState<StockListItemRow | null>(null);
+  const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
+  const [inlineEdit, setInlineEdit] = useState<{
+    itemId: string;
+    field: "unitPrice" | "saleCost";
+  } | null>(null);
+  const [inlineValue, setInlineValue] = useState("");
+  const [bulkPriceDialogOpen, setBulkPriceDialogOpen] = useState(false);
   const [itemForm, setItemForm] = useState<ItemFormState>(() =>
     createInitialItemForm(
       null,
@@ -217,7 +241,7 @@ export function StockListsView({
     router.refresh();
   }
 
-  function toggleItemSort(field: "name" | "price" | "stock") {
+  function toggleItemSort(field: "name" | "price" | "cost" | "stock") {
     if (itemSortField === field) {
       setItemSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
     } else {
@@ -254,6 +278,11 @@ export function StockListsView({
         const pa = a.unitPrice ? Number(a.unitPrice) : 0;
         const pb = b.unitPrice ? Number(b.unitPrice) : 0;
         return (pa - pb) * mult;
+      }
+      if (itemSortField === "cost") {
+        const ca = a.deployedQuantity > 0 && a.saleCost ? Number(a.saleCost) : 0;
+        const cb = b.deployedQuantity > 0 && b.saleCost ? Number(b.saleCost) : 0;
+        return (ca - cb) * mult;
       }
       return (a.hqQuantity - b.hqQuantity) * mult;
     });
@@ -347,6 +376,7 @@ export function StockListsView({
       brand: itemForm.brand || null,
       model: itemForm.model || null,
       unitPrice: itemForm.unitPrice || null,
+      saleCost: itemForm.saleCost || null,
       unitCost: itemForm.unitCost || null,
       uom: itemForm.uom || "pcs",
       minStockLevel: Number(itemForm.minStockLevel) || 0,
@@ -391,8 +421,170 @@ export function StockListsView({
       }
       toast.success(`Item "${target.name}" removed`);
       setDeletingItem(null);
+      setSelectedItemIds((prev) => prev.filter((id) => id !== target.id));
       refreshAll();
     });
+  }
+
+  function startInlineEdit(
+    item: StockListItemRow,
+    field: "unitPrice" | "saleCost"
+  ) {
+    setInlineEdit({ itemId: item.id, field });
+    setInlineValue((field === "unitPrice" ? item.unitPrice : item.saleCost) ?? "");
+  }
+
+  function cancelInlineEdit() {
+    setInlineEdit(null);
+    setInlineValue("");
+  }
+
+  function saveInlineEdit(
+    item: StockListItemRow,
+    field: "unitPrice" | "saleCost"
+  ) {
+    const parsed = normalizePriceDraft(inlineValue);
+    if (!parsed.valid) {
+      toast.error(
+        `${field === "unitPrice" ? "Price" : "Cost"} must be a valid amount (e.g. 199.00)`
+      );
+      return;
+    }
+    const existingVal = field === "unitPrice" ? item.unitPrice : item.saleCost;
+    const current = normalizePriceDraft(existingVal).normalized;
+    if (current === parsed.normalized) {
+      cancelInlineEdit();
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await updateCatalogPricesAction({
+        items: [
+          {
+            id: item.id,
+            ...(field === "unitPrice"
+              ? { unitPrice: parsed.normalized }
+              : { saleCost: parsed.normalized }),
+          },
+        ],
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(
+        `Updated ${field === "unitPrice" ? "Price" : "Cost"} for ${item.name}`
+      );
+      cancelInlineEdit();
+      refreshAll();
+    });
+  }
+
+  function renderMoneyCell(
+    item: StockListItemRow,
+    field: "unitPrice" | "saleCost",
+    displayValue: string | null,
+    canInlineEdit = true
+  ) {
+    const isEditing =
+      inlineEdit?.itemId === item.id && inlineEdit.field === field;
+    const label = field === "unitPrice" ? "Price" : "Cost";
+
+    if (isEditing) {
+      return (
+        <div className="inline-flex items-center justify-end gap-1">
+          <div className="relative">
+            <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">
+              $
+            </span>
+            <Input
+              type="number"
+              step="0.01"
+              min="0"
+              autoFocus
+              aria-label={`${label} for ${item.name}`}
+              value={inlineValue}
+              onChange={(e) => setInlineValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  saveInlineEdit(item, field);
+                } else if (e.key === "Escape") {
+                  e.preventDefault();
+                  cancelInlineEdit();
+                }
+              }}
+              className="h-7 w-22 pl-5 pr-1.5 text-right font-mono text-xs"
+            />
+          </div>
+          <button
+            type="button"
+            aria-label={`Save ${label.toLowerCase()} for ${item.name}`}
+            disabled={pending}
+            onClick={() => saveInlineEdit(item, field)}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-50"
+          >
+            <Check className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label={`Cancel ${label.toLowerCase()} edit for ${item.name}`}
+            disabled={pending}
+            onClick={cancelInlineEdit}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      );
+    }
+
+    if (!canInlineEdit) {
+      return <span className="text-slate-400">—</span>;
+    }
+
+    return (
+      <button
+        type="button"
+        onClick={() => startInlineEdit(item, field)}
+        title={`Click to edit ${label}`}
+        className="group/price inline-flex items-center justify-end gap-1 rounded-md px-1.5 py-1 text-right transition-colors hover:bg-slate-100"
+      >
+        <span>{displayValue ? formatCurrency(displayValue) : "—"}</span>
+        <Pencil className="h-3 w-3 text-slate-400 opacity-0 transition-opacity group-hover/price:opacity-100 group-hover/row:opacity-75" />
+      </button>
+    );
+  }
+
+  const selectedItemSet = new Set(selectedItemIds);
+  const selectedProducts = items.filter((item) => selectedItemSet.has(item.id));
+  const filteredItemIds = filteredItems.map((item) => item.id);
+  const allFilteredSelected =
+    filteredItemIds.length > 0 &&
+    filteredItemIds.every((id) => selectedItemSet.has(id));
+  const someFilteredSelected =
+    filteredItemIds.some((id) => selectedItemSet.has(id)) &&
+    !allFilteredSelected;
+
+  function toggleSelectAllFiltered() {
+    const pageSet = new Set(filteredItemIds);
+    if (allFilteredSelected) {
+      setSelectedItemIds((prev) => prev.filter((id) => !pageSet.has(id)));
+    } else {
+      setSelectedItemIds((prev) => Array.from(new Set([...prev, ...filteredItemIds])));
+    }
+  }
+
+  function toggleItemSelection(itemId: string) {
+    setSelectedItemIds((prev) =>
+      prev.includes(itemId)
+        ? prev.filter((id) => id !== itemId)
+        : [...prev, itemId]
+    );
+  }
+
+  function openBulkPriceDialog() {
+    setBulkPriceDialogOpen(true);
   }
 
   return (
@@ -492,120 +684,231 @@ export function StockListsView({
                 title="No matching items"
               />
             ) : (
-              <Table compact>
-                <TableHeader>
-                  <TableRow className="h-9 text-xs">
-                    <TableHead className="w-9 text-center">No.</TableHead>
-                    <SortableTableHead
-                      label="Item / Model"
-                      active={itemSortField === "name"}
-                      direction={itemSortDir}
-                      onSort={() => toggleItemSort("name")}
-                    />
-                    <TableHead>Category</TableHead>
-                    <TableHead>Specs</TableHead>
-                    <TableHead>Unit</TableHead>
-                    <SortableTableHead
-                      label="Price"
-                      align="right"
-                      active={itemSortField === "price"}
-                      direction={itemSortDir}
-                      onSort={() => toggleItemSort("price")}
-                    />
-                    <SortableTableHead
-                      label="In HQ"
-                      align="right"
-                      active={itemSortField === "stock"}
-                      direction={itemSortDir}
-                      onSort={() => toggleItemSort("stock")}
-                    />
-                    <TableHead className="w-24 text-right">Action</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredItems.map((item, idx) => {
-                    const specTags = getItemSpecTags(item);
-                    const modelBrand =
-                      [item.model, item.brand].filter(Boolean).join(" · ") ||
-                      item.sku;
-                    return (
-                    <TableRow key={item.id} className="h-11 text-xs">
-                      <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                        {idx + 1}
-                      </TableCell>
-                      <TableCell className="min-w-0 max-w-[180px]">
-                        <div className="truncate font-semibold text-slate-900" title={item.name}>
-                          {item.name}
-                        </div>
-                        <div className="truncate text-[11px] text-slate-500" title={modelBrand}>
-                          {modelBrand}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge
-                          value={item.category}
-                          label={
-                            item.categoryLabel ||
-                            formatCategoryLabel(item.category)
-                          }
+              <>
+                {selectedProducts.length > 0 ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-200/70 bg-sky-50/75 px-5 py-2.5">
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="rounded-full bg-sky-600 px-2.5 py-0.5 font-mono font-semibold text-white">
+                        {selectedProducts.length}
+                      </span>
+                      <span className="font-medium text-slate-700">
+                        selected
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedItemIds([])}
+                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-slate-500 hover:bg-white hover:text-slate-800"
+                      >
+                        <X className="h-3 w-3" />
+                        Clear
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-8 px-3 text-xs"
+                        disabled={pending}
+                        onClick={openBulkPriceDialog}
+                      >
+                        <DollarSign className="h-3.5 w-3.5" />
+                        Edit Price & Cost
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+
+                <Table compact>
+                  <TableHeader>
+                    <TableRow className="h-9 text-xs">
+                      <TableHead className="w-9 text-center">
+                        <input
+                          type="checkbox"
+                          aria-label="Select all visible products"
+                          checked={allFilteredSelected}
+                          ref={(el) => {
+                            if (el) el.indeterminate = someFilteredSelected;
+                          }}
+                          onChange={toggleSelectAllFiltered}
+                          className="h-3.5 w-3.5 cursor-pointer rounded border-slate-300 accent-sky-600"
                         />
-                      </TableCell>
-                      <TableCell className="max-w-[210px] whitespace-normal">
-                        <SpecTags tags={specTags} />
-                      </TableCell>
-                      <TableCell className="font-mono text-slate-600">
-                        {item.uom}
-                      </TableCell>
-                      <TableCell className="text-right font-mono font-medium tabular-nums text-slate-900">
-                        {item.unitPrice ? formatCurrency(item.unitPrice) : "—"}
-                      </TableCell>
-                      <TableCell className="text-right font-mono tabular-nums text-slate-700">
-                        {item.hqQuantity}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            className={cn(rowActionClassName, "h-7 px-2.5")}
-                            disabled={pending}
-                            onClick={() => openEditItemDialog(item)}
-                          >
-                            <Pencil className="h-3 w-3" />
-                            Edit
-                          </button>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger
-                              aria-label={`More actions for ${item.name}`}
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-400 opacity-75 transition-all hover:bg-slate-200/70 hover:text-slate-800 group-hover/row:opacity-100 data-popup-open:bg-slate-200/70 data-popup-open:opacity-100"
-                            >
-                              <MoreHorizontal className="h-4 w-4" />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-36">
-                              <DropdownMenuItem
-                                onClick={() => openEditItemDialog(item)}
-                                className="text-xs"
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                                Edit Item
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem
-                                variant="destructive"
-                                onClick={() => setDeletingItem(item)}
-                                className="text-xs"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                                Delete
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </TableCell>
+                      </TableHead>
+                      <TableHead className="w-8 text-center">No.</TableHead>
+                      <SortableTableHead
+                        label="Item / Model"
+                        active={itemSortField === "name"}
+                        direction={itemSortDir}
+                        onSort={() => toggleItemSort("name")}
+                      />
+                      <TableHead>Category</TableHead>
+                      <TableHead>Specs</TableHead>
+                      <TableHead>Unit</TableHead>
+                      <SortableTableHead
+                        label="Price"
+                        align="right"
+                        active={itemSortField === "price"}
+                        direction={itemSortDir}
+                        onSort={() => toggleItemSort("price")}
+                      />
+                      <SortableTableHead
+                        label="Cost"
+                        align="right"
+                        active={itemSortField === "cost"}
+                        direction={itemSortDir}
+                        onSort={() => toggleItemSort("cost")}
+                      />
+                      <TableHead
+                        className="text-right whitespace-nowrap"
+                        title="Profit / Loss (Cost - Price)"
+                      >
+                        P/L
+                      </TableHead>
+                      <SortableTableHead
+                        label="HQ"
+                        align="right"
+                        active={itemSortField === "stock"}
+                        direction={itemSortDir}
+                        onSort={() => toggleItemSort("stock")}
+                      />
+                      <TableHead className="w-20 text-right">Action</TableHead>
                     </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredItems.map((item, idx) => {
+                      const specTags = getItemSpecTags(item);
+                      const modelBrand =
+                        [item.model, item.brand].filter(Boolean).join(" · ") ||
+                        item.sku;
+                      const checked = selectedItemSet.has(item.id);
+                      const hasDeployed = item.deployedQuantity > 0;
+                      const displayedCost = hasDeployed ? item.saleCost : null;
+                      const unitProfitLoss =
+                        hasDeployed
+                          ? (item.deployedProfitLoss ??
+                            computeProfitLoss(item.unitPrice, displayedCost))
+                          : null;
+                      return (
+                      <TableRow
+                        key={item.id}
+                        data-state={checked ? "selected" : undefined}
+                        className="h-11 text-xs"
+                      >
+                        <TableCell className="text-center">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${item.name}`}
+                            checked={checked}
+                            onChange={() => toggleItemSelection(item.id)}
+                            className="h-3.5 w-3.5 cursor-pointer rounded border-slate-300 accent-sky-600"
+                          />
+                        </TableCell>
+                        <TableCell className="text-center font-mono text-slate-400 tabular-nums">
+                          {idx + 1}
+                        </TableCell>
+                        <TableCell className="min-w-0 max-w-[140px]">
+                          <div className="truncate font-semibold text-slate-900" title={item.name}>
+                            {item.name}
+                          </div>
+                          <div className="truncate text-[11px] text-slate-500" title={modelBrand}>
+                            {modelBrand}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <StatusBadge
+                            value={item.category}
+                            label={
+                              item.categoryLabel ||
+                              formatCategoryLabel(item.category)
+                            }
+                          />
+                        </TableCell>
+                        <TableCell className="max-w-[140px] whitespace-normal">
+                          <SpecTags tags={specTags} />
+                        </TableCell>
+                        <TableCell className="font-mono text-slate-600">
+                          {item.uom}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-medium tabular-nums text-slate-900">
+                          {renderMoneyCell(item, "unitPrice", item.unitPrice, true)}
+                        </TableCell>
+                        <TableCell
+                          className="text-right font-mono font-medium tabular-nums text-slate-900"
+                          title={
+                            hasDeployed
+                              ? "Click to edit sale Cost"
+                              : "Empty until product is deployed"
+                          }
+                        >
+                          {renderMoneyCell(item, "saleCost", displayedCost, hasDeployed)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <ProfitLossPill diff={unitProfitLoss} />
+                        </TableCell>
+                        <TableCell className="text-right font-mono tabular-nums text-slate-700">
+                          {item.hqQuantity}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              className={cn(rowActionClassName, "h-7 px-2.5")}
+                              disabled={pending}
+                              onClick={() => openEditItemDialog(item)}
+                            >
+                              <Pencil className="h-3 w-3" />
+                              Edit
+                            </button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
+                                aria-label={`More actions for ${item.name}`}
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-400 opacity-75 transition-all hover:bg-slate-200/70 hover:text-slate-800 group-hover/row:opacity-100 data-popup-open:bg-slate-200/70 data-popup-open:opacity-100"
+                              >
+                                <MoreHorizontal className="h-4 w-4" />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-44">
+                                <DropdownMenuItem
+                                  onClick={() => startInlineEdit(item, "unitPrice")}
+                                  className="text-xs"
+                                >
+                                  <DollarSign className="h-3.5 w-3.5" />
+                                  Edit Price (Get In)
+                                </DropdownMenuItem>
+                                {hasDeployed ? (
+                                  <DropdownMenuItem
+                                    onClick={() => startInlineEdit(item, "saleCost")}
+                                    className="text-xs"
+                                  >
+                                    <DollarSign className="h-3.5 w-3.5" />
+                                    Edit Cost (Sale)
+                                  </DropdownMenuItem>
+                                ) : null}
+                                <DropdownMenuItem
+                                  onClick={() => openEditItemDialog(item)}
+                                  className="text-xs"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                  Edit Item
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  variant="destructive"
+                                  onClick={() => setDeletingItem(item)}
+                                  className="text-xs"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  Delete
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </>
             )}
           </TableSection>
         </TabsContent>
@@ -687,7 +990,7 @@ export function StockListsView({
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1">
                 <Label className="text-xs">Model</Label>
                 <Input
@@ -700,7 +1003,7 @@ export function StockListsView({
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Price ($)</Label>
+                <Label className="text-xs">Price (Get In $)</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -710,6 +1013,20 @@ export function StockListsView({
                     setItemForm((f) => ({ ...f, unitPrice: e.target.value }))
                   }
                   placeholder="390.00"
+                  className="h-9 font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Cost (Sale $)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={itemForm.saleCost}
+                  onChange={(e) =>
+                    setItemForm((f) => ({ ...f, saleCost: e.target.value }))
+                  }
+                  placeholder="Empty until deployed"
                   className="h-9 font-mono text-xs"
                 />
               </div>
@@ -852,6 +1169,25 @@ export function StockListsView({
           </form>
         </DialogContent>
       </Dialog>
+
+      <EditProductPricesDialog
+        open={bulkPriceDialogOpen}
+        onOpenChange={setBulkPriceDialogOpen}
+        products={selectedProducts.map((item) => ({
+          id: item.id,
+          name: item.name,
+          subtitle:
+            [item.model, item.brand].filter(Boolean).join(" · ") || item.sku,
+          unitPrice: item.unitPrice,
+          saleCost: item.saleCost,
+          isDeployed: item.deployedQuantity > 0,
+        }))}
+        onSaved={() => {
+          setBulkPriceDialogOpen(false);
+          setSelectedItemIds([]);
+          refreshAll();
+        }}
+      />
 
       <ConfirmDeleteDialog
         open={Boolean(deletingItem)}

@@ -3,8 +3,12 @@ import {
   createCatalogItemSchema,
   deleteCatalogItemSchema,
   updateCatalogItemSchema,
+  updateCatalogPricesSchema,
 } from "@/modules/catalog/catalog.schema";
-import { createDeploymentSchema } from "@/modules/deployments/deployments.schema";
+import {
+  confirmDeliverySchema,
+  createDeploymentSchema,
+} from "@/modules/deployments/deployments.schema";
 import {
   batchUpdateUnitsSchema,
   createInlineLocationSchema,
@@ -14,6 +18,7 @@ import {
   stockInSchema,
   stocktakeSchema,
   updateItemSerialPrefixSchema,
+  updateUnitSchema,
 } from "@/modules/inventory/inventory.schema";
 import {
   updateFounderContactsSchema,
@@ -76,8 +81,22 @@ describe("domain validation schemas", () => {
       handoverDate: "2026-12-08",
       unitPrice: "380.00",
       miniPcSerials: ["MPC-301"],
+      saleCosts: [{ itemId: "item_1", saleCost: "450.00" }],
     });
     expect(partnerAlloc.success).toBe(true);
+
+    expect(
+      confirmDeliverySchema.safeParse({
+        deploymentId: "dep_1",
+        handoverSignedBy: "Teacher Sok",
+      }).success
+    ).toBe(true);
+    expect(
+      confirmDeliverySchema.safeParse({
+        deploymentId: "dep_1",
+        handoverSignedBy: " ",
+      }).success
+    ).toBe(false);
   });
 
   it("enforces non-pending decision on service inspection and valid replacement payload", () => {
@@ -260,6 +279,47 @@ describe("domain validation schemas", () => {
         unitIds: ["unit_1"],
         status: null,
         locationId: null,
+      }).success
+    ).toBe(false);
+
+    expect(
+      updateCatalogPricesSchema.safeParse({
+        items: [
+          { id: "item_1", unitPrice: "390.00", saleCost: "450.00" },
+          { id: "item_2", unitPrice: "189.5" },
+          { id: "item_3", unitPrice: "", saleCost: "" },
+        ],
+        reason: "Q4 update",
+      }).success
+    ).toBe(true);
+    expect(
+      updateCatalogPricesSchema.safeParse({
+        items: [],
+      }).success
+    ).toBe(false);
+    expect(
+      updateCatalogPricesSchema.safeParse({
+        items: [{ id: "item_1", unitPrice: "-10" }],
+      }).success
+    ).toBe(false);
+
+    expect(
+      updateUnitSchema.safeParse({
+        id: "unit_1",
+        serialNumber: "KMPMINI26000098",
+        status: "DEPLOYED",
+        locationId: "loc_1",
+        unitPrice: "390.00",
+        saleCost: "450.00",
+      }).success
+    ).toBe(true);
+    expect(
+      updateUnitSchema.safeParse({
+        id: "unit_1",
+        serialNumber: "KMPMINI26000098",
+        status: "IN_STOCK",
+        locationId: "loc_1",
+        unitPrice: "abc",
       }).success
     ).toBe(false);
   });

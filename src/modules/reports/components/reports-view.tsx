@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import {
   PageHeader,
+  ProfitLossPill,
   rowActionClassName,
   TableSection,
 } from "@/components/shared/page-palette";
@@ -25,7 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCategoryLabel } from "@/lib/categories";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency, formatSignedCurrency } from "@/lib/utils";
 import type { ReconciledSummary } from "@/modules/inventory/components/stock-levels-view";
 
 export function ReportsView({
@@ -46,6 +47,8 @@ export function ReportsView({
     repairQuantity: number;
     scrappedQuantity: number;
     unitPrice: number;
+    saleCost: number | null;
+    profitLoss: number | null;
     hqValue: number;
   }>;
   founderImpact: Array<{
@@ -146,7 +149,9 @@ export function ReportsView({
               {reconciled.serializedOutCount + reconciled.bulkOutCount} out
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
-              {reconciled.scrappedCount} broken · {auditCount} logs
+              {reconciled.deployedSaleValue > 0
+                ? `Sale P/L: ${formatSignedCurrency(reconciled.deployedProfitLoss)}`
+                : `${reconciled.scrappedCount} broken · ${auditCount} logs`}
             </p>
           </div>
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
@@ -156,7 +161,7 @@ export function ReportsView({
       </div>
 
       <TableSection title="Items Valuation" count={skuMatrix.length}>
-        <Table>
+        <Table compact>
           <TableHeader>
             <TableRow className="h-9 text-xs">
               <TableHead className="w-12 text-center">No.</TableHead>
@@ -167,6 +172,8 @@ export function ReportsView({
               <TableHead className="text-right">Repair</TableHead>
               <TableHead className="text-right">Broken</TableHead>
               <TableHead className="text-right">Price</TableHead>
+              <TableHead className="text-right">Cost</TableHead>
+              <TableHead className="text-right">Profit / Loss</TableHead>
               <TableHead className="text-right">HQ Value</TableHead>
             </TableRow>
           </TableHeader>
@@ -196,6 +203,16 @@ export function ReportsView({
                 </TableCell>
                 <TableCell className="text-right font-mono tabular-nums">
                   {row.unitPrice > 0 ? formatCurrency(row.unitPrice) : "—"}
+                </TableCell>
+                <TableCell className="text-right font-mono tabular-nums">
+                  {row.schoolQuantity > 0 && row.saleCost !== null
+                    ? formatCurrency(row.saleCost)
+                    : "—"}
+                </TableCell>
+                <TableCell className="text-right">
+                  <ProfitLossPill
+                    diff={row.schoolQuantity > 0 ? row.profitLoss : null}
+                  />
                 </TableCell>
                 <TableCell className="text-right font-mono font-semibold tabular-nums text-emerald-700">
                   {row.hqValue > 0 ? formatCurrency(row.hqValue) : "—"}

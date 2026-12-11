@@ -47,19 +47,47 @@ export async function getReportsData() {
 
   return {
     reconciled: stockData.reconciled,
-    skuMatrix: stockData.items.map((i) => ({
-      id: i.id,
-      sku: i.sku,
-      name: i.name,
-      category: i.category,
-      trackingMode: i.trackingMode,
-      hqQuantity: i.hqQuantity,
-      schoolQuantity: i.schoolQuantity,
-      repairQuantity: i.repairQuantity,
-      scrappedQuantity: i.scrappedQuantity,
-      unitPrice: i.unitPrice ? Number(i.unitPrice) : 0,
-      hqValue: i.hqQuantity * (i.unitPrice ? Number(i.unitPrice) : 0),
-    })),
+    skuMatrix: stockData.items.map((i) => {
+      const hasDeployed = i.schoolQuantity > 0;
+      const buyPrice = i.unitPrice ? Number(i.unitPrice) : 0;
+      let saleCost: number | null =
+        hasDeployed && i.saleCost ? Number(i.saleCost) : null;
+      let profitLoss: number | null = null;
+
+      if (hasDeployed) {
+        if (i.trackingMode === "SERIALIZED") {
+          let sumPl = 0;
+          let countPl = 0;
+          for (const c of i.components) {
+            if (!c.isDeployed || c.saleCost === null) continue;
+            const unitBuy = c.unitPrice ? Number(c.unitPrice) : buyPrice;
+            const unitSale = Number(c.saleCost);
+            if (saleCost === null) saleCost = unitSale;
+            sumPl += unitSale - unitBuy;
+            countPl += 1;
+          }
+          profitLoss = countPl > 0 ? sumPl : null;
+        } else if (saleCost !== null && i.unitPrice !== null) {
+          profitLoss = (saleCost - buyPrice) * i.schoolQuantity;
+        }
+      }
+
+      return {
+        id: i.id,
+        sku: i.sku,
+        name: i.name,
+        category: i.category,
+        trackingMode: i.trackingMode,
+        hqQuantity: i.hqQuantity,
+        schoolQuantity: i.schoolQuantity,
+        repairQuantity: i.repairQuantity,
+        scrappedQuantity: i.scrappedQuantity,
+        unitPrice: buyPrice,
+        saleCost,
+        profitLoss,
+        hqValue: i.hqQuantity * buyPrice,
+      };
+    }),
     founderImpact,
     auditCount,
   };

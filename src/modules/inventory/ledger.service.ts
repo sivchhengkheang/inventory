@@ -14,6 +14,10 @@ import {
 } from "@/lib/categories";
 import { prisma } from "@/lib/prisma";
 import { recordAuditLog } from "@/modules/audit/audit.service";
+import {
+  applyCatalogPriceUpdate,
+  normalizeUnitPrice,
+} from "@/modules/catalog/catalog.service";
 import type {
   batchUpdateUnitsSchema,
   clearBulkStockSchema,
@@ -154,10 +158,17 @@ export async function stockIn(
     if (!item) throw new Error("Item SKU not found");
 
     const unitCost = input.unitCost ? input.unitCost : item.unitCost;
+    const hasIncomingPrice =
+      input.unitPrice !== undefined &&
+      input.unitPrice !== null &&
+      input.unitPrice.trim() !== "";
+    const incomingBuyPrice = hasIncomingPrice
+      ? normalizeUnitPrice(input.unitPrice)
+      : item.unitPrice
+        ? item.unitPrice.toString()
+        : null;
+
     const catalogPatch: Prisma.ItemCatalogUpdateInput = {};
-    if (input.unitPrice !== undefined && input.unitPrice !== null && input.unitPrice !== "") {
-      catalogPatch.unitPrice = input.unitPrice;
-    }
     if (input.unitCost !== undefined && input.unitCost !== null && input.unitCost !== "") {
       catalogPatch.unitCost = input.unitCost;
     }
@@ -173,6 +184,15 @@ export async function stockIn(
       await tx.itemCatalog.update({
         where: { id: item.id },
         data: catalogPatch,
+      });
+    }
+
+    if (hasIncomingPrice) {
+      await applyCatalogPriceUpdate(tx, {
+        item,
+        rawNextPrice: incomingBuyPrice,
+        performedById,
+        reason: input.note?.trim() || "Updated get-in price on Stock In",
       });
     }
 
@@ -233,6 +253,7 @@ export async function stockIn(
         status: ComponentStatus.IN_STOCK,
         locationId: input.locationId,
         unitCost,
+        purchasePrice: incomingBuyPrice,
       }));
 
       // Insert in 500-row batches to avoid per-item timeouts and stay below Postgres parameter limits
@@ -406,6 +427,8 @@ export async function getStockLevelsData() {
             ram: true,
             storage: true,
             os: true,
+            purchasePrice: true,
+            saleCost: true,
             remark: true,
             notes: true,
             returnedAt: true,
@@ -519,6 +542,7 @@ export async function getStockLevelsData() {
       minStockLevel: item.minStockLevel,
       unitCost: item.unitCost ? item.unitCost.toString() : null,
       unitPrice: item.unitPrice ? item.unitPrice.toString() : null,
+      saleCost: item.saleCost ? item.saleCost.toString() : null,
       model: item.model,
       cpu: item.cpu,
       ram: item.ram,
@@ -529,39 +553,53 @@ export async function getStockLevelsData() {
       schoolQuantity,
       repairQuantity,
       scrappedQuantity,
-      components: item.components.map((c) => ({
-        id: c.id,
-        serialNumber: c.serialNumber,
-        assetTag: c.assetTag ?? null,
-        barcode: c.barcode ?? c.assetTag ?? null,
-        brand: c.brand ?? item.brand ?? null,
-        model: c.model ?? item.model ?? null,
-        cpu: c.cpu ?? item.cpu ?? null,
-        ram: c.ram ?? item.ram ?? null,
-        storage: c.storage ?? item.storage ?? null,
-        os: c.os ?? item.os ?? null,
-        unitPrice: c.deployment?.unitPrice
-          ? c.deployment.unitPrice.toString()
+      components: item.components.map((c) => {
+        const isDeployed =
+          c.status === ComponentStatus.DEPLOYED ||
+          c.status === ComponentStatus.IN_TRANSIT_OUT;
+        const unitBuyPrice = c.purchasePrice
+          ? c.purchasePrice.toString()
           : item.unitPrice
             ? item.unitPrice.toString()
-            : null,
-        allocationType: c.deployment?.allocationType ?? null,
-        recipientName:
-          c.deployment?.recipientName ??
-          c.founder?.name ??
-          c.location.school?.name ??
-          null,
-        recipientPhone: c.deployment?.recipientPhone ?? null,
-        deploymentNo: c.deployment?.deploymentNo ?? null,
-        remark: c.remark ?? c.notes ?? null,
-        returnedAt: c.returnedAt,
-        status: c.status,
-        warrantyEnd: c.warrantyEnd,
-        locationId: c.locationId,
-        locationName: c.location.name,
-        schoolName: c.location.school?.name ?? null,
-        stationCode: c.station?.stationCode ?? null,
-      })),
+            : null;
+        const resolvedSaleCost = isDeployed
+          ? (c.saleCost?.toString() ??
+            c.deployment?.unitPrice?.toString() ??
+            item.saleCost?.toString() ??
+            null)
+          : null;
+        return {
+          id: c.id,
+          serialNumber: c.serialNumber,
+          assetTag: c.assetTag ?? null,
+          barcode: c.barcode ?? c.assetTag ?? null,
+          brand: c.brand ?? item.brand ?? null,
+          model: c.model ?? item.model ?? null,
+          cpu: c.cpu ?? item.cpu ?? null,
+          ram: c.ram ?? item.ram ?? null,
+          storage: c.storage ?? item.storage ?? null,
+          os: c.os ?? item.os ?? null,
+          unitPrice: unitBuyPrice,
+          saleCost: resolvedSaleCost,
+          isDeployed,
+          allocationType: c.deployment?.allocationType ?? null,
+          recipientName:
+            c.deployment?.recipientName ??
+            c.founder?.name ??
+            c.location.school?.name ??
+            null,
+          recipientPhone: c.deployment?.recipientPhone ?? null,
+          deploymentNo: c.deployment?.deploymentNo ?? null,
+          remark: c.remark ?? c.notes ?? null,
+          returnedAt: c.returnedAt,
+          status: c.status,
+          warrantyEnd: c.warrantyEnd,
+          locationId: c.locationId,
+          locationName: c.location.name,
+          schoolName: c.location.school?.name ?? null,
+          stationCode: c.station?.stationCode ?? null,
+        };
+      }),
     };
   });
 
@@ -575,11 +613,26 @@ export async function getStockLevelsData() {
         acc.serializedRepairCount += row.repairQuantity;
         acc.scrappedCount += row.scrappedQuantity;
         acc.serializedHqValue += hqVal;
+        for (const comp of row.components) {
+          if (!comp.isDeployed || comp.saleCost === null) continue;
+          const buy = comp.unitPrice ? Number(comp.unitPrice) : price;
+          const sale = Number(comp.saleCost);
+          acc.deployedBuyValue += buy;
+          acc.deployedSaleValue += sale;
+          acc.deployedProfitLoss += sale - buy;
+        }
       } else {
         acc.bulkHqCount += row.hqQuantity;
         acc.bulkOutCount += row.schoolQuantity;
         acc.bulkRepairCount += row.repairQuantity;
         acc.bulkHqValue += hqVal;
+        if (row.schoolQuantity > 0 && row.saleCost !== null) {
+          const buy = price;
+          const sale = Number(row.saleCost);
+          acc.deployedBuyValue += row.schoolQuantity * buy;
+          acc.deployedSaleValue += row.schoolQuantity * sale;
+          acc.deployedProfitLoss += row.schoolQuantity * (sale - buy);
+        }
       }
       acc.totalHqValue += hqVal;
       return acc;
@@ -595,6 +648,9 @@ export async function getStockLevelsData() {
       serializedHqValue: 0,
       bulkHqValue: 0,
       totalHqValue: 0,
+      deployedBuyValue: 0,
+      deployedSaleValue: 0,
+      deployedProfitLoss: 0,
     }
   );
 
@@ -1141,7 +1197,18 @@ export async function updateStockUnit(
   return prisma.$transaction(async (tx) => {
     const existing = await tx.componentUnit.findUnique({
       where: { id: input.id },
-      include: { item: { select: { sku: true, name: true } } },
+      include: {
+        item: {
+          select: {
+            id: true,
+            sku: true,
+            name: true,
+            model: true,
+            unitPrice: true,
+            saleCost: true,
+          },
+        },
+      },
     });
     if (!existing) {
       throw new Error("Unit not found");
@@ -1175,6 +1242,11 @@ export async function updateStockUnit(
       input.status === ComponentStatus.REFURBISHED ||
       input.status === ComponentStatus.SCRAPPED_RMA;
 
+    const nextBuyPrice =
+      input.unitPrice !== undefined ? normalizeUnitPrice(input.unitPrice) : undefined;
+    const nextSaleCost =
+      input.saleCost !== undefined ? normalizeUnitPrice(input.saleCost) : undefined;
+
     const updated = await tx.componentUnit.update({
       where: { id: existing.id },
       data: {
@@ -1190,9 +1262,21 @@ export async function updateStockUnit(
         status: input.status,
         locationId: input.locationId,
         remark: input.remark?.trim() || null,
+        ...(nextBuyPrice !== undefined ? { purchasePrice: nextBuyPrice } : {}),
+        ...(nextSaleCost !== undefined ? { saleCost: nextSaleCost } : {}),
         ...(movingOffStation && existing.stationId ? { stationId: null } : {}),
       },
     });
+
+    if (nextBuyPrice !== undefined || nextSaleCost !== undefined) {
+      await applyCatalogPriceUpdate(tx, {
+        item: existing.item,
+        rawNextPrice: nextBuyPrice,
+        rawNextSaleCost: nextSaleCost,
+        performedById,
+        reason: input.remark?.trim() || null,
+      });
+    }
 
     if (locationChanged) {
       const fromBal = await tx.stockBalance.findUnique({
@@ -1263,7 +1347,7 @@ export async function updateStockUnit(
     });
 
     return updated;
-  });
+  }, { maxWait: 10000, timeout: 15000 });
 }
 
 export async function deleteStockUnits(

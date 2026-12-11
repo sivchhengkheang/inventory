@@ -14,11 +14,17 @@ export interface StockSerialOption {
   status: string;
   locationName?: string | null;
   item: {
+    id?: string;
     sku: string;
     name: string;
     model?: string | null;
     category: string;
     unitPrice?: string | null;
+    saleCost?: string | null;
+    cpu?: string | null;
+    ram?: string | null;
+    storage?: string | null;
+    specs?: string | null;
   };
 }
 
@@ -305,6 +311,9 @@ export interface StockBulkOption {
   category: string;
   uom: string;
   unitPrice?: string | null;
+  saleCost?: string | null;
+  specs?: string | null;
+  storage?: string | null;
   hqQuantity: number;
 }
 

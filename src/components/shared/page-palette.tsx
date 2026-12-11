@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { InlineCopyIcon } from "@/components/shared/copy-button";
 import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn, formatSignedCurrency } from "@/lib/utils";
 
 /** Shared action pill styling for table row actions. */
 export const rowActionClassName =
@@ -112,6 +112,34 @@ export function SpecTags({
         </span>
       ))}
     </div>
+  );
+}
+
+/** Compact Profit / Loss pill (Sale Cost - Get-in Price). Shows em dash when not comparable. */
+export function ProfitLossPill({
+  diff,
+  className,
+}: {
+  diff: number | null | undefined;
+  className?: string;
+}) {
+  if (diff === null || diff === undefined || !Number.isFinite(diff)) {
+    return <span className={cn("font-mono text-slate-400", className)}>—</span>;
+  }
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums",
+        diff > 0
+          ? "bg-emerald-50 text-emerald-700"
+          : diff < 0
+            ? "bg-rose-50 text-rose-700"
+            : "bg-slate-100 text-slate-600",
+        className
+      )}
+    >
+      {formatSignedCurrency(diff)}
+    </span>
   );
 }
 

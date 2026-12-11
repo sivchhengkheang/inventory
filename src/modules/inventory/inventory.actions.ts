@@ -267,6 +267,7 @@ export async function updateStockUnitAction(
     revalidatePath("/schools");
     revalidatePath("/settings/stock-lists");
     revalidatePath("/settings/audit");
+    revalidatePath("/reports");
     revalidatePath("/");
     return actionOk({ id: updated.id, serialNumber: updated.serialNumber });
   } catch (err) {
@@ -295,6 +296,7 @@ export async function deleteStockUnitsAction(
     revalidatePath("/service");
     revalidatePath("/settings/stock-lists");
     revalidatePath("/settings/audit");
+    revalidatePath("/reports");
     revalidatePath("/");
     return actionOk(res);
   } catch (err) {
@@ -319,6 +321,7 @@ export async function clearBulkStockAction(
     revalidatePath("/inventory/ledger");
     revalidatePath("/settings/stock-lists");
     revalidatePath("/settings/audit");
+    revalidatePath("/reports");
     revalidatePath("/");
     return actionOk(res);
   } catch (err) {

@@ -83,6 +83,7 @@ const MOVEMENT_TYPE_LABELS: Record<string, string> = {
 
 const ENTITY_OPTIONS = [
   { value: "ALL", label: "All Events" },
+  { value: "ItemCatalog", label: "Product" },
   { value: "StockMovement", label: "Stock Movement" },
   { value: "StockBalance", label: "Stock Balance" },
   { value: "Deployment", label: "Deployment" },

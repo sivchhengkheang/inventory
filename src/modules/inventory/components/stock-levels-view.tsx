@@ -28,6 +28,11 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  EditProductPricesDialog,
+  normalizePriceDraft,
+  type PriceEditableProduct,
+} from "@/components/shared/edit-product-prices-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   buildSpecTags,
@@ -35,6 +40,7 @@ import {
   filterTabClassName,
   filterTabTrackClassName,
   PageHeader,
+  ProfitLossPill,
   rowActionClassName,
   SpecTags,
   TableSection,
@@ -77,7 +83,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ITEM_CATEGORY_META } from "@/lib/categories";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn, computeProfitLoss, formatCurrency, formatSignedCurrency } from "@/lib/utils";
 import {
   adjustBulkStockAction,
   batchUpdateUnitsAction,
@@ -98,6 +104,8 @@ interface SerialUnitSummary {
   storage: string | null;
   os: string | null;
   unitPrice: string | null;
+  saleCost: string | null;
+  isDeployed: boolean;
   allocationType: string | null;
   recipientName: string | null;
   recipientPhone: string | null;
@@ -122,6 +130,7 @@ interface StockItemRow {
   minStockLevel: number;
   unitCost: string | null;
   unitPrice: string | null;
+  saleCost: string | null;
   model: string | null;
   cpu: string | null;
   ram: string | null;
@@ -163,6 +172,9 @@ export type ReconciledSummary = {
   serializedHqValue: number;
   bulkHqValue: number;
   totalHqValue: number;
+  deployedBuyValue: number;
+  deployedSaleValue: number;
+  deployedProfitLoss: number;
 };
 
 const BATCH_STATUS_OPTIONS = [
@@ -290,6 +302,11 @@ export function StockLevelsView({
   const [editStatus, setEditStatus] = useState("IN_STOCK");
   const [editLocationId, setEditLocationId] = useState("");
   const [editRemark, setEditRemark] = useState("");
+  const [editPrice, setEditPrice] = useState("");
+  const [editSaleCost, setEditSaleCost] = useState("");
+  const [priceEditProducts, setPriceEditProducts] = useState<
+    PriceEditableProduct[] | null
+  >(null);
 
   // Delete confirmation modal (single unit, batch units, or bulk item stock)
   const [deleteTarget, setDeleteTarget] = useState<
@@ -474,24 +491,32 @@ export function StockLevelsView({
       "Model",
       "Specs",
       "Price",
+      "Cost",
+      "Profit / Loss",
       "Status",
       "Location",
     ];
     const lines = [
       header.join(","),
-      ...selectedRows.map(({ item, unit }) =>
-        [
+      ...selectedRows.map(({ item, unit }) => {
+        const saleCost = unit.isDeployed ? unit.saleCost ?? "" : "";
+        const pl = unit.isDeployed
+          ? computeProfitLoss(unit.unitPrice, unit.saleCost)
+          : null;
+        return [
           unit.serialNumber,
           item.name,
           unit.model ?? "",
           formatUnitSpecs(item, unit),
           unit.unitPrice ?? "",
+          saleCost,
+          pl !== null ? formatSignedCurrency(pl) : "",
           unit.status,
           formatUnitLocation(unit),
         ]
           .map(escapeCsv)
-          .join(",")
-      ),
+          .join(",");
+      }),
     ];
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -567,11 +592,24 @@ export function StockLevelsView({
     setEditStatus(unit.status);
     setEditLocationId(unit.locationId);
     setEditRemark(unit.remark ?? "");
+    setEditPrice(unit.unitPrice ?? item.unitPrice ?? "");
+    setEditSaleCost(unit.saleCost ?? item.saleCost ?? "");
   }
 
   function handleSaveUnitEdit(e: FormEvent) {
     e.preventDefault();
     if (!editEntry) return;
+    const parsedPrice = normalizePriceDraft(editPrice);
+    if (!parsedPrice.valid) {
+      toast.error("Price must be a valid amount (e.g. 199.00)");
+      return;
+    }
+    const parsedSaleCost = normalizePriceDraft(editSaleCost);
+    if (!parsedSaleCost.valid) {
+      toast.error("Cost must be a valid amount (e.g. 420.00)");
+      return;
+    }
+
     startTransition(async () => {
       const res = await updateStockUnitAction({
         id: editEntry.unit.id,
@@ -587,6 +625,8 @@ export function StockLevelsView({
         status: editStatus,
         locationId: editLocationId,
         remark: editRemark || null,
+        unitPrice: parsedPrice.normalized,
+        saleCost: parsedSaleCost.normalized,
       });
       if (!res.ok) {
         toast.error(res.error);
@@ -596,6 +636,41 @@ export function StockLevelsView({
       setEditEntry(null);
       router.refresh();
     });
+  }
+
+  function openSelectedPriceDialog() {
+    const grouped = new Map<
+      string,
+      { item: StockItemRow; count: number; hasDeployed: boolean }
+    >();
+    for (const item of items) {
+      for (const unit of item.components) {
+        if (!selectedSet.has(unit.id)) continue;
+        const current = grouped.get(item.id);
+        if (current) {
+          current.count += 1;
+          if (unit.isDeployed) current.hasDeployed = true;
+        } else {
+          grouped.set(item.id, {
+            item,
+            count: 1,
+            hasDeployed: unit.isDeployed,
+          });
+        }
+      }
+    }
+
+    setPriceEditProducts(
+      Array.from(grouped.values()).map(({ item, count, hasDeployed }) => ({
+        id: item.id,
+        name: item.name,
+        subtitle: item.model || item.sku,
+        unitPrice: item.unitPrice,
+        saleCost: item.saleCost,
+        isDeployed: hasDeployed,
+        badgeText: `${count} ${count === 1 ? "unit" : "units"}`,
+      }))
+    );
   }
 
   function handleConfirmDelete() {
@@ -749,8 +824,9 @@ export function StockLevelsView({
             </p>
             {reconciled ? (
               <p className="mt-0.5 text-[11px] text-slate-500">
-                {formatCurrency(reconciled.serializedHqValue)} S/N +{" "}
-                {formatCurrency(reconciled.bulkHqValue)} bulk
+                {reconciled.deployedSaleValue > 0
+                  ? `Sale P/L: ${formatSignedCurrency(reconciled.deployedProfitLoss)}`
+                  : `${formatCurrency(reconciled.serializedHqValue)} S/N + ${formatCurrency(reconciled.bulkHqValue)} bulk`}
               </p>
             ) : null}
           </div>
@@ -952,6 +1028,17 @@ export function StockLevelsView({
                           variant="outline"
                           size="sm"
                           className="h-8 bg-white px-3 text-xs"
+                          disabled={pending}
+                          onClick={openSelectedPriceDialog}
+                        >
+                          <DollarSign className="h-3.5 w-3.5" />
+                          Edit Price & Cost
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 bg-white px-3 text-xs"
                           onClick={handleExportSelected}
                         >
                           <Download className="h-3.5 w-3.5" />
@@ -1009,6 +1096,10 @@ export function StockLevelsView({
                           direction={sortDirection}
                           onSort={() => toggleSort("price")}
                         />
+                        <TableHead className="text-right">Cost</TableHead>
+                        <TableHead className="text-right whitespace-nowrap">
+                          P/L
+                        </TableHead>
                         <SortableTableHead
                           label="Status"
                           active={sortField === "status"}
@@ -1029,6 +1120,10 @@ export function StockLevelsView({
                         const specTags = getUnitSpecTags(item, unit);
                         const locationText = formatUnitLocation(unit);
                         const checked = selectedSet.has(unit.id);
+                        const unitSaleCost = unit.isDeployed ? unit.saleCost : null;
+                        const unitProfitLoss = unit.isDeployed
+                          ? computeProfitLoss(unit.unitPrice, unitSaleCost)
+                          : null;
                         return (
                           <TableRow
                             key={unit.id}
@@ -1070,11 +1165,17 @@ export function StockLevelsView({
                                 {unit.serialNumber}
                               </CodePill>
                             </TableCell>
-                            <TableCell className="max-w-[165px] whitespace-normal">
+                            <TableCell className="max-w-[140px] whitespace-normal">
                               <SpecTags tags={specTags} />
                             </TableCell>
                             <TableCell className="text-right font-mono font-medium tabular-nums text-slate-800">
                               {unit.unitPrice ? formatCurrency(unit.unitPrice) : "—"}
+                            </TableCell>
+                            <TableCell className="text-right font-mono font-medium tabular-nums text-slate-800">
+                              {unitSaleCost ? formatCurrency(unitSaleCost) : "—"}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <ProfitLossPill diff={unitProfitLoss} />
                             </TableCell>
                             <TableCell>
                               <div className="flex flex-wrap items-center gap-1">
@@ -1248,6 +1349,8 @@ export function StockLevelsView({
                       <TableHead className="text-right">In HQ</TableHead>
                       <TableHead className="text-right">Out</TableHead>
                       <TableHead className="text-right">Price</TableHead>
+                      <TableHead className="text-right">Cost</TableHead>
+                      <TableHead className="text-right">P/L</TableHead>
                       <TableHead className="text-right">HQ Value</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
@@ -1258,6 +1361,11 @@ export function StockLevelsView({
                       const low = row.hqQuantity <= row.minStockLevel;
                       const unitPriceNum = row.unitPrice ? Number(row.unitPrice) : 0;
                       const stockValue = unitPriceNum * row.hqQuantity;
+                      const bulkHasDeployed = row.schoolQuantity > 0;
+                      const bulkSaleCost = bulkHasDeployed ? row.saleCost : null;
+                      const bulkProfitLoss = bulkHasDeployed
+                        ? computeProfitLoss(row.unitPrice, bulkSaleCost)
+                        : null;
                       const bulkSpecTags = buildSpecTags(
                         [row.storage],
                         row.specs
@@ -1297,6 +1405,12 @@ export function StockLevelsView({
                           <TableCell className="text-right font-mono tabular-nums text-slate-700">
                             {row.unitPrice ? formatCurrency(row.unitPrice) : "—"}
                           </TableCell>
+                          <TableCell className="text-right font-mono tabular-nums text-slate-700">
+                            {bulkSaleCost ? formatCurrency(bulkSaleCost) : "—"}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <ProfitLossPill diff={bulkProfitLoss} />
+                          </TableCell>
                           <TableCell className="text-right font-mono font-medium tabular-nums text-slate-900">
                             {unitPriceNum > 0 ? formatCurrency(stockValue) : "—"}
                           </TableCell>
@@ -1328,7 +1442,25 @@ export function StockLevelsView({
                                 >
                                   <MoreHorizontal className="h-4 w-4" />
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-36">
+                                <DropdownMenuContent align="end" className="w-40">
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      setPriceEditProducts([
+                                        {
+                                          id: row.id,
+                                          name: row.name,
+                                          subtitle: row.model || row.sku,
+                                          unitPrice: row.unitPrice,
+                                          saleCost: row.saleCost,
+                                          isDeployed: bulkHasDeployed,
+                                        },
+                                      ])
+                                    }
+                                    className="text-xs"
+                                  >
+                                    <DollarSign className="h-3.5 w-3.5" />
+                                    Edit Price & Cost
+                                  </DropdownMenuItem>
                                   <DropdownMenuItem
                                     onClick={() => setAdjustItem(row)}
                                     className="text-xs"
@@ -1419,12 +1551,35 @@ export function StockLevelsView({
                   </p>
                 </div>
                 <div className="min-w-0">
-                  <p className="text-slate-400">Price</p>
+                  <p className="text-slate-400">Price (Get In)</p>
                   <p className="mt-0.5 font-mono font-medium tabular-nums text-slate-800">
                     {detailEntry.unit.unitPrice
                       ? formatCurrency(detailEntry.unit.unitPrice)
                       : "—"}
                   </p>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-slate-400">Cost (Sale)</p>
+                  <p className="mt-0.5 font-mono font-medium tabular-nums text-slate-800">
+                    {detailEntry.unit.isDeployed && detailEntry.unit.saleCost
+                      ? formatCurrency(detailEntry.unit.saleCost)
+                      : "—"}
+                  </p>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-slate-400">Profit / Loss</p>
+                  <div className="mt-0.5">
+                    <ProfitLossPill
+                      diff={
+                        detailEntry.unit.isDeployed
+                          ? computeProfitLoss(
+                              detailEntry.unit.unitPrice,
+                              detailEntry.unit.saleCost
+                            )
+                          : null
+                      }
+                    />
+                  </div>
                 </div>
                 <div className="min-w-0">
                   <p className="text-slate-400">Recipient / Location</p>
@@ -1651,6 +1806,57 @@ export function StockLevelsView({
               </div>
             </div>
 
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Price (Get In $)</Label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">
+                    $
+                  </span>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={editPrice}
+                    onChange={(e) => setEditPrice(e.target.value)}
+                    placeholder="0.00"
+                    className="h-9 pl-6 font-mono text-xs"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Cost (Sale $)</Label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">
+                    $
+                  </span>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={editSaleCost}
+                    onChange={(e) => setEditSaleCost(e.target.value)}
+                    placeholder="Empty until deployed"
+                    className="h-9 pl-6 font-mono text-xs"
+                  />
+                </div>
+              </div>
+              <div className="col-span-2 flex flex-col justify-center space-y-1 sm:col-span-1">
+                <Label className="text-xs">Profit / Loss</Label>
+                <div className="flex h-9 items-center">
+                  <ProfitLossPill
+                    diff={computeProfitLoss(
+                      normalizePriceDraft(editPrice).normalized,
+                      normalizePriceDraft(editSaleCost).normalized
+                    )}
+                  />
+                </div>
+              </div>
+            </div>
+            <p className="text-[10px] text-slate-400">
+              Cost is shown in the Stock Lists column only when deployed. Changes record in Manage → Log.
+            </p>
+
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">Status</Label>
@@ -1832,6 +2038,19 @@ export function StockLevelsView({
           </div>
         </DialogContent>
       </Dialog>
+
+      <EditProductPricesDialog
+        open={Boolean(priceEditProducts && priceEditProducts.length > 0)}
+        onOpenChange={(open) => {
+          if (!open) setPriceEditProducts(null);
+        }}
+        products={priceEditProducts ?? []}
+        onSaved={() => {
+          setPriceEditProducts(null);
+          setSelectedIds([]);
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

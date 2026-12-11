@@ -1,11 +1,115 @@
 import { ComponentStatus, ItemCategory, TrackingMode } from "@/generated/prisma/client";
 import { formatCategoryLabel, normalizeCategoryCode } from "@/lib/categories";
 import { prisma } from "@/lib/prisma";
+import { recordAuditLog, type AuditTx } from "@/modules/audit/audit.service";
 import type {
   createCatalogItemSchema,
   updateCatalogItemSchema,
+  updateCatalogPricesSchema,
 } from "@/modules/catalog/catalog.schema";
 import type { z } from "zod";
+
+export function normalizeUnitPrice(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new Error("Price must be a valid non-negative number");
+  }
+  return parsed.toFixed(2);
+}
+
+function formatAuditPrice(value: string | null): string {
+  return value !== null ? `$${value}` : "unset";
+}
+
+/** Updates a catalog item's Price (get-in) and/or Sale Cost and logs changed values to Activity Audit. */
+export async function applyCatalogPriceUpdate(
+  tx: AuditTx,
+  params: {
+    item: {
+      id: string;
+      name: string;
+      model: string | null;
+      unitPrice: { toString(): string } | string | null;
+      saleCost?: { toString(): string } | string | null;
+    };
+    rawNextPrice?: string | null;
+    rawNextSaleCost?: string | null;
+    performedById: string;
+    reason?: string | null;
+    skipDbUpdate?: boolean;
+  }
+): Promise<boolean> {
+  const prevPrice = normalizeUnitPrice(
+    params.item.unitPrice ? params.item.unitPrice.toString() : null
+  );
+  const nextPrice =
+    params.rawNextPrice !== undefined
+      ? normalizeUnitPrice(params.rawNextPrice)
+      : prevPrice;
+
+  const prevSaleCost = normalizeUnitPrice(
+    params.item.saleCost ? params.item.saleCost.toString() : null
+  );
+  const nextSaleCost =
+    params.rawNextSaleCost !== undefined
+      ? normalizeUnitPrice(params.rawNextSaleCost)
+      : prevSaleCost;
+
+  const priceChanged = params.rawNextPrice !== undefined && prevPrice !== nextPrice;
+  const costChanged =
+    params.rawNextSaleCost !== undefined && prevSaleCost !== nextSaleCost;
+
+  if (!priceChanged && !costChanged) return false;
+
+  if (!params.skipDbUpdate) {
+    await tx.itemCatalog.update({
+      where: { id: params.item.id },
+      data: {
+        ...(priceChanged ? { unitPrice: nextPrice } : {}),
+        ...(costChanged ? { saleCost: nextSaleCost } : {}),
+      },
+    });
+  }
+
+  const parts: string[] = [];
+  const beforeData: Record<string, string> = {};
+  const afterData: Record<string, string> = {};
+
+  if (priceChanged) {
+    parts.push(`Price: ${formatAuditPrice(prevPrice)} -> ${formatAuditPrice(nextPrice)}`);
+    beforeData.Price = prevPrice ?? "—";
+    afterData.Price = nextPrice ?? "—";
+  }
+  if (costChanged) {
+    parts.push(
+      `Cost: ${formatAuditPrice(prevSaleCost)} -> ${formatAuditPrice(nextSaleCost)}`
+    );
+    beforeData.Cost = prevSaleCost ?? "—";
+    afterData.Cost = nextSaleCost ?? "—";
+  }
+
+  const action =
+    priceChanged && costChanged
+      ? "PRICE_COST_UPDATE"
+      : costChanged
+        ? "COST_UPDATE"
+        : "PRICE_UPDATE";
+
+  await recordAuditLog(tx, {
+    entityType: "ItemCatalog",
+    entityId: params.item.id,
+    action,
+    summary: `Updated ${params.item.name}${params.item.model ? ` (${params.item.model})` : ""} · ${parts.join(" · ")}`,
+    beforeData,
+    afterData,
+    reason: params.reason?.trim() || null,
+    performedById: params.performedById,
+  });
+
+  return true;
+}
 
 const KNOWN_ITEM_CATEGORIES = new Set<string>(Object.values(ItemCategory));
 
@@ -36,10 +140,20 @@ export async function listCatalogItems() {
       components: {
         where: {
           status: {
-            in: [ComponentStatus.IN_STOCK, ComponentStatus.REFURBISHED],
+            in: [
+              ComponentStatus.IN_STOCK,
+              ComponentStatus.REFURBISHED,
+              ComponentStatus.DEPLOYED,
+              ComponentStatus.IN_TRANSIT_OUT,
+            ],
           },
         },
-        select: { id: true },
+        select: {
+          status: true,
+          purchasePrice: true,
+          saleCost: true,
+          deployment: { select: { unitPrice: true } },
+        },
       },
       _count: {
         select: {
@@ -62,10 +176,65 @@ export async function listCatalogItems() {
             b.location.type === "HQ_STOCK" || b.location.type === "REFURBISHED"
         )
         .reduce((sum, b) => sum + b.quantity, 0);
+      const bulkDeployedQuantity = item.balances
+        .filter(
+          (b) =>
+            b.location.type === "SCHOOL_LAB" || b.location.type === "ALLOCATED"
+        )
+        .reduce((sum, b) => sum + b.quantity, 0);
+      const hqComponents = item.components.filter(
+        (c) =>
+          c.status === ComponentStatus.IN_STOCK ||
+          c.status === ComponentStatus.REFURBISHED
+      );
+      const deployedComponents = item.components.filter(
+        (c) =>
+          c.status === ComponentStatus.DEPLOYED ||
+          c.status === ComponentStatus.IN_TRANSIT_OUT
+      );
       const hqQuantity =
         item.trackingMode === TrackingMode.SERIALIZED
-          ? item.components.length
+          ? hqComponents.length
           : bulkHqQuantity;
+      const deployedQuantity =
+        item.trackingMode === TrackingMode.SERIALIZED
+          ? deployedComponents.length
+          : bulkDeployedQuantity;
+
+      const defaultUnitPrice = item.unitPrice ? Number(item.unitPrice) : null;
+      const defaultSaleCost = item.saleCost ? Number(item.saleCost) : null;
+      let totalDeployedProfitLoss: number | null = null;
+      let latestUnitSaleCost: string | null = null;
+
+      if (deployedQuantity > 0) {
+        if (item.trackingMode === TrackingMode.SERIALIZED) {
+          let profitSum = 0;
+          let hasComparable = false;
+          for (const unit of deployedComponents) {
+            const buy = unit.purchasePrice
+              ? Number(unit.purchasePrice)
+              : defaultUnitPrice;
+            const saleRaw =
+              unit.saleCost?.toString() ??
+              unit.deployment?.unitPrice?.toString() ??
+              item.saleCost?.toString() ??
+              null;
+            if (saleRaw && !latestUnitSaleCost) {
+              latestUnitSaleCost = saleRaw;
+            }
+            const sale = saleRaw !== null ? Number(saleRaw) : null;
+            if (buy !== null && sale !== null) {
+              profitSum += sale - buy;
+              hasComparable = true;
+            }
+          }
+          totalDeployedProfitLoss = hasComparable ? profitSum : null;
+        } else if (defaultUnitPrice !== null && defaultSaleCost !== null) {
+          totalDeployedProfitLoss =
+            (defaultSaleCost - defaultUnitPrice) * deployedQuantity;
+        }
+      }
+
       const totalBalance = item.balances.reduce((sum, b) => sum + b.quantity, 0);
       const hasHistory =
         (item.trackingMode === TrackingMode.BULK && totalBalance > 0) ||
@@ -87,6 +256,11 @@ export async function listCatalogItems() {
         minStockLevel: item.minStockLevel,
         unitCost: item.unitCost ? item.unitCost.toString() : null,
         unitPrice: item.unitPrice ? item.unitPrice.toString() : null,
+        saleCost: item.saleCost
+          ? item.saleCost.toString()
+          : deployedQuantity > 0
+            ? latestUnitSaleCost
+            : null,
         model: item.model,
         cpu: item.cpu,
         ram: item.ram,
@@ -95,6 +269,8 @@ export async function listCatalogItems() {
         specs: item.specs,
         serialPrefix: item.serialPrefix,
         hqQuantity,
+        deployedQuantity,
+        deployedProfitLoss: totalDeployedProfitLoss,
         hasSerialUnits: item._count.components > 0,
         canDelete: !hasHistory,
       };
@@ -145,7 +321,8 @@ export async function createCatalogItem(
       uom: input.uom.trim() || "pcs",
       minStockLevel: input.minStockLevel,
       unitCost: input.unitCost?.trim() || null,
-      unitPrice: input.unitPrice?.trim() || null,
+      unitPrice: normalizeUnitPrice(input.unitPrice),
+      saleCost: normalizeUnitPrice(input.saleCost),
       model: input.model?.trim() || null,
       cpu: input.cpu?.trim() || null,
       ram: input.ram?.trim() || null,
@@ -158,7 +335,8 @@ export async function createCatalogItem(
 }
 
 export async function updateCatalogItem(
-  input: z.infer<typeof updateCatalogItemSchema>
+  input: z.infer<typeof updateCatalogItemSchema>,
+  performedById?: string
 ) {
   const existing = await prisma.itemCatalog.findUnique({
     where: { id: input.id },
@@ -195,29 +373,108 @@ export async function updateCatalogItem(
     input.category,
     input.categoryLabel
   );
+  const nextPrice = normalizeUnitPrice(input.unitPrice);
+  const nextSaleCost =
+    input.saleCost !== undefined
+      ? normalizeUnitPrice(input.saleCost)
+      : existing.saleCost
+        ? existing.saleCost.toString()
+        : null;
 
-  return prisma.itemCatalog.update({
-    where: { id: input.id },
-    data: {
-      sku: requestedSku,
-      name,
-      category: resolvedCategory.category,
-      categoryLabel: resolvedCategory.categoryLabel,
-      brand: input.brand?.trim() || null,
-      trackingMode: input.trackingMode,
-      uom: input.uom.trim() || "pcs",
-      minStockLevel: input.minStockLevel,
-      unitCost: input.unitCost?.trim() || null,
-      unitPrice: input.unitPrice?.trim() || null,
-      model: input.model?.trim() || null,
-      cpu: input.cpu?.trim() || null,
-      ram: input.ram?.trim() || null,
-      storage: input.storage?.trim() || null,
-      os: input.os?.trim() || null,
-      specs: input.specs?.trim() || null,
-      serialPrefix: input.serialPrefix?.trim() || null,
-    },
-  });
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.itemCatalog.update({
+      where: { id: input.id },
+      data: {
+        sku: requestedSku,
+        name,
+        category: resolvedCategory.category,
+        categoryLabel: resolvedCategory.categoryLabel,
+        brand: input.brand?.trim() || null,
+        trackingMode: input.trackingMode,
+        uom: input.uom.trim() || "pcs",
+        minStockLevel: input.minStockLevel,
+        unitCost: input.unitCost?.trim() || null,
+        unitPrice: nextPrice,
+        saleCost: nextSaleCost,
+        model: input.model?.trim() || null,
+        cpu: input.cpu?.trim() || null,
+        ram: input.ram?.trim() || null,
+        storage: input.storage?.trim() || null,
+        os: input.os?.trim() || null,
+        specs: input.specs?.trim() || null,
+        serialPrefix: input.serialPrefix?.trim() || null,
+      },
+    });
+
+    if (performedById) {
+      await applyCatalogPriceUpdate(tx, {
+        item: {
+          id: updated.id,
+          name: updated.name,
+          model: updated.model,
+          unitPrice: existing.unitPrice,
+          saleCost: existing.saleCost,
+        },
+        rawNextPrice: nextPrice,
+        rawNextSaleCost: input.saleCost !== undefined ? nextSaleCost : undefined,
+        performedById,
+        skipDbUpdate: true,
+      });
+    }
+
+    return updated;
+  }, { maxWait: 10000, timeout: 15000 });
+}
+
+/** Updates one or more catalog item Prices and/or Sale Costs individually and logs changes to Activity Audit. */
+export async function updateCatalogPrices(
+  input: z.infer<typeof updateCatalogPricesSchema>,
+  performedById: string
+): Promise<{ updatedCount: number }> {
+  const deduped = new Map<
+    string,
+    { unitPrice?: string | null; saleCost?: string | null }
+  >();
+  for (const entry of input.items) {
+    deduped.set(entry.id, {
+      ...(entry.unitPrice !== undefined
+        ? { unitPrice: normalizeUnitPrice(entry.unitPrice) }
+        : {}),
+      ...(entry.saleCost !== undefined
+        ? { saleCost: normalizeUnitPrice(entry.saleCost) }
+        : {}),
+    });
+  }
+  const targetIds = Array.from(deduped.keys());
+  const reason = input.reason?.trim() || null;
+
+  return prisma.$transaction(async (tx) => {
+    const existingItems = await tx.itemCatalog.findMany({
+      where: { id: { in: targetIds } },
+      select: { id: true, name: true, model: true, unitPrice: true, saleCost: true },
+    });
+
+    const itemMap = new Map(existingItems.map((item) => [item.id, item]));
+    for (const id of targetIds) {
+      if (!itemMap.has(id)) {
+        throw new Error("One or more selected products could not be found");
+      }
+    }
+
+    let updatedCount = 0;
+    for (const [id, patch] of deduped.entries()) {
+      const changed = await applyCatalogPriceUpdate(tx, {
+        item: itemMap.get(id)!,
+        rawNextPrice: patch.unitPrice,
+        rawNextSaleCost: patch.saleCost,
+        performedById,
+        reason,
+      });
+      if (changed) updatedCount += 1;
+    }
+
+    return { updatedCount };
+  }, { maxWait: 10000, timeout: 15000 });
 }
 
 export async function deleteCatalogItem(id: string, force = false) {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AllocationType } from "@/generated/prisma/client";
+import { unitPriceFieldSchema } from "@/modules/catalog/catalog.schema";
 
 export const createDeploymentSchema = z
   .object({
@@ -24,6 +25,14 @@ export const createDeploymentSchema = z
         z.object({
           itemId: z.string().min(1),
           quantity: z.coerce.number().int().min(1),
+        })
+      )
+      .default([]),
+    saleCosts: z
+      .array(
+        z.object({
+          itemId: z.string().min(1),
+          saleCost: unitPriceFieldSchema,
         })
       )
       .default([]),
@@ -78,3 +87,13 @@ export const createDeploymentSchema = z
       });
     }
   });
+
+export const confirmDeliverySchema = z.object({
+  deploymentId: z.string().min(1, "Deployment ID required"),
+  handoverSignedBy: z
+    .string()
+    .trim()
+    .min(2, "Teacher / receiver name is required")
+    .max(120),
+  handoverSignature: z.string().trim().max(120).optional().nullable(),
+});

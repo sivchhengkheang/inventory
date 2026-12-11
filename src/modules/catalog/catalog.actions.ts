@@ -8,6 +8,7 @@ import {
   createCatalogItemSchema,
   deleteCatalogItemSchema,
   updateCatalogItemSchema,
+  updateCatalogPricesSchema,
 } from "@/modules/catalog/catalog.schema";
 import * as catalogService from "@/modules/catalog/catalog.service";
 
@@ -19,7 +20,9 @@ function revalidateCatalogPages() {
   revalidatePath("/components");
   revalidatePath("/deployments");
   revalidatePath("/service");
+  revalidatePath("/reports");
   revalidatePath("/settings/stock-lists");
+  revalidatePath("/settings/audit");
 }
 
 export async function createCatalogItemAction(
@@ -43,14 +46,31 @@ export async function updateCatalogItemAction(
   raw: unknown
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    const staff = await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
     const parsed = updateCatalogItemSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
     }
-    const updated = await catalogService.updateCatalogItem(parsed.data);
+    const updated = await catalogService.updateCatalogItem(parsed.data, staff.id);
     revalidateCatalogPages();
     return actionOk({ id: updated.id });
+  } catch (err) {
+    return actionErr(err);
+  }
+}
+
+export async function updateCatalogPricesAction(
+  raw: unknown
+): Promise<ActionResult<{ updatedCount: number }>> {
+  try {
+    const staff = await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    const parsed = updateCatalogPricesSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(parsed.error.issues[0]?.message ?? "Invalid price input");
+    }
+    const result = await catalogService.updateCatalogPrices(parsed.data, staff.id);
+    revalidateCatalogPages();
+    return actionOk(result);
   } catch (err) {
     return actionErr(err);
   }

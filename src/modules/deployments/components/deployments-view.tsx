@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Boxes,
   ChevronRight,
@@ -17,6 +18,12 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { DateRangeFilter } from "@/components/shared/date-range-filter";
+import {
+  DeliveryNoteSheet,
+  triggerDeliveryNotePrint,
+  type DeliveryNoteData,
+  type DeliveryNoteItemRow,
+} from "@/components/shared/delivery-note-sheet";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   CodePill,
@@ -55,7 +62,10 @@ import {
 } from "@/components/ui/table";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { calculateWarrantyEnd, formatWarrantySummary } from "@/lib/warranty";
-import { markDeploymentReturnedAction } from "@/modules/deployments/deployments.actions";
+import {
+  confirmDeploymentDeliveryAction,
+  markDeploymentReturnedAction,
+} from "@/modules/deployments/deployments.actions";
 
 export interface DeploymentRow {
   id: string;
@@ -73,10 +83,18 @@ export interface DeploymentRow {
   handoverSignedAt?: Date | string | null;
   handoverSignature?: string | null;
   activeUnitsOut?: number;
+  inTransitCount?: number;
   scrappedUnits?: number;
   notes: string | null;
   founder: { id: string; name: string; phone: string | null } | null;
-  school: { id: string; name: string } | null;
+  school: {
+    id: string;
+    name: string;
+    province?: string | null;
+    address?: string | null;
+    focalPerson?: string | null;
+    phone?: string | null;
+  } | null;
   labLocation: { id: string; name: string } | null;
   components?: Array<{
     id: string;
@@ -84,6 +102,7 @@ export interface DeploymentRow {
     status: string;
     item: { sku: string; name: string };
   }>;
+  deliveryItems?: DeliveryNoteItemRow[];
   _count: { stations: number; components: number };
 }
 
@@ -103,6 +122,7 @@ export function DeploymentsView({
 }: {
   deployments: DeploymentRow[];
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [query, setQuery] = useState("");
@@ -113,6 +133,8 @@ export function DeploymentsView({
   const [slipDeployment, setSlipDeployment] = useState<DeploymentRow | null>(
     null
   );
+  const [signName, setSignName] = useState("");
+  const [signSlipCode, setSignSlipCode] = useState("");
 
   function toggleSort(field: "order" | "items" | "total") {
     if (sortField === field) {
@@ -189,6 +211,102 @@ export function DeploymentsView({
     (d) => d.allocationType === "TESTING" && !d.returnedAt
   ).length;
   const returnedCount = deployments.filter((d) => Boolean(d.returnedAt)).length;
+
+  function openDeliveryNote(d: DeploymentRow) {
+    setSlipDeployment(d);
+    setSignName(
+      d.handoverSignedBy ||
+        d.school?.focalPerson ||
+        d.recipientName ||
+        ""
+    );
+    setSignSlipCode(d.handoverSignature || "");
+  }
+
+  function handleConfirmSign() {
+    if (!slipDeployment) return;
+    if (!signName.trim()) {
+      toast.error("Enter teacher / receiver name");
+      return;
+    }
+    const target = slipDeployment;
+    startTransition(async () => {
+      const res = await confirmDeploymentDeliveryAction({
+        deploymentId: target.id,
+        handoverSignedBy: signName.trim(),
+        handoverSignature: signSlipCode.trim() || signName.trim(),
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(
+        `Confirmed delivery & signed by ${res.data.handoverSignedBy}`
+      );
+      setSlipDeployment((prev) =>
+        prev
+          ? {
+              ...prev,
+              handoverSignedBy: res.data.handoverSignedBy,
+              handoverSignedAt: new Date().toISOString(),
+              inTransitCount: 0,
+            }
+          : prev
+      );
+      router.refresh();
+    });
+  }
+
+  function buildDeliveryNoteData(d: DeploymentRow): DeliveryNoteData {
+    const items: DeliveryNoteItemRow[] =
+      d.deliveryItems && d.deliveryItems.length > 0
+        ? d.deliveryItems
+        : d.components && d.components.length > 0
+          ? [
+              {
+                name: d.components[0]?.item.name || "Hardware Package",
+                qty: d.components.length,
+                remarkLines: [],
+              },
+            ]
+          : [
+              {
+                name: d.school
+                  ? `${d.school.name} Package`
+                  : "Deployment Items",
+                qty: d.stationCount,
+                remarkLines: [],
+              },
+            ];
+
+    return {
+      deploymentNo: d.deploymentNo,
+      date: formatDate(d.handoverDate),
+      toName:
+        d.school?.name ??
+        d.recipientName ??
+        d.founder?.name ??
+        "—",
+      contactPerson:
+        d.recipientName ||
+        d.handoverSignedBy ||
+        d.school?.focalPerson ||
+        d.founder?.name ||
+        "",
+      phoneNumber:
+        d.recipientPhone ||
+        d.school?.phone ||
+        d.founder?.phone ||
+        "",
+      province: d.school?.province || "",
+      address: d.school?.address || "",
+      items,
+      koompiRepName: null,
+      schoolRepName: d.handoverSignedBy || null,
+      signedAtLabel: d.handoverSignedAt ? formatDate(d.handoverSignedAt) : null,
+      note: d.notes || null,
+    };
+  }
 
   function handleMarkReturned(id: string, no: string) {
     startTransition(async () => {
@@ -477,6 +595,10 @@ export function DeploymentsView({
                           <span className="max-w-[140px] truncate text-[10.5px] font-medium text-emerald-700">
                             Signed · {d.handoverSignedBy}
                           </span>
+                        ) : !d.returnedAt ? (
+                          <span className="max-w-[140px] truncate text-[10.5px] font-medium text-amber-700">
+                            Pending Sign{(d.inTransitCount ?? 0) > 0 ? " (Transit)" : ""}
+                          </span>
                         ) : null}
                       </div>
                     </TableCell>
@@ -493,11 +615,11 @@ export function DeploymentsView({
                         ) : (
                           <button
                             type="button"
-                            onClick={() => setSlipDeployment(d)}
+                            onClick={() => openDeliveryNote(d)}
                             className={cn(rowActionClassName, "h-7 px-2.5")}
                           >
                             <FileCheck2 className="h-3 w-3" />
-                            Slip
+                            Note
                           </button>
                         )}
                         <DropdownMenu>
@@ -507,14 +629,23 @@ export function DeploymentsView({
                           >
                             <MoreHorizontal className="h-4 w-4" />
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-40">
+                          <DropdownMenuContent align="end" className="w-44">
                             <DropdownMenuItem
-                              onClick={() => setSlipDeployment(d)}
+                              onClick={() => openDeliveryNote(d)}
                               className="text-xs"
                             >
-                              <FileCheck2 className="h-3.5 w-3.5" />
-                              Handover Slip
+                              <Printer className="h-3.5 w-3.5" />
+                              Delivery Note
                             </DropdownMenuItem>
+                            {!d.handoverSignedBy && !d.returnedAt ? (
+                              <DropdownMenuItem
+                                onClick={() => openDeliveryNote(d)}
+                                className="text-xs"
+                              >
+                                <FileCheck2 className="h-3.5 w-3.5" />
+                                Confirm Delivery &amp; Sign
+                              </DropdownMenuItem>
+                            ) : null}
                             {d.school ? (
                               <DropdownMenuItem className="p-0 text-xs">
                                 <Link
@@ -559,96 +690,63 @@ export function DeploymentsView({
           if (!v) setSlipDeployment(null);
         }}
       >
-        <DialogContent className="sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center justify-between pr-8 text-sm">
-              <span>Handover Slip · {slipDeployment?.deploymentNo}</span>
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl">
+          <DialogHeader className="print:hidden">
+            <DialogTitle className="flex flex-wrap items-center justify-between gap-2 pr-8 text-sm">
+              <span>
+                Delivery Note · {slipDeployment?.deploymentNo}
+              </span>
               <Button
                 type="button"
                 variant="outline"
                 size="xs"
-                onClick={() => window.print()}
+                onClick={() => triggerDeliveryNotePrint(true)}
               >
-                <Printer className="h-3 w-3" />
-                Print
+                <Printer className="h-3.5 w-3.5 text-sky-600" />
+                Print Delivery Note (2-Copy Landscape)
               </Button>
             </DialogTitle>
           </DialogHeader>
           {slipDeployment ? (
-            <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-2.5 rounded-xl border bg-slate-50 p-3">
-                <div>
-                  <p className="text-muted-foreground">Type</p>
-                  <p className="font-semibold">{slipDeployment.allocationType}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Handover Date</p>
-                  <p className="font-mono">
-                    {formatDate(slipDeployment.handoverDate)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Recipient</p>
-                  <p className="font-semibold">
-                    {slipDeployment.recipientName ??
-                      slipDeployment.founder?.name ??
-                      slipDeployment.school?.name ??
-                      "—"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Destination</p>
-                  <p>
-                    {slipDeployment.school
-                      ? `${slipDeployment.school.name}${slipDeployment.labLocation ? ` · ${slipDeployment.labLocation.name}` : ""}`
-                      : slipDeployment.labLocation?.name ?? "External"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Unit Price / Total</p>
-                  <p className="font-mono font-semibold">
-                    {slipDeployment.unitPrice
-                      ? `${formatCurrency(slipDeployment.unitPrice)} / `
-                      : ""}
-                    {slipDeployment.totalAmount
-                      ? formatCurrency(slipDeployment.totalAmount)
-                      : "—"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Signed By</p>
-                  <p className="font-medium text-emerald-700">
-                    {slipDeployment.handoverSignedBy || "Not signed"}
-                  </p>
-                </div>
-                {slipDeployment.notes ? (
-                  <div className="col-span-2 border-t border-slate-200/80 pt-2">
-                    <p className="text-muted-foreground">Note / Remark</p>
-                    <p className="text-slate-700">{slipDeployment.notes}</p>
+            <div className="space-y-4 text-xs">
+              {!slipDeployment.handoverSignedBy && !slipDeployment.returnedAt ? (
+                <div className="flex flex-wrap items-end gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 print:hidden">
+                  <div className="min-w-[180px] flex-1 space-y-1">
+                    <span className="block text-[11px] font-semibold text-amber-900">
+                      Confirm Delivery &amp; Teacher Sign
+                    </span>
+                    <Input
+                      value={signName}
+                      onChange={(e) => setSignName(e.target.value)}
+                      placeholder="Teacher / receiver name *"
+                      className="h-8 bg-white text-xs"
+                    />
                   </div>
-                ) : null}
-              </div>
-              {slipDeployment.components &&
-              slipDeployment.components.length > 0 ? (
-                <div className="space-y-1">
-                  <p className="font-semibold text-slate-700">
-                    Item Serials ({slipDeployment.components.length})
-                  </p>
-                  <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border p-2">
-                    {slipDeployment.components.map((c) => (
-                      <div
-                        key={c.id}
-                        className="flex items-center justify-between font-mono text-[11px]"
-                      >
-                        <span>
-                          {c.serialNumber} · {c.item.name}
-                        </span>
-                        <StatusBadge value={c.status} />
-                      </div>
-                    ))}
+                  <div className="w-44 space-y-1">
+                    <span className="block text-[11px] font-medium text-amber-800">
+                      Slip # (optional)
+                    </span>
+                    <Input
+                      value={signSlipCode}
+                      onChange={(e) => setSignSlipCode(e.target.value)}
+                      placeholder="Initials / slip"
+                      className="h-8 bg-white font-mono text-xs"
+                    />
                   </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-8 px-3 text-xs"
+                    disabled={pending || !signName.trim()}
+                    onClick={handleConfirmSign}
+                  >
+                    <FileCheck2 className="h-3.5 w-3.5" />
+                    {pending ? "Confirming..." : "Confirm Delivery & Sign"}
+                  </Button>
                 </div>
               ) : null}
+
+              <DeliveryNoteSheet data={buildDeliveryNoteData(slipDeployment)} />
             </div>
           ) : null}
         </DialogContent>

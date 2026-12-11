@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ComponentStatus, LookupKind, TrackingMode } from "@/generated/prisma/client";
+import { unitPriceFieldSchema } from "@/modules/catalog/catalog.schema";
 
 export const stockInSchema = z.object({
   itemId: z.string().min(1, "Select an item"),
@@ -95,6 +96,8 @@ export const updateUnitSchema = z.object({
   status: z.nativeEnum(ComponentStatus),
   locationId: z.string().min(1, "Location required"),
   remark: z.string().trim().max(300).optional().nullable(),
+  unitPrice: unitPriceFieldSchema.optional(),
+  saleCost: unitPriceFieldSchema.optional(),
 });
 
 export const deleteUnitsSchema = z.object({
