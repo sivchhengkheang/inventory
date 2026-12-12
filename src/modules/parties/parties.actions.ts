@@ -16,7 +16,7 @@ import {
 import * as partiesService from "@/modules/parties/parties.service";
 
 export async function createFounderAction(
-  raw: unknown
+  raw: unknown,
 ): Promise<ActionResult<{ id: string }>> {
   try {
     await requireStaffAction([
@@ -29,7 +29,7 @@ export async function createFounderAction(
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
     }
     const created = await partiesService.createFounder(parsed.data);
-    revalidatePath("/founders");
+    revalidatePath("/funders");
     revalidatePath("/deployments/new");
     return actionOk({ id: created.id });
   } catch (err) {
@@ -38,7 +38,7 @@ export async function createFounderAction(
 }
 
 export async function createSchoolAction(
-  raw: unknown
+  raw: unknown,
 ): Promise<ActionResult<{ id: string }>> {
   try {
     await requireStaffAction([
@@ -61,7 +61,7 @@ export async function createSchoolAction(
 }
 
 export async function createSchoolLabAction(
-  raw: unknown
+  raw: unknown,
 ): Promise<ActionResult<{ id: string; name: string; code: string }>> {
   try {
     await requireStaffAction([
@@ -86,7 +86,7 @@ export async function createSchoolLabAction(
 }
 
 export async function updateStationNotesAction(
-  raw: unknown
+  raw: unknown,
 ): Promise<ActionResult<void>> {
   try {
     await requireStaffAction();
@@ -96,7 +96,7 @@ export async function updateStationNotesAction(
     }
     await partiesService.updateStationNotes(parsed.data);
     revalidatePath(
-      `/schools/${parsed.data.schoolId}/stations/${parsed.data.stationId}`
+      `/schools/${parsed.data.schoolId}/stations/${parsed.data.stationId}`,
     );
     revalidatePath(`/schools/${parsed.data.schoolId}`);
     return actionOk(undefined);
@@ -106,7 +106,7 @@ export async function updateStationNotesAction(
 }
 
 export async function attachComponentToStationAction(
-  raw: unknown
+  raw: unknown,
 ): Promise<ActionResult<void>> {
   try {
     const staff = await requireStaffAction([
@@ -121,7 +121,7 @@ export async function attachComponentToStationAction(
     }
     await partiesService.attachComponentToStation(parsed.data, staff.id);
     revalidatePath(
-      `/schools/${parsed.data.schoolId}/stations/${parsed.data.stationId}`
+      `/schools/${parsed.data.schoolId}/stations/${parsed.data.stationId}`,
     );
     revalidatePath(`/schools/${parsed.data.schoolId}`);
     revalidatePath("/inventory");
@@ -134,7 +134,7 @@ export async function attachComponentToStationAction(
 }
 
 export async function updateFounderContactsAction(
-  raw: unknown
+  raw: unknown,
 ): Promise<ActionResult<void>> {
   try {
     const staff = await requireStaffAction([
@@ -147,8 +147,8 @@ export async function updateFounderContactsAction(
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
     }
     await partiesService.updateFounderContacts(parsed.data, staff.id);
-    revalidatePath("/founders");
-    revalidatePath(`/founders/${parsed.data.founderId}`);
+    revalidatePath("/funders");
+    revalidatePath(`/funders/${parsed.data.founderId}`);
     revalidatePath("/reports");
     revalidatePath("/settings/audit");
     return actionOk(undefined);
@@ -158,7 +158,7 @@ export async function updateFounderContactsAction(
 }
 
 export async function updateSchoolContactsAction(
-  raw: unknown
+  raw: unknown,
 ): Promise<ActionResult<void>> {
   try {
     const staff = await requireStaffAction([

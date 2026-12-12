@@ -15,7 +15,7 @@ import type { z } from "zod";
 
 export async function replaceWithNewComponent(
   input: z.infer<typeof replaceWithNewSchema>,
-  staffId: string
+  staffId: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const ticket = await tx.serviceTicket.findUnique({

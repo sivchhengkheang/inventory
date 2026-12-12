@@ -70,9 +70,9 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [sortField, setSortField] = useState<"name" | "orders" | "items" | null>(
-    null
-  );
+  const [sortField, setSortField] = useState<
+    "name" | "orders" | "items" | null
+  >(null);
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [editingFounder, setEditingFounder] = useState<FounderRow | null>(null);
   const [editOrg, setEditOrg] = useState("");
@@ -128,7 +128,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
             f.name.toLowerCase().includes(q) ||
             (f.organization ?? "").toLowerCase().includes(q) ||
             (f.phone ?? "").toLowerCase().includes(q) ||
-            (f.email ?? "").toLowerCase().includes(q)
+            (f.email ?? "").toLowerCase().includes(q),
         )
       : [...founders];
 
@@ -145,12 +145,9 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
 
   const totalDeployments = founders.reduce(
     (sum, f) => sum + f._count.deployments,
-    0
+    0,
   );
-  const totalItems = founders.reduce(
-    (sum, f) => sum + f._count.components,
-    0
-  );
+  const totalItems = founders.reduce((sum, f) => sum + f._count.components, 0);
 
   function handleCreate(e: FormEvent) {
     e.preventDefault();
@@ -165,7 +162,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
         toast.error(res.error);
         return;
       }
-      toast.success("Founder added");
+      toast.success("Funder added");
       setName("");
       setOrganization("");
       setPhone("");
@@ -177,7 +174,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Founders"
+        title="Funders"
         subtitle="People and organizations who fund school labs"
         actions={
           <Button
@@ -187,7 +184,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
             onClick={() => setOpen(true)}
           >
             <Plus className="h-4 w-4" />
-            New Founder
+            New Funder
           </Button>
         }
       />
@@ -195,7 +192,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
-            <p className="text-xs font-medium text-slate-500">Founders</p>
+            <p className="text-xs font-medium text-slate-500">Funders</p>
             <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
               {founders.length}
             </p>
@@ -242,7 +239,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="text-sm">New Founder</DialogTitle>
+            <DialogTitle className="text-sm">New Funder</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleCreate} className="space-y-3">
             <div className="space-y-1">
@@ -251,7 +248,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Founder or partner name"
+                placeholder="Funder or partner name"
                 className="h-9 text-sm"
               />
             </div>
@@ -291,7 +288,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
               className="h-9 w-full text-xs"
               disabled={pending}
             >
-              Save Founder
+              Save Funder
             </Button>
           </form>
         </DialogContent>
@@ -303,14 +300,14 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search founder, org, contact..."
+              placeholder="Search funder, org, contact..."
               className="h-9 w-64 text-[13px] sm:w-80"
             />
             <span className="text-[13px] text-slate-500">
               <strong className="font-mono font-medium text-slate-700">
                 {filtered.length}
               </strong>{" "}
-              {filtered.length === 1 ? "founder" : "founders"}
+              {filtered.length === 1 ? "funder" : "funders"}
             </span>
           </div>
         }
@@ -321,8 +318,8 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
               icon={Users}
               title={
                 query.trim()
-                  ? "No founders match your search"
-                  : "No founders recorded"
+                  ? "No funders match your search"
+                  : "No funders recorded"
               }
               action={
                 founders.length === 0 ? (
@@ -333,7 +330,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
                     onClick={() => setOpen(true)}
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    New Founder
+                    New Funder
                   </Button>
                 ) : undefined
               }
@@ -345,7 +342,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
               <TableRow className="h-9 text-xs">
                 <TableHead className="w-10 text-center">No.</TableHead>
                 <SortableTableHead
-                  label="Founder / Org"
+                  label="Funder / Org"
                   active={sortField === "name"}
                   direction={sortDirection}
                   onSort={() => toggleSort("name")}
@@ -380,7 +377,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
                     </TableCell>
                     <TableCell className="max-w-[240px]">
                       <Link
-                        href={`/founders/${f.id}`}
+                        href={`/funders/${f.id}`}
                         className="flex items-center gap-2.5 text-slate-900 hover:text-sky-700"
                       >
                         <InitialAvatar name={f.name} />
@@ -394,7 +391,10 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
                         </div>
                       </Link>
                     </TableCell>
-                    <TableCell className="max-w-[220px] truncate text-slate-600" title={contact}>
+                    <TableCell
+                      className="max-w-[220px] truncate text-slate-600"
+                      title={contact}
+                    >
                       {contact}
                     </TableCell>
                     <TableCell className="text-right tabular-nums text-slate-700">
@@ -406,7 +406,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1">
                         <Link
-                          href={`/founders/${f.id}`}
+                          href={`/funders/${f.id}`}
                           className={rowActionClassName}
                         >
                           View

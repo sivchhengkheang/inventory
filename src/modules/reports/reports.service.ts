@@ -25,13 +25,13 @@ export async function getReportsData() {
       (sum, d) =>
         sum +
         d.components.filter(
-          (c) => c.status === "DEPLOYED" || c.status === "IN_TRANSIT_OUT"
+          (c) => c.status === "DEPLOYED" || c.status === "IN_TRANSIT_OUT",
         ).length,
-      0
+      0,
     );
     const totalValue = fDeps.reduce(
       (sum, d) => sum + (d.totalAmount ? Number(d.totalAmount) : 0),
-      0
+      0,
     );
     return {
       id: f.id,

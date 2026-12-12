@@ -46,9 +46,9 @@ export function CodePill({
   const showCopy = copyable && Boolean(resolvedCopyText);
 
   const base = cn(
-    "clay-pill ui-code-pill inline-flex items-center gap-1 rounded-lg border border-slate-200/80 bg-slate-50/90 px-2.5 py-1 font-mono text-xs font-medium tabular-nums text-slate-700 whitespace-nowrap",
+    "clay-pill ui-code-pill inline-flex items-center gap-1 px-2.5 py-1 font-mono text-xs font-medium tabular-nums text-slate-700 whitespace-nowrap",
     href && "border-sky-200/75 bg-sky-50/75 text-sky-700",
-    className
+    className,
   );
   if (href) {
     return (
@@ -75,7 +75,7 @@ export function CodePill({
 /** Split specs fields or slash/dot-separated spec string into compact tag tokens. */
 export function buildSpecTags(
   parts: Array<string | null | undefined>,
-  fallbackSpecs?: string | null
+  fallbackSpecs?: string | null,
 ): string[] {
   const direct = parts
     .map((p) => p?.trim())
@@ -101,11 +101,16 @@ export function SpecTags({
     return <span className="text-muted-foreground">—</span>;
   }
   return (
-    <div className={cn("flex flex-wrap items-center gap-1", className)}>
+    <div
+      className={cn(
+        "flex-no-wrap items-center gap-1 overflow-hidden",
+        className,
+      )}
+    >
       {tags.map((tag, idx) => (
         <span
           key={`${tag}-${idx}`}
-          className="inline-flex max-w-[155px] truncate rounded border border-slate-200/80 bg-slate-100/90 px-1.5 py-0.5 font-mono text-[10.5px] leading-tight font-medium text-slate-700"
+          className=" max-w-[155px] truncate px-1.5 font-mono text-[10.5px] leading-tight font-medium text-slate-700"
           title={tag}
         >
           {tag}
@@ -135,7 +140,7 @@ export function ProfitLossPill({
           : diff < 0
             ? "bg-rose-50 text-rose-700"
             : "bg-slate-100 text-slate-600",
-        className
+        className,
       )}
     >
       {formatSignedCurrency(diff)}
@@ -167,20 +172,20 @@ export function PageHeader({
     <div
       className={cn(
         "flex flex-wrap items-center justify-between gap-3",
-        className
+        className,
       )}
     >
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 flex-col items-start">
         {backHref ? (
           <Link
             href={backHref}
             className={cn(
-              buttonVariants({ variant: "outline", size: "icon-sm" }),
-              "shrink-0 rounded-full"
+              buttonVariants({ variant: "ghost", size: "sm" }),
+              "mb-1.5 -ml-2 text-slate-600",
             )}
-            aria-label="Go back"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-4 w-4" />
+            Back
           </Link>
         ) : null}
         <div className="min-w-0">
@@ -188,7 +193,7 @@ export function PageHeader({
             <h2
               className={cn(
                 "truncate text-xl font-semibold tracking-tight text-slate-900",
-                monoTitle && "font-mono"
+                monoTitle && "font-mono",
               )}
             >
               {title}
@@ -222,7 +227,7 @@ export function PageToolbar({ left, right, className }: PageToolbarProps) {
     <div
       className={cn(
         "clay-surface flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/80 px-4 py-3",
-        className
+        className,
       )}
     >
       {left ? (
@@ -267,7 +272,7 @@ export function TableSection({
     <section
       className={cn(
         "clay-surface overflow-hidden rounded-2xl border border-white/80",
-        className
+        className,
       )}
     >
       {commandBar ? (
@@ -336,7 +341,7 @@ export function SurfaceSection({
     <section
       className={cn(
         "clay-surface overflow-hidden rounded-2xl border border-white/80",
-        className
+        className,
       )}
     >
       {showHeader ? (

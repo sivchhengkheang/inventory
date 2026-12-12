@@ -67,14 +67,14 @@ export function ReportsView({
     <div className="space-y-4">
       <PageHeader
         title="Reports"
-        subtitle="Stock valuation and founder summary"
+        subtitle="Stock valuation and funder summary"
         actions={
           <div className="flex flex-wrap items-center gap-2 print:hidden">
             <a
               href="/api/export?type=inventory"
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
-                "h-9 gap-1.5 px-3 text-xs"
+                "h-9 gap-1.5 px-3 text-xs",
               )}
             >
               <Download className="h-3.5 w-3.5 text-sky-600" />
@@ -127,9 +127,7 @@ export function ReportsView({
 
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
-            <p className="text-xs font-medium text-slate-500">
-              Total HQ Value
-            </p>
+            <p className="text-xs font-medium text-slate-500">Total HQ Value</p>
             <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
               {formatCurrency(reconciled.totalHqValue)}
             </p>
@@ -223,12 +221,12 @@ export function ReportsView({
         </Table>
       </TableSection>
 
-      <TableSection title="Founder Summary" count={founderImpact.length}>
+      <TableSection title="Funder Summary" count={founderImpact.length}>
         <Table>
           <TableHeader>
             <TableRow className="h-9 text-xs">
               <TableHead className="w-12 text-center">No.</TableHead>
-              <TableHead>Founder</TableHead>
+              <TableHead>Funder</TableHead>
               <TableHead>Organization</TableHead>
               <TableHead className="text-right">Orders</TableHead>
               <TableHead className="text-right">Active Items Out</TableHead>
@@ -244,7 +242,7 @@ export function ReportsView({
                 </TableCell>
                 <TableCell className="font-medium text-slate-900">
                   <Link
-                    href={`/founders/${f.id}`}
+                    href={`/funders/${f.id}`}
                     className="hover:text-sky-700 hover:underline"
                   >
                     {f.name}
@@ -264,7 +262,7 @@ export function ReportsView({
                 </TableCell>
                 <TableCell className="text-right">
                   <Link
-                    href={`/founders/${f.id}`}
+                    href={`/funders/${f.id}`}
                     className={rowActionClassName}
                   >
                     View

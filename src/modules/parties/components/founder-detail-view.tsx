@@ -115,7 +115,7 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
   }
 
   const activeUnits = founder.components.filter(
-    (c) => c.status === "DEPLOYED" || c.status === "IN_TRANSIT_OUT"
+    (c) => c.status === "DEPLOYED" || c.status === "IN_TRANSIT_OUT",
   );
 
   const totalInvestment = founder.deployments.reduce((sum, d) => {
@@ -125,13 +125,14 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
         sum +
         d.components.reduce((sub, c) => {
           const p =
-            depUnitPrice ??
-            (c.item.unitPrice ? Number(c.item.unitPrice) : 0);
+            depUnitPrice ?? (c.item.unitPrice ? Number(c.item.unitPrice) : 0);
           return sub + p;
         }, 0)
       );
     }
-    return sum + (depUnitPrice ? depUnitPrice * Math.max(1, d.stationCount) : 0);
+    return (
+      sum + (depUnitPrice ? depUnitPrice * Math.max(1, d.stationCount) : 0)
+    );
   }, 0);
 
   const categoryCounts = useMemo(() => {
@@ -172,7 +173,7 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
     <div className="space-y-4">
       <PageHeader
         title={founder.name}
-        backHref="/founders"
+        backHref="/funders"
         subtitle={
           [founder.organization, founder.phone, founder.email]
             .filter(Boolean)
@@ -223,7 +224,10 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
       </div>
 
       {founder.notes ? (
-        <SurfaceSection title="Founder Notes" bodyClassName="text-xs text-slate-700">
+        <SurfaceSection
+          title="Funder Notes"
+          bodyClassName="text-xs text-slate-700"
+        >
           {founder.notes}
         </SurfaceSection>
       ) : null}
@@ -269,7 +273,7 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
                         {d.labLocation ? ` · ${d.labLocation.name}` : ""}
                       </Link>
                     ) : (
-                      d.labLocation?.name ?? "External"
+                      (d.labLocation?.name ?? "External")
                     )}
                   </TableCell>
                   <TableCell>
@@ -351,7 +355,7 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
             ) : (
               filteredComponents.map((c, idx) => {
                 const w = formatWarrantySummary(
-                  c.warrantyEnd ? new Date(c.warrantyEnd) : null
+                  c.warrantyEnd ? new Date(c.warrantyEnd) : null,
                 );
                 return (
                   <TableRow key={c.id} className="h-9 text-xs">

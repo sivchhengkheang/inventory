@@ -144,7 +144,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [selectedLabId, setSelectedLabId] = useState(
-    school.locations[0]?.id ?? ""
+    school.locations[0]?.id ?? "",
   );
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [query, setQuery] = useState("");
@@ -156,7 +156,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
   const [phone, setPhone] = useState(school.phone ?? "");
   const [mapUrl, setMapUrl] = useState(
     school.locations.find((l) => l.mapUrl)?.mapUrl ??
-      (school.address?.startsWith("http") ? school.address : "")
+      (school.address?.startsWith("http") ? school.address : ""),
   );
 
   function handleSaveContacts(e: FormEvent) {
@@ -208,7 +208,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
             c.status === "IN_REPAIR" ||
             c.status === "INSPECTING" ||
             c.status === "QC_TESTING" ||
-            c.status === "IN_TRANSIT_IN"
+            c.status === "IN_TRANSIT_IN",
         ).length
       );
     }, 0);
@@ -247,7 +247,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
     }));
 
     const orderMap = new Map(
-      ITEM_CATEGORY_META.map((c, idx) => [c.value, idx])
+      ITEM_CATEGORY_META.map((c, idx) => [c.value, idx]),
     );
 
     return [...serialized, ...bulk].sort((a, b) => {
@@ -295,7 +295,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
 
   const filteredUnitTotal = useMemo(
     () => filteredRows.reduce((sum, row) => sum + row.qty, 0),
-    [filteredRows]
+    [filteredRows],
   );
 
   function handleAddLab(e: FormEvent) {
@@ -340,7 +340,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                 rel="noopener noreferrer"
                 className={cn(
                   buttonVariants({ variant: "outline", size: "sm" }),
-                  "h-9 gap-1.5 text-xs text-emerald-700"
+                  "h-9 gap-1.5 text-xs text-emerald-700",
                 )}
               >
                 <MapPin className="h-3.5 w-3.5" />
@@ -380,7 +380,9 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
 
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
-            <p className="text-xs font-medium text-slate-500">Items in School</p>
+            <p className="text-xs font-medium text-slate-500">
+              Items in School
+            </p>
             <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
               {totalSchoolItems}
             </p>
@@ -395,14 +397,18 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
 
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
-            <p className="text-xs font-medium text-slate-500">Hardware Status</p>
+            <p className="text-xs font-medium text-slate-500">
+              Hardware Status
+            </p>
             <p
               className={cn(
                 "mt-1 text-2xl font-semibold tracking-tight tabular-nums",
-                schoolRepairCount > 0 ? "text-rose-600" : "text-slate-900"
+                schoolRepairCount > 0 ? "text-rose-600" : "text-slate-900",
               )}
             >
-              {schoolRepairCount > 0 ? `${schoolRepairCount} Issue${schoolRepairCount === 1 ? "" : "s"}` : "All Good"}
+              {schoolRepairCount > 0
+                ? `${schoolRepairCount} Issue${schoolRepairCount === 1 ? "" : "s"}`
+                : "All Good"}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
               {schoolRepairCount > 0
@@ -415,7 +421,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
               "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
               schoolRepairCount > 0
                 ? "bg-rose-50 text-rose-600"
-                : "bg-slate-100 text-slate-600"
+                : "bg-slate-100 text-slate-600",
             )}
           >
             {schoolRepairCount > 0 ? (
@@ -523,7 +529,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                   "inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-medium transition-all",
                   active
                     ? "clay-btn-primary ui-btn-primary text-white shadow-sm"
-                    : "text-slate-600 hover:bg-white/75 hover:text-slate-900"
+                    : "text-slate-600 hover:bg-white/75 hover:text-slate-900",
                 )}
               >
                 <Monitor className="h-3.5 w-3.5 opacity-85" />
@@ -547,7 +553,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
           }`}
           className={cn(
             buttonVariants({ size: "sm" }),
-            "h-9 gap-1.5 px-4 text-[13px]"
+            "h-9 gap-1.5 px-4 text-[13px]",
           )}
         >
           <Send className="h-3.5 w-3.5" />
@@ -618,13 +624,14 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                 !q && selectedCategory === "ALL" && activeLab ? (
                   <div className="flex flex-col items-center gap-2.5">
                     <p className="text-xs text-slate-500">
-                      Send Mini PCs, monitors, keyboards, or spare parts from HQ Stock to equip this lab.
+                      Send Mini PCs, monitors, keyboards, or spare parts from HQ
+                      Stock to equip this lab.
                     </p>
                     <Link
                       href={`/deployments/new?schoolId=${school.id}&labId=${activeLab.id}`}
                       className={cn(
                         buttonVariants({ size: "sm" }),
-                        "h-8 gap-1.5 text-xs"
+                        "h-8 gap-1.5 text-xs",
                       )}
                     >
                       <Send className="h-3.5 w-3.5" />
@@ -651,13 +658,15 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
             </TableHeader>
             <TableBody>
               {filteredRows.map((row, idx) => {
-                const warranty =
-                  row.warrantyEnd
-                    ? formatWarrantySummary(new Date(row.warrantyEnd))
-                    : null;
+                const warranty = row.warrantyEnd
+                  ? formatWarrantySummary(new Date(row.warrantyEnd))
+                  : null;
 
                 return (
-                  <TableRow key={`${row.kind}-${row.id}`} className="h-11 text-xs">
+                  <TableRow
+                    key={`${row.kind}-${row.id}`}
+                    className="h-11 text-xs"
+                  >
                     <TableCell className="text-center font-mono text-slate-400 tabular-nums">
                       {idx + 1}
                     </TableCell>
@@ -667,11 +676,17 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                       </span>
                     </TableCell>
                     <TableCell className="max-w-[210px]">
-                      <div className="truncate font-medium text-slate-900" title={row.name}>
+                      <div
+                        className="truncate font-medium text-slate-900"
+                        title={row.name}
+                      >
                         {row.name}
                       </div>
                       {row.model ? (
-                        <div className="truncate text-[11px] text-muted-foreground" title={row.model}>
+                        <div
+                          className="truncate text-[11px] text-muted-foreground"
+                          title={row.model}
+                        >
                           {row.model}
                         </div>
                       ) : null}
@@ -689,7 +704,10 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                         </span>
                       )}
                     </TableCell>
-                    <TableCell className="max-w-[120px] truncate text-slate-700" title={row.sponsorName ?? ""}>
+                    <TableCell
+                      className="max-w-[120px] truncate text-slate-700"
+                      title={row.sponsorName ?? ""}
+                    >
                       {row.sponsorName ?? "—"}
                     </TableCell>
                     <TableCell>

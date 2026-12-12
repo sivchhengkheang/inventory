@@ -583,7 +583,7 @@ export function NewDeploymentForm({
               <>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="space-y-1">
-                    <Label className="text-xs">Sponsor *</Label>
+                    <Label className="text-xs">Funder *</Label>
                     <Select
                       value={founderId}
                       onValueChange={(v) => v && setFounderId(v)}

@@ -24,7 +24,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!isDatabaseConfigured()) {
-    return NextResponse.json({ error: "Database unconfigured" }, { status: 503 });
+    return NextResponse.json(
+      { error: "Database unconfigured" },
+      { status: 503 },
+    );
   }
 
   const sp = request.nextUrl.searchParams;
@@ -51,7 +54,18 @@ export async function GET(request: NextRequest) {
     });
 
     const csv = toCsv(
-      ["Time", "Type", "SKU", "Serial", "From", "To", "Qty", "Ref", "Note", "By"],
+      [
+        "Time",
+        "Type",
+        "SKU",
+        "Serial",
+        "From",
+        "To",
+        "Qty",
+        "Ref",
+        "Note",
+        "By",
+      ],
       movements.map((m) => [
         m.createdAt.toISOString(),
         m.movementType,
@@ -63,7 +77,7 @@ export async function GET(request: NextRequest) {
         m.referenceId ?? "",
         m.note ?? "",
         m.performedBy.name,
-      ])
+      ]),
     );
 
     return new NextResponse(csv, {
@@ -85,7 +99,7 @@ export async function GET(request: NextRequest) {
     });
 
     const csv = toCsv(
-      ["School", "Lab", "Station", "Status", "Founder", "Serials"],
+      ["School", "Lab", "Station", "Status", "Funder", "Serials"],
       stations.map((s) => [
         s.location.school?.name ?? "",
         s.location.name,
@@ -93,7 +107,7 @@ export async function GET(request: NextRequest) {
         s.status,
         s.founder?.name ?? "",
         s.components.map((c) => `${c.item.sku}:${c.serialNumber}`).join("; "),
-      ])
+      ]),
     );
 
     return new NextResponse(csv, {
@@ -139,13 +153,15 @@ export async function GET(request: NextRequest) {
         d.allocationType,
         d.recipientName ?? d.founder?.name ?? "",
         d.recipientPhone ?? d.founder?.phone ?? "",
-        d.school ? `${d.school.name}${d.labLocation ? ` · ${d.labLocation.name}` : ""}` : "External",
+        d.school
+          ? `${d.school.name}${d.labLocation ? ` · ${d.labLocation.name}` : ""}`
+          : "External",
         d._count.components || d.stationCount,
         d.unitPrice ? d.unitPrice.toString() : "0.00",
         d.totalAmount ? d.totalAmount.toString() : "0.00",
         d.returnedAt ? "Returned" : "Active",
         d.notes ?? "",
-      ])
+      ]),
     );
 
     return new NextResponse(csv, {
@@ -193,7 +209,7 @@ export async function GET(request: NextRequest) {
         b.location.school?.name ?? "",
         b.quantity,
       ];
-    })
+    }),
   );
 
   return new NextResponse(csv, {

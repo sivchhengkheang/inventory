@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const createFounderSchema = z.object({
-  name: z.string().trim().min(2, "Founder name required").max(120),
+  name: z.string().trim().min(2, "Funder name required").max(120),
   organization: z.string().trim().max(120).optional(),
   phone: z.string().trim().max(40).optional(),
   email: z.string().trim().email("Invalid email").optional().or(z.literal("")),
@@ -40,7 +40,13 @@ export const updateFounderContactsSchema = z.object({
   founderId: z.string().min(1),
   organization: z.string().trim().max(120).optional().nullable(),
   phone: z.string().trim().max(40).optional().nullable(),
-  email: z.string().trim().email("Invalid email").optional().or(z.literal("")).nullable(),
+  email: z
+    .string()
+    .trim()
+    .email("Invalid email")
+    .optional()
+    .or(z.literal(""))
+    .nullable(),
   notes: z.string().trim().max(400).optional().nullable(),
 });
 

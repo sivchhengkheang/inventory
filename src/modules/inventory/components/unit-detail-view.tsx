@@ -79,7 +79,7 @@ export function UnitDetailView({
           <p className="mt-0.5 font-medium">
             {unit.founder ? (
               <Link
-                href={`/founders/${unit.founder.id}`}
+                href={`/funders/${unit.founder.id}`}
                 className="text-sky-700 hover:underline"
               >
                 {unit.founder.name}
@@ -115,7 +115,7 @@ export function UnitDetailView({
             {[unit.brand ?? unit.item.brand, unit.model ?? unit.item.model]
               .filter(Boolean)
               .join(" ") || "—"}
-            {unit.barcode ?? unit.assetTag ? (
+            {(unit.barcode ?? unit.assetTag) ? (
               <span className="ml-1.5 font-mono text-slate-600">
                 · {unit.barcode ?? unit.assetTag}
               </span>
@@ -124,7 +124,9 @@ export function UnitDetailView({
         </div>
         <div>
           <p className="text-muted-foreground">CPU</p>
-          <p className="mt-0.5 font-medium">{unit.cpu ?? unit.item.cpu ?? "—"}</p>
+          <p className="mt-0.5 font-medium">
+            {unit.cpu ?? unit.item.cpu ?? "—"}
+          </p>
         </div>
         <div>
           <p className="text-muted-foreground">RAM / Storage</p>
@@ -146,7 +148,7 @@ export function UnitDetailView({
           <p className="mt-0.5 font-medium">
             {unit.deployment
               ? `${unit.deployment.allocationType} · ${unit.deployment.recipientName ?? unit.founder?.name ?? unit.deployment.deploymentNo}${unit.deployment.recipientPhone ? ` (${unit.deployment.recipientPhone})` : ""}`
-              : unit.founder?.name ?? "—"}
+              : (unit.founder?.name ?? "—")}
           </p>
         </div>
         <div>
@@ -154,9 +156,11 @@ export function UnitDetailView({
           <p className="tabular-nums mt-0.5">
             {formatCurrency(
               unit.deployment?.unitPrice?.toString() ??
-                unit.item.unitPrice?.toString()
+                unit.item.unitPrice?.toString(),
             )}
-            {unit.returnedAt ? ` · Returned ${formatDate(unit.returnedAt)}` : ""}
+            {unit.returnedAt
+              ? ` · Returned ${formatDate(unit.returnedAt)}`
+              : ""}
           </p>
         </div>
         <div className="sm:col-span-2">
@@ -168,7 +172,10 @@ export function UnitDetailView({
       </SurfaceSection>
 
       {unit.replacedAsOld.length > 0 || unit.replacedAsNew.length > 0 ? (
-        <SurfaceSection title="Replacement Links" bodyClassName="space-y-1 text-xs">
+        <SurfaceSection
+          title="Replacement Links"
+          bodyClassName="space-y-1 text-xs"
+        >
           {unit.replacedAsOld.map((r) => (
             <p key={r.id} className="text-muted-foreground">
               Replaced by{" "}

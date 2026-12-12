@@ -25,7 +25,7 @@ export const createDeploymentSchema = z
         z.object({
           itemId: z.string().min(1),
           quantity: z.coerce.number().int().min(1),
-        })
+        }),
       )
       .default([]),
     saleCosts: z
@@ -33,7 +33,7 @@ export const createDeploymentSchema = z
         z.object({
           itemId: z.string().min(1),
           saleCost: unitPriceFieldSchema,
-        })
+        }),
       )
       .default([]),
     notes: z.string().trim().max(400).optional(),
@@ -45,7 +45,7 @@ export const createDeploymentSchema = z
       if (!val.founderId) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Select a founder / sponsor",
+          message: "Select a funder / sponsor",
           path: ["founderId"],
         });
       }

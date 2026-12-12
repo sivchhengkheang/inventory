@@ -10,6 +10,7 @@
 Claymorphism relies on soft 3D "inflated clay" forms: generous rounded corners, pastel-tinted surfaces, soft outer drop shadows, and dual inner highlights/shadows (a crisp top-left inner highlight paired with a soft bottom-right inner shadow).
 
 To keep an operational inventory, school-lab, and workshop dashboard fast to use:
+
 1. **Clay Shells, Crisp Table Data**: Apply full Claymorphism shells (`rounded-2xl` + dual inner/outer clay shadows) to outer `TableSection`, `SurfaceSection`, KPI tiles, navigation pills, and primary CTA buttons. Keep inner `<Table>` cells airy (`py-3.5`, `text-[13px]`) with light row hover states—avoid putting heavy dual inner shadows on every individual `<td>`.
 2. **Recessed vs. Raised Depth Hierarchy**:
    - **Recessed (`.clay-inset`)**: Search inputs, `TabsList` tracks, and global search trigger (`Ctrl K`).
@@ -22,7 +23,9 @@ To keep an operational inventory, school-lab, and workshop dashboard fast to use
 ## 2. Implementation Phases
 
 ### Phase 1 — Design Tokens & Clay Utilities
+
 **Target:** `src/app/globals.css`
+
 - Update `--background` to a soft cool-pastel neutral (`#eef3f8`) so elevated white and pastel clay cards have clean contrast.
 - Increase default radius tokens (`--radius: 1rem`) for softer card and control geometry.
 - Add shared CSS utility classes:
@@ -32,13 +35,16 @@ To keep an operational inventory, school-lab, and workshop dashboard fast to use
   - `.clay-btn-primary`: sky-blue clay CTA styling with tactile inner highlight and active press state (`active:scale-[0.98]`).
 
 ### Phase 2 — Base UI & Shared Palette Primitives
+
 **UI Primitives:**
+
 - `src/components/ui/button.tsx`: Upgrade `default`, `outline`, and `secondary` variants to `rounded-xl` clay pill styling with subtle press scale (`active:scale-[0.98]`).
 - `src/components/ui/card.tsx`, `src/components/ui/dialog.tsx`, `src/components/ui/dropdown-menu.tsx`: Apply `rounded-2xl` / `rounded-3xl` `.clay-surface` styling instead of flat `ring-1` outlines.
 - `src/components/ui/input.tsx`, `src/components/ui/tabs.tsx`: Style `Input` and `TabsList` using `.clay-inset` (`rounded-xl`), and render active `TabsTrigger` as a raised `.clay-pill`.
 - `src/components/ui/table.tsx`: Use a soft pastel header strip (`bg-slate-100/65`), generous vertical cell padding (`py-3.5 text-[13px]`), and soft row hover highlight (`hover:bg-sky-50/50`).
 
 **Shared Palette & Badges:**
+
 - `src/components/shared/page-palette.tsx`:
   - Update `TableSection`, `SurfaceSection`, and `PageToolbar` to `rounded-2xl` `.clay-surface` containers with `px-5 py-3.5` command/filter bars.
   - Convert `CodePill` and `rowActionClassName` into soft raised clay pills (`rounded-lg` / `rounded-full`).
@@ -46,6 +52,7 @@ To keep an operational inventory, school-lab, and workshop dashboard fast to use
 - `src/components/shared/initial-avatar.tsx`: Convert entity initials into soft circular clay discs (`h-8 w-8 rounded-full`).
 
 ### Phase 3 — App Shell (Sidebar, Header & Main Canvas)
+
 - `src/components/layout/app-shell.tsx`: Apply the `#eef3f8` clay canvas across the viewport with `p-5 md:p-6` breathing room around floating clay panels.
 - `src/components/layout/app-sidebar.tsx`:
   - Style the sidebar as a soft clay rail (`bg-[#f4f7fb]`).
@@ -56,6 +63,7 @@ To keep an operational inventory, school-lab, and workshop dashboard fast to use
   - Turn the `Ctrl K` command search trigger into a recessed `.clay-inset` pill and the staff profile button into a raised `.clay-pill`.
 
 ### Phase 4 — Views, Dashboards & Form Workflows
+
 - **Overview (`src/modules/overview/components/overview-view.tsx`)**:
   - Convert the 4 KPI stat tiles (`Available Units`, `Incomplete Stations`, `Open Service`, `Low Stock SKUs`) into `rounded-2xl` tactile clay cards with subtle metric-tinted clay highlights.
   - Align `Needs Action`, `School Lab Health`, and `Recent Movements` via `SurfaceSection`.
@@ -66,7 +74,7 @@ To keep an operational inventory, school-lab, and workshop dashboard fast to use
     - `src/modules/catalog/components/catalog-view.tsx`
     - `src/app/(dashboard)/components/page.tsx`
     - `src/app/(dashboard)/components/[id]/page.tsx`
-    - `src/modules/parties/components/founders-view.tsx`
+    - `src/modules/parties/components/funders-view.tsx`
     - `src/modules/parties/components/schools-view.tsx`
     - `src/modules/parties/components/school-detail-view.tsx`
     - `src/modules/parties/components/station-detail-view.tsx`

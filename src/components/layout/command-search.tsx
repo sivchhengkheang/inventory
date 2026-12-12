@@ -26,7 +26,7 @@ const QUICK_ROUTES: Array<{ label: string; href: string }> = [
   { label: "Stock Lists", href: "/inventory" },
   { label: "Stock In", href: "/inventory/stock-in" },
   { label: "Serial Lookup", href: "/components" },
-  { label: "Founders", href: "/founders" },
+  { label: "Funders", href: "/funders" },
   { label: "Schools & Labs", href: "/schools" },
   { label: "Deployments", href: "/deployments" },
   { label: "Deploy to School Lab", href: "/deployments/new" },
@@ -72,7 +72,7 @@ export function CommandSearch({
       try {
         const res = await fetch(
           `/api/search?q=${encodeURIComponent(trimmed)}`,
-          { signal: controller.signal }
+          { signal: controller.signal },
         );
         if (res.ok) {
           const data = (await res.json()) as { results?: SearchHit[] };

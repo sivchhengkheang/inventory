@@ -16,7 +16,7 @@ function revalidateDeploymentRoutes(schoolId?: string | null) {
   if (schoolId) {
     revalidatePath(`/schools/${schoolId}`);
   }
-  revalidatePath("/founders");
+  revalidatePath("/funders");
   revalidatePath("/inventory");
   revalidatePath("/components");
   revalidatePath("/settings/stock-lists");
@@ -26,7 +26,7 @@ function revalidateDeploymentRoutes(schoolId?: string | null) {
 }
 
 export async function createDeploymentAction(
-  raw: unknown
+  raw: unknown,
 ): Promise<ActionResult<{ id: string; deploymentNo: string }>> {
   try {
     const staff = await requireStaffAction([
@@ -47,7 +47,7 @@ export async function createDeploymentAction(
 }
 
 export async function confirmDeploymentDeliveryAction(
-  raw: unknown
+  raw: unknown,
 ): Promise<
   ActionResult<{ id: string; deploymentNo: string; handoverSignedBy: string }>
 > {
@@ -63,13 +63,14 @@ export async function confirmDeploymentDeliveryAction(
     }
     const updated = await deployService.confirmDeploymentDelivery(
       parsed.data,
-      staff.id
+      staff.id,
     );
     revalidateDeploymentRoutes(updated.schoolId);
     return actionOk({
       id: updated.id,
       deploymentNo: updated.deploymentNo,
-      handoverSignedBy: updated.handoverSignedBy ?? parsed.data.handoverSignedBy,
+      handoverSignedBy:
+        updated.handoverSignedBy ?? parsed.data.handoverSignedBy,
     });
   } catch (err) {
     return actionErr(err);
@@ -77,7 +78,7 @@ export async function confirmDeploymentDeliveryAction(
 }
 
 export async function markDeploymentReturnedAction(
-  deploymentId: string
+  deploymentId: string,
 ): Promise<ActionResult<void>> {
   try {
     const staff = await requireStaffAction([

@@ -89,13 +89,13 @@ describe("domain validation schemas", () => {
       confirmDeliverySchema.safeParse({
         deploymentId: "dep_1",
         handoverSignedBy: "Teacher Sok",
-      }).success
+      }).success,
     ).toBe(true);
     expect(
       confirmDeliverySchema.safeParse({
         deploymentId: "dep_1",
         handoverSignedBy: " ",
-      }).success
+      }).success,
     ).toBe(false);
   });
 
@@ -124,13 +124,15 @@ describe("domain validation schemas", () => {
 
   it("validates inline catalog lookup, location, and item creation schemas", () => {
     expect(
-      createLookupSchema.safeParse({ kind: "CATEGORY", label: "Networking" }).success
+      createLookupSchema.safeParse({ kind: "CATEGORY", label: "Networking" })
+        .success,
     ).toBe(true);
     expect(
-      createLookupSchema.safeParse({ kind: "BRAND", label: " " }).success
+      createLookupSchema.safeParse({ kind: "BRAND", label: " " }).success,
     ).toBe(false);
     expect(
-      createInlineLocationSchema.safeParse({ name: "Office Cabinet A" }).success
+      createInlineLocationSchema.safeParse({ name: "Office Cabinet A" })
+        .success,
     ).toBe(true);
     expect(
       quickCreateItemSchema.safeParse({
@@ -138,7 +140,7 @@ describe("domain validation schemas", () => {
         categoryCode: "NETWORKING",
         uom: "pcs",
         trackingMode: "BULK",
-      }).success
+      }).success,
     ).toBe(true);
   });
 
@@ -146,13 +148,13 @@ describe("domain validation schemas", () => {
     expect(
       createPurchaseOrderSchema.safeParse({
         items: [{ itemId: "item_1", orderedQty: 5, unitCost: 120 }],
-      }).success
+      }).success,
     ).toBe(true);
 
     expect(
       createPurchaseOrderSchema.safeParse({
         items: [],
-      }).success
+      }).success,
     ).toBe(false);
 
     expect(
@@ -161,7 +163,7 @@ describe("domain validation schemas", () => {
         poItemId: "line_1",
         locationId: "loc_hq",
         receivedQty: 3,
-      }).success
+      }).success,
     ).toBe(true);
 
     expect(
@@ -170,7 +172,7 @@ describe("domain validation schemas", () => {
         notes: "Monthly HQ cycle count",
         scannedSerials: ["SN-001", "SN-002"],
         bulkCounts: [{ itemId: "item_bulk", countedQty: 12 }],
-      }).success
+      }).success,
     ).toBe(true);
 
     const signedHandover = createDeploymentSchema.safeParse({
@@ -188,7 +190,7 @@ describe("domain validation schemas", () => {
         founderId: "f_1",
         phone: "012 345 678",
         email: "founder@koompi.org",
-      }).success
+      }).success,
     ).toBe(true);
 
     expect(
@@ -197,7 +199,7 @@ describe("domain validation schemas", () => {
         province: "Siem Reap",
         focalPerson: "Director Sok",
         phone: "012 888 999",
-      }).success
+      }).success,
     ).toBe(true);
   });
 
@@ -209,7 +211,7 @@ describe("domain validation schemas", () => {
         trackingMode: "BULK",
         uom: "pcs",
         unitPrice: "8.00",
-      }).success
+      }).success,
     ).toBe(true);
 
     expect(
@@ -221,14 +223,14 @@ describe("domain validation schemas", () => {
         uom: "set",
         unitPrice: "390.00",
         cpu: "Intel N150",
-      }).success
+      }).success,
     ).toBe(true);
 
     expect(
-      updateLookupSchema.safeParse({ id: "lkp_1", label: "KOOMPI" }).success
+      updateLookupSchema.safeParse({ id: "lkp_1", label: "KOOMPI" }).success,
     ).toBe(true);
     expect(
-      updateLookupSchema.safeParse({ id: "lkp_1", label: " " }).success
+      updateLookupSchema.safeParse({ id: "lkp_1", label: " " }).success,
     ).toBe(false);
 
     expect(
@@ -238,48 +240,50 @@ describe("domain validation schemas", () => {
         code: "HQ-SHELF-B",
         type: "HQ_STOCK",
         mapUrl: "https://maps.google.com/?q=Phnom+Penh",
-      }).success
+      }).success,
     ).toBe(true);
     expect(
       updateLocationSchema.safeParse({
         id: "loc_1",
         name: "Bad Map",
         mapUrl: "javascript:alert(1)",
-      }).success
+      }).success,
     ).toBe(false);
 
+    expect(deleteCatalogItemSchema.parse({ id: "item_1" })).toEqual({
+      id: "item_1",
+      force: false,
+    });
     expect(
-      deleteCatalogItemSchema.parse({ id: "item_1" })
-    ).toEqual({ id: "item_1", force: false });
-    expect(
-      deleteCatalogItemSchema.parse({ id: "item_1", force: true })
+      deleteCatalogItemSchema.parse({ id: "item_1", force: true }),
     ).toEqual({ id: "item_1", force: true });
     expect(deleteLocationSchema.parse({ id: "loc_1" })).toEqual({
       id: "loc_1",
       force: false,
     });
-    expect(
-      deleteLocationSchema.parse({ id: "loc_1", force: true })
-    ).toEqual({ id: "loc_1", force: true });
+    expect(deleteLocationSchema.parse({ id: "loc_1", force: true })).toEqual({
+      id: "loc_1",
+      force: true,
+    });
     expect(
       updateItemSerialPrefixSchema.safeParse({
         itemId: "item_1",
         serialPrefix: "KMPMINI26000",
-      }).success
+      }).success,
     ).toBe(true);
 
     expect(
       batchUpdateUnitsSchema.safeParse({
         unitIds: ["unit_1", "unit_2"],
         status: "STAGED",
-      }).success
+      }).success,
     ).toBe(true);
     expect(
       batchUpdateUnitsSchema.safeParse({
         unitIds: ["unit_1"],
         status: null,
         locationId: null,
-      }).success
+      }).success,
     ).toBe(false);
 
     expect(
@@ -290,17 +294,17 @@ describe("domain validation schemas", () => {
           { id: "item_3", unitPrice: "", saleCost: "" },
         ],
         reason: "Q4 update",
-      }).success
+      }).success,
     ).toBe(true);
     expect(
       updateCatalogPricesSchema.safeParse({
         items: [],
-      }).success
+      }).success,
     ).toBe(false);
     expect(
       updateCatalogPricesSchema.safeParse({
         items: [{ id: "item_1", unitPrice: "-10" }],
-      }).success
+      }).success,
     ).toBe(false);
 
     expect(
@@ -311,7 +315,7 @@ describe("domain validation schemas", () => {
         locationId: "loc_1",
         unitPrice: "390.00",
         saleCost: "450.00",
-      }).success
+      }).success,
     ).toBe(true);
     expect(
       updateUnitSchema.safeParse({
@@ -320,7 +324,7 @@ describe("domain validation schemas", () => {
         status: "IN_STOCK",
         locationId: "loc_1",
         unitPrice: "abc",
-      }).success
+      }).success,
     ).toBe(false);
   });
 });

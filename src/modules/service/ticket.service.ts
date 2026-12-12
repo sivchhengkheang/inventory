@@ -16,7 +16,7 @@ import type { z } from "zod";
 
 export async function collectFaultyComponent(
   input: z.infer<typeof collectFaultySchema>,
-  staffId: string
+  staffId: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const unit = await tx.componentUnit.findUnique({
@@ -173,7 +173,11 @@ export async function getServiceTicketDetail(id: string) {
       replacement: {
         include: {
           newComponent: {
-            select: { id: true, serialNumber: true, item: { select: { sku: true, name: true } } },
+            select: {
+              id: true,
+              serialNumber: true,
+              item: { select: { sku: true, name: true } },
+            },
           },
           oldComponent: {
             select: { id: true, serialNumber: true },

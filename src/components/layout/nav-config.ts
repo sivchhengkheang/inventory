@@ -9,6 +9,7 @@ import {
   Send,
   Settings,
   ShieldCheck,
+  ShoppingCart,
   SlidersHorizontal,
   UserCog,
   Users,
@@ -36,7 +37,10 @@ export interface NavGroup {
 
 export const SIDEBAR_GROUPS: NavGroup[] = [
   {
-    items: [{ label: "Overview", href: "/", icon: LayoutDashboard }],
+    items: [
+      { label: "Overview", href: "/", icon: LayoutDashboard },
+      { label: "Purchasing", href: "/purchasing", icon: ShoppingCart },
+    ],
   },
   {
     title: "Inventory",
@@ -51,7 +55,7 @@ export const SIDEBAR_GROUPS: NavGroup[] = [
     icon: School,
     items: [
       { label: "Schools & Labs", href: "/schools", icon: School },
-      { label: "Founders", href: "/founders", icon: Users },
+      { label: "Funders", href: "/funders", icon: Users },
       { label: "Deployments", href: "/deployments", icon: Send },
     ],
   },
@@ -141,8 +145,8 @@ export function resolveHeaderContext(pathname: string): HeaderContext {
   if (pathname.startsWith("/components")) {
     return { title: "Inventory / Serial Lookup" };
   }
-  if (pathname.startsWith("/founders")) {
-    return { title: "One Lab / Founders" };
+  if (pathname.startsWith("/funders")) {
+    return { title: "One Lab / Funders" };
   }
   if (pathname.startsWith("/schools")) {
     return { title: "One Lab / Schools & Labs" };

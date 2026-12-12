@@ -2,7 +2,16 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight, LogOut, Menu, Palette, Plus, Search } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
+  LogOut,
+  Menu,
+  Palette,
+  Plus,
+  Search,
+} from "lucide-react";
 import { resolveHeaderContext } from "@/components/layout/nav-config";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -23,11 +32,13 @@ import { cn } from "@/lib/utils";
 
 interface TopHeaderProps {
   staff: SessionStaff;
+  backHref?: string;
   onOpenSearch: () => void;
   onOpenMobileMenu: () => void;
 }
 
 export function TopHeader({
+  backHref,
   staff,
   onOpenSearch,
   onOpenMobileMenu,
@@ -61,14 +72,22 @@ export function TopHeader({
         >
           <Menu className="h-4.5 w-4.5" />
         </Button>
-        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex min-w-0 items-center gap-1.5 text-[13px]"
+        >
           {parents.map((p) => (
-            <span key={p} className="hidden shrink-0 items-center gap-1.5 text-slate-400 sm:flex">
+            <span
+              key={p}
+              className="hidden shrink-0 items-center gap-1.5 text-slate-400 sm:flex"
+            >
               {p}
               <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
             </span>
           ))}
-          <h1 className="truncate font-semibold tracking-tight text-slate-900">{current}</h1>
+          <h1 className="truncate font-semibold tracking-tight text-slate-900">
+            {current}
+          </h1>
         </nav>
       </div>
 
@@ -100,7 +119,10 @@ export function TopHeader({
         {ctx.actionLabel && ctx.actionHref ? (
           <Link
             href={ctx.actionHref}
-            className={cn(buttonVariants({ size: "sm" }), "ui-btn-primary h-8 px-3 text-[13px]")}
+            className={cn(
+              buttonVariants({ size: "sm" }),
+              "ui-btn-primary h-8 px-3 text-[13px]",
+            )}
           >
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">{ctx.actionLabel}</span>
@@ -120,22 +142,30 @@ export function TopHeader({
               {staff.name.slice(0, 1).toUpperCase()}
             </span>
             <span className="hidden max-w-32 flex-col items-start leading-tight lg:flex">
-              <span className="max-w-32 truncate font-medium text-slate-800">{staff.name}</span>
-              <span className="text-[11px] text-slate-400 capitalize">{staff.role.toLowerCase()}</span>
+              <span className="max-w-32 truncate font-medium text-slate-800">
+                {staff.name}
+              </span>
+              <span className="text-[11px] text-slate-400 capitalize">
+                {staff.role.toLowerCase()}
+              </span>
             </span>
             <ChevronDown className="hidden h-3.5 w-3.5 text-slate-400 lg:block" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuGroup>
               <DropdownMenuLabel className="space-y-0.5">
-                <p className="truncate text-xs font-medium text-slate-900">{staff.name}</p>
+                <p className="truncate text-xs font-medium text-slate-900">
+                  {staff.name}
+                </p>
                 <p className="truncate text-[11px] font-normal text-muted-foreground">
                   {staff.email}
                 </p>
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => router.push("/settings/appearance")}>
+            <DropdownMenuItem
+              onClick={() => router.push("/settings/appearance")}
+            >
               <Palette className="mr-2 h-3.5 w-3.5" />
               Appearance
             </DropdownMenuItem>

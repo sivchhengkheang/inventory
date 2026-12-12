@@ -37,7 +37,7 @@ export async function listFounders() {
 }
 
 export async function createFounder(
-  input: z.infer<typeof createFounderSchema>
+  input: z.infer<typeof createFounderSchema>,
 ) {
   return prisma.founder.create({
     data: {
@@ -75,7 +75,7 @@ async function ensureUnlinkedSchoolLocationsLinked() {
               select: { id: true },
             });
             return Boolean(hit);
-          }
+          },
         );
         school = await tx.school.create({
           data: {
@@ -128,14 +128,14 @@ export async function listSchools() {
     const labComponents = s.locations.flatMap((l) => l.components);
     const bulkTotal = s.locations.reduce(
       (sum, l) => sum + l.balances.reduce((bSum, b) => bSum + b.quantity, 0),
-      0
+      0,
     );
     const inRepairCount = labComponents.filter(
       (c) =>
         c.status === ComponentStatus.IN_REPAIR ||
         c.status === ComponentStatus.INSPECTING ||
         c.status === ComponentStatus.QC_TESTING ||
-        c.status === ComponentStatus.IN_TRANSIT_IN
+        c.status === ComponentStatus.IN_TRANSIT_IN,
     ).length;
     const mapUrl =
       s.locations.find((l) => l.mapUrl)?.mapUrl ??
@@ -175,9 +175,7 @@ export async function listUnlinkedSchoolLocations() {
   });
 }
 
-export async function createSchool(
-  input: z.infer<typeof createSchoolSchema>
-) {
+export async function createSchool(input: z.infer<typeof createSchoolSchema>) {
   return prisma.$transaction(async (tx) => {
     const existingById = input.locationId
       ? await tx.location.findFirst({
@@ -185,16 +183,15 @@ export async function createSchool(
         })
       : null;
 
-    const existingByName =
-      !existingById
-        ? await tx.location.findFirst({
-            where: {
-              schoolId: null,
-              isSystem: false,
-              name: { equals: input.name.trim(), mode: "insensitive" },
-            },
-          })
-        : null;
+    const existingByName = !existingById
+      ? await tx.location.findFirst({
+          where: {
+            schoolId: null,
+            isSystem: false,
+            name: { equals: input.name.trim(), mode: "insensitive" },
+          },
+        })
+      : null;
 
     const linkedLoc = existingById ?? existingByName;
 
@@ -209,7 +206,7 @@ export async function createSchool(
             select: { id: true },
           });
           return Boolean(hit);
-        }
+        },
       ));
 
     const school = await tx.school.create({
@@ -243,7 +240,7 @@ export async function createSchool(
             select: { id: true },
           });
           return Boolean(hit);
-        }
+        },
       );
       await tx.location.create({
         data: {
@@ -261,7 +258,7 @@ export async function createSchool(
 }
 
 export async function createSchoolLab(
-  input: z.infer<typeof createSchoolLabSchema>
+  input: z.infer<typeof createSchoolLabSchema>,
 ) {
   const school = await prisma.school.findUnique({
     where: { id: input.schoolId },
@@ -273,7 +270,7 @@ export async function createSchoolLab(
 
   const nextName = input.name.trim();
   const duplicate = school.locations.find(
-    (l) => l.name.toLowerCase() === nextName.toLowerCase()
+    (l) => l.name.toLowerCase() === nextName.toLowerCase(),
   );
   if (duplicate) {
     throw new Error(`Lab "${duplicate.name}" already exists in this school`);
@@ -336,7 +333,13 @@ export async function getSchoolDetail(schoolId: string) {
               status: true,
               warrantyEnd: true,
               item: {
-                select: { id: true, sku: true, name: true, model: true, category: true },
+                select: {
+                  id: true,
+                  sku: true,
+                  name: true,
+                  model: true,
+                  category: true,
+                },
               },
               founder: { select: { id: true, name: true } },
               deployment: {
@@ -470,7 +473,7 @@ export async function getStationDetail(schoolId: string, stationId: string) {
 }
 
 export async function updateStationNotes(
-  input: z.infer<typeof updateStationNotesSchema>
+  input: z.infer<typeof updateStationNotesSchema>,
 ) {
   return prisma.labStation.update({
     where: { id: input.stationId },
@@ -480,7 +483,7 @@ export async function updateStationNotes(
 
 export async function attachComponentToStation(
   input: z.infer<typeof attachComponentToStationSchema>,
-  staffId: string
+  staffId: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const station = await tx.labStation.findUnique({
@@ -514,7 +517,8 @@ export async function attachComponentToStation(
         deploymentId: station.deploymentId,
         warrantyStart: unit.warrantyStart ?? handoverDate,
         warrantyEnd:
-          unit.warrantyEnd ?? calculateWarrantyEnd(handoverDate, warrantyMonths),
+          unit.warrantyEnd ??
+          calculateWarrantyEnd(handoverDate, warrantyMonths),
       },
     });
 
@@ -559,13 +563,13 @@ export async function attachComponentToStation(
 
 export async function updateFounderContacts(
   input: z.infer<typeof updateFounderContactsSchema>,
-  performedById: string
+  performedById: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const before = await tx.founder.findUnique({
       where: { id: input.founderId },
     });
-    if (!before) throw new Error("Founder not found");
+    if (!before) throw new Error("Funder not found");
 
     const updated = await tx.founder.update({
       where: { id: input.founderId },
@@ -578,7 +582,7 @@ export async function updateFounderContacts(
     });
 
     await recordAuditLog(tx, {
-      entityType: "Founder",
+      entityType: "Funder",
       entityId: before.id,
       action: "FOUNDER_CONTACTS_UPDATED",
       summary: `Updated contacts for ${before.name}`,
@@ -601,7 +605,7 @@ export async function updateFounderContacts(
 
 export async function updateSchoolContacts(
   input: z.infer<typeof updateSchoolContactsSchema>,
-  performedById: string
+  performedById: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const before = await tx.school.findUnique({
@@ -667,7 +671,14 @@ export async function getFounderDetail(id: string) {
               serialNumber: true,
               status: true,
               warrantyEnd: true,
-              item: { select: { sku: true, name: true, category: true, unitPrice: true } },
+              item: {
+                select: {
+                  sku: true,
+                  name: true,
+                  category: true,
+                  unitPrice: true,
+                },
+              },
             },
           },
         },
@@ -687,10 +698,20 @@ export async function getFounderDetail(id: string) {
       components: {
         include: {
           item: {
-            select: { sku: true, name: true, model: true, category: true, unitPrice: true },
+            select: {
+              sku: true,
+              name: true,
+              model: true,
+              category: true,
+              unitPrice: true,
+            },
           },
           location: {
-            select: { id: true, name: true, school: { select: { id: true, name: true } } },
+            select: {
+              id: true,
+              name: true,
+              school: { select: { id: true, name: true } },
+            },
           },
         },
         orderBy: [{ item: { category: "asc" } }, { serialNumber: "asc" }],

@@ -126,12 +126,12 @@ export function DeploymentsView({
   const [pending, startTransition] = useTransition();
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [query, setQuery] = useState("");
-  const [sortField, setSortField] = useState<"order" | "items" | "total" | null>(
-    null
-  );
+  const [sortField, setSortField] = useState<
+    "order" | "items" | "total" | null
+  >(null);
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [slipDeployment, setSlipDeployment] = useState<DeploymentRow | null>(
-    null
+    null,
   );
   const [signName, setSignName] = useState("");
   const [signSlipCode, setSignSlipCode] = useState("");
@@ -197,28 +197,25 @@ export function DeploymentsView({
   const totalUnits = filtered.reduce(
     (sum, d) =>
       sum + (d.activeUnitsOut ?? (d._count.components || d.stationCount)),
-    0
+    0,
   );
   const totalScrapped = filtered.reduce(
     (sum, d) => sum + (d.scrappedUnits ?? 0),
-    0
+    0,
   );
   const totalValue = filtered.reduce(
     (sum, d) => sum + (d.totalAmount ? Number(d.totalAmount) : 0),
-    0
+    0,
   );
   const activeTesting = deployments.filter(
-    (d) => d.allocationType === "TESTING" && !d.returnedAt
+    (d) => d.allocationType === "TESTING" && !d.returnedAt,
   ).length;
   const returnedCount = deployments.filter((d) => Boolean(d.returnedAt)).length;
 
   function openDeliveryNote(d: DeploymentRow) {
     setSlipDeployment(d);
     setSignName(
-      d.handoverSignedBy ||
-        d.school?.focalPerson ||
-        d.recipientName ||
-        ""
+      d.handoverSignedBy || d.school?.focalPerson || d.recipientName || "",
     );
     setSignSlipCode(d.handoverSignature || "");
   }
@@ -241,7 +238,7 @@ export function DeploymentsView({
         return;
       }
       toast.success(
-        `Confirmed delivery & signed by ${res.data.handoverSignedBy}`
+        `Confirmed delivery & signed by ${res.data.handoverSignedBy}`,
       );
       setSlipDeployment((prev) =>
         prev
@@ -251,7 +248,7 @@ export function DeploymentsView({
               handoverSignedAt: new Date().toISOString(),
               inTransitCount: 0,
             }
-          : prev
+          : prev,
       );
       router.refresh();
     });
@@ -282,11 +279,7 @@ export function DeploymentsView({
     return {
       deploymentNo: d.deploymentNo,
       date: formatDate(d.handoverDate),
-      toName:
-        d.school?.name ??
-        d.recipientName ??
-        d.founder?.name ??
-        "—",
+      toName: d.school?.name ?? d.recipientName ?? d.founder?.name ?? "—",
       contactPerson:
         d.recipientName ||
         d.handoverSignedBy ||
@@ -294,10 +287,7 @@ export function DeploymentsView({
         d.founder?.name ||
         "",
       phoneNumber:
-        d.recipientPhone ||
-        d.school?.phone ||
-        d.founder?.phone ||
-        "",
+        d.recipientPhone || d.school?.phone || d.founder?.phone || "",
       province: d.school?.province || "",
       address: d.school?.address || "",
       items,
@@ -331,7 +321,7 @@ export function DeploymentsView({
               href="/api/export?type=allocations"
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
-                "h-9 gap-1.5 px-3 text-xs"
+                "h-9 gap-1.5 px-3 text-xs",
               )}
             >
               <Download className="h-3.5 w-3.5 text-sky-600" />
@@ -341,7 +331,7 @@ export function DeploymentsView({
               href="/deployments/new"
               className={cn(
                 buttonVariants({ size: "sm" }),
-                "h-9 px-4 text-[13px]"
+                "h-9 px-4 text-[13px]",
               )}
             >
               <Plus className="h-4 w-4" />
@@ -442,7 +432,11 @@ export function DeploymentsView({
             <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
               {ALLOCATION_FILTERS.map((opt) => {
                 const count = filterCounts[opt.value] ?? 0;
-                if (opt.value !== "ALL" && count === 0 && typeFilter !== opt.value) {
+                if (
+                  opt.value !== "ALL" &&
+                  count === 0 &&
+                  typeFilter !== opt.value
+                ) {
                   return null;
                 }
                 const active = typeFilter === opt.value;
@@ -474,7 +468,10 @@ export function DeploymentsView({
                 deployments.length === 0 ? (
                   <Link
                     href="/deployments/new"
-                    className={cn(buttonVariants({ size: "sm" }), "h-8 text-xs")}
+                    className={cn(
+                      buttonVariants({ size: "sm" }),
+                      "h-8 text-xs",
+                    )}
                   >
                     <Plus className="h-3.5 w-3.5" />
                     New Deployment
@@ -519,7 +516,7 @@ export function DeploymentsView({
               {filtered.map((d, idx) => {
                 const warrantyEnd = calculateWarrantyEnd(
                   new Date(d.handoverDate),
-                  d.warrantyMonths
+                  d.warrantyMonths,
                 );
                 const summary = formatWarrantySummary(warrantyEnd);
                 const qty =
@@ -528,11 +525,9 @@ export function DeploymentsView({
                 const phone = d.recipientPhone ?? d.founder?.phone ?? null;
                 const destination = d.school
                   ? `${d.school.name}${d.labLocation ? ` · ${d.labLocation.name}` : ""}`
-                  : d.labLocation?.name ?? "External";
+                  : (d.labLocation?.name ?? "External");
                 const canReturn =
-                  !d.returnedAt &&
-                  d.allocationType !== "SCHOOL" &&
-                  qty > 0;
+                  !d.returnedAt && d.allocationType !== "SCHOOL" && qty > 0;
 
                 return (
                   <TableRow key={d.id} className="h-11 text-xs">
@@ -585,7 +580,9 @@ export function DeploymentsView({
                           <span
                             className={cn(
                               "text-xs font-medium",
-                              summary.valid ? "text-emerald-700" : "text-rose-600"
+                              summary.valid
+                                ? "text-emerald-700"
+                                : "text-rose-600",
                             )}
                           >
                             {summary.label}
@@ -597,7 +594,8 @@ export function DeploymentsView({
                           </span>
                         ) : !d.returnedAt ? (
                           <span className="max-w-[140px] truncate text-[10.5px] font-medium text-amber-700">
-                            Pending Sign{(d.inTransitCount ?? 0) > 0 ? " (Transit)" : ""}
+                            Pending Sign
+                            {(d.inTransitCount ?? 0) > 0 ? " (Transit)" : ""}
                           </span>
                         ) : null}
                       </div>
@@ -693,9 +691,7 @@ export function DeploymentsView({
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl">
           <DialogHeader className="print:hidden">
             <DialogTitle className="flex flex-wrap items-center justify-between gap-2 pr-8 text-sm">
-              <span>
-                Delivery Note · {slipDeployment?.deploymentNo}
-              </span>
+              <span>Delivery Note · {slipDeployment?.deploymentNo}</span>
               <Button
                 type="button"
                 variant="outline"
@@ -709,7 +705,8 @@ export function DeploymentsView({
           </DialogHeader>
           {slipDeployment ? (
             <div className="space-y-4 text-xs">
-              {!slipDeployment.handoverSignedBy && !slipDeployment.returnedAt ? (
+              {!slipDeployment.handoverSignedBy &&
+              !slipDeployment.returnedAt ? (
                 <div className="flex flex-wrap items-end gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 print:hidden">
                   <div className="min-w-[180px] flex-1 space-y-1">
                     <span className="block text-[11px] font-semibold text-amber-900">

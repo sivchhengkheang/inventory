@@ -178,7 +178,7 @@ export function StationDetailView({
   const stationWarrantyEnd = station.deployment
     ? calculateWarrantyEnd(
         new Date(station.deployment.handoverDate),
-        station.deployment.warrantyMonths
+        station.deployment.warrantyMonths,
       )
     : null;
   const stationWarranty = formatWarrantySummary(stationWarrantyEnd);
@@ -215,7 +215,7 @@ export function StationDetailView({
   const totalUnits = Object.values(categoryTotals).reduce((a, b) => a + b, 0);
 
   const stripCategories = ITEM_CATEGORY_META.filter(
-    (cat) => (categoryTotals[cat.value] ?? 0) > 0
+    (cat) => (categoryTotals[cat.value] ?? 0) > 0,
   );
 
   const q = filter.trim().toLowerCase();
@@ -228,8 +228,7 @@ export function StationDetailView({
       row.itemName.toLowerCase().includes(q) ||
       row.sku.toLowerCase().includes(q) ||
       formatCategoryLabel(row.category).toLowerCase().includes(q) ||
-      (row.kind === "SERIALIZED" &&
-        row.serialNumber.toLowerCase().includes(q))
+      (row.kind === "SERIALIZED" && row.serialNumber.toLowerCase().includes(q))
     );
   });
 
@@ -364,7 +363,7 @@ export function StationDetailView({
                   ? stationWarranty.valid
                     ? "text-emerald-700"
                     : "text-rose-600"
-                  : "text-muted-foreground"
+                  : "text-muted-foreground",
               )}
             >
               {stationWarrantyEnd ? stationWarranty.label : "—"}
@@ -484,7 +483,7 @@ export function StationDetailView({
               {filteredRows.map((row, idx) => {
                 if (row.kind === "SERIALIZED") {
                   const warranty = formatWarrantySummary(
-                    row.warrantyEnd ? new Date(row.warrantyEnd) : null
+                    row.warrantyEnd ? new Date(row.warrantyEnd) : null,
                   );
                   return (
                     <TableRow key={row.id}>
@@ -516,7 +515,7 @@ export function StationDetailView({
                             "text-[13px] font-medium",
                             warranty.valid
                               ? "text-emerald-700"
-                              : "text-rose-600"
+                              : "text-rose-600",
                           )}
                         >
                           {warranty.label}

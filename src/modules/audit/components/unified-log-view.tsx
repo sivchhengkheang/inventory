@@ -88,7 +88,7 @@ const ENTITY_OPTIONS = [
   { value: "StockBalance", label: "Stock Balance" },
   { value: "Deployment", label: "Deployment" },
   { value: "ComponentUnit", label: "Unit" },
-  { value: "Founder", label: "Founder" },
+  { value: "Founder", label: "Funder" },
   { value: "School", label: "School" },
 ];
 

@@ -40,12 +40,21 @@ const SYSTEM_LOCATION_FALLBACKS: Record<
 > = {
   "HQ-STOCK": { name: "KOOMPI Main Stockroom", type: LocationType.HQ_STOCK },
   "HQ-STAGING": { name: "Staging & Assembly", type: LocationType.STAGING },
-  "HQ-BENCH": { name: "Inspection & Repair Bench", type: LocationType.REPAIR_BENCH },
-  "HQ-REFURB": { name: "Refurbished / Tested Stock", type: LocationType.REFURBISHED },
+  "HQ-BENCH": {
+    name: "Inspection & Repair Bench",
+    type: LocationType.REPAIR_BENCH,
+  },
+  "HQ-REFURB": {
+    name: "Refurbished / Tested Stock",
+    type: LocationType.REFURBISHED,
+  },
   "HQ-SCRAP": { name: "Broken / Scrap", type: LocationType.SCRAP },
   "TRANSIT-OUT": { name: "In Transit (Outbound)", type: LocationType.TRANSIT },
   "TRANSIT-IN": { name: "In Transit (Inbound)", type: LocationType.TRANSIT },
-  "EXTERNAL-ALLOC": { name: "Partner / Customer / External", type: LocationType.ALLOCATED },
+  "EXTERNAL-ALLOC": {
+    name: "Partner / Customer / External",
+    type: LocationType.ALLOCATED,
+  },
 };
 
 export async function getSystemLocation(tx: DbTx, code: string) {
@@ -79,7 +88,7 @@ export async function applyStockDelta(
     itemId: string;
     locationId: string;
     delta: number;
-  }
+  },
 ) {
   const existing = await tx.stockBalance.findUnique({
     where: {
@@ -95,7 +104,7 @@ export async function applyStockDelta(
 
   if (nextQty < 0) {
     throw new Error(
-      `Insufficient stock at location (available: ${currentQty}, needed: ${Math.abs(params.delta)})`
+      `Insufficient stock at location (available: ${currentQty}, needed: ${Math.abs(params.delta)})`,
     );
   }
 
@@ -128,7 +137,7 @@ export async function recordMovement(
     referenceId?: string | null;
     note?: string | null;
     performedById: string;
-  }
+  },
 ) {
   return tx.stockMovement.create({
     data: {
@@ -148,213 +157,227 @@ export async function recordMovement(
 
 export async function stockIn(
   input: z.infer<typeof stockInSchema>,
-  performedById: string
+  performedById: string,
 ) {
   return prisma.$transaction(
     async (tx) => {
-    const item = await tx.itemCatalog.findUnique({
-      where: { id: input.itemId },
-    });
-    if (!item) throw new Error("Item SKU not found");
-
-    const unitCost = input.unitCost ? input.unitCost : item.unitCost;
-    const hasIncomingPrice =
-      input.unitPrice !== undefined &&
-      input.unitPrice !== null &&
-      input.unitPrice.trim() !== "";
-    const incomingBuyPrice = hasIncomingPrice
-      ? normalizeUnitPrice(input.unitPrice)
-      : item.unitPrice
-        ? item.unitPrice.toString()
-        : null;
-
-    const catalogPatch: Prisma.ItemCatalogUpdateInput = {};
-    if (input.unitCost !== undefined && input.unitCost !== null && input.unitCost !== "") {
-      catalogPatch.unitCost = input.unitCost;
-    }
-    if (input.brand && !item.brand) catalogPatch.brand = input.brand;
-    if (input.model && !item.model) catalogPatch.model = input.model;
-    if (input.cpu && !item.cpu) catalogPatch.cpu = input.cpu;
-    if (input.ram && !item.ram) catalogPatch.ram = input.ram;
-    if (input.storage && !item.storage) catalogPatch.storage = input.storage;
-    if (input.os && !item.os) catalogPatch.os = input.os;
-    if (input.specs) catalogPatch.specs = input.specs;
-
-    if (Object.keys(catalogPatch).length > 0) {
-      await tx.itemCatalog.update({
-        where: { id: item.id },
-        data: catalogPatch,
+      const item = await tx.itemCatalog.findUnique({
+        where: { id: input.itemId },
       });
-    }
+      if (!item) throw new Error("Item SKU not found");
 
-    if (hasIncomingPrice) {
-      await applyCatalogPriceUpdate(tx, {
-        item,
-        rawNextPrice: incomingBuyPrice,
-        performedById,
-        reason: input.note?.trim() || "Updated get-in price on Stock In",
-      });
-    }
+      const unitCost = input.unitCost ? input.unitCost : item.unitCost;
+      const hasIncomingPrice =
+        input.unitPrice !== undefined &&
+        input.unitPrice !== null &&
+        input.unitPrice.trim() !== "";
+      const incomingBuyPrice = hasIncomingPrice
+        ? normalizeUnitPrice(input.unitPrice)
+        : item.unitPrice
+          ? item.unitPrice.toString()
+          : null;
 
-    if (item.trackingMode === TrackingMode.SERIALIZED) {
-      const rawEntries =
-        input.unitEntries && input.unitEntries.length > 0
-          ? input.unitEntries.map((u) => ({
-              serialNumber: u.serialNumber.trim(),
-              barcode: u.barcode?.trim() || null,
-              assetTag: u.assetTag?.trim() || null,
-            }))
-          : (input.serialNumbers ?? []).map((s) => ({
-              serialNumber: s.trim(),
-              barcode: null,
-              assetTag: null,
-            }));
-
-      const seen = new Set<string>();
-      const entries = rawEntries.filter((e) => {
-        if (!e.serialNumber || seen.has(e.serialNumber)) return false;
-        seen.add(e.serialNumber);
-        return true;
-      });
-      const serials = entries.map((e) => e.serialNumber);
-
-      if (serials.length === 0) {
-        throw new Error("At least one serial number is required for serialized items");
+      const catalogPatch: Prisma.ItemCatalogUpdateInput = {};
+      if (
+        input.unitCost !== undefined &&
+        input.unitCost !== null &&
+        input.unitCost !== ""
+      ) {
+        catalogPatch.unitCost = input.unitCost;
       }
+      if (input.brand && !item.brand) catalogPatch.brand = input.brand;
+      if (input.model && !item.model) catalogPatch.model = input.model;
+      if (input.cpu && !item.cpu) catalogPatch.cpu = input.cpu;
+      if (input.ram && !item.ram) catalogPatch.ram = input.ram;
+      if (input.storage && !item.storage) catalogPatch.storage = input.storage;
+      if (input.os && !item.os) catalogPatch.os = input.os;
+      if (input.specs) catalogPatch.specs = input.specs;
 
-      const existing = await tx.componentUnit.findMany({
-        where: { serialNumber: { in: serials } },
-        select: { serialNumber: true },
-      });
-      if (existing.length > 0) {
-        throw new Error(
-          `Serial already exists: ${existing.map((e) => e.serialNumber).join(", ")}`
-        );
-      }
-
-      const unitRows = entries.map((entry, i) => ({
-        itemId: item.id,
-        serialNumber: entry.serialNumber,
-        assetTag:
-          entry.assetTag ||
-          (input.assetTag
-            ? entries.length === 1
-              ? input.assetTag
-              : `${input.assetTag}-${String(i + 1).padStart(2, "0")}`
-            : null),
-        barcode: entry.barcode || input.barcode || null,
-        brand: input.brand || item.brand || null,
-        model: input.model || item.model || null,
-        cpu: input.cpu || item.cpu || null,
-        ram: input.ram || item.ram || null,
-        storage: input.storage || item.storage || null,
-        os: input.os || item.os || null,
-        remark: input.remark || null,
-        status: ComponentStatus.IN_STOCK,
-        locationId: input.locationId,
-        unitCost,
-        purchasePrice: incomingBuyPrice,
-      }));
-
-      // Insert in 500-row batches to avoid per-item timeouts and stay below Postgres parameter limits
-      const BATCH_SIZE = 500;
-      for (let start = 0; start < unitRows.length; start += BATCH_SIZE) {
-        const batch = unitRows.slice(start, start + BATCH_SIZE);
-        const createdUnits = await tx.componentUnit.createManyAndReturn({
-          data: batch,
-          select: { id: true },
-        });
-
-        await tx.stockMovement.createMany({
-          data: createdUnits.map((unit) => ({
-            itemId: item.id,
-            componentUnitId: unit.id,
-            fromLocationId: null,
-            toLocationId: input.locationId,
-            movementType: MovementType.IN,
-            quantity: 1,
-            referenceType: "STOCK_IN",
-            referenceId: input.referenceId || null,
-            note: input.note || null,
-            performedById,
-          })),
+      if (Object.keys(catalogPatch).length > 0) {
+        await tx.itemCatalog.update({
+          where: { id: item.id },
+          data: catalogPatch,
         });
       }
+
+      if (hasIncomingPrice) {
+        await applyCatalogPriceUpdate(tx, {
+          item,
+          rawNextPrice: incomingBuyPrice,
+          performedById,
+          reason: input.note?.trim() || "Updated get-in price on Stock In",
+        });
+      }
+
+      if (item.trackingMode === TrackingMode.SERIALIZED) {
+        const rawEntries =
+          input.unitEntries && input.unitEntries.length > 0
+            ? input.unitEntries.map((u) => ({
+                serialNumber: u.serialNumber.trim(),
+                barcode: u.barcode?.trim() || null,
+                assetTag: u.assetTag?.trim() || null,
+              }))
+            : (input.serialNumbers ?? []).map((s) => ({
+                serialNumber: s.trim(),
+                barcode: null,
+                assetTag: null,
+              }));
+
+        const seen = new Set<string>();
+        const entries = rawEntries.filter((e) => {
+          if (!e.serialNumber || seen.has(e.serialNumber)) return false;
+          seen.add(e.serialNumber);
+          return true;
+        });
+        const serials = entries.map((e) => e.serialNumber);
+
+        if (serials.length === 0) {
+          throw new Error(
+            "At least one serial number is required for serialized items",
+          );
+        }
+
+        const existing = await tx.componentUnit.findMany({
+          where: { serialNumber: { in: serials } },
+          select: { serialNumber: true },
+        });
+        if (existing.length > 0) {
+          throw new Error(
+            `Serial already exists: ${existing.map((e) => e.serialNumber).join(", ")}`,
+          );
+        }
+
+        const unitRows = entries.map((entry, i) => ({
+          itemId: item.id,
+          serialNumber: entry.serialNumber,
+          assetTag:
+            entry.assetTag ||
+            (input.assetTag
+              ? entries.length === 1
+                ? input.assetTag
+                : `${input.assetTag}-${String(i + 1).padStart(2, "0")}`
+              : null),
+          barcode: entry.barcode || input.barcode || null,
+          brand: input.brand || item.brand || null,
+          model: input.model || item.model || null,
+          cpu: input.cpu || item.cpu || null,
+          ram: input.ram || item.ram || null,
+          storage: input.storage || item.storage || null,
+          os: input.os || item.os || null,
+          remark: input.remark || null,
+          status: ComponentStatus.IN_STOCK,
+          locationId: input.locationId,
+          unitCost,
+          purchasePrice: incomingBuyPrice,
+        }));
+
+        // Insert in 500-row batches to avoid per-item timeouts and stay below Postgres parameter limits
+        const BATCH_SIZE = 500;
+        for (let start = 0; start < unitRows.length; start += BATCH_SIZE) {
+          const batch = unitRows.slice(start, start + BATCH_SIZE);
+          const createdUnits = await tx.componentUnit.createManyAndReturn({
+            data: batch,
+            select: { id: true },
+          });
+
+          await tx.stockMovement.createMany({
+            data: createdUnits.map((unit) => ({
+              itemId: item.id,
+              componentUnitId: unit.id,
+              fromLocationId: null,
+              toLocationId: input.locationId,
+              movementType: MovementType.IN,
+              quantity: 1,
+              referenceType: "STOCK_IN",
+              referenceId: input.referenceId || null,
+              note: input.note || null,
+              performedById,
+            })),
+          });
+        }
+
+        await applyStockDelta(tx, {
+          itemId: item.id,
+          locationId: input.locationId,
+          delta: serials.length,
+        });
+
+        await recordAuditLog(tx, {
+          entityType: "StockMovement",
+          entityId: item.id,
+          action: "STOCK_IN_SERIALIZED",
+          summary: `Stocked in ${serials.length} unit(s) of ${item.sku}`,
+          afterData: {
+            sku: item.sku,
+            count: serials.length,
+            serials,
+            locationId: input.locationId,
+          },
+          reason: input.note || null,
+          performedById,
+        });
+
+        return { count: serials.length };
+      }
+
+      const qty = input.quantity ?? 0;
+      if (qty < 1) {
+        throw new Error("Quantity must be at least 1 for bulk items");
+      }
+
+      const prevBulk = await tx.stockBalance.findUnique({
+        where: {
+          itemId_locationId: { itemId: item.id, locationId: input.locationId },
+        },
+        select: { quantity: true },
+      });
+      const beforeQty = prevBulk?.quantity ?? 0;
 
       await applyStockDelta(tx, {
         itemId: item.id,
         locationId: input.locationId,
-        delta: serials.length,
+        delta: qty,
+      });
+
+      await recordMovement(tx, {
+        itemId: item.id,
+        toLocationId: input.locationId,
+        movementType: MovementType.IN,
+        quantity: qty,
+        referenceType: "STOCK_IN",
+        referenceId: input.referenceId || null,
+        note: input.note || null,
+        performedById,
       });
 
       await recordAuditLog(tx, {
         entityType: "StockMovement",
         entityId: item.id,
-        action: "STOCK_IN_SERIALIZED",
-        summary: `Stocked in ${serials.length} unit(s) of ${item.sku}`,
+        action: "STOCK_IN_BULK",
+        summary: `Stocked in ${qty} ${item.uom} of ${item.sku}`,
+        beforeData: {
+          sku: item.sku,
+          locationId: input.locationId,
+          quantity: beforeQty,
+        },
         afterData: {
           sku: item.sku,
-          count: serials.length,
-          serials,
           locationId: input.locationId,
+          quantity: beforeQty + qty,
         },
         reason: input.note || null,
         performedById,
       });
 
-      return { count: serials.length };
-    }
-
-    const qty = input.quantity ?? 0;
-    if (qty < 1) {
-      throw new Error("Quantity must be at least 1 for bulk items");
-    }
-
-    const prevBulk = await tx.stockBalance.findUnique({
-      where: {
-        itemId_locationId: { itemId: item.id, locationId: input.locationId },
-      },
-      select: { quantity: true },
-    });
-    const beforeQty = prevBulk?.quantity ?? 0;
-
-    await applyStockDelta(tx, {
-      itemId: item.id,
-      locationId: input.locationId,
-      delta: qty,
-    });
-
-    await recordMovement(tx, {
-      itemId: item.id,
-      toLocationId: input.locationId,
-      movementType: MovementType.IN,
-      quantity: qty,
-      referenceType: "STOCK_IN",
-      referenceId: input.referenceId || null,
-      note: input.note || null,
-      performedById,
-    });
-
-    await recordAuditLog(tx, {
-      entityType: "StockMovement",
-      entityId: item.id,
-      action: "STOCK_IN_BULK",
-      summary: `Stocked in ${qty} ${item.uom} of ${item.sku}`,
-      beforeData: { sku: item.sku, locationId: input.locationId, quantity: beforeQty },
-      afterData: { sku: item.sku, locationId: input.locationId, quantity: beforeQty + qty },
-      reason: input.note || null,
-      performedById,
-    });
-
-    return { count: qty };
-  },
-  { maxWait: 10000, timeout: 30000 }
+      return { count: qty };
+    },
+    { maxWait: 10000, timeout: 30000 },
   );
 }
 
 export async function adjustBulkStock(
   input: z.infer<typeof stockAdjustSchema>,
-  performedById: string
+  performedById: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const item = await tx.itemCatalog.findUnique({
@@ -395,8 +418,16 @@ export async function adjustBulkStock(
       entityId: item.id,
       action: "BULK_ADJUSTMENT",
       summary: `Adjusted ${item.sku} by ${input.quantityDelta >= 0 ? "+" : ""}${input.quantityDelta} (${beforeQty} -> ${beforeQty + input.quantityDelta})`,
-      beforeData: { sku: item.sku, locationId: input.locationId, quantity: beforeQty },
-      afterData: { sku: item.sku, locationId: input.locationId, quantity: beforeQty + input.quantityDelta },
+      beforeData: {
+        sku: item.sku,
+        locationId: input.locationId,
+        quantity: beforeQty,
+      },
+      afterData: {
+        sku: item.sku,
+        locationId: input.locationId,
+        quantity: beforeQty + input.quantityDelta,
+      },
       reason: input.note,
       performedById,
     });
@@ -510,22 +541,22 @@ export async function getStockLevelsData() {
       hqQuantity = item.components.filter(
         (c) =>
           c.status === ComponentStatus.IN_STOCK ||
-          c.status === ComponentStatus.REFURBISHED
+          c.status === ComponentStatus.REFURBISHED,
       ).length;
       schoolQuantity = item.components.filter(
         (c) =>
           c.status === ComponentStatus.DEPLOYED ||
-          c.status === ComponentStatus.IN_TRANSIT_OUT
+          c.status === ComponentStatus.IN_TRANSIT_OUT,
       ).length;
       repairQuantity = item.components.filter(
         (c) =>
           c.status === ComponentStatus.IN_REPAIR ||
           c.status === ComponentStatus.INSPECTING ||
           c.status === ComponentStatus.QC_TESTING ||
-          c.status === ComponentStatus.IN_TRANSIT_IN
+          c.status === ComponentStatus.IN_TRANSIT_IN,
       ).length;
       scrappedQuantity = item.components.filter(
-        (c) => c.status === ComponentStatus.SCRAPPED_RMA
+        (c) => c.status === ComponentStatus.SCRAPPED_RMA,
       ).length;
     }
 
@@ -651,7 +682,7 @@ export async function getStockLevelsData() {
       deployedBuyValue: 0,
       deployedSaleValue: 0,
       deployedProfitLoss: 0,
-    }
+    },
   );
 
   return { items, categoryTotals, locations, batchLocations, reconciled };
@@ -738,7 +769,7 @@ export async function getStockInFormData() {
 }
 
 export async function createCatalogLookup(
-  input: z.infer<typeof createLookupSchema>
+  input: z.infer<typeof createLookupSchema>,
 ) {
   const label = input.label.trim();
   const code =
@@ -774,7 +805,7 @@ export async function createCatalogLookup(
 }
 
 export async function createInlineLocation(
-  input: z.infer<typeof createInlineLocationSchema>
+  input: z.infer<typeof createInlineLocationSchema>,
 ) {
   const name = input.name.trim();
   const existing = await prisma.location.findFirst({
@@ -792,7 +823,7 @@ export async function createInlineLocation(
         select: { id: true },
       });
       return Boolean(hit);
-    }
+    },
   );
 
   return prisma.location.create({
@@ -809,7 +840,7 @@ export async function createInlineLocation(
 const KNOWN_ITEM_CATEGORIES = new Set<string>(Object.values(ItemCategory));
 
 export async function createInlineCatalogItem(
-  input: z.infer<typeof quickCreateItemSchema>
+  input: z.infer<typeof quickCreateItemSchema>,
 ) {
   const name = input.name.trim();
   const requestedSku = input.sku?.trim().toUpperCase() || null;
@@ -864,7 +895,7 @@ export async function createInlineCatalogItem(
 }
 
 export async function updateItemSerialPrefix(
-  input: z.infer<typeof updateItemSerialPrefixSchema>
+  input: z.infer<typeof updateItemSerialPrefixSchema>,
 ) {
   const prefix = input.serialPrefix?.trim() || null;
   return prisma.itemCatalog.update({
@@ -944,7 +975,14 @@ export async function listComponentUnits(filters?: {
           specs: true,
         },
       },
-      location: { select: { id: true, name: true, type: true, school: { select: { id: true, name: true } } } },
+      location: {
+        select: {
+          id: true,
+          name: true,
+          type: true,
+          school: { select: { id: true, name: true } },
+        },
+      },
       station: { select: { id: true, stationCode: true } },
       founder: { select: { id: true, name: true } },
       deployment: {
@@ -966,7 +1004,7 @@ export async function listComponentUnits(filters?: {
 export async function returnComponentToStock(
   componentUnitId: string,
   note: string | undefined,
-  performedById: string
+  performedById: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const unit = await tx.componentUnit.findUnique({
@@ -998,7 +1036,10 @@ export async function returnComponentToStock(
     if (fromLocationId !== hqStock.id) {
       const fromBal = await tx.stockBalance.findUnique({
         where: {
-          itemId_locationId: { itemId: unit.itemId, locationId: fromLocationId },
+          itemId_locationId: {
+            itemId: unit.itemId,
+            locationId: fromLocationId,
+          },
         },
       });
       if (fromBal && fromBal.quantity > 0) {
@@ -1071,7 +1112,7 @@ const COMPONENT_DETAIL_INCLUDE = {
 
 export async function batchUpdateUnits(
   input: z.infer<typeof batchUpdateUnitsSchema>,
-  performedById: string
+  performedById: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const targetLocation = input.locationId
@@ -1192,167 +1233,178 @@ export async function batchUpdateUnits(
 
 export async function updateStockUnit(
   input: z.infer<typeof updateUnitSchema>,
-  performedById: string
+  performedById: string,
 ) {
-  return prisma.$transaction(async (tx) => {
-    const existing = await tx.componentUnit.findUnique({
-      where: { id: input.id },
-      include: {
-        item: {
-          select: {
-            id: true,
-            sku: true,
-            name: true,
-            model: true,
-            unitPrice: true,
-            saleCost: true,
+  return prisma.$transaction(
+    async (tx) => {
+      const existing = await tx.componentUnit.findUnique({
+        where: { id: input.id },
+        include: {
+          item: {
+            select: {
+              id: true,
+              sku: true,
+              name: true,
+              model: true,
+              unitPrice: true,
+              saleCost: true,
+            },
           },
         },
-      },
-    });
-    if (!existing) {
-      throw new Error("Unit not found");
-    }
-
-    const nextSerial = input.serialNumber.trim();
-    if (nextSerial !== existing.serialNumber) {
-      const duplicate = await tx.componentUnit.findUnique({
-        where: { serialNumber: nextSerial },
-        select: { id: true },
       });
-      if (duplicate) {
-        throw new Error(`Serial number "${nextSerial}" already exists`);
+      if (!existing) {
+        throw new Error("Unit not found");
       }
-    }
 
-    const targetLocation = await tx.location.findUnique({
-      where: { id: input.locationId },
-      select: { id: true, name: true },
-    });
-    if (!targetLocation) {
-      throw new Error("Target location not found");
-    }
+      const nextSerial = input.serialNumber.trim();
+      if (nextSerial !== existing.serialNumber) {
+        const duplicate = await tx.componentUnit.findUnique({
+          where: { serialNumber: nextSerial },
+          select: { id: true },
+        });
+        if (duplicate) {
+          throw new Error(`Serial number "${nextSerial}" already exists`);
+        }
+      }
 
-    const locationChanged = input.locationId !== existing.locationId;
-    const statusChanged = input.status !== existing.status;
-    const movingOffStation =
-      locationChanged ||
-      input.status === ComponentStatus.IN_STOCK ||
-      input.status === ComponentStatus.STAGED ||
-      input.status === ComponentStatus.REFURBISHED ||
-      input.status === ComponentStatus.SCRAPPED_RMA;
-
-    const nextBuyPrice =
-      input.unitPrice !== undefined ? normalizeUnitPrice(input.unitPrice) : undefined;
-    const nextSaleCost =
-      input.saleCost !== undefined ? normalizeUnitPrice(input.saleCost) : undefined;
-
-    const updated = await tx.componentUnit.update({
-      where: { id: existing.id },
-      data: {
-        serialNumber: nextSerial,
-        model: input.model?.trim() || null,
-        brand: input.brand?.trim() || null,
-        cpu: input.cpu?.trim() || null,
-        ram: input.ram?.trim() || null,
-        storage: input.storage?.trim() || null,
-        os: input.os?.trim() || null,
-        barcode: input.barcode?.trim() || null,
-        assetTag: input.assetTag?.trim() || null,
-        status: input.status,
-        locationId: input.locationId,
-        remark: input.remark?.trim() || null,
-        ...(nextBuyPrice !== undefined ? { purchasePrice: nextBuyPrice } : {}),
-        ...(nextSaleCost !== undefined ? { saleCost: nextSaleCost } : {}),
-        ...(movingOffStation && existing.stationId ? { stationId: null } : {}),
-      },
-    });
-
-    if (nextBuyPrice !== undefined || nextSaleCost !== undefined) {
-      await applyCatalogPriceUpdate(tx, {
-        item: existing.item,
-        rawNextPrice: nextBuyPrice,
-        rawNextSaleCost: nextSaleCost,
-        performedById,
-        reason: input.remark?.trim() || null,
+      const targetLocation = await tx.location.findUnique({
+        where: { id: input.locationId },
+        select: { id: true, name: true },
       });
-    }
+      if (!targetLocation) {
+        throw new Error("Target location not found");
+      }
 
-    if (locationChanged) {
-      const fromBal = await tx.stockBalance.findUnique({
-        where: {
-          itemId_locationId: {
-            itemId: existing.itemId,
-            locationId: existing.locationId,
-          },
+      const locationChanged = input.locationId !== existing.locationId;
+      const statusChanged = input.status !== existing.status;
+      const movingOffStation =
+        locationChanged ||
+        input.status === ComponentStatus.IN_STOCK ||
+        input.status === ComponentStatus.STAGED ||
+        input.status === ComponentStatus.REFURBISHED ||
+        input.status === ComponentStatus.SCRAPPED_RMA;
+
+      const nextBuyPrice =
+        input.unitPrice !== undefined
+          ? normalizeUnitPrice(input.unitPrice)
+          : undefined;
+      const nextSaleCost =
+        input.saleCost !== undefined
+          ? normalizeUnitPrice(input.saleCost)
+          : undefined;
+
+      const updated = await tx.componentUnit.update({
+        where: { id: existing.id },
+        data: {
+          serialNumber: nextSerial,
+          model: input.model?.trim() || null,
+          brand: input.brand?.trim() || null,
+          cpu: input.cpu?.trim() || null,
+          ram: input.ram?.trim() || null,
+          storage: input.storage?.trim() || null,
+          os: input.os?.trim() || null,
+          barcode: input.barcode?.trim() || null,
+          assetTag: input.assetTag?.trim() || null,
+          status: input.status,
+          locationId: input.locationId,
+          remark: input.remark?.trim() || null,
+          ...(nextBuyPrice !== undefined
+            ? { purchasePrice: nextBuyPrice }
+            : {}),
+          ...(nextSaleCost !== undefined ? { saleCost: nextSaleCost } : {}),
+          ...(movingOffStation && existing.stationId
+            ? { stationId: null }
+            : {}),
         },
       });
-      if (fromBal && fromBal.quantity > 0) {
-        await applyStockDelta(tx, {
-          itemId: existing.itemId,
-          locationId: existing.locationId,
-          delta: -1,
+
+      if (nextBuyPrice !== undefined || nextSaleCost !== undefined) {
+        await applyCatalogPriceUpdate(tx, {
+          item: existing.item,
+          rawNextPrice: nextBuyPrice,
+          rawNextSaleCost: nextSaleCost,
+          performedById,
+          reason: input.remark?.trim() || null,
         });
       }
-      await applyStockDelta(tx, {
-        itemId: existing.itemId,
-        locationId: input.locationId,
-        delta: 1,
-      });
-    }
 
-    if (statusChanged || locationChanged) {
-      const movementType =
-        input.status === ComponentStatus.SCRAPPED_RMA
-          ? MovementType.SCRAP
-          : locationChanged
-            ? MovementType.TRANSFER
-            : MovementType.ADJUSTMENT;
+      if (locationChanged) {
+        const fromBal = await tx.stockBalance.findUnique({
+          where: {
+            itemId_locationId: {
+              itemId: existing.itemId,
+              locationId: existing.locationId,
+            },
+          },
+        });
+        if (fromBal && fromBal.quantity > 0) {
+          await applyStockDelta(tx, {
+            itemId: existing.itemId,
+            locationId: existing.locationId,
+            delta: -1,
+          });
+        }
+        await applyStockDelta(tx, {
+          itemId: existing.itemId,
+          locationId: input.locationId,
+          delta: 1,
+        });
+      }
 
-      await recordMovement(tx, {
-        itemId: existing.itemId,
-        componentUnitId: existing.id,
-        fromLocationId: existing.locationId,
-        toLocationId: input.locationId,
-        movementType,
-        quantity: 1,
-        referenceType: "UNIT_EDIT",
-        referenceId: nextSerial,
-        note:
-          input.remark?.trim() ||
-          `Edited ${nextSerial}${statusChanged ? ` (${existing.status} -> ${input.status})` : ""}`,
+      if (statusChanged || locationChanged) {
+        const movementType =
+          input.status === ComponentStatus.SCRAPPED_RMA
+            ? MovementType.SCRAP
+            : locationChanged
+              ? MovementType.TRANSFER
+              : MovementType.ADJUSTMENT;
+
+        await recordMovement(tx, {
+          itemId: existing.itemId,
+          componentUnitId: existing.id,
+          fromLocationId: existing.locationId,
+          toLocationId: input.locationId,
+          movementType,
+          quantity: 1,
+          referenceType: "UNIT_EDIT",
+          referenceId: nextSerial,
+          note:
+            input.remark?.trim() ||
+            `Edited ${nextSerial}${statusChanged ? ` (${existing.status} -> ${input.status})` : ""}`,
+          performedById,
+        });
+      }
+
+      await recordAuditLog(tx, {
+        entityType: "ComponentUnit",
+        entityId: existing.id,
+        action: "UNIT_UPDATED",
+        summary: `Updated unit ${nextSerial} (${existing.item.name})`,
+        beforeData: {
+          serialNumber: existing.serialNumber,
+          model: existing.model,
+          status: existing.status,
+          locationId: existing.locationId,
+        },
+        afterData: {
+          serialNumber: updated.serialNumber,
+          model: updated.model,
+          status: updated.status,
+          locationId: updated.locationId,
+        },
+        reason: "Edited unit from Stock Levels",
         performedById,
       });
-    }
 
-    await recordAuditLog(tx, {
-      entityType: "ComponentUnit",
-      entityId: existing.id,
-      action: "UNIT_UPDATED",
-      summary: `Updated unit ${nextSerial} (${existing.item.name})`,
-      beforeData: {
-        serialNumber: existing.serialNumber,
-        model: existing.model,
-        status: existing.status,
-        locationId: existing.locationId,
-      },
-      afterData: {
-        serialNumber: updated.serialNumber,
-        model: updated.model,
-        status: updated.status,
-        locationId: updated.locationId,
-      },
-      reason: "Edited unit from Stock Levels",
-      performedById,
-    });
-
-    return updated;
-  }, { maxWait: 10000, timeout: 15000 });
+      return updated;
+    },
+    { maxWait: 10000, timeout: 15000 },
+  );
 }
 
 export async function deleteStockUnits(
   input: z.infer<typeof deleteUnitsSchema>,
-  performedById: string
+  performedById: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const units = await tx.componentUnit.findMany({
@@ -1406,7 +1458,10 @@ export async function deleteStockUnits(
       where: { componentUnitId: { in: unitIds } },
     });
 
-    const decrements = new Map<string, { itemId: string; locationId: string; count: number }>();
+    const decrements = new Map<
+      string,
+      { itemId: string; locationId: string; count: number }
+    >();
     for (const u of units) {
       const key = `${u.itemId}:${u.locationId}`;
       const entry = decrements.get(key) ?? {
@@ -1454,12 +1509,18 @@ export async function deleteStockUnits(
 
 export async function clearBulkStock(
   input: z.infer<typeof clearBulkStockSchema>,
-  performedById: string
+  performedById: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const item = await tx.itemCatalog.findUnique({
       where: { id: input.itemId },
-      select: { id: true, sku: true, name: true, trackingMode: true, uom: true },
+      select: {
+        id: true,
+        sku: true,
+        name: true,
+        trackingMode: true,
+        uom: true,
+      },
     });
     if (!item) throw new Error("Item not found");
     if (item.trackingMode !== TrackingMode.BULK) {

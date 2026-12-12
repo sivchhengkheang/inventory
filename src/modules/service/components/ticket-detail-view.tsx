@@ -130,21 +130,21 @@ export function TicketDetailView({
   const warrantySummary = formatWarrantySummary(
     ticket.componentUnit.warrantyEnd
       ? new Date(ticket.componentUnit.warrantyEnd)
-      : null
+      : null,
   );
 
   const [decision, setDecision] = useState(
-    ticket.decision === "PENDING" ? "FIX" : ticket.decision
+    ticket.decision === "PENDING" ? "FIX" : ticket.decision,
   );
   const [warrantyEligible, setWarrantyEligible] = useState(
-    ticket.warrantyEligible ?? warrantySummary.valid
+    ticket.warrantyEligible ?? warrantySummary.valid,
   );
   const [inspectionNotes, setInspectionNotes] = useState(
-    ticket.inspectionNotes ?? ""
+    ticket.inspectionNotes ?? "",
   );
 
   const [notifyNote, setNotifyNote] = useState(
-    ticket.schoolNotificationNote ?? ""
+    ticket.schoolNotificationNote ?? "",
   );
 
   const [partItemId, setPartItemId] = useState(bulkSpareParts[0]?.id ?? "");
@@ -152,10 +152,10 @@ export function TicketDetailView({
   const [qcNotes, setQcNotes] = useState("Tested & passed");
 
   const [newComponentId, setNewComponentId] = useState(
-    replacementCandidates[0]?.id ?? ""
+    replacementCandidates[0]?.id ?? "",
   );
   const [replacementType, setReplacementType] = useState(
-    warrantySummary.valid ? "FIRST_YEAR_WARRANTY" : "PAID"
+    warrantySummary.valid ? "FIRST_YEAR_WARRANTY" : "PAID",
   );
   const [replaceNotes, setReplaceNotes] = useState("");
 
@@ -254,7 +254,7 @@ export function TicketDetailView({
 
   const partsTotalCost = ticket.partUsages.reduce(
     (sum, p) => sum + (p.unitCost ? Number(p.unitCost) * p.quantity : 0),
-    0
+    0,
   );
 
   return (
@@ -296,7 +296,7 @@ export function TicketDetailView({
                 done &&
                   "bg-gradient-to-br from-emerald-50 to-emerald-100/80 text-emerald-800 shadow-[0_2px_6px_-1px_rgba(16,185,129,0.14),inset_0_1.5px_2px_rgba(255,255,255,0.85)]",
                 current && "clay-btn-primary rounded-xl font-semibold",
-                !done && !current && "bg-slate-100/75 text-slate-400"
+                !done && !current && "bg-slate-100/75 text-slate-400",
               )}
             >
               <span
@@ -304,7 +304,7 @@ export function TicketDetailView({
                   "flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full font-mono text-[10px]",
                   done && "bg-emerald-600 text-white",
                   current && "bg-white/25 font-semibold text-white",
-                  !done && !current && "border border-slate-300 text-slate-400"
+                  !done && !current && "border border-slate-300 text-slate-400",
                 )}
               >
                 {done ? <Check className="h-2.5 w-2.5" /> : idx + 1}
@@ -344,7 +344,9 @@ export function TicketDetailView({
         </div>
         <div>
           <p className="text-muted-foreground">Collected</p>
-          <p className="tabular-nums mt-0.5">{formatDate(ticket.collectedAt)}</p>
+          <p className="tabular-nums mt-0.5">
+            {formatDate(ticket.collectedAt)}
+          </p>
         </div>
         <div className="border-t pt-2.5 sm:col-span-4">
           <p className="text-muted-foreground">Reported Issue</p>
@@ -565,7 +567,8 @@ export function TicketDetailView({
                     disabled={pending}
                     onClick={() => handleReturn("ORIGINAL_STATION")}
                   >
-                    Return to {ticket.school.name} ({ticket.station.stationCode})
+                    Return to {ticket.school.name} ({ticket.station.stationCode}
+                    )
                   </Button>
                 ) : null}
                 <Button
