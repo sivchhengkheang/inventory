@@ -1,5 +1,24 @@
 # KOOMPI Hardware Stock, Deployment, Inspection & Repair System
 
+## Production Docker
+
+Build and run the production image, supplying the public app URL and database/auth settings at runtime:
+
+```sh
+docker build \
+  --build-arg NEXT_PUBLIC_SUPABASE_URL="https://your-project.supabase.co" \
+  --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY="your-supabase-anon-key" \
+  -t stock-management .
+docker run --name stock-management \
+  -p 3000:3000 \
+  -e APP_URL="https://inventory.koompi.cloud" \
+  -e DATABASE_URL="your-production-database-url" \
+  -e DIRECT_URL="your-production-direct-database-url" \
+  stock-management
+```
+
+The container listens on `0.0.0.0:3000` by default. Change the container port by setting `PORT` and publishing the matching port (for example, `-p 8080:8080 -e PORT=8080`). `APP_URL` should be the externally reachable URL, including the scheme and any non-default port. Configure Supabase settings as build arguments because `NEXT_PUBLIC_` values are embedded into the client bundle during the build.
+
 ## 1. Purpose & Vision: Why Build This System?
 
 KOOMPI does not just store hardware in a local warehouse—the company manages hardware across its **entire real-world lifecycle**:

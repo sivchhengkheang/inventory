@@ -1,38 +1,44 @@
-FROM node:22-alpine AS base
+# syntax=docker/dockerfile:1
 
-FROM base AS deps
+FROM node:22-alpine AS deps
 WORKDIR /app
 
-# Copy package files if they exist
-COPY package.json ./
-# Copy lock files if they exist (will not fail if missing due to wildcard)
-COPY package-lock.json* pnpm-lock.yaml* yarn.lock* ./
+COPY package.json package-lock.json ./
+RUN npm ci
 
-# Install dependencies based on available lock file
-RUN \
-  if [ -f pnpm-lock.yaml ]; then corepack enable && pnpm i --frozen-lockfile; \
-  elif [ -f yarn.lock ]; then yarn install --frozen-lockfile; \
-  elif [ -f package-lock.json ]; then npm ci; \
-  else npm install; \
-  fi
-
-FROM base AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# Build project
+ARG NEXT_PUBLIC_SUPABASE_URL=""
+ARG NEXT_PUBLIC_SUPABASE_ANON_KEY=""
+ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL
+ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY
+ENV DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5432/postgres"
+ENV DIRECT_URL="postgresql://postgres:postgres@127.0.0.1:5432/postgres"
+
+RUN npm run db:generate
 RUN npm run build
 
-FROM base AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
-ENV NODE_ENV=production
-ENV PORT=3000
 
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
+ENV NODE_ENV=production
+ENV HOSTNAME="0.0.0.0"
+ENV PORT=3000
+ENV APP_URL="https://inventory.koompi.cloud"
+
+RUN addgroup --system --gid 1001 nodejs \
+  && adduser --system --uid 1001 nextjs
+
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+
+USER nextjs
 
 EXPOSE 3000
-CMD ["npm", "start"]
+
+CMD ["node", "server.js"]
