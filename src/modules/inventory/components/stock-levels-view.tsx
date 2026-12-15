@@ -328,7 +328,9 @@ export function StockLevelsView({
   // Adjust Bulk modal
   const [adjustItem, setAdjustItem] = useState<StockItemRow | null>(null);
   const defaultLoc =
-    locations.find((l) => l.code === "HQ-STOCK")?.id ?? locations[0]?.id ?? "";
+    locations.find((l) => l.code === "STOCK" || l.code === "HQ-STOCK")?.id ??
+    locations[0]?.id ??
+    "";
   const [adjLocationId, setAdjLocationId] = useState(defaultLoc);
   const [adjDelta, setAdjDelta] = useState("-1");
   const [adjNote, setAdjNote] = useState("");
@@ -512,10 +514,8 @@ export function StockLevelsView({
     const lines = [
       header.join(","),
       ...selectedRows.map(({ item, unit }) => {
-        const saleCost = unit.isDeployed ? (unit.saleCost ?? "") : "";
-        const pl = unit.isDeployed
-          ? computeProfitLoss(unit.unitPrice, unit.saleCost)
-          : null;
+        const saleCost = unit.saleCost ?? item.saleCost ?? "";
+        const pl = computeProfitLoss(unit.unitPrice, saleCost);
         return [
           unit.serialNumber,
           item.name,
@@ -760,7 +760,7 @@ export function StockLevelsView({
     <div className="space-y-4">
       <PageHeader
         title="Stock Levels"
-        subtitle="Items in HQ stock, items out, and total value"
+        subtitle="Items in stock, items out, and total value"
         actions={
           <Link
             href={stockInHref}
@@ -778,7 +778,7 @@ export function StockLevelsView({
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
-            <p className="text-xs font-medium text-slate-500">In HQ Stock</p>
+            <p className="text-xs font-medium text-slate-500">In Stock</p>
             <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
               {totalHq}
             </p>
@@ -835,7 +835,7 @@ export function StockLevelsView({
 
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
-            <p className="text-xs font-medium text-slate-500">HQ Value</p>
+            <p className="text-xs font-medium text-slate-500">Stock Value</p>
             <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
               {formatCurrency(totalHqValue)}
             </p>
@@ -1151,12 +1151,11 @@ export function StockLevelsView({
                             const specTags = getUnitSpecTags(item, unit);
                             const locationText = formatUnitLocation(unit);
                             const checked = selectedSet.has(unit.id);
-                            const unitSaleCost = unit.isDeployed
-                              ? unit.saleCost
-                              : null;
-                            const unitProfitLoss = unit.isDeployed
-                              ? computeProfitLoss(unit.unitPrice, unitSaleCost)
-                              : null;
+                            const unitSaleCost = unit.saleCost ?? item.saleCost;
+                            const unitProfitLoss = computeProfitLoss(
+                              unit.unitPrice,
+                              unitSaleCost,
+                            );
                             return (
                               <TableRow
                                 key={unit.id}
@@ -1403,13 +1402,12 @@ export function StockLevelsView({
                       <TableHead className="w-10 text-center">No.</TableHead>
                       <TableHead>Item / Model</TableHead>
                       <TableHead>Specs</TableHead>
-                      <TableHead>Unit</TableHead>
-                      <TableHead className="text-right">In HQ</TableHead>
+                      <TableHead className="text-right">In Stock</TableHead>
                       <TableHead className="text-right">Out</TableHead>
                       <TableHead className="text-right">Price</TableHead>
                       <TableHead className="text-right">Cost</TableHead>
                       <TableHead className="text-right">P/L</TableHead>
-                      <TableHead className="text-right">HQ Value</TableHead>
+                      <TableHead className="text-right">Stock Value</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
@@ -1421,13 +1419,11 @@ export function StockLevelsView({
                         ? Number(row.unitPrice)
                         : 0;
                       const stockValue = unitPriceNum * row.hqQuantity;
-                      const bulkHasDeployed = row.schoolQuantity > 0;
-                      const bulkSaleCost = bulkHasDeployed
-                        ? row.saleCost
-                        : null;
-                      const bulkProfitLoss = bulkHasDeployed
-                        ? computeProfitLoss(row.unitPrice, bulkSaleCost)
-                        : null;
+                      const bulkSaleCost = row.saleCost;
+                      const bulkProfitLoss = computeProfitLoss(
+                        row.unitPrice,
+                        bulkSaleCost,
+                      );
                       const bulkSpecTags = buildSpecTags(
                         [row.storage],
                         row.specs,
@@ -1460,9 +1456,6 @@ export function StockLevelsView({
                           </TableCell>
                           <TableCell className="max-w-[200px] whitespace-normal">
                             <SpecTags tags={bulkSpecTags} />
-                          </TableCell>
-                          <TableCell className="font-mono text-slate-600">
-                            {row.uom}
                           </TableCell>
                           <TableCell className="text-right font-mono font-semibold tabular-nums text-slate-900">
                             {row.hqQuantity}
@@ -1527,7 +1520,7 @@ export function StockLevelsView({
                                           subtitle: row.model || row.sku,
                                           unitPrice: row.unitPrice,
                                           saleCost: row.saleCost,
-                                          isDeployed: bulkHasDeployed,
+                                          isDeployed: row.schoolQuantity > 0,
                                         },
                                       ])
                                     }
@@ -1644,8 +1637,11 @@ export function StockLevelsView({
                 <div className="min-w-0">
                   <p className="text-slate-400">Cost (Sale)</p>
                   <p className="mt-0.5 font-medium tabular-nums text-slate-800">
-                    {detailEntry.unit.isDeployed && detailEntry.unit.saleCost
-                      ? formatCurrency(detailEntry.unit.saleCost)
+                    {(detailEntry.unit.saleCost ?? detailEntry.item.saleCost)
+                      ? formatCurrency(
+                          (detailEntry.unit.saleCost ??
+                            detailEntry.item.saleCost)!,
+                        )
                       : "—"}
                   </p>
                 </div>
@@ -1653,14 +1649,10 @@ export function StockLevelsView({
                   <p className="text-slate-400">Profit / Loss</p>
                   <div className="mt-0.5">
                     <ProfitLossPill
-                      diff={
-                        detailEntry.unit.isDeployed
-                          ? computeProfitLoss(
-                              detailEntry.unit.unitPrice,
-                              detailEntry.unit.saleCost,
-                            )
-                          : null
-                      }
+                      diff={computeProfitLoss(
+                        detailEntry.unit.unitPrice,
+                        detailEntry.unit.saleCost ?? detailEntry.item.saleCost,
+                      )}
                     />
                   </div>
                 </div>

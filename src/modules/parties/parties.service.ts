@@ -16,30 +16,34 @@ import {
 } from "@/modules/inventory/ledger.service";
 import type {
   attachComponentToStationSchema,
-  createFounderSchema,
+  createFunderSchema,
   createSchoolLabSchema,
   createSchoolSchema,
-  updateFounderContactsSchema,
+  updateFunderContactsSchema,
   updateSchoolContactsSchema,
   updateStationNotesSchema,
 } from "@/modules/parties/parties.schema";
 import type { z } from "zod";
 
-export async function listFounders() {
-  return prisma.founder.findMany({
+export async function listFunders() {
+  return prisma.funder.findMany({
     include: {
       _count: {
-        select: { deployments: true, stations: true, components: true },
+        select: {
+          deployments: { where: { cancelledAt: null } },
+          stations: true,
+          components: true,
+        },
       },
     },
     orderBy: { name: "asc" },
   });
 }
 
-export async function createFounder(
-  input: z.infer<typeof createFounderSchema>,
+export async function createFunder(
+  input: z.infer<typeof createFunderSchema>,
 ) {
-  return prisma.founder.create({
+  return prisma.funder.create({
     data: {
       name: input.name,
       organization: input.organization || null,
@@ -118,7 +122,10 @@ export async function listSchools() {
         },
       },
       _count: {
-        select: { deployments: true, tickets: true },
+        select: {
+          deployments: { where: { cancelledAt: null } },
+          tickets: true,
+        },
       },
     },
     orderBy: { name: "asc" },
@@ -341,7 +348,7 @@ export async function getSchoolDetail(schoolId: string) {
                   category: true,
                 },
               },
-              founder: { select: { id: true, name: true } },
+              funder: { select: { id: true, name: true } },
               deployment: {
                 select: { id: true, deploymentNo: true, handoverDate: true },
               },
@@ -394,7 +401,7 @@ export async function getStationDetail(schoolId: string, stationId: string) {
             },
           },
         },
-        founder: { select: { id: true, name: true, organization: true } },
+        funder: { select: { id: true, name: true, organization: true } },
         deployment: {
           select: {
             id: true,
@@ -513,7 +520,7 @@ export async function attachComponentToStation(
         status: ComponentStatus.DEPLOYED,
         locationId: station.locationId,
         stationId: station.id,
-        founderId: station.founderId,
+        funderId: station.funderId,
         deploymentId: station.deploymentId,
         warrantyStart: unit.warrantyStart ?? handoverDate,
         warrantyEnd:
@@ -561,18 +568,18 @@ export async function attachComponentToStation(
   });
 }
 
-export async function updateFounderContacts(
-  input: z.infer<typeof updateFounderContactsSchema>,
+export async function updateFunderContacts(
+  input: z.infer<typeof updateFunderContactsSchema>,
   performedById: string,
 ) {
   return prisma.$transaction(async (tx) => {
-    const before = await tx.founder.findUnique({
-      where: { id: input.founderId },
+    const before = await tx.funder.findUnique({
+      where: { id: input.funderId },
     });
     if (!before) throw new Error("Funder not found");
 
-    const updated = await tx.founder.update({
-      where: { id: input.founderId },
+    const updated = await tx.funder.update({
+      where: { id: input.funderId },
       data: {
         organization: input.organization?.trim() || null,
         phone: input.phone?.trim() || null,
@@ -584,7 +591,7 @@ export async function updateFounderContacts(
     await recordAuditLog(tx, {
       entityType: "Funder",
       entityId: before.id,
-      action: "FOUNDER_CONTACTS_UPDATED",
+      action: "FUNDER_CONTACTS_UPDATED",
       summary: `Updated contacts for ${before.name}`,
       beforeData: {
         organization: before.organization,
@@ -657,11 +664,12 @@ export async function updateSchoolContacts(
   });
 }
 
-export async function getFounderDetail(id: string) {
-  return prisma.founder.findUnique({
+export async function getFunderDetail(id: string) {
+  return prisma.funder.findUnique({
     where: { id },
     include: {
       deployments: {
+        where: { cancelledAt: null },
         include: {
           school: { select: { id: true, name: true, province: true } },
           labLocation: { select: { id: true, name: true } },

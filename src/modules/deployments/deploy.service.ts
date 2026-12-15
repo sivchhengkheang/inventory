@@ -17,7 +17,14 @@ import {
   getSystemLocation,
   recordMovement,
 } from "@/modules/inventory/ledger.service";
+import { formatModelSpec } from "@/lib/spec-lines";
+import { buildDeliveryNoteItems } from "@/modules/deployments/delivery-note-items";
+import {
+  computeDeploymentTotals,
+  DEFAULT_SET_UNIT_PRICE,
+} from "@/modules/deployments/set-pricing";
 import type {
+  cancelDeploymentSchema,
   confirmDeliverySchema,
   createDeploymentSchema,
 } from "@/modules/deployments/deployments.schema";
@@ -31,14 +38,17 @@ async function deploySelectedInventory(
     deploymentNo: string;
     targetLocationId: string;
     targetUnitStatus: ComponentStatus;
-    founderId: string | null;
+    funderId: string | null;
     handoverDate: Date;
     warrantyEnd: Date;
     uniqueSerials: string[];
+    setSerialSet?: Set<string>;
     bulkItems: Array<{ itemId: string; quantity: number }>;
+    extraBulkQtyByItemId?: Map<string, number> | null;
     saleCostByItemId: Map<string, string | null>;
     fallbackSaleCostStr: string | null;
     referenceType: string;
+    setReferenceType?: string;
     movementNote: string;
     unitRemark: string | null;
     clearReturnedAt?: boolean;
@@ -94,11 +104,13 @@ async function deploySelectedInventory(
         );
       }
 
+      const isSetUnit = Boolean(params.setSerialSet?.has(sn));
       const explicitCost = params.saleCostByItemId.has(unit.item.id)
         ? params.saleCostByItemId.get(unit.item.id)!
         : undefined;
-      const resolvedUnitSaleCost =
-        explicitCost !== undefined
+      const resolvedUnitSaleCost = isSetUnit
+        ? null
+        : explicitCost !== undefined
           ? explicitCost
           : (params.fallbackSaleCostStr ??
             unit.saleCost?.toString() ??
@@ -117,17 +129,20 @@ async function deploySelectedInventory(
           status: params.targetUnitStatus,
           locationId: params.targetLocationId,
           stationId: null,
-          founderId: params.founderId,
+          funderId: params.funderId,
           deploymentId: params.deploymentId,
           warrantyStart: params.handoverDate,
           warrantyEnd: params.warrantyEnd,
           ...(params.clearReturnedAt ? { returnedAt: null } : {}),
           ...(params.unitRemark !== null ? { remark: params.unitRemark } : {}),
-          saleCost: resolvedUnitSaleCost,
+          ...(isSetUnit ? {} : { saleCost: resolvedUnitSaleCost }),
         },
       });
 
-      if (explicitCost !== undefined || params.fallbackSaleCostStr !== null) {
+      if (
+        !isSetUnit &&
+        (explicitCost !== undefined || params.fallbackSaleCostStr !== null)
+      ) {
         loggedCatalogCosts.set(unit.item.id, {
           item: unit.item,
           nextSaleCost:
@@ -155,7 +170,10 @@ async function deploySelectedInventory(
         toLocationId: params.targetLocationId,
         movementType: MovementType.DEPLOY_OUT,
         quantity: 1,
-        referenceType: params.referenceType,
+        referenceType:
+          isSetUnit && params.setReferenceType
+            ? params.setReferenceType
+            : params.referenceType,
         referenceId: params.deploymentNo,
         note: params.movementNote,
         performedById: params.createdById,
@@ -164,7 +182,7 @@ async function deploySelectedInventory(
   }
 
   if (params.bulkItems.length > 0) {
-    const hqStock = await getSystemLocation(tx, "HQ-STOCK");
+    const hqStock = await getSystemLocation(tx, "STOCK");
     for (const bulk of params.bulkItems) {
       const item = await tx.itemCatalog.findUnique({
         where: { id: bulk.itemId },
@@ -173,20 +191,28 @@ async function deploySelectedInventory(
         throw new Error("Invalid bulk item in deployment");
       }
 
+      const pricedBulkQty = params.extraBulkQtyByItemId
+        ? (params.extraBulkQtyByItemId.get(item.id) ?? 0)
+        : bulk.quantity;
       const explicitCost = params.saleCostByItemId.has(item.id)
         ? params.saleCostByItemId.get(item.id)!
         : undefined;
       const resolvedBulkSaleCost =
-        explicitCost !== undefined
-          ? explicitCost
-          : (params.fallbackSaleCostStr ?? item.saleCost?.toString() ?? null);
+        pricedBulkQty > 0
+          ? explicitCost !== undefined
+            ? explicitCost
+            : (params.fallbackSaleCostStr ?? item.saleCost?.toString() ?? null)
+          : null;
 
-      if (resolvedBulkSaleCost !== null) {
-        totalSaleSum += Number(resolvedBulkSaleCost) * bulk.quantity;
-        pricedUnitCount += bulk.quantity;
+      if (resolvedBulkSaleCost !== null && pricedBulkQty > 0) {
+        totalSaleSum += Number(resolvedBulkSaleCost) * pricedBulkQty;
+        pricedUnitCount += pricedBulkQty;
       }
 
-      if (explicitCost !== undefined || params.fallbackSaleCostStr !== null) {
+      if (
+        pricedBulkQty > 0 &&
+        (explicitCost !== undefined || params.fallbackSaleCostStr !== null)
+      ) {
         loggedCatalogCosts.set(item.id, {
           item,
           nextSaleCost:
@@ -214,7 +240,7 @@ async function deploySelectedInventory(
         );
         if (totalAvailable < bulk.quantity) {
           throw new Error(
-            `Not enough HQ stock for ${item.name} (in stock: ${totalAvailable}, requested: ${bulk.quantity})`,
+            `Not enough stock for ${item.name} (in stock: ${totalAvailable}, requested: ${bulk.quantity})`,
           );
         }
         primarySourceLocationId =
@@ -244,17 +270,39 @@ async function deploySelectedInventory(
         delta: bulk.quantity,
       });
 
-      await recordMovement(tx, {
-        itemId: item.id,
-        fromLocationId: primarySourceLocationId,
-        toLocationId: params.targetLocationId,
-        movementType: MovementType.DEPLOY_OUT,
-        quantity: bulk.quantity,
-        referenceType: params.referenceType,
-        referenceId: params.deploymentNo,
-        note: params.movementNote,
-        performedById: params.createdById,
-      });
+      const extraBulkQty = params.extraBulkQtyByItemId
+        ? (params.extraBulkQtyByItemId.get(item.id) ?? 0)
+        : bulk.quantity;
+      const setBulkQty = params.extraBulkQtyByItemId
+        ? Math.max(0, bulk.quantity - extraBulkQty)
+        : 0;
+
+      if (setBulkQty > 0) {
+        await recordMovement(tx, {
+          itemId: item.id,
+          fromLocationId: primarySourceLocationId,
+          toLocationId: params.targetLocationId,
+          movementType: MovementType.DEPLOY_OUT,
+          quantity: setBulkQty,
+          referenceType: params.setReferenceType ?? params.referenceType,
+          referenceId: params.deploymentNo,
+          note: params.movementNote,
+          performedById: params.createdById,
+        });
+      }
+      if (extraBulkQty > 0) {
+        await recordMovement(tx, {
+          itemId: item.id,
+          fromLocationId: primarySourceLocationId,
+          toLocationId: params.targetLocationId,
+          movementType: MovementType.DEPLOY_OUT,
+          quantity: extraBulkQty,
+          referenceType: params.referenceType,
+          referenceId: params.deploymentNo,
+          note: params.movementNote,
+          performedById: params.createdById,
+        });
+      }
     }
   }
 
@@ -305,14 +353,62 @@ export async function createDeployment(
         saleCostByItemId.set(row.itemId, normalizeUnitPrice(row.saleCost));
       }
 
+      const isSetMode =
+        input.pickMode !== "UNIQUE" &&
+        Boolean(input.setCount && input.setCount > 0);
+      const setCountValue = isSetMode ? (input.setCount ?? 0) : null;
+      const resolvedSetUnitPriceStr = isSetMode
+        ? (normalizeUnitPrice(input.setUnitPrice ?? DEFAULT_SET_UNIT_PRICE) ??
+          DEFAULT_SET_UNIT_PRICE)
+        : null;
+      const resolvedSetUnitPriceNum =
+        resolvedSetUnitPriceStr !== null
+          ? Number(resolvedSetUnitPriceStr)
+          : null;
+      const rawDiscountStr = normalizeUnitPrice(input.discountAmount);
+      const requestedDiscountNum =
+        rawDiscountStr !== null ? Number(rawDiscountStr) : 0;
+
+      const setSerialList = isSetMode
+        ? [...input.setMiniPcSerials, ...input.setMonitorSerials]
+        : [];
+      const setSerialSet = new Set(setSerialList);
+      const extraSerialList = [
+        ...input.miniPcSerials,
+        ...input.monitorSerials,
+        ...input.extraSerials,
+      ];
       const uniqueSerials = Array.from(
-        new Set([
-          ...input.miniPcSerials,
-          ...input.monitorSerials,
-          ...input.extraSerials,
-        ]),
+        new Set([...setSerialList, ...extraSerialList]),
       );
-      const bulkUnitCount = input.bulkItems.reduce((s, b) => s + b.quantity, 0);
+
+      const mergedBulkMap = new Map<string, number>();
+      const extraBulkQtyByItemId = isSetMode ? new Map<string, number>() : null;
+      if (isSetMode) {
+        for (const b of input.setBulkItems) {
+          mergedBulkMap.set(
+            b.itemId,
+            (mergedBulkMap.get(b.itemId) ?? 0) + b.quantity,
+          );
+        }
+      }
+      for (const b of input.bulkItems) {
+        mergedBulkMap.set(
+          b.itemId,
+          (mergedBulkMap.get(b.itemId) ?? 0) + b.quantity,
+        );
+        if (extraBulkQtyByItemId) {
+          extraBulkQtyByItemId.set(
+            b.itemId,
+            (extraBulkQtyByItemId.get(b.itemId) ?? 0) + b.quantity,
+          );
+        }
+      }
+      const mergedBulkItems = Array.from(mergedBulkMap.entries()).map(
+        ([itemId, quantity]) => ({ itemId, quantity }),
+      );
+
+      const bulkUnitCount = mergedBulkItems.reduce((s, b) => s + b.quantity, 0);
       const totalUnitCount = uniqueSerials.length + bulkUnitCount;
 
       const prefix =
@@ -332,9 +428,13 @@ export async function createDeployment(
         : ComponentStatus.IN_TRANSIT_OUT;
 
       const isSchool = input.allocationType === AllocationType.SCHOOL;
+      let targetLocationId: string;
+      let resolvedRecipient: string | null = input.recipientName || null;
+      let resolvedPhone: string | null = input.recipientPhone || null;
+      let targetLabName = "";
 
       if (isSchool) {
-        if (!input.founderId || !input.schoolId || !input.labLocationId) {
+        if (!input.funderId || !input.schoolId || !input.labLocationId) {
           throw new Error(
             "Sponsor, school, and lab are required for school deployments",
           );
@@ -349,126 +449,51 @@ export async function createDeployment(
         if (lab.schoolId !== input.schoolId) {
           throw new Error("Selected lab does not belong to selected school");
         }
-
         if (totalUnitCount === 0) {
           throw new Error("Select at least one item or accessory to send");
         }
 
-        const deployment = await tx.deployment.create({
-          data: {
-            deploymentNo,
-            allocationType: input.allocationType,
-            founderId: input.founderId,
-            schoolId: input.schoolId,
-            labLocationId: input.labLocationId,
-            recipientName: input.recipientName || null,
-            recipientPhone: input.recipientPhone || null,
-            handoverDate,
-            warrantyMonths: input.warrantyMonths,
-            stationCount: totalUnitCount,
-            unitPrice: fallbackSaleCostStr,
-            totalAmount:
-              parsedUnitPrice !== null
-                ? (parsedUnitPrice * Math.max(1, totalUnitCount)).toFixed(2)
-                : null,
-            notes: input.notes || null,
-            handoverSignedBy: input.handoverSignedBy?.trim() || null,
-            handoverSignature: input.handoverSignature?.trim() || null,
-            handoverSignedAt: input.handoverSignedBy?.trim()
-              ? new Date()
-              : null,
-            createdById,
-          },
-        });
+        targetLocationId = input.labLocationId;
+        targetLabName = lab.name;
+      } else {
+        const externalLoc = await getSystemLocation(tx, "EXTERNAL-ALLOC");
+        if (totalUnitCount < 1) {
+          throw new Error("Select at least one unit to allocate");
+        }
 
-        const deployedTotals = await deploySelectedInventory(tx, {
-          deploymentId: deployment.id,
-          deploymentNo: deployment.deploymentNo,
-          targetLocationId: input.labLocationId,
-          targetUnitStatus,
-          founderId: input.founderId,
-          handoverDate,
-          warrantyEnd,
-          uniqueSerials,
-          bulkItems: input.bulkItems,
-          saleCostByItemId,
-          fallbackSaleCostStr,
-          referenceType: "DEPLOYMENT",
-          movementNote: `Sent to ${lab.name}`,
-          unitRemark: null,
-          checkBulkAvailability: true,
-          createdById,
-        });
+        const funder = input.funderId
+          ? await tx.funder.findUnique({
+              where: { id: input.funderId },
+              select: { name: true, phone: true },
+            })
+          : null;
 
-        const finalDeployment =
-          deployedTotals.totalSaleAmount !== null
-            ? await tx.deployment.update({
-                where: { id: deployment.id },
-                data: {
-                  totalAmount: deployedTotals.totalSaleAmount.toFixed(2),
-                  unitPrice:
-                    deployedTotals.pricedUnitCount > 0
-                      ? (
-                          deployedTotals.totalSaleAmount /
-                          deployedTotals.pricedUnitCount
-                        ).toFixed(2)
-                      : fallbackSaleCostStr,
-                },
-              })
-            : deployment;
-
-        await recordAuditLog(tx, {
-          entityType: "Deployment",
-          entityId: finalDeployment.id,
-          action: "DEPLOYMENT_CREATED",
-          summary: `Sent ${totalUnitCount} item(s) (${finalDeployment.deploymentNo}) to ${lab.name}`,
-          afterData: {
-            deploymentNo: finalDeployment.deploymentNo,
-            allocationType: input.allocationType,
-            handoverSignedBy: input.handoverSignedBy || null,
-            itemCount: totalUnitCount,
-          },
-          reason: input.notes || null,
-          performedById: createdById,
-        });
-
-        return finalDeployment;
+        resolvedRecipient =
+          input.recipientName?.trim() || funder?.name || "External Recipient";
+        resolvedPhone = input.recipientPhone?.trim() || funder?.phone || null;
+        targetLocationId = externalLoc.id;
       }
-
-      // Non-school allocations: Partner, Customer, Donate, Team, Testing
-      const externalLoc = await getSystemLocation(tx, "EXTERNAL-ALLOC");
-      if (totalUnitCount < 1) {
-        throw new Error("Select at least one unit to allocate");
-      }
-
-      const founder = input.founderId
-        ? await tx.founder.findUnique({
-            where: { id: input.founderId },
-            select: { name: true, phone: true },
-          })
-        : null;
-
-      const resolvedRecipient =
-        input.recipientName?.trim() || founder?.name || "External Recipient";
-      const resolvedPhone =
-        input.recipientPhone?.trim() || founder?.phone || null;
 
       const deployment = await tx.deployment.create({
         data: {
           deploymentNo,
           allocationType: input.allocationType,
-          founderId: input.founderId || null,
-          schoolId: null,
-          labLocationId: externalLoc.id,
+          funderId: input.funderId || null,
+          schoolId: isSchool ? input.schoolId : null,
+          labLocationId: targetLocationId,
           recipientName: resolvedRecipient,
           recipientPhone: resolvedPhone,
           handoverDate,
           warrantyMonths: input.warrantyMonths,
           stationCount: totalUnitCount,
+          setCount: setCountValue,
+          setUnitPrice: resolvedSetUnitPriceStr,
+          discountAmount:
+            requestedDiscountNum > 0 ? requestedDiscountNum.toFixed(2) : null,
           unitPrice: fallbackSaleCostStr,
           totalAmount:
             parsedUnitPrice !== null
-              ? (parsedUnitPrice * totalUnitCount).toFixed(2)
+              ? (parsedUnitPrice * Math.max(1, totalUnitCount)).toFixed(2)
               : null,
           notes: input.notes || null,
           handoverSignedBy: input.handoverSignedBy?.trim() || null,
@@ -481,37 +506,80 @@ export async function createDeployment(
       const deployedTotals = await deploySelectedInventory(tx, {
         deploymentId: deployment.id,
         deploymentNo: deployment.deploymentNo,
-        targetLocationId: externalLoc.id,
+        targetLocationId,
         targetUnitStatus,
-        founderId: input.founderId || null,
+        funderId: input.funderId || null,
         handoverDate,
         warrantyEnd,
         uniqueSerials,
-        bulkItems: input.bulkItems,
+        setSerialSet: isSetMode ? setSerialSet : undefined,
+        bulkItems: mergedBulkItems,
+        extraBulkQtyByItemId,
         saleCostByItemId,
-        fallbackSaleCostStr,
-        referenceType: "ALLOCATION",
-        movementNote: `${input.allocationType} → ${resolvedRecipient}`,
-        unitRemark:
-          input.notes || `${input.allocationType} (${resolvedRecipient})`,
-        clearReturnedAt: true,
-        checkBulkAvailability: false,
+        fallbackSaleCostStr: isSetMode ? null : fallbackSaleCostStr,
+        referenceType: isSchool ? "DEPLOYMENT" : "ALLOCATION",
+        setReferenceType: isSchool ? "DEPLOYMENT_SET" : "ALLOCATION_SET",
+        movementNote: isSchool
+          ? `Sent to ${targetLabName}`
+          : `${input.allocationType} → ${resolvedRecipient}`,
+        unitRemark: isSchool
+          ? null
+          : input.notes || `${input.allocationType} (${resolvedRecipient})`,
+        clearReturnedAt: !isSchool,
+        checkBulkAvailability: isSchool,
         createdById,
       });
 
+      let finalTotalStr: string | null = null;
+      let finalUnitPriceStr: string | null = fallbackSaleCostStr;
+      let finalDiscountStr: string | null = null;
+
+      if (isSetMode && setCountValue !== null) {
+        const totals = computeDeploymentTotals({
+          setCount: setCountValue,
+          setUnitPrice: resolvedSetUnitPriceNum,
+          extraSaleSubtotal: deployedTotals.totalSaleAmount ?? 0,
+          discountAmount: requestedDiscountNum,
+        });
+        finalTotalStr = totals.netTotal.toFixed(2);
+        finalDiscountStr =
+          totals.appliedDiscount > 0 ? totals.appliedDiscount.toFixed(2) : null;
+        finalUnitPriceStr = resolvedSetUnitPriceStr;
+      } else {
+        const baseTotal =
+          deployedTotals.totalSaleAmount !== null
+            ? deployedTotals.totalSaleAmount
+            : parsedUnitPrice !== null
+              ? parsedUnitPrice * Math.max(1, totalUnitCount)
+              : null;
+
+        if (baseTotal !== null) {
+          const totals = computeDeploymentTotals({
+            setCount: 0,
+            setUnitPrice: null,
+            extraSaleSubtotal: baseTotal,
+            discountAmount: requestedDiscountNum,
+          });
+          finalTotalStr = totals.netTotal.toFixed(2);
+          finalDiscountStr =
+            totals.appliedDiscount > 0
+              ? totals.appliedDiscount.toFixed(2)
+              : null;
+          finalUnitPriceStr =
+            deployedTotals.pricedUnitCount > 0
+              ? (totals.netTotal / deployedTotals.pricedUnitCount).toFixed(2)
+              : fallbackSaleCostStr;
+        }
+      }
+
       const finalDeployment =
-        deployedTotals.totalSaleAmount !== null
+        finalTotalStr !== null || finalDiscountStr !== null
           ? await tx.deployment.update({
               where: { id: deployment.id },
               data: {
-                totalAmount: deployedTotals.totalSaleAmount.toFixed(2),
-                unitPrice:
-                  deployedTotals.pricedUnitCount > 0
-                    ? (
-                        deployedTotals.totalSaleAmount /
-                        deployedTotals.pricedUnitCount
-                      ).toFixed(2)
-                    : fallbackSaleCostStr,
+                totalAmount: finalTotalStr,
+                unitPrice: finalUnitPriceStr,
+                discountAmount: finalDiscountStr,
               },
             })
           : deployment;
@@ -520,13 +588,20 @@ export async function createDeployment(
         entityType: "Deployment",
         entityId: finalDeployment.id,
         action: "DEPLOYMENT_CREATED",
-        summary: `Allocated ${finalDeployment.deploymentNo} (${input.allocationType}) to ${resolvedRecipient}`,
+        summary: isSchool
+          ? `Sent ${totalUnitCount} item(s) (${finalDeployment.deploymentNo}) to ${targetLabName}`
+          : `Allocated ${finalDeployment.deploymentNo} (${input.allocationType}) to ${resolvedRecipient}`,
         afterData: {
           deploymentNo: finalDeployment.deploymentNo,
           allocationType: input.allocationType,
+          pickMode: input.pickMode,
+          setCount: setCountValue,
+          setUnitPrice: resolvedSetUnitPriceStr,
+          discountAmount: finalDiscountStr,
+          totalAmount: finalTotalStr,
           recipient: resolvedRecipient,
-          units: totalUnitCount,
           handoverSignedBy: input.handoverSignedBy || null,
+          itemCount: totalUnitCount,
         },
         reason: input.notes || null,
         performedById: createdById,
@@ -534,7 +609,7 @@ export async function createDeployment(
 
       return finalDeployment;
     },
-    { maxWait: 10000, timeout: 15000 },
+    { maxWait: 10000, timeout: 30000 },
   );
 }
 
@@ -545,6 +620,8 @@ export async function confirmDeploymentDelivery(
 ) {
   const signedBy = input.handoverSignedBy.trim();
   const signature = input.handoverSignature?.trim() || signedBy;
+  const contactPhone = input.recipientPhone.trim();
+  const proofImage = input.handoverProofImage.trim();
 
   return prisma.$transaction(
     async (tx) => {
@@ -557,6 +634,9 @@ export async function confirmDeploymentDelivery(
       });
       if (!existing) {
         throw new Error("Deployment not found");
+      }
+      if (existing.cancelledAt) {
+        throw new Error("Cancelled deployments cannot be signed");
       }
       if (existing.returnedAt) {
         throw new Error("Returned deployments cannot be signed");
@@ -580,6 +660,8 @@ export async function confirmDeploymentDelivery(
           handoverSignedBy: signedBy,
           handoverSignature: signature,
           handoverSignedAt: signedAt,
+          ...(contactPhone ? { recipientPhone: contactPhone } : {}),
+          ...(proofImage ? { handoverProofImage: proofImage } : {}),
         },
       });
 
@@ -590,19 +672,334 @@ export async function confirmDeploymentDelivery(
         summary: `Confirmed delivery & signed ${existing.deploymentNo} by ${signedBy}`,
         beforeData: {
           handoverSignedBy: existing.handoverSignedBy,
+          recipientPhone: existing.recipientPhone,
           inTransitCount: transitIds.length,
         },
         afterData: {
           handoverSignedBy: signedBy,
+          recipientPhone: updated.recipientPhone,
           status: "DEPLOYED",
           deployedConfirmedCount: transitIds.length,
+          hasProofPhoto: Boolean(updated.handoverProofImage),
         },
         performedById,
       });
 
       return updated;
     },
-    { maxWait: 10000, timeout: 15000 },
+    { maxWait: 10000, timeout: 30000 },
+  );
+}
+
+/** Restores serialized units and bulk balances for a returned or cancelled deployment. */
+async function restoreDeploymentInventory(
+  tx: AuditTx,
+  params: {
+    deployment: {
+      id: string;
+      deploymentNo: string;
+      recipientName: string | null;
+      components: Array<{
+        id: string;
+        itemId: string;
+        locationId: string;
+        status: ComponentStatus;
+      }>;
+    };
+    eligibleStatuses: ComponentStatus[];
+    clearDeploymentLink: boolean;
+    referenceType: "CANCEL" | "RETURN";
+    unitRemark: string;
+    movementNote: string;
+    performedById: string;
+    now: Date;
+  },
+) {
+  const hqStock = await getSystemLocation(tx, "STOCK");
+  const eligibleUnits = params.deployment.components.filter((u) =>
+    params.eligibleStatuses.includes(u.status),
+  );
+
+  const [unitDeployMovements, bulkDeployMovements] = await Promise.all([
+    eligibleUnits.length > 0
+      ? tx.stockMovement.findMany({
+          where: {
+            movementType: MovementType.DEPLOY_OUT,
+            referenceId: params.deployment.deploymentNo,
+            componentUnitId: { in: eligibleUnits.map((u) => u.id) },
+          },
+          select: {
+            componentUnitId: true,
+            fromLocationId: true,
+            fromLocation: { select: { type: true } },
+          },
+          orderBy: { createdAt: "desc" },
+        })
+      : Promise.resolve([]),
+    tx.stockMovement.findMany({
+      where: {
+        movementType: MovementType.DEPLOY_OUT,
+        componentUnitId: null,
+        referenceId: params.deployment.deploymentNo,
+      },
+      select: {
+        itemId: true,
+        fromLocationId: true,
+        toLocationId: true,
+        quantity: true,
+      },
+    }),
+  ]);
+
+  const sourceByUnitId = new Map<
+    string,
+    { locationId: string; isRefurbished: boolean }
+  >();
+  for (const m of unitDeployMovements) {
+    if (!m.componentUnitId || !m.fromLocationId) continue;
+    if (sourceByUnitId.has(m.componentUnitId)) continue;
+    sourceByUnitId.set(m.componentUnitId, {
+      locationId: m.fromLocationId,
+      isRefurbished: m.fromLocation?.type === LocationType.REFURBISHED,
+    });
+  }
+
+  const unitGroups = new Map<
+    string,
+    {
+      restoreLocationId: string;
+      restoreStatus: ComponentStatus;
+      ids: string[];
+    }
+  >();
+  const decreaseMap = new Map<string, number>();
+  const increaseMap = new Map<string, number>();
+  const itemIdsSet = new Set<string>();
+  const locationIdsSet = new Set<string>();
+
+  const addDelta = (
+    target: Map<string, number>,
+    itemId: string,
+    locationId: string,
+    qty: number,
+  ) => {
+    const key = `${itemId}::${locationId}`;
+    target.set(key, (target.get(key) ?? 0) + qty);
+    itemIdsSet.add(itemId);
+    locationIdsSet.add(locationId);
+  };
+
+  const movementRows: Array<{
+    itemId: string;
+    componentUnitId?: string | null;
+    fromLocationId?: string | null;
+    toLocationId?: string | null;
+    movementType: MovementType;
+    quantity: number;
+    referenceType: string;
+    referenceId: string;
+    note: string;
+    performedById: string;
+  }> = [];
+
+  for (const unit of eligibleUnits) {
+    const fromLocationId = unit.locationId;
+    const source = sourceByUnitId.get(unit.id);
+    const restoreLocationId =
+      params.clearDeploymentLink && source?.isRefurbished
+        ? source.locationId
+        : hqStock.id;
+    const restoreStatus =
+      params.clearDeploymentLink && source?.isRefurbished
+        ? ComponentStatus.REFURBISHED
+        : ComponentStatus.IN_STOCK;
+
+    const groupKey = `${restoreLocationId}::${restoreStatus}`;
+    const group = unitGroups.get(groupKey) ?? {
+      restoreLocationId,
+      restoreStatus,
+      ids: [],
+    };
+    group.ids.push(unit.id);
+    unitGroups.set(groupKey, group);
+
+    if (fromLocationId !== restoreLocationId) {
+      addDelta(decreaseMap, unit.itemId, fromLocationId, 1);
+      addDelta(increaseMap, unit.itemId, restoreLocationId, 1);
+    }
+
+    movementRows.push({
+      itemId: unit.itemId,
+      componentUnitId: unit.id,
+      fromLocationId,
+      toLocationId: restoreLocationId,
+      movementType: MovementType.COLLECT_IN,
+      quantity: 1,
+      referenceType: params.referenceType,
+      referenceId: params.deployment.deploymentNo,
+      note: params.movementNote,
+      performedById: params.performedById,
+    });
+  }
+
+  for (const group of unitGroups.values()) {
+    await tx.componentUnit.updateMany({
+      where: { id: { in: group.ids } },
+      data: {
+        status: group.restoreStatus,
+        locationId: group.restoreLocationId,
+        stationId: null,
+        ...(params.clearDeploymentLink
+          ? {
+              deploymentId: null,
+              funderId: null,
+              warrantyStart: null,
+              warrantyEnd: null,
+              returnedAt: null,
+            }
+          : { returnedAt: params.now }),
+        remark: params.unitRemark,
+      },
+    });
+  }
+
+  let restoredBulkCount = 0;
+  for (const bm of bulkDeployMovements) {
+    if (bm.quantity <= 0) continue;
+    const restoreLocationId = bm.fromLocationId ?? hqStock.id;
+
+    if (bm.toLocationId && bm.toLocationId !== restoreLocationId) {
+      addDelta(decreaseMap, bm.itemId, bm.toLocationId, bm.quantity);
+    }
+    addDelta(increaseMap, bm.itemId, restoreLocationId, bm.quantity);
+
+    movementRows.push({
+      itemId: bm.itemId,
+      componentUnitId: null,
+      fromLocationId: bm.toLocationId,
+      toLocationId: restoreLocationId,
+      movementType: MovementType.COLLECT_IN,
+      quantity: bm.quantity,
+      referenceType: params.referenceType,
+      referenceId: params.deployment.deploymentNo,
+      note: params.movementNote,
+      performedById: params.performedById,
+    });
+    restoredBulkCount += bm.quantity;
+  }
+
+  if (itemIdsSet.size > 0 && locationIdsSet.size > 0) {
+    const existingBalances = await tx.stockBalance.findMany({
+      where: {
+        itemId: { in: Array.from(itemIdsSet) },
+        locationId: { in: Array.from(locationIdsSet) },
+      },
+      select: { itemId: true, locationId: true, quantity: true },
+    });
+    const balanceMap = new Map(
+      existingBalances.map((b) => [`${b.itemId}::${b.locationId}`, b.quantity]),
+    );
+    const allKeys = new Set([...decreaseMap.keys(), ...increaseMap.keys()]);
+
+    for (const key of allKeys) {
+      const [itemId, locationId] = key.split("::");
+      const currentQty = balanceMap.get(key) ?? 0;
+      const dec = decreaseMap.get(key) ?? 0;
+      const inc = increaseMap.get(key) ?? 0;
+      const nextQty = Math.max(0, currentQty - dec) + inc;
+
+      if (nextQty === currentQty && balanceMap.has(key)) continue;
+
+      await tx.stockBalance.upsert({
+        where: { itemId_locationId: { itemId, locationId } },
+        update: { quantity: nextQty },
+        create: { itemId, locationId, quantity: nextQty },
+      });
+    }
+  }
+
+  if (movementRows.length > 0) {
+    await tx.stockMovement.createMany({ data: movementRows });
+  }
+
+  return { restoredUnitCount: eligibleUnits.length, restoredBulkCount };
+}
+
+/** Cancels an unsigned deployment and returns all serialized and bulk items back to stock. */
+export async function cancelDeployment(
+  input: z.infer<typeof cancelDeploymentSchema>,
+  performedById: string,
+) {
+  const reason = input.reason?.trim() || null;
+
+  return prisma.$transaction(
+    async (tx) => {
+      const deployment = await tx.deployment.findUnique({
+        where: { id: input.deploymentId },
+        include: { components: true },
+      });
+      if (!deployment) throw new Error("Deployment not found");
+      if (deployment.cancelledAt) {
+        throw new Error("Deployment is already cancelled");
+      }
+      if (deployment.returnedAt) {
+        throw new Error("Returned deployments cannot be cancelled");
+      }
+      if (deployment.handoverSignedBy || deployment.handoverSignedAt) {
+        throw new Error(
+          "Signed deliveries cannot be cancelled; mark as returned instead",
+        );
+      }
+
+      const now = new Date();
+      const restored = await restoreDeploymentInventory(tx, {
+        deployment,
+        eligibleStatuses: [
+          ComponentStatus.IN_TRANSIT_OUT,
+          ComponentStatus.DEPLOYED,
+        ],
+        clearDeploymentLink: true,
+        referenceType: "CANCEL",
+        unitRemark: reason
+          ? `Cancelled (${deployment.deploymentNo}): ${reason}`
+          : `Cancelled ${deployment.deploymentNo}`,
+        movementNote: reason
+          ? `Cancelled ${deployment.deploymentNo}: ${reason}`
+          : `Cancelled ${deployment.deploymentNo}`,
+        performedById,
+        now,
+      });
+
+      const updated = await tx.deployment.update({
+        where: { id: deployment.id },
+        data: {
+          cancelledAt: now,
+          cancelReason: reason,
+        },
+      });
+
+      await recordAuditLog(tx, {
+        entityType: "Deployment",
+        entityId: deployment.id,
+        action: "DEPLOYMENT_CANCELLED",
+        summary: `Cancelled ${deployment.deploymentNo} and returned ${restored.restoredUnitCount + restored.restoredBulkCount} item(s) to stock`,
+        beforeData: {
+          cancelledAt: null,
+          unitsCount: deployment.components.length,
+        },
+        afterData: {
+          cancelledAt: now.toISOString(),
+          cancelReason: reason,
+          restoredUnitCount: restored.restoredUnitCount,
+          restoredBulkCount: restored.restoredBulkCount,
+        },
+        reason,
+        performedById,
+      });
+
+      return updated;
+    },
+    { maxWait: 10000, timeout: 30000 },
   );
 }
 
@@ -610,93 +1007,60 @@ export async function markDeploymentReturned(
   deploymentId: string,
   performedById: string,
 ) {
-  return prisma.$transaction(async (tx) => {
-    const deployment = await tx.deployment.findUnique({
-      where: { id: deploymentId },
-      include: { components: true },
-    });
-    if (!deployment) throw new Error("Allocation not found");
-    if (deployment.returnedAt) throw new Error("Already marked as returned");
+  return prisma.$transaction(
+    async (tx) => {
+      const deployment = await tx.deployment.findUnique({
+        where: { id: deploymentId },
+        include: { components: true },
+      });
+      if (!deployment) throw new Error("Allocation not found");
+      if (deployment.cancelledAt) {
+        throw new Error("Cancelled deployments cannot be marked as returned");
+      }
+      if (deployment.returnedAt) throw new Error("Already marked as returned");
 
-    const hqStock = await getSystemLocation(tx, "HQ-STOCK");
-    const now = new Date();
-
-    for (const unit of deployment.components) {
-      if (unit.status !== ComponentStatus.DEPLOYED) continue;
-      const fromLocationId = unit.locationId;
-
-      await tx.componentUnit.update({
-        where: { id: unit.id },
-        data: {
-          status: ComponentStatus.IN_STOCK,
-          locationId: hqStock.id,
-          stationId: null,
-          returnedAt: now,
-          remark: `Returned from ${deployment.deploymentNo}`,
-        },
+      const now = new Date();
+      const restored = await restoreDeploymentInventory(tx, {
+        deployment,
+        eligibleStatuses: [ComponentStatus.DEPLOYED],
+        clearDeploymentLink: false,
+        referenceType: "RETURN",
+        unitRemark: `Returned from ${deployment.deploymentNo}`,
+        movementNote: `Returned from ${deployment.recipientName ?? deployment.deploymentNo}`,
+        performedById,
+        now,
       });
 
-      if (fromLocationId !== hqStock.id) {
-        const fromBal = await tx.stockBalance.findUnique({
-          where: {
-            itemId_locationId: {
-              itemId: unit.itemId,
-              locationId: fromLocationId,
-            },
-          },
-        });
-        if (fromBal && fromBal.quantity > 0) {
-          await applyStockDelta(tx, {
-            itemId: unit.itemId,
-            locationId: fromLocationId,
-            delta: -1,
-          });
-        }
-        await applyStockDelta(tx, {
-          itemId: unit.itemId,
-          locationId: hqStock.id,
-          delta: 1,
-        });
-      }
+      const updated = await tx.deployment.update({
+        where: { id: deploymentId },
+        data: { returnedAt: now },
+      });
 
-      await recordMovement(tx, {
-        itemId: unit.itemId,
-        componentUnitId: unit.id,
-        fromLocationId,
-        toLocationId: hqStock.id,
-        movementType: MovementType.COLLECT_IN,
-        quantity: 1,
-        referenceType: "RETURN",
-        referenceId: deployment.deploymentNo,
-        note: `Returned from ${deployment.recipientName ?? deployment.deploymentNo}`,
+      await recordAuditLog(tx, {
+        entityType: "Deployment",
+        entityId: deployment.id,
+        action: "DEPLOYMENT_RETURNED",
+        summary: `Returned ${deployment.deploymentNo} items to stock`,
+        beforeData: { returnedAt: null },
+        afterData: {
+          returnedAt: now.toISOString(),
+          restoredUnitCount: restored.restoredUnitCount,
+          restoredBulkCount: restored.restoredBulkCount,
+        },
         performedById,
       });
-    }
 
-    const updated = await tx.deployment.update({
-      where: { id: deploymentId },
-      data: { returnedAt: now },
-    });
-
-    await recordAuditLog(tx, {
-      entityType: "Deployment",
-      entityId: deployment.id,
-      action: "DEPLOYMENT_RETURNED",
-      summary: `Returned ${deployment.deploymentNo} items to HQ stock`,
-      beforeData: { returnedAt: null },
-      afterData: { returnedAt: now.toISOString() },
-      performedById,
-    });
-
-    return updated;
-  });
+      return updated;
+    },
+    { maxWait: 10000, timeout: 30000 },
+  );
 }
 
 export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
   const rows = await prisma.deployment.findMany({
     where: dateFilter ? { handoverDate: dateFilter } : undefined,
     include: {
-      founder: { select: { id: true, name: true, phone: true } },
+      funder: { select: { id: true, name: true, phone: true } },
       school: {
         select: {
           id: true,
@@ -723,6 +1087,7 @@ export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
               id: true,
               sku: true,
               name: true,
+              category: true,
               model: true,
               cpu: true,
               ram: true,
@@ -739,9 +1104,12 @@ export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
   });
 
   const deploymentNos = rows.map((d) => d.deploymentNo);
-  const bulkMoves =
+  const setDepNos = rows
+    .filter((d) => d.setCount && d.setCount > 0 && !d.cancelledAt)
+    .map((d) => d.deploymentNo);
+  const [bulkMoves, unitSetMoves] = await Promise.all([
     deploymentNos.length > 0
-      ? await prisma.stockMovement.findMany({
+      ? prisma.stockMovement.findMany({
           where: {
             movementType: MovementType.DEPLOY_OUT,
             componentUnitId: null,
@@ -749,11 +1117,13 @@ export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
           },
           select: {
             referenceId: true,
+            referenceType: true,
             quantity: true,
             item: {
               select: {
                 id: true,
                 name: true,
+                category: true,
                 model: true,
                 specs: true,
                 storage: true,
@@ -761,7 +1131,19 @@ export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
             },
           },
         })
-      : [];
+      : Promise.resolve([]),
+    setDepNos.length > 0
+      ? prisma.stockMovement.findMany({
+          where: {
+            movementType: MovementType.DEPLOY_OUT,
+            componentUnitId: { not: null },
+            referenceId: { in: setDepNos },
+            referenceType: { in: ["DEPLOYMENT_SET", "ALLOCATION_SET"] },
+          },
+          select: { referenceId: true, componentUnitId: true },
+        })
+      : Promise.resolve([]),
+  ]);
 
   const bulkByDepNo = new Map<string, typeof bulkMoves>();
   for (const m of bulkMoves) {
@@ -771,9 +1153,18 @@ export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
     bulkByDepNo.set(m.referenceId, list);
   }
 
+  const unitSetIdsByDepNo = new Map<string, Set<string>>();
+  for (const m of unitSetMoves) {
+    if (!m.referenceId || !m.componentUnitId) continue;
+    const set = unitSetIdsByDepNo.get(m.referenceId) ?? new Set<string>();
+    set.add(m.componentUnitId);
+    unitSetIdsByDepNo.set(m.referenceId, set);
+  }
+
   return rows.map((d) => {
-    const activeUnitsOut =
-      d.components.length > 0
+    const activeUnitsOut = d.cancelledAt
+      ? 0
+      : d.components.length > 0
         ? d.components.filter(
             (c) =>
               c.status === ComponentStatus.DEPLOYED ||
@@ -789,21 +1180,31 @@ export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
       (c) => c.status === ComponentStatus.SCRAPPED_RMA,
     ).length;
 
-    const noteMap = new Map<
-      string,
-      { name: string; qty: number; specsSet: Set<string>; serials: string[] }
-    >();
+    type NoteEntry = {
+      name: string;
+      category: string;
+      qty: number;
+      specsSet: Set<string>;
+      serials: string[];
+    };
+    const setNoteMap = new Map<string, NoteEntry>();
+    const extraNoteMap = new Map<string, NoteEntry>();
 
-    for (const c of d.components) {
-      const entry = noteMap.get(c.item.id) ?? {
+    const appendUnit = (
+      target: Map<string, NoteEntry>,
+      c: (typeof d.components)[number],
+    ) => {
+      const entry = target.get(c.item.id) ?? {
         name: c.item.name,
+        category: c.item.category,
         qty: 0,
         specsSet: new Set<string>(),
         serials: [],
       };
       entry.qty += 1;
       entry.serials.push(c.serialNumber);
-      if (c.item.model) entry.specsSet.add(c.item.model);
+      const modelSpec = formatModelSpec(c.item.model);
+      if (modelSpec) entry.specsSet.add(modelSpec);
       const cpu = c.cpu ?? c.item.cpu;
       const ram = c.ram ?? c.item.ram;
       const storage = c.storage ?? c.item.storage;
@@ -811,31 +1212,103 @@ export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
       if (ram) entry.specsSet.add(`RAM: ${ram}`);
       if (storage) entry.specsSet.add(`Storage: ${storage}`);
       if (c.item.specs) entry.specsSet.add(c.item.specs);
-      noteMap.set(c.item.id, entry);
-    }
+      target.set(c.item.id, entry);
+    };
 
-    for (const bm of bulkByDepNo.get(d.deploymentNo) ?? []) {
-      const entry = noteMap.get(bm.item.id) ?? {
+    const appendBulk = (
+      target: Map<string, NoteEntry>,
+      bm: (typeof bulkMoves)[number],
+      qty: number,
+    ) => {
+      if (qty <= 0) return;
+      const entry = target.get(bm.item.id) ?? {
         name: bm.item.name,
+        category: bm.item.category,
         qty: 0,
         specsSet: new Set<string>(),
         serials: [],
       };
-      entry.qty += bm.quantity;
-      if (bm.item.model) entry.specsSet.add(bm.item.model);
+      entry.qty += qty;
+      const modelSpec = formatModelSpec(bm.item.model);
+      if (modelSpec) entry.specsSet.add(modelSpec);
       if (bm.item.storage) entry.specsSet.add(bm.item.storage);
       if (bm.item.specs) entry.specsSet.add(bm.item.specs);
-      noteMap.set(bm.item.id, entry);
+      target.set(bm.item.id, entry);
+    };
+
+    if (!d.cancelledAt) {
+      const depBulkMoves = bulkByDepNo.get(d.deploymentNo) ?? [];
+      const depSetUnitIds = unitSetIdsByDepNo.get(d.deploymentNo);
+      const hasTaggedSet =
+        Boolean(depSetUnitIds && depSetUnitIds.size > 0) ||
+        depBulkMoves.some((bm) => bm.referenceType?.endsWith("_SET"));
+
+      if (d.setCount && d.setCount > 0 && hasTaggedSet) {
+        for (const c of d.components) {
+          appendUnit(depSetUnitIds?.has(c.id) ? setNoteMap : extraNoteMap, c);
+        }
+        for (const bm of depBulkMoves) {
+          appendBulk(
+            bm.referenceType?.endsWith("_SET") ? setNoteMap : extraNoteMap,
+            bm,
+            bm.quantity,
+          );
+        }
+      } else if (d.setCount && d.setCount > 0) {
+        const remainingByCat = new Map<string, number>([
+          ["MINI_PC", d.setCount],
+          ["MONITOR", d.setCount],
+          ["KEYBOARD", d.setCount],
+          ["MOUSE_PAD", d.setCount],
+        ]);
+        for (const c of d.components) {
+          const rem = remainingByCat.get(c.item.category) ?? 0;
+          if (rem > 0) {
+            appendUnit(setNoteMap, c);
+            remainingByCat.set(c.item.category, rem - 1);
+          } else {
+            appendUnit(extraNoteMap, c);
+          }
+        }
+        for (const bm of depBulkMoves) {
+          const rem = remainingByCat.get(bm.item.category) ?? 0;
+          const toSet = Math.min(rem, bm.quantity);
+          if (toSet > 0) {
+            appendBulk(setNoteMap, bm, toSet);
+            remainingByCat.set(bm.item.category, rem - toSet);
+          }
+          if (bm.quantity - toSet > 0) {
+            appendBulk(extraNoteMap, bm, bm.quantity - toSet);
+          }
+        }
+      } else {
+        for (const c of d.components) {
+          appendUnit(extraNoteMap, c);
+        }
+        for (const bm of depBulkMoves) {
+          appendBulk(extraNoteMap, bm, bm.quantity);
+        }
+      }
     }
 
-    const deliveryItems = Array.from(noteMap.values()).map((row) => ({
-      name: row.name,
-      qty: row.qty,
-      remarkLines: Array.from(row.specsSet),
-    }));
+    const deliveryItems = buildDeliveryNoteItems({
+      setCount: d.setCount,
+      setComponents: Array.from(setNoteMap.values()).map((row) => ({
+        name: row.name,
+        category: row.category,
+        remarkLines: Array.from(row.specsSet),
+      })),
+      extraItems: Array.from(extraNoteMap.values()).map((row) => ({
+        name: row.name,
+        qty: row.qty,
+        remarkLines: Array.from(row.specsSet),
+      })),
+    });
 
     return {
       ...d,
+      setUnitPrice: d.setUnitPrice ? d.setUnitPrice.toString() : null,
+      discountAmount: d.discountAmount ? d.discountAmount.toString() : null,
       unitPrice: d.unitPrice ? d.unitPrice.toString() : null,
       totalAmount: d.totalAmount ? d.totalAmount.toString() : null,
       activeUnitsOut,
@@ -847,9 +1320,9 @@ export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
 }
 
 export async function getNewDeploymentFormData() {
-  const [founders, schools, availableComponents, bulkItems] = await Promise.all(
+  const [funders, schools, availableComponents, bulkItems] = await Promise.all(
     [
-      prisma.founder.findMany({
+      prisma.funder.findMany({
         select: { id: true, name: true, organization: true },
         orderBy: { name: "asc" },
       }),
@@ -933,7 +1406,7 @@ export async function getNewDeploymentFormData() {
   );
 
   return {
-    founders,
+    funders,
     schools: schools.map((s) => ({
       id: s.id,
       name: s.name,

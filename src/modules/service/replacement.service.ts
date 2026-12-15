@@ -4,12 +4,17 @@ import {
   StationStatus,
   TicketStatus,
 } from "@/generated/prisma/client";
-import { prisma } from "@/lib/prisma";
+import { DB_TX_OPTIONS, prisma } from "@/lib/prisma";
+import { recordAuditLog } from "@/modules/audit/audit.service";
 import {
   applyStockDelta,
   getSystemLocation,
   recordMovement,
 } from "@/modules/inventory/ledger.service";
+import {
+  parseOptionalFee,
+  restorePartUsagesToStock,
+} from "@/modules/service/repair.service";
 import type { replaceWithNewSchema } from "@/modules/service/service.schema";
 import type { z } from "zod";
 
@@ -23,10 +28,13 @@ export async function replaceWithNewComponent(
       include: {
         componentUnit: true,
         station: true,
+        partUsages: {
+          include: { item: { select: { name: true } } },
+        },
       },
     });
     if (!ticket) throw new Error("Service ticket not found");
-    if (ticket.status === TicketStatus.CLOSED) {
+    if (ticket.status === TicketStatus.CLOSED || ticket.cancelledAt) {
       throw new Error("Ticket is already closed");
     }
 
@@ -42,9 +50,34 @@ export async function replaceWithNewComponent(
       throw new Error("Replacement unit must match the faulty item SKU");
     }
 
-    const scrapLoc = await getSystemLocation(tx, "HQ-SCRAP");
+    const scrapLoc = await getSystemLocation(tx, "SCRAP");
     const oldLocId = oldUnit.locationId;
     const newSourceLocId = newUnit.locationId;
+
+    if (ticket.partUsages.length > 0) {
+      if (input.restoreParts) {
+        await restorePartUsagesToStock(tx, {
+          ticketNo: ticket.ticketNo,
+          usages: ticket.partUsages,
+          staffId,
+          notePrefix: "Returned unused test part before replacement:",
+        });
+      } else {
+        const serializedPartIds = ticket.partUsages
+          .map((u) => u.componentUnitId)
+          .filter((id): id is string => Boolean(id));
+        if (serializedPartIds.length > 0) {
+          await tx.componentUnit.updateMany({
+            where: { id: { in: serializedPartIds } },
+            data: {
+              status: ComponentStatus.SCRAPPED_RMA,
+              locationId: scrapLoc.id,
+              stationId: null,
+            },
+          });
+        }
+      }
+    }
 
     // 1. Move faulty old unit to Scrap / RMA
     await tx.componentUnit.update({
@@ -80,18 +113,30 @@ export async function replaceWithNewComponent(
       performedById: staffId,
     });
 
-    // 2. Deploy brand-new replacement unit to the School Lab & Station
-    const targetLocationId = ticket.station?.locationId ?? scrapLoc.id;
+    // 2. Deploy brand-new replacement unit to the School Lab, Station, or Origin Recipient
+    const schoolFallbackLoc =
+      !ticket.station && !ticket.originLocationId && ticket.schoolId
+        ? await tx.location.findFirst({
+            where: { schoolId: ticket.schoolId },
+            select: { id: true },
+          })
+        : null;
+    const targetLocationId =
+      ticket.station?.locationId ??
+      ticket.originLocationId ??
+      schoolFallbackLoc?.id ??
+      (await getSystemLocation(tx, "STAGING")).id;
 
     await tx.componentUnit.update({
       where: { id: newUnit.id },
       data: {
-        status: ticket.station
-          ? ComponentStatus.DEPLOYED
-          : ComponentStatus.IN_TRANSIT_OUT,
+        status:
+          ticket.station || ticket.originLocationId || schoolFallbackLoc
+            ? ComponentStatus.DEPLOYED
+            : ComponentStatus.IN_TRANSIT_OUT,
         locationId: targetLocationId,
         stationId: ticket.station?.id ?? null,
-        founderId: oldUnit.founderId,
+        funderId: oldUnit.funderId,
         deploymentId: oldUnit.deploymentId,
         warrantyStart: oldUnit.warrantyStart,
         warrantyEnd: oldUnit.warrantyEnd,
@@ -151,12 +196,43 @@ export async function replaceWithNewComponent(
       }
     }
 
+    const parsedFee = parseOptionalFee(input.repairFee);
+    const signedByClean = input.returnSignedBy.trim();
+    const contactPhoneClean = input.returnContactPhone.trim();
+    const proofImageClean = input.returnProofImage.trim();
+
     await tx.serviceTicket.update({
       where: { id: ticket.id },
       data: {
         status: TicketStatus.CLOSED,
         closedAt: new Date(),
+        technicianId: staffId,
+        ...(parsedFee !== undefined ? { repairFee: parsedFee } : {}),
+        returnSignedBy: signedByClean,
+        returnContactPhone: contactPhoneClean,
+        returnProofImage: proofImageClean,
       },
     });
-  });
+
+    await recordAuditLog(tx, {
+      entityType: "ServiceTicket",
+      entityId: ticket.id,
+      action: "SERVICE_REPLACED",
+      summary: `Replaced ${oldUnit.serialNumber} with ${newUnit.serialNumber} (${ticket.ticketNo}) · received by ${signedByClean}`,
+      beforeData: {
+        status: ticket.status,
+        oldSerial: oldUnit.serialNumber,
+      },
+      afterData: {
+        status: TicketStatus.CLOSED,
+        newSerial: newUnit.serialNumber,
+        replacementType: input.replacementType,
+        repairFee: parsedFee ?? null,
+        returnSignedBy: signedByClean,
+        returnContactPhone: contactPhoneClean,
+        hasProofPhoto: Boolean(proofImageClean),
+      },
+      performedById: staffId,
+    });
+  }, DB_TX_OPTIONS);
 }

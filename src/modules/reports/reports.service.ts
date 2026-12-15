@@ -1,12 +1,13 @@
 import { getStockLevelsData } from "@/modules/inventory/ledger.service";
-import { listFounders } from "@/modules/parties/parties.service";
+import { listFunders } from "@/modules/parties/parties.service";
 import { prisma } from "@/lib/prisma";
 
 export async function getReportsData() {
-  const [stockData, founders, deployments, auditCount] = await Promise.all([
+  const [stockData, funders, deployments, auditCount] = await Promise.all([
     getStockLevelsData(),
-    listFounders(),
+    listFunders(),
     prisma.deployment.findMany({
+      where: { cancelledAt: null },
       include: {
         components: {
           select: {
@@ -19,8 +20,8 @@ export async function getReportsData() {
     prisma.auditLog.count(),
   ]);
 
-  const founderImpact = founders.map((f) => {
-    const fDeps = deployments.filter((d) => d.founderId === f.id);
+  const funderImpact = funders.map((f) => {
+    const fDeps = deployments.filter((d) => d.funderId === f.id);
     const activeOut = fDeps.reduce(
       (sum, d) =>
         sum +
@@ -50,8 +51,7 @@ export async function getReportsData() {
     skuMatrix: stockData.items.map((i) => {
       const hasDeployed = i.schoolQuantity > 0;
       const buyPrice = i.unitPrice ? Number(i.unitPrice) : 0;
-      let saleCost: number | null =
-        hasDeployed && i.saleCost ? Number(i.saleCost) : null;
+      let saleCost: number | null = i.saleCost ? Number(i.saleCost) : null;
       let profitLoss: number | null = null;
 
       if (hasDeployed) {
@@ -88,7 +88,7 @@ export async function getReportsData() {
         hqValue: i.hqQuantity * buyPrice,
       };
     }),
-    founderImpact,
+    funderImpact,
     auditCount,
   };
 }

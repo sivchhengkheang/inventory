@@ -134,7 +134,9 @@ export function PurchasingView({
     line: OrderLineRow;
   } | null>(null);
   const defaultLoc =
-    locations.find((l) => l.code === "HQ-STOCK")?.id ?? locations[0]?.id ?? "";
+    locations.find((l) => l.code === "STOCK" || l.code === "HQ-STOCK")?.id ??
+    locations[0]?.id ??
+    "";
   const [receiveLocationId, setReceiveLocationId] = useState(defaultLoc);
   const [receiveQty, setReceiveQty] = useState("1");
   const [receiveSerials, setReceiveSerials] = useState("");
@@ -204,7 +206,7 @@ export function PurchasingView({
         return;
       }
       toast.success(
-        `Received ${res.data.received} into HQ stock (${res.data.poNumber} · ${res.data.status})`
+        `Received ${res.data.received} into stock (${res.data.poNumber} · ${res.data.status})`
       );
       setReceiveTarget(null);
     });

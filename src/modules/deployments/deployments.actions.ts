@@ -5,6 +5,7 @@ import { StaffRole } from "@/generated/prisma/client";
 import { actionErr, actionOk, type ActionResult } from "@/lib/action-result";
 import { requireStaffAction } from "@/lib/auth";
 import {
+  cancelDeploymentSchema,
   confirmDeliverySchema,
   createDeploymentSchema,
 } from "@/modules/deployments/deployments.schema";
@@ -49,7 +50,13 @@ export async function createDeploymentAction(
 export async function confirmDeploymentDeliveryAction(
   raw: unknown,
 ): Promise<
-  ActionResult<{ id: string; deploymentNo: string; handoverSignedBy: string }>
+  ActionResult<{
+    id: string;
+    deploymentNo: string;
+    handoverSignedBy: string;
+    recipientPhone: string | null;
+    handoverProofImage: string | null;
+  }>
 > {
   try {
     const staff = await requireStaffAction([
@@ -66,12 +73,40 @@ export async function confirmDeploymentDeliveryAction(
       staff.id,
     );
     revalidateDeploymentRoutes(updated.schoolId);
+    revalidatePath("/inventory/ledger");
     return actionOk({
       id: updated.id,
       deploymentNo: updated.deploymentNo,
       handoverSignedBy:
         updated.handoverSignedBy ?? parsed.data.handoverSignedBy,
+      recipientPhone: updated.recipientPhone ?? null,
+      handoverProofImage: updated.handoverProofImage ?? null,
     });
+  } catch (err) {
+    return actionErr(err);
+  }
+}
+
+export async function cancelDeploymentAction(
+  raw: unknown,
+): Promise<ActionResult<{ id: string; deploymentNo: string }>> {
+  try {
+    const staff = await requireStaffAction([
+      StaffRole.ADMIN,
+      StaffRole.COORDINATOR,
+      StaffRole.WAREHOUSE,
+    ]);
+    const parsed = cancelDeploymentSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
+    }
+    const cancelled = await deployService.cancelDeployment(
+      parsed.data,
+      staff.id,
+    );
+    revalidateDeploymentRoutes(cancelled.schoolId);
+    revalidatePath("/inventory/ledger");
+    return actionOk({ id: cancelled.id, deploymentNo: cancelled.deploymentNo });
   } catch (err) {
     return actionErr(err);
   }
@@ -86,14 +121,12 @@ export async function markDeploymentReturnedAction(
       StaffRole.COORDINATOR,
       StaffRole.WAREHOUSE,
     ]);
-    await deployService.markDeploymentReturned(deploymentId, staff.id);
-    revalidatePath("/deployments");
-    revalidatePath("/inventory");
-    revalidatePath("/components");
+    const updated = await deployService.markDeploymentReturned(
+      deploymentId,
+      staff.id,
+    );
+    revalidateDeploymentRoutes(updated.schoolId);
     revalidatePath("/inventory/ledger");
-    revalidatePath("/settings/audit");
-    revalidatePath("/reports");
-    revalidatePath("/");
     return actionOk(undefined);
   } catch (err) {
     return actionErr(err);

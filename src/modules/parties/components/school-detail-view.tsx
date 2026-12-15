@@ -66,7 +66,7 @@ interface LabComponentItem {
     model: string | null;
     category: string;
   };
-  founder: { id: string; name: string } | null;
+  funder: { id: string; name: string } | null;
   deployment: {
     id: string;
     deploymentNo: string;
@@ -225,7 +225,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
       serialNumber: c.serialNumber,
       qtyLabel: "1",
       qty: 1,
-      sponsorName: c.founder?.name ?? null,
+      sponsorName: c.funder?.name ?? null,
       status: c.status,
       warrantyEnd: c.warrantyEnd,
       openTicket: c.tickets[0] ?? null,
@@ -624,8 +624,8 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                 !q && selectedCategory === "ALL" && activeLab ? (
                   <div className="flex flex-col items-center gap-2.5">
                     <p className="text-xs text-slate-500">
-                      Send Mini PCs, monitors, keyboards, or spare parts from HQ
-                      Stock to equip this lab.
+                      Send Mini PCs, monitors, keyboards, or spare parts from
+                      stock to equip this lab.
                     </p>
                     <Link
                       href={`/deployments/new?schoolId=${school.id}&labId=${activeLab.id}`}

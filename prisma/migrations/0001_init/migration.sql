@@ -61,7 +61,7 @@ CREATE TABLE "Supplier" (
 );
 
 -- CreateTable
-CREATE TABLE "Founder" (
+CREATE TABLE "Funder" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "organization" TEXT,
@@ -71,7 +71,7 @@ CREATE TABLE "Founder" (
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
-    CONSTRAINT "Founder_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "Funder_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -137,7 +137,7 @@ CREATE TABLE "StockBalance" (
 CREATE TABLE "Deployment" (
     "id" TEXT NOT NULL,
     "deploymentNo" TEXT NOT NULL,
-    "founderId" TEXT NOT NULL,
+    "funderId" TEXT NOT NULL,
     "schoolId" TEXT NOT NULL,
     "labLocationId" TEXT NOT NULL,
     "handoverDate" TIMESTAMP(3) NOT NULL,
@@ -156,7 +156,7 @@ CREATE TABLE "LabStation" (
     "id" TEXT NOT NULL,
     "locationId" TEXT NOT NULL,
     "stationCode" TEXT NOT NULL,
-    "founderId" TEXT,
+    "funderId" TEXT,
     "deploymentId" TEXT,
     "status" "StationStatus" NOT NULL DEFAULT 'ACTIVE',
     "notes" TEXT,
@@ -175,7 +175,7 @@ CREATE TABLE "ComponentUnit" (
     "status" "ComponentStatus" NOT NULL DEFAULT 'IN_STOCK',
     "locationId" TEXT NOT NULL,
     "stationId" TEXT,
-    "founderId" TEXT,
+    "funderId" TEXT,
     "supplierId" TEXT,
     "deploymentId" TEXT,
     "unitCost" DECIMAL(12,2),
@@ -297,7 +297,7 @@ CREATE UNIQUE INDEX "StockBalance_itemId_locationId_key" ON "StockBalance"("item
 CREATE UNIQUE INDEX "Deployment_deploymentNo_key" ON "Deployment"("deploymentNo");
 
 -- CreateIndex
-CREATE INDEX "Deployment_founderId_idx" ON "Deployment"("founderId");
+CREATE INDEX "Deployment_funderId_idx" ON "Deployment"("funderId");
 
 -- CreateIndex
 CREATE INDEX "Deployment_schoolId_idx" ON "Deployment"("schoolId");
@@ -309,7 +309,7 @@ CREATE INDEX "Deployment_labLocationId_idx" ON "Deployment"("labLocationId");
 CREATE INDEX "LabStation_status_idx" ON "LabStation"("status");
 
 -- CreateIndex
-CREATE INDEX "LabStation_founderId_idx" ON "LabStation"("founderId");
+CREATE INDEX "LabStation_funderId_idx" ON "LabStation"("funderId");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "LabStation_locationId_stationCode_key" ON "LabStation"("locationId", "stationCode");
@@ -333,7 +333,7 @@ CREATE INDEX "ComponentUnit_locationId_idx" ON "ComponentUnit"("locationId");
 CREATE INDEX "ComponentUnit_stationId_idx" ON "ComponentUnit"("stationId");
 
 -- CreateIndex
-CREATE INDEX "ComponentUnit_founderId_idx" ON "ComponentUnit"("founderId");
+CREATE INDEX "ComponentUnit_funderId_idx" ON "ComponentUnit"("funderId");
 
 -- CreateIndex
 CREATE INDEX "StockMovement_itemId_idx" ON "StockMovement"("itemId");
@@ -396,7 +396,7 @@ ALTER TABLE "StockBalance" ADD CONSTRAINT "StockBalance_itemId_fkey" FOREIGN KEY
 ALTER TABLE "StockBalance" ADD CONSTRAINT "StockBalance_locationId_fkey" FOREIGN KEY ("locationId") REFERENCES "Location"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Deployment" ADD CONSTRAINT "Deployment_founderId_fkey" FOREIGN KEY ("founderId") REFERENCES "Founder"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Deployment" ADD CONSTRAINT "Deployment_funderId_fkey" FOREIGN KEY ("funderId") REFERENCES "Funder"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Deployment" ADD CONSTRAINT "Deployment_schoolId_fkey" FOREIGN KEY ("schoolId") REFERENCES "School"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -411,7 +411,7 @@ ALTER TABLE "Deployment" ADD CONSTRAINT "Deployment_createdById_fkey" FOREIGN KE
 ALTER TABLE "LabStation" ADD CONSTRAINT "LabStation_locationId_fkey" FOREIGN KEY ("locationId") REFERENCES "Location"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "LabStation" ADD CONSTRAINT "LabStation_founderId_fkey" FOREIGN KEY ("founderId") REFERENCES "Founder"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "LabStation" ADD CONSTRAINT "LabStation_funderId_fkey" FOREIGN KEY ("funderId") REFERENCES "Funder"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "LabStation" ADD CONSTRAINT "LabStation_deploymentId_fkey" FOREIGN KEY ("deploymentId") REFERENCES "Deployment"("id") ON DELETE SET NULL ON UPDATE CASCADE;
@@ -426,7 +426,7 @@ ALTER TABLE "ComponentUnit" ADD CONSTRAINT "ComponentUnit_locationId_fkey" FOREI
 ALTER TABLE "ComponentUnit" ADD CONSTRAINT "ComponentUnit_stationId_fkey" FOREIGN KEY ("stationId") REFERENCES "LabStation"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "ComponentUnit" ADD CONSTRAINT "ComponentUnit_founderId_fkey" FOREIGN KEY ("founderId") REFERENCES "Founder"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "ComponentUnit" ADD CONSTRAINT "ComponentUnit_funderId_fkey" FOREIGN KEY ("funderId") REFERENCES "Funder"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "ComponentUnit" ADD CONSTRAINT "ComponentUnit_supplierId_fkey" FOREIGN KEY ("supplierId") REFERENCES "Supplier"("id") ON DELETE SET NULL ON UPDATE CASCADE;

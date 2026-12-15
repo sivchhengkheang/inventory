@@ -32,7 +32,7 @@ const STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
   IN_TRANSIT_IN: { label: "Transit In", tone: "amber" },
   INSPECTING: { label: "Inspecting", tone: "amber" },
   IN_REPAIR: { label: "In Repair", tone: "amber" },
-  QC_TESTING: { label: "QC Testing", tone: "blue" },
+  QC_TESTING: { label: "Testing", tone: "blue" },
   REFURBISHED: { label: "Refurbished", tone: "green" },
   SCRAPPED_RMA: { label: "Broken", tone: "gray" },
 
@@ -42,16 +42,16 @@ const STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
   RETIRED: { label: "Retired", tone: "gray" },
 
   // TicketStatus
-  COLLECTED: { label: "Collected", tone: "amber" },
-  SCHOOL_NOTIFIED: { label: "Notified", tone: "blue" },
-  READY_TO_RETURN: { label: "Ready Return", tone: "green" },
+  COLLECTED: { label: "Received", tone: "amber" },
+  SCHOOL_NOTIFIED: { label: "Called", tone: "blue" },
+  READY_TO_RETURN: { label: "Ready to Return", tone: "green" },
   CLOSED: { label: "Closed", tone: "gray" },
 
   // ServiceDecision
   PENDING: { label: "Pending", tone: "gray" },
-  FIX: { label: "Fix", tone: "blue" },
-  REPLACE_NEW: { label: "Replace New", tone: "amber" },
-  OUT_OF_WARRANTY: { label: "Out of Warranty", tone: "red" },
+  FIX: { label: "Repair", tone: "blue" },
+  REPLACE_NEW: { label: "Replace", tone: "amber" },
+  OUT_OF_WARRANTY: { label: "No Warranty", tone: "red" },
 
   // MovementType
   IN: { label: "Stock In", tone: "green" },
@@ -85,6 +85,7 @@ const STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
   TEAM: { label: "Team", tone: "gray" },
   TESTING: { label: "Testing", tone: "amber" },
   RETURNED: { label: "Returned", tone: "red" },
+  CANCELLED: { label: "Cancelled", tone: "red" },
 
   // UserRole
   ADMIN: { label: "Admin", tone: "blue" },

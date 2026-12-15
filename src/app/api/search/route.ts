@@ -41,6 +41,7 @@ export async function GET(request: NextRequest) {
         id: true,
         ticketNo: true,
         status: true,
+        recipientName: true,
         school: { select: { name: true } },
       },
       take: 4,
@@ -80,7 +81,7 @@ export async function GET(request: NextRequest) {
       type: "ticket" as const,
       id: t.id,
       label: t.ticketNo,
-      sublabel: `${t.school.name} · ${t.status}`,
+      sublabel: `${t.school?.name ?? t.recipientName ?? "External"} · ${t.status}`,
       href: `/service/${t.id}`,
     })),
     ...schools.map((s) => ({

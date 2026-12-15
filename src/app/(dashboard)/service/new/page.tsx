@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Wrench } from "lucide-react";
+import { ArrowRight, Wrench } from "lucide-react";
 import { DbSetupBanner } from "@/components/shared/db-setup-banner";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-palette";
@@ -19,35 +19,30 @@ export default async function NewServiceTicketPage({
     return <DbSetupBanner />;
   }
 
-  const [{ componentId }, components] = await Promise.all([
-    searchParams,
-    getCollectFormData(),
-  ]);
+  const [{ componentId }, { components, otherUnits, technicians, currentStaff }] =
+    await Promise.all([searchParams, getCollectFormData()]);
 
   if (components.length === 0) {
     return (
       <div className="space-y-4">
         <PageHeader
-          title="Collect Faulty Item"
-          subtitle="Pick a deployed item at a school to open a service ticket"
-          backHref="/service"
+          title="Receive"
+          subtitle="Scan or look up a deployed serial number to open a service ticket"
         />
         <EmptyState
           icon={Wrench}
-          title="No deployed items at schools yet"
+          title="No deployed units in service range"
           action={
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Link
                 href="/service"
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
-                Back to Service
+                Service Overview
               </Link>
-              <Link
-                href="/deployments/new"
-                className={buttonVariants({ size: "sm" })}
-              >
-                New Deployment
+              <Link href="/deployments" className={buttonVariants({ size: "sm" })}>
+                Go to Deployments
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           }
@@ -59,6 +54,9 @@ export default async function NewServiceTicketPage({
   return (
     <CollectFaultyForm
       components={components}
+      otherUnits={otherUnits}
+      technicians={technicians}
+      currentStaff={currentStaff}
       initialComponentId={componentId}
     />
   );

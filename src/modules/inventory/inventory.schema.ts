@@ -32,7 +32,7 @@ export const stockInSchema = z.object({
   ram: z.string().trim().max(60).optional().nullable(),
   storage: z.string().trim().max(60).optional().nullable(),
   os: z.string().trim().max(60).optional().nullable(),
-  specs: z.string().trim().max(300).optional().nullable(),
+  specs: z.string().trim().max(2000).optional().nullable(),
   remark: z.string().trim().max(300).optional().nullable(),
 });
 
@@ -62,6 +62,7 @@ export const quickCreateItemSchema = z.object({
   categoryLabel: z.string().trim().max(80).optional().nullable(),
   brand: z.string().trim().max(80).optional().nullable(),
   model: z.string().trim().max(100).optional().nullable(),
+  specs: z.string().trim().max(2000).optional().nullable(),
   uom: z.string().trim().min(1, "Unit is required").max(20).default("pcs"),
   trackingMode: z.nativeEnum(TrackingMode).default(TrackingMode.BULK),
 });

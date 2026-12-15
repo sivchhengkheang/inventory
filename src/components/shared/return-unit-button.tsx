@@ -22,7 +22,7 @@ export function ReturnUnitButton({
         toast.error(res.error);
         return;
       }
-      toast.success(`${serialNumber} returned to HQ stock`);
+      toast.success(`${serialNumber} returned to stock`);
     });
   }
 
@@ -36,7 +36,7 @@ export function ReturnUnitButton({
       onClick={handleReturn}
     >
       <RotateCcw className="h-3.5 w-3.5" />
-      Return to HQ Stock
+      Return to Stock
     </Button>
   );
 }

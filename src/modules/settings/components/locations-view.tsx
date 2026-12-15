@@ -274,7 +274,7 @@ export function LocationsView({
     <div className="space-y-4">
       <PageHeader
         title="Locations"
-        subtitle="Manage HQ stockrooms, school labs, Google Maps links, and location types"
+        subtitle="Manage stockrooms, school labs, Google Maps links, and location types"
         actions={
           <Link
             href="/schools"

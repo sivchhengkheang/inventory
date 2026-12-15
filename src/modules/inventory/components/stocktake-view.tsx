@@ -87,7 +87,9 @@ export function StocktakeView({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const defaultLoc =
-    locations.find((l) => l.code === "HQ-STOCK")?.id ?? locations[0]?.id ?? "";
+    locations.find((l) => l.code === "STOCK" || l.code === "HQ-STOCK")?.id ??
+    locations[0]?.id ??
+    "";
   const [locationId, setLocationId] = useState(defaultLoc);
   const [scanInput, setScanInput] = useState("");
   const [notes, setNotes] = useState("Monthly physical warehouse cycle count");
@@ -400,7 +402,6 @@ export function StocktakeView({
               <TableRow className="h-9 text-xs">
                 <TableHead className="w-12 text-center">No.</TableHead>
                 <TableHead>Item Name</TableHead>
-                <TableHead>Unit</TableHead>
                 <TableHead className="text-right">System</TableHead>
                 <TableHead className="w-36 text-right">Real Count</TableHead>
                 <TableHead className="text-right">Diff</TableHead>
@@ -420,9 +421,6 @@ export function StocktakeView({
                     </TableCell>
                     <TableCell className="font-medium text-slate-900">
                       {item.name}
-                    </TableCell>
-                    <TableCell className="font-mono text-slate-600">
-                      {item.uom}
                     </TableCell>
                     <TableCell className="text-right font-mono tabular-nums">
                       {expected}

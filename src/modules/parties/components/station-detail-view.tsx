@@ -73,7 +73,7 @@ interface StationDetailProps {
         item: { id: string; sku: string; name: string; category: string };
       }>;
     };
-    founder: { id: string; name: string; organization: string | null } | null;
+    funder: { id: string; name: string; organization: string | null } | null;
     deployment: {
       id: string;
       deploymentNo: string;
@@ -335,7 +335,7 @@ export function StationDetailView({
           <div>
             <p className="text-xs text-muted-foreground">Sponsor</p>
             <p className="mt-1 font-medium text-slate-900">
-              {station.founder?.name ?? "—"}
+              {station.funder?.name ?? "—"}
             </p>
           </div>
           <div>

@@ -3,9 +3,13 @@ import {
   BarChart3,
   Boxes,
   LayoutDashboard,
+  LayoutList,
   MapPin,
+  PackageCheck,
   PackagePlus,
+  PhoneCall,
   School,
+  SearchCheck,
   Send,
   Settings,
   ShieldCheck,
@@ -19,6 +23,7 @@ import {
 export interface NavChildItem {
   label: string;
   href: string;
+  icon?: LucideIcon;
 }
 
 export interface NavItem {
@@ -64,10 +69,18 @@ export const SIDEBAR_GROUPS: NavGroup[] = [
     icon: Wrench,
     items: [
       {
-        label: "Service Tickets",
+        label: "Service",
         href: "/service",
         icon: Wrench,
         badgeKey: "openTickets",
+        children: [
+          { label: "Overview", href: "/service", icon: LayoutList },
+          { label: "Receive", href: "/service/new", icon: PackagePlus },
+          { label: "Inspect", href: "/service/inspect", icon: SearchCheck },
+          { label: "Notify", href: "/service/notify", icon: PhoneCall },
+          { label: "Repair & Test", href: "/service/repair", icon: Wrench },
+          { label: "Return", href: "/service/return", icon: PackageCheck },
+        ],
       },
       { label: "Reports", href: "/reports", icon: BarChart3 },
     ],
@@ -155,10 +168,22 @@ export function resolveHeaderContext(pathname: string): HeaderContext {
     return { title: "One Lab / Deployments" };
   }
   if (pathname === "/service/new") {
-    return { title: "Prepare / Collect Faulty" };
+    return { title: "Service / Receive" };
+  }
+  if (pathname === "/service/inspect") {
+    return { title: "Service / Inspect" };
+  }
+  if (pathname === "/service/notify") {
+    return { title: "Service / Notify" };
+  }
+  if (pathname === "/service/repair") {
+    return { title: "Service / Repair & Test" };
+  }
+  if (pathname === "/service/return") {
+    return { title: "Service / Return" };
   }
   if (pathname.startsWith("/service")) {
-    return { title: "Prepare / Service Tickets" };
+    return { title: "Service / Overview" };
   }
   if (pathname.startsWith("/reports")) {
     return { title: "Prepare / Reports" };

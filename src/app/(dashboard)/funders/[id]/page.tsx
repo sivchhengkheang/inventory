@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
 import { DbSetupBanner } from "@/components/shared/db-setup-banner";
 import { isDatabaseConfigured } from "@/lib/prisma";
-import { FounderDetailView } from "@/modules/parties/components/founder-detail-view";
-import { getFounderDetail } from "@/modules/parties/parties.service";
+import { FunderDetailView } from "@/modules/parties/components/funder-detail-view";
+import { getFunderDetail } from "@/modules/parties/parties.service";
 
 export const dynamic = "force-dynamic";
 
-export default async function FounderDetailPage({
+export default async function FunderDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
@@ -16,12 +16,12 @@ export default async function FounderDetailPage({
   }
 
   const { id } = await params;
-  const founder = await getFounderDetail(id);
-  if (!founder) notFound();
+  const funder = await getFunderDetail(id);
+  if (!funder) notFound();
 
-  const serializedFounder = {
-    ...founder,
-    deployments: founder.deployments.map((d) => ({
+  const serializedFunder = {
+    ...funder,
+    deployments: funder.deployments.map((d) => ({
       ...d,
       unitPrice: d.unitPrice ? d.unitPrice.toString() : null,
       totalAmount: d.totalAmount ? d.totalAmount.toString() : null,
@@ -33,7 +33,7 @@ export default async function FounderDetailPage({
         },
       })),
     })),
-    components: founder.components.map((c) => ({
+    components: funder.components.map((c) => ({
       ...c,
       unitCost: c.unitCost ? c.unitCost.toString() : null,
       purchasePrice: c.purchasePrice ? c.purchasePrice.toString() : null,
@@ -45,5 +45,5 @@ export default async function FounderDetailPage({
     })),
   };
 
-  return <FounderDetailView founder={serializedFounder} />;
+  return <FunderDetailView funder={serializedFunder} />;
 }

@@ -16,8 +16,8 @@ export interface SessionStaff {
 
 const DEV_STAFF_FALLBACK: SessionStaff = {
   id: "dev-admin-stub",
-  email: "admin@koompi.com",
-  name: "KOOMPI Admin",
+  email: "kheangsivechheng@gmail.com",
+  name: "Sivchheng Kheang",
   role: StaffRole.ADMIN,
   isDevBypass: true,
 };

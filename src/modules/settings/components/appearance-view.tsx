@@ -36,7 +36,7 @@ function StyleWireframePreview({
     <div
       className={cn(
         "relative overflow-hidden border p-3 transition-colors",
-        preview.radiusClass
+        preview.radiusClass,
       )}
       style={{
         backgroundColor: preview.canvas,
@@ -46,7 +46,10 @@ function StyleWireframePreview({
       <div className="flex gap-2.5">
         {/* Mini Sidebar */}
         <div
-          className={cn("w-16 shrink-0 space-y-1.5 border p-2", preview.radiusClass)}
+          className={cn(
+            "w-16 shrink-0 space-y-1.5 border p-2",
+            preview.radiusClass,
+          )}
           style={{
             backgroundColor: preview.sidebar,
             borderColor: preview.border,
@@ -74,7 +77,7 @@ function StyleWireframePreview({
             className={cn(
               "flex items-center justify-between border px-2 py-1.5",
               preview.radiusClass,
-              preview.shadowClass
+              preview.shadowClass,
             )}
             style={{
               backgroundColor: preview.surface,
@@ -93,7 +96,7 @@ function StyleWireframePreview({
             className={cn(
               "space-y-1.5 border p-2",
               preview.radiusClass,
-              preview.shadowClass
+              preview.shadowClass,
             )}
             style={{
               backgroundColor: preview.surface,
@@ -160,7 +163,7 @@ export function AppearanceView() {
                   "clay-surface group flex cursor-pointer flex-col justify-between gap-4 border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active
                     ? "ring-2 ring-sky-500 border-sky-400"
-                    : "hover:border-slate-300"
+                    : "hover:border-slate-300",
                 )}
               >
                 <div className="space-y-3">
@@ -285,7 +288,7 @@ export function AppearanceView() {
                 <CodePill>MPC-101</CodePill>
               </TableCell>
               <TableCell className="font-medium text-slate-900">
-                KOOMPI Mini Station PC
+                Mini_PC
               </TableCell>
               <TableCell>
                 <StatusBadge value="DEPLOYED" />

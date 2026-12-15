@@ -1,12 +1,10 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import {
-  ItemCategory,
   LocationType,
   LookupKind,
   PrismaClient,
   StaffRole,
-  TrackingMode,
 } from "../src/generated/prisma/client";
 
 const connectionString = process.env.DATABASE_URL;
@@ -22,19 +20,19 @@ const SYSTEM_LOCATIONS: Array<{
   name: string;
   type: LocationType;
 }> = [
-  { code: "HQ-STOCK", name: "KOOMPI Main Stockroom", type: LocationType.HQ_STOCK },
-  { code: "HQ-STAGING", name: "Staging & Assembly", type: LocationType.STAGING },
+  { code: "STOCK", name: "KOOMPI Main Stockroom", type: LocationType.HQ_STOCK },
+  { code: "STAGING", name: "Staging & Assembly", type: LocationType.STAGING },
   {
-    code: "HQ-BENCH",
+    code: "BENCH",
     name: "Inspection & Repair Bench",
     type: LocationType.REPAIR_BENCH,
   },
   {
-    code: "HQ-REFURB",
+    code: "REFURB",
     name: "Refurbished / Tested Stock",
     type: LocationType.REFURBISHED,
   },
-  { code: "HQ-SCRAP", name: "Scrap / Supplier RMA", type: LocationType.SCRAP },
+  { code: "SCRAP", name: "Scrap / Supplier RMA", type: LocationType.SCRAP },
   { code: "TRANSIT-OUT", name: "In Transit (Outbound)", type: LocationType.TRANSIT },
   { code: "TRANSIT-IN", name: "In Transit (Inbound)", type: LocationType.TRANSIT },
   {
@@ -51,133 +49,11 @@ const DEFAULT_LOOKUPS: Array<{
 }> = [
   { kind: LookupKind.CATEGORY, code: "MINI_PC", label: "Mini PC" },
   { kind: LookupKind.CATEGORY, code: "MONITOR", label: "Monitor" },
-  { kind: LookupKind.CATEGORY, code: "KEYBOARD", label: "Keyboard & Mouse" },
+  { kind: LookupKind.CATEGORY, code: "KEYBOARD", label: "Keyboard & Mouse Set" },
   { kind: LookupKind.CATEGORY, code: "MOUSE_PAD", label: "Mouse Pad" },
   { kind: LookupKind.CATEGORY, code: "SPARE_PART", label: "Spare Part" },
   { kind: LookupKind.BRAND, code: "KOOMPI", label: "KOOMPI" },
-  { kind: LookupKind.BRAND, code: "INTEL", label: "Intel" },
   { kind: LookupKind.BRAND, code: "LOGITECH", label: "Logitech" },
-  { kind: LookupKind.BRAND, code: "DELL", label: "Dell" },
-  { kind: LookupKind.BRAND, code: "HP", label: "HP" },
-  { kind: LookupKind.BRAND, code: "KINGSTON", label: "Kingston" },
-  { kind: LookupKind.BRAND, code: "GENERIC", label: "Generic" },
-  { kind: LookupKind.UNIT, code: "pcs", label: "pcs" },
-  { kind: LookupKind.UNIT, code: "set", label: "set" },
-  { kind: LookupKind.UNIT, code: "unit", label: "unit" },
-  { kind: LookupKind.UNIT, code: "box", label: "box" },
-  { kind: LookupKind.UNIT, code: "m", label: "m" },
-  { kind: LookupKind.UNIT, code: "pack", label: "pack" },
-  { kind: LookupKind.UNIT, code: "roll", label: "roll" },
-  { kind: LookupKind.LOCATION_TYPE, code: "HQ_STOCK", label: "HQ Stock" },
-  { kind: LookupKind.LOCATION_TYPE, code: "SCHOOL_LAB", label: "School Lab" },
-  { kind: LookupKind.LOCATION_TYPE, code: "SCHOOL_SPARES", label: "School Spares" },
-  { kind: LookupKind.LOCATION_TYPE, code: "STAGING", label: "Staging" },
-  { kind: LookupKind.LOCATION_TYPE, code: "REPAIR_BENCH", label: "Repair Bench" },
-  { kind: LookupKind.LOCATION_TYPE, code: "REFURBISHED", label: "Refurbished" },
-  { kind: LookupKind.LOCATION_TYPE, code: "TRANSIT", label: "In Transit" },
-  { kind: LookupKind.LOCATION_TYPE, code: "ALLOCATED", label: "Partner / External" },
-  { kind: LookupKind.LOCATION_TYPE, code: "SCRAP", label: "Broken / Scrap" },
-];
-
-const DEFAULT_SKUS: Array<{
-  sku: string;
-  name: string;
-  category: ItemCategory;
-  brand?: string;
-  trackingMode: TrackingMode;
-  uom: string;
-  minStockLevel: number;
-  unitCost: string;
-  unitPrice?: string;
-  model?: string;
-  cpu?: string;
-  ram?: string;
-  storage?: string;
-  os?: string;
-  specs?: string;
-}> = [
-  {
-    sku: "KMP-MINIPC-V2",
-    name: "KOOMPI Mini Station PC",
-    category: ItemCategory.MINI_PC,
-    brand: "KOOMPI",
-    trackingMode: TrackingMode.SERIALIZED,
-    uom: "set",
-    minStockLevel: 10,
-    unitCost: "165.00",
-    unitPrice: "390.00",
-    model: "KOOMPI Mini v2",
-    cpu: "Intel N150 (3.6 GHz)",
-    ram: "16GB DDR4",
-    storage: "256GB NVMe SSD",
-    os: "KOOMPI OS",
-    specs: "2x HDMI, 4x USB 3.2, RJ45 Ethernet, Wi-Fi 6, 3.5mm Audio",
-  },
-  {
-    sku: "KMP-MON-24",
-    name: 'KOOMPI Monitor 24"',
-    category: ItemCategory.MONITOR,
-    brand: "KOOMPI",
-    trackingMode: TrackingMode.SERIALIZED,
-    uom: "pcs",
-    minStockLevel: 10,
-    unitCost: "120.00",
-    unitPrice: "199.00",
-    model: 'KOOMPI Monitor 24" FHD',
-    specs: "24-inch 1920x1080 IPS 70Hz (HDMI + VGA)",
-  },
-  {
-    sku: "KMP-MON-22",
-    name: "22-inch IPS Monitor",
-    category: ItemCategory.MONITOR,
-    brand: "KOOMPI",
-    trackingMode: TrackingMode.SERIALIZED,
-    uom: "pcs",
-    minStockLevel: 10,
-    unitCost: "78.00",
-    unitPrice: "120.00",
-    model: "KMP-MON-22 FHD",
-    specs: "22-inch 1920x1080 IPS 70Hz (HDMI + VGA)",
-  },
-  {
-    sku: "KMP-KBMS-SET",
-    name: "KOOMPI Wireless Keyboard & Mouse Set",
-    category: ItemCategory.KEYBOARD,
-    brand: "KOOMPI",
-    trackingMode: TrackingMode.BULK,
-    uom: "set",
-    minStockLevel: 20,
-    unitCost: "10.00",
-    unitPrice: "18.00",
-    model: "KMP-KBMS-W1",
-    specs: "Keyboard + Mouse + USB Wireless Receiver",
-  },
-  {
-    sku: "KMP-MPAD-XL",
-    name: "KOOMPI Desk Mouse Pad",
-    category: ItemCategory.MOUSE_PAD,
-    brand: "KOOMPI",
-    trackingMode: TrackingMode.BULK,
-    uom: "pcs",
-    minStockLevel: 20,
-    unitCost: "3.00",
-    unitPrice: "6.00",
-    model: "XL Desk Mat",
-    specs: "800x300mm Stitched Edge",
-  },
-  {
-    sku: "KMP-SSD-256",
-    name: "NVMe SSD 256GB (Spare)",
-    category: ItemCategory.SPARE_PART,
-    brand: "Kingston",
-    trackingMode: TrackingMode.BULK,
-    uom: "pcs",
-    minStockLevel: 8,
-    unitCost: "18.00",
-    unitPrice: "28.00",
-    model: "M.2 NVMe 2280",
-    storage: "256GB NVMe SSD",
-  },
 ];
 
 async function main() {
@@ -190,11 +66,11 @@ async function main() {
   }
 
   await prisma.staffUser.upsert({
-    where: { email: "admin@koompi.com" },
-    update: { name: "KOOMPI Admin", role: StaffRole.ADMIN, active: true },
+    where: { email: "kheangsivechheng@gmail.com" },
+    update: { name: "Sivchheng Kheang", role: StaffRole.ADMIN, active: true },
     create: {
-      email: "admin@koompi.com",
-      name: "KOOMPI Admin",
+      email: "kheangsivechheng@gmail.com",
+      name: "Sivchheng Kheang",
       role: StaffRole.ADMIN,
       active: true,
     },
@@ -210,30 +86,7 @@ async function main() {
     });
   }
 
-  for (const item of DEFAULT_SKUS) {
-    await prisma.itemCatalog.upsert({
-      where: { sku: item.sku },
-      update: {
-        name: item.name,
-        category: item.category,
-        brand: item.brand ?? null,
-        trackingMode: item.trackingMode,
-        uom: item.uom,
-        minStockLevel: item.minStockLevel,
-        unitCost: item.unitCost,
-        unitPrice: item.unitPrice ?? null,
-        model: item.model ?? null,
-        cpu: item.cpu ?? null,
-        ram: item.ram ?? null,
-        storage: item.storage ?? null,
-        os: item.os ?? null,
-        specs: item.specs ?? null,
-      },
-      create: item,
-    });
-  }
-
-  console.log("Seeded KOOMPI HQ locations, default admin, and core SKUs.");
+  console.log("Seeded KOOMPI locations, admin user, and default lookups.");
 }
 
 main()

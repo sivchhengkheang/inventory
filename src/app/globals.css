@@ -1044,78 +1044,49 @@ html[data-layout-style="modern"] * {
   }
 }
 
+#koompi-print-root {
+  display: none;
+}
+
 @media print {
   @page {
     size: A4 landscape;
     margin: 0;
   }
+
   html,
   body.print-delivery-note {
-    height: 100% !important;
-    min-height: 100% !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
-    background: transparent !important;
+    overflow: visible !important;
+    background: #ffffff !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
-  body.print-delivery-note main {
+  body.print-delivery-note:has(#koompi-print-root) > *:not(#koompi-print-root) {
+    display: none !important;
+  }
+
+  body.print-delivery-note #koompi-print-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    height: auto !important;
     margin: 0 !important;
     padding: 0 !important;
-    bottom: 0 !important;
+    background: #ffffff !important;
   }
 
   body.print-delivery-note .delivery-note-printable {
     margin: 0 !important;
-    padding: 0 !important;
-    border: none !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-  }
-
-  /* Ensure portal/overlay wrappers don't restrict height */
-  body.print-delivery-note [data-slot="dialog-portal"],
-  body.print-delivery-note [data-slot="dialog-backdrop"],
-  body.print-delivery-note [data-slot="dialog-overlay"] {
-    position: static !important;
-    inset: auto !important;
-    height: 100% !important;
     width: 100% !important;
-    background: transparent !important;
-    padding: 0 !important;
-    margin: 0 !important;
-  }
-
-  body.print-delivery-note [data-slot="dialog-content"] {
-    position: static !important;
-    inset: auto !important;
-    transform: none !important;
-    display: flex !important;
-    flex-direction: column !important;
-    width: 100% !important;
-    height: 100% !important;
-    min-height: 100% !important;
     max-width: none !important;
-    max-height: none !important;
-    overflow: visible !important;
     border: none !important;
     border-radius: 0 !important;
     box-shadow: none !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    background: transparent !important;
-  }
-
-  /* Strip border, shadow, and background from the inner delivery note wrapper and make it fill height */
-  body.print-delivery-note [data-slot="dialog-content"] > div {
-    flex: 1 1 auto !important;
-    height: 100% !important;
-    min-height: 100% !important;
-    width: 100% !important;
-    border: none !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    background: transparent !important;
   }
 }

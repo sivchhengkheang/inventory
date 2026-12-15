@@ -32,7 +32,7 @@ import type { ReconciledSummary } from "@/modules/inventory/components/stock-lev
 export function ReportsView({
   reconciled,
   skuMatrix,
-  founderImpact,
+  funderImpact,
   auditCount,
 }: {
   reconciled: ReconciledSummary;
@@ -51,7 +51,7 @@ export function ReportsView({
     profitLoss: number | null;
     hqValue: number;
   }>;
-  founderImpact: Array<{
+  funderImpact: Array<{
     id: string;
     name: string;
     organization: string | null;
@@ -102,7 +102,7 @@ export function ReportsView({
               {formatCurrency(reconciled.serializedHqValue)}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
-              {reconciled.serializedHqCount} unit(s) in HQ
+              {reconciled.serializedHqCount} unit(s) in stock
             </p>
           </div>
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
@@ -117,7 +117,7 @@ export function ReportsView({
               {formatCurrency(reconciled.bulkHqValue)}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
-              {reconciled.bulkHqCount} pcs in HQ
+              {reconciled.bulkHqCount} pcs in stock
             </p>
           </div>
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
@@ -127,7 +127,7 @@ export function ReportsView({
 
         <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
           <div>
-            <p className="text-xs font-medium text-slate-500">Total HQ Value</p>
+            <p className="text-xs font-medium text-slate-500">Total Stock Value</p>
             <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
               {formatCurrency(reconciled.totalHqValue)}
             </p>
@@ -165,14 +165,14 @@ export function ReportsView({
               <TableHead className="w-12 text-center">No.</TableHead>
               <TableHead>Item</TableHead>
               <TableHead>Category</TableHead>
-              <TableHead className="text-right">In HQ</TableHead>
+              <TableHead className="text-right">In Stock</TableHead>
               <TableHead className="text-right">Out</TableHead>
               <TableHead className="text-right">Repair</TableHead>
               <TableHead className="text-right">Broken</TableHead>
               <TableHead className="text-right">Price</TableHead>
               <TableHead className="text-right">Cost</TableHead>
               <TableHead className="text-right">Profit / Loss</TableHead>
-              <TableHead className="text-right">HQ Value</TableHead>
+              <TableHead className="text-right">Stock Value</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -203,9 +203,7 @@ export function ReportsView({
                   {row.unitPrice > 0 ? formatCurrency(row.unitPrice) : "—"}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {row.schoolQuantity > 0 && row.saleCost !== null
-                    ? formatCurrency(row.saleCost)
-                    : "—"}
+                  {row.saleCost !== null ? formatCurrency(row.saleCost) : "—"}
                 </TableCell>
                 <TableCell className="text-right">
                   <ProfitLossPill
@@ -221,7 +219,7 @@ export function ReportsView({
         </Table>
       </TableSection>
 
-      <TableSection title="Funder Summary" count={founderImpact.length}>
+      <TableSection title="Funder Summary" count={funderImpact.length}>
         <Table>
           <TableHeader>
             <TableRow className="h-9 text-xs">
@@ -235,7 +233,7 @@ export function ReportsView({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {founderImpact.map((f, idx) => (
+            {funderImpact.map((f, idx) => (
               <TableRow key={f.id} className="h-10 text-xs">
                 <TableCell className="text-center font-mono text-slate-400">
                   {idx + 1}
