@@ -49,8 +49,6 @@ enum ItemCategory {
   KEYBOARD
   MOUSE
   MOUSE_PAD
-  POWER_ADAPTER
-  CABLE
   SPARE_PART
   OTHER
 }
@@ -170,7 +168,7 @@ model Supplier {
   purchaseOrders PurchaseOrder[]
 }
 
-model Founder {
+model Funder {
   id           String   @id @default(cuid())
   name         String
   organization String?
@@ -222,6 +220,7 @@ model Location {
   stations    LabStation[]
   components        ComponentUnit[]
   deployments       Deployment[]
+  originTickets     ServiceTicket[]    @relation("TicketOriginLocation")
   movesFrom         StockMovement[]    @relation("MovementFrom")
   movesTo           StockMovement[]    @relation("MovementTo")
   stocktakeSessions StocktakeSession[]
@@ -284,7 +283,7 @@ model Deployment {
   id             String         @id @default(cuid())
   deploymentNo   String         @unique
   allocationType AllocationType @default(SCHOOL)
-  founderId      String?
+  funderId      String?
   schoolId       String?
   labLocationId  String?
   recipientName  String?
@@ -292,18 +291,24 @@ model Deployment {
   handoverDate   DateTime
   warrantyMonths Int            @default(12)
   stationCount   Int            @default(1)
+  setCount       Int?
+  setUnitPrice   Decimal?       @db.Decimal(12, 2)
+  discountAmount Decimal?       @db.Decimal(12, 2)
   unitPrice      Decimal?       @db.Decimal(12, 2)
   totalAmount       Decimal?       @db.Decimal(12, 2)
   handoverSignedBy  String?
   handoverSignedAt  DateTime?
   handoverSignature String?
+  handoverProofImage String?
   returnedAt        DateTime?
+  cancelledAt       DateTime?
+  cancelReason      String?
   notes          String?
   createdById    String
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
-  founder     Founder?        @relation(fields: [founderId], references: [id])
+  funder     Funder?        @relation(fields: [funderId], references: [id])
   school      School?         @relation(fields: [schoolId], references: [id])
   labLocation Location?       @relation(fields: [labLocationId], references: [id])
   createdBy   StaffUser       @relation(fields: [createdById], references: [id])
@@ -311,7 +316,7 @@ model Deployment {
   components  ComponentUnit[]
 
   @@index([allocationType])
-  @@index([founderId])
+  @@index([funderId])
   @@index([schoolId])
   @@index([labLocationId])
 }
@@ -320,7 +325,7 @@ model LabStation {
   id           String        @id @default(cuid())
   locationId   String
   stationCode  String
-  founderId    String?
+  funderId    String?
   deploymentId String?
   status       StationStatus @default(ACTIVE)
   notes        String?
@@ -328,14 +333,14 @@ model LabStation {
   updatedAt    DateTime      @updatedAt
 
   location   Location        @relation(fields: [locationId], references: [id])
-  founder    Founder?        @relation(fields: [founderId], references: [id])
+  funder    Funder?        @relation(fields: [funderId], references: [id])
   deployment Deployment?     @relation(fields: [deploymentId], references: [id])
   components ComponentUnit[]
   tickets    ServiceTicket[]
 
   @@unique([locationId, stationCode])
   @@index([status])
-  @@index([founderId])
+  @@index([funderId])
 }
 
 model ComponentUnit {
@@ -353,7 +358,7 @@ model ComponentUnit {
   status        ComponentStatus @default(IN_STOCK)
   locationId    String
   stationId     String?
-  founderId     String?
+  funderId     String?
   supplierId    String?
   deploymentId  String?
   unitCost      Decimal?        @db.Decimal(12, 2)
@@ -371,7 +376,7 @@ model ComponentUnit {
   item            ItemCatalog         @relation(fields: [itemId], references: [id])
   location        Location            @relation(fields: [locationId], references: [id])
   station         LabStation?         @relation(fields: [stationId], references: [id])
-  founder         Founder?            @relation(fields: [founderId], references: [id])
+  funder          Funder?             @relation(fields: [funderId], references: [id])
   supplier        Supplier?           @relation(fields: [supplierId], references: [id])
   deployment      Deployment?         @relation(fields: [deploymentId], references: [id])
   movements       StockMovement[]
@@ -385,7 +390,7 @@ model ComponentUnit {
   @@index([status])
   @@index([locationId])
   @@index([stationId])
-  @@index([founderId])
+  @@index([funderId])
 }
 
 model StockMovement {
@@ -418,18 +423,28 @@ model StockMovement {
 model ServiceTicket {
   id                     String          @id @default(cuid())
   ticketNo               String          @unique
-  schoolId               String
+  schoolId               String?
   stationId              String?
+  originLocationId       String?
+  recipientName          String?
+  recipientPhone         String?
   componentUnitId        String
   reportedIssue          String
+  intakePhoto            String?
   collectedAt            DateTime        @default(now())
   warrantyEligible       Boolean?
   inspectionNotes        String?
   decision               ServiceDecision @default(PENDING)
   schoolNotifiedAt       DateTime?
   schoolNotificationNote String?
+  repairFee              Decimal?        @db.Decimal(12, 2)
   qcPassedAt             DateTime?
   qcNotes                String?
+  returnSignedBy         String?
+  returnContactPhone     String?
+  returnProofImage       String?
+  cancelledAt            DateTime?
+  cancelReason           String?
   status                 TicketStatus    @default(COLLECTED)
   technicianId           String?
   createdById            String
@@ -437,9 +452,10 @@ model ServiceTicket {
   createdAt              DateTime        @default(now())
   updatedAt              DateTime        @updatedAt
 
-  school        School             @relation(fields: [schoolId], references: [id])
-  station       LabStation?        @relation(fields: [stationId], references: [id])
-  componentUnit ComponentUnit      @relation(fields: [componentUnitId], references: [id])
+  school         School?            @relation(fields: [schoolId], references: [id])
+  station        LabStation?        @relation(fields: [stationId], references: [id])
+  originLocation Location?          @relation("TicketOriginLocation", fields: [originLocationId], references: [id])
+  componentUnit  ComponentUnit      @relation(fields: [componentUnitId], references: [id])
   technician    StaffUser?         @relation("TicketTechnician", fields: [technicianId], references: [id])
   createdBy     StaffUser          @relation("TicketCreatedBy", fields: [createdById], references: [id])
   partUsages    RepairPartUsage[]

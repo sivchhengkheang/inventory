@@ -10,6 +10,7 @@ import {
   SpecTags,
   TableSection,
 } from "@/components/shared/page-palette";
+import { SpecificationsEditor } from "@/components/shared/specifications-editor";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { StyledSelect } from "@/components/shared/styled-select";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ITEM_CATEGORY_META } from "@/lib/categories";
+import { extractSpecMetaFields } from "@/lib/spec-lines";
 import { formatCurrency } from "@/lib/utils";
 import { createCatalogItemAction } from "@/modules/catalog/catalog.actions";
 
@@ -51,13 +53,6 @@ interface CatalogItemRow {
   hqQuantity: number;
 }
 
-const UOM_OPTIONS = [
-  { value: "pcs", label: "pcs" },
-  { value: "set", label: "set" },
-  { value: "unit", label: "unit" },
-  { value: "box", label: "box" },
-];
-
 export function CatalogView({
   items,
 }: {
@@ -70,15 +65,10 @@ export function CatalogView({
   const [name, setName] = useState("");
   const [category, setCategory] = useState("MINI_PC");
   const [trackingMode, setTrackingMode] = useState("SERIALIZED");
-  const [uom, setUom] = useState("pcs");
   const [minStockLevel, setMinStockLevel] = useState("5");
   const [unitCost, setUnitCost] = useState("");
   const [unitPrice, setUnitPrice] = useState("");
   const [model, setModel] = useState("");
-  const [cpu, setCpu] = useState("");
-  const [ram, setRam] = useState("");
-  const [storage, setStorage] = useState("");
-  const [os, setOs] = useState("");
   const [specs, setSpecs] = useState("");
 
   const filtered = items.filter((item) => {
@@ -95,19 +85,20 @@ export function CatalogView({
   function handleCreate(e: FormEvent) {
     e.preventDefault();
     startTransition(async () => {
+      const metaSpecs =
+        category === "MINI_PC"
+          ? extractSpecMetaFields(specs)
+          : { cpu: null, ram: null, storage: null, os: null };
       const res = await createCatalogItemAction({
         name,
         category,
         trackingMode,
-        uom,
+        uom: "pcs",
         minStockLevel: Number(minStockLevel),
         unitCost: unitCost || null,
         unitPrice: unitPrice || null,
         model: model || null,
-        cpu: category === "MINI_PC" ? cpu || null : null,
-        ram: category === "MINI_PC" ? ram || null : null,
-        storage: category === "MINI_PC" ? storage || null : null,
-        os: category === "MINI_PC" ? os || null : null,
+        ...metaSpecs,
         specs: specs || undefined,
       });
       if (!res.ok) {
@@ -119,10 +110,6 @@ export function CatalogView({
       setUnitCost("");
       setUnitPrice("");
       setModel("");
-      setCpu("");
-      setRam("");
-      setStorage("");
-      setOs("");
       setSpecs("");
       setOpen(false);
     });
@@ -136,7 +123,7 @@ export function CatalogView({
       />
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-sm">New Item</DialogTitle>
           </DialogHeader>
@@ -147,12 +134,12 @@ export function CatalogView({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="KOOMPI Mini Station PC"
+                placeholder="Mini_PC"
                 className="h-9 text-sm"
               />
             </div>
 
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <div className="space-y-1">
                 <Label className="text-xs">Category</Label>
                 <StyledSelect
@@ -166,14 +153,6 @@ export function CatalogView({
                     );
                   }}
                   options={ITEM_CATEGORY_META}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">UOM</Label>
-                <StyledSelect
-                  value={uom}
-                  onValueChange={setUom}
-                  options={UOM_OPTIONS}
                 />
               </div>
               <div className="space-y-1">
@@ -199,6 +178,15 @@ export function CatalogView({
 
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
+                <Label className="text-xs">Model</Label>
+                <Input
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                  placeholder="Model / Variant"
+                  className="h-9 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
                 <Label className="text-xs">Unit Cost ($)</Label>
                 <Input
                   value={unitCost}
@@ -209,91 +197,11 @@ export function CatalogView({
               </div>
             </div>
 
-            {category === "MINI_PC" ? (
-              <>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-1">
-                    <Label className="text-xs">Model</Label>
-                    <Input
-                      value={model}
-                      onChange={(e) => setModel(e.target.value)}
-                      placeholder="KOOMPI Mini v2"
-                      className="h-9 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">CPU</Label>
-                    <Input
-                      value={cpu}
-                      onChange={(e) => setCpu(e.target.value)}
-                      placeholder="Intel N150"
-                      className="h-9 text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="space-y-1">
-                    <Label className="text-xs">RAM</Label>
-                    <Input
-                      value={ram}
-                      onChange={(e) => setRam(e.target.value)}
-                      placeholder="16GB DDR4"
-                      className="h-9 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Storage</Label>
-                    <Input
-                      value={storage}
-                      onChange={(e) => setStorage(e.target.value)}
-                      placeholder="256GB NVMe"
-                      className="h-9 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">OS</Label>
-                    <Input
-                      value={os}
-                      onChange={(e) => setOs(e.target.value)}
-                      placeholder="KOOMPI OS"
-                      className="h-9 text-xs"
-                    />
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <Label className="text-xs">Model</Label>
-                  <Input
-                    value={model}
-                    onChange={(e) => setModel(e.target.value)}
-                    placeholder={
-                      category === "MONITOR"
-                        ? 'KOOMPI Monitor 24"'
-                        : "Model / Variant"
-                    }
-                    className="h-9 text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">
-                    {category === "MONITOR" ? "Display Specs" : "Hardware Spec"}
-                  </Label>
-                  <Input
-                    value={specs}
-                    onChange={(e) => setSpecs(e.target.value)}
-                    placeholder={
-                      category === "MONITOR"
-                        ? "24-inch FHD IPS 70Hz"
-                        : "Size / Type / Voltage"
-                    }
-                    className="h-9 text-xs"
-                  />
-                </div>
-              </div>
-            )}
+            <SpecificationsEditor
+              value={specs}
+              onChange={setSpecs}
+              label="Specifications"
+            />
 
             <Button
               type="submit"
@@ -349,8 +257,7 @@ export function CatalogView({
                 <TableHead>Specs</TableHead>
                 <TableHead>Category</TableHead>
                 <TableHead>Mode</TableHead>
-                <TableHead>UOM</TableHead>
-                <TableHead className="text-right">HQ Stock</TableHead>
+                <TableHead className="text-right">In Stock</TableHead>
                 <TableHead className="text-right">Min</TableHead>
                 <TableHead className="text-right">Cost</TableHead>
                 <TableHead className="text-right">Price</TableHead>
@@ -388,9 +295,6 @@ export function CatalogView({
                     </TableCell>
                     <TableCell>
                       <StatusBadge value={item.trackingMode} />
-                    </TableCell>
-                    <TableCell className="font-mono text-slate-600">
-                      {item.uom}
                     </TableCell>
                     <TableCell className="text-right font-mono tabular-nums">
                       <span className={low ? "font-semibold text-rose-600" : ""}>

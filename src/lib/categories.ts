@@ -4,7 +4,7 @@ export const ITEM_CATEGORY_META: Array<{
 }> = [
   { value: "MINI_PC", label: "Mini PC" },
   { value: "MONITOR", label: "Monitor" },
-  { value: "KEYBOARD", label: "Keyboard & Mouse" },
+  { value: "KEYBOARD", label: "Keyboard & Mouse Set" },
   { value: "MOUSE_PAD", label: "Mouse Pad" },
   { value: "SPARE_PART", label: "Spare Part" },
 ];

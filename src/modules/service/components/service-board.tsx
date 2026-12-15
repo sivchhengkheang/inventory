@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
-  CheckCircle2,
+  ArrowUpRight,
   ChevronRight,
-  Clock,
   Columns3,
   List,
   Plus,
@@ -17,7 +17,6 @@ import {
   CodePill,
   filterPillClassName,
   PageHeader,
-  rowActionClassName,
   TableSection,
 } from "@/components/shared/page-palette";
 import {
@@ -37,6 +36,10 @@ import {
 } from "@/components/ui/table";
 import { cn, formatDate } from "@/lib/utils";
 import { formatWarrantySummary } from "@/lib/warranty";
+import {
+  resolveTicketStage,
+  type ServiceStepCounts,
+} from "@/modules/service/service-workflow";
 
 interface TicketRow {
   id: string;
@@ -44,65 +47,81 @@ interface TicketRow {
   status: string;
   decision: string;
   collectedAt: Date | string;
+  schoolNotifiedAt: Date | string | null;
+  cancelledAt?: Date | string | null;
   reportedIssue: string;
-  school: { id: string; name: string };
+  recipientName?: string | null;
+  school: { id: string; name: string } | null;
   station: { id: string; stationCode: string } | null;
+  originLocation?: { id: string; name: string } | null;
   componentUnit: {
     id: string;
     serialNumber: string;
     warrantyEnd: Date | string | null;
     item: { sku: string; name: string };
+    deployment?: { allocationType: string; deploymentNo: string } | null;
   };
-  technician: { name: string } | null;
+  technician: { id?: string; name: string } | null;
 }
 
+type StageFilterKey = "ALL" | "INSPECT" | "NOTIFY" | "REPAIR" | "RETURN";
+
 const STATUS_FILTERS = [
-  { value: "OPEN", label: "Open" },
   { value: "ALL", label: "All" },
-  { value: "COLLECTED", label: "Collected" },
-  { value: "INSPECTING", label: "Inspecting" },
-  { value: "AWAITING_APPROVAL", label: "School Notified" },
-  { value: "IN_REPAIR", label: "In Repair" },
-  { value: "READY_FOR_RETURN", label: "Ready" },
+  { value: "OPEN", label: "Open" },
   { value: "CLOSED", label: "Closed" },
+  { value: "CANCELLED", label: "Cancelled" },
 ];
 
 const KANBAN_COLUMNS = [
   {
-    key: "intake",
-    title: "Received",
-    statuses: ["COLLECTED", "INSPECTING"],
+    key: "INSPECT",
+    title: "Inspect",
+    href: "/service/inspect",
     accent: "border-amber-200 bg-amber-50/40",
   },
   {
-    key: "approval",
-    title: "Waiting OK",
-    statuses: ["AWAITING_APPROVAL"],
+    key: "NOTIFY",
+    title: "Notify",
+    href: "/service/notify",
     accent: "border-sky-200 bg-sky-50/40",
   },
   {
-    key: "repair",
-    title: "Fixing",
-    statuses: ["IN_REPAIR", "APPROVED"],
+    key: "REPAIR",
+    title: "Repair & Test",
+    href: "/service/repair",
     accent: "border-indigo-200 bg-indigo-50/40",
   },
   {
-    key: "ready",
-    title: "Ready",
-    statuses: ["READY_FOR_RETURN"],
+    key: "RETURN",
+    title: "Return",
+    href: "/service/return",
     accent: "border-emerald-200 bg-emerald-50/40",
   },
   {
-    key: "closed",
+    key: "CLOSED",
     title: "Done",
-    statuses: ["CLOSED"],
+    href: "/service",
     accent: "border-slate-200 bg-slate-50/60",
   },
-];
+] as const;
 
-export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
-  const [statusFilter, setStatusFilter] = useState("OPEN");
-  const [viewMode, setViewMode] = useState<"list" | "kanban">("list");
+function getTicketHolder(t: TicketRow): string {
+  return (
+    t.school?.name ?? t.recipientName ?? t.originLocation?.name ?? "External"
+  );
+}
+
+export function ServiceBoard({
+  tickets,
+}: {
+  tickets: TicketRow[];
+  stepCounts?: ServiceStepCounts;
+}) {
+  const router = useRouter();
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [stageFilter, setStageFilter] = useState<StageFilterKey>("ALL");
+  const [viewMode, setViewMode] = useState<"kanban" | "list">("kanban");
   const [query, setQuery] = useState("");
   const [sortField, setSortField] = useState<
     "ticket" | "school" | "status" | "collected" | null
@@ -118,74 +137,114 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
     }
   }
 
-  const statusCounts = useMemo(() => {
-    const counts: Record<string, number> = {
-      ALL: tickets.length,
-      OPEN: 0,
-    };
+  function toggleStageCard(stage: Exclude<StageFilterKey, "ALL">) {
+    setStageFilter((prev) => {
+      const next = prev === stage ? "ALL" : stage;
+      if (next !== "ALL") setStatusFilter("OPEN");
+      else setStatusFilter("ALL");
+      return next;
+    });
+  }
+
+  const counts = useMemo(() => {
+    let inspect = 0;
+    let notify = 0;
+    let repair = 0;
+    let returnReady = 0;
+    let closed = 0;
+    let cancelled = 0;
+    let open = 0;
+
     for (const t of tickets) {
-      if (t.status !== "CLOSED") counts.OPEN += 1;
-      counts[t.status] = (counts[t.status] ?? 0) + 1;
+      if (t.cancelledAt) {
+        cancelled += 1;
+        continue;
+      }
+      const st = resolveTicketStage(t);
+      if (st === "CLOSED") {
+        closed += 1;
+        continue;
+      }
+      open += 1;
+      if (st === "INSPECT") inspect += 1;
+      else if (st === "NOTIFY") notify += 1;
+      else if (st === "REPAIR") repair += 1;
+      else if (st === "RETURN") returnReady += 1;
     }
-    return counts;
+
+    return {
+      ALL: tickets.length,
+      OPEN: open,
+      CLOSED: closed,
+      CANCELLED: cancelled,
+      INSPECT: inspect,
+      NOTIFY: notify,
+      REPAIR: repair,
+      RETURN: returnReady,
+    };
   }, [tickets]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = tickets.filter((t) => {
-      if (statusFilter === "OPEN" && t.status === "CLOSED") return false;
+      const stage = resolveTicketStage(t);
+      if (statusFilter === "OPEN" && (stage === "CLOSED" || t.cancelledAt)) {
+        return false;
+      }
       if (
-        statusFilter !== "ALL" &&
-        statusFilter !== "OPEN" &&
-        t.status !== statusFilter
+        statusFilter === "CLOSED" &&
+        (Boolean(t.cancelledAt) || t.status !== "CLOSED")
       ) {
         return false;
       }
+      if (statusFilter === "CANCELLED" && !t.cancelledAt) return false;
+      if (stageFilter !== "ALL" && stage !== stageFilter) return false;
+
       if (!q) return true;
       return (
         t.ticketNo.toLowerCase().includes(q) ||
         t.componentUnit.serialNumber.toLowerCase().includes(q) ||
         t.componentUnit.item.name.toLowerCase().includes(q) ||
-        t.school.name.toLowerCase().includes(q) ||
+        getTicketHolder(t).toLowerCase().includes(q) ||
         t.reportedIssue.toLowerCase().includes(q)
       );
     });
+
     if (!sortField) return list;
     const mult = sortDirection === "asc" ? 1 : -1;
     return [...list].sort((a, b) => {
       if (sortField === "ticket") return a.ticketNo.localeCompare(b.ticketNo) * mult;
-      if (sortField === "school") return a.school.name.localeCompare(b.school.name) * mult;
-      if (sortField === "status") return a.status.localeCompare(b.status) * mult;
+      if (sortField === "school") {
+        return getTicketHolder(a).localeCompare(getTicketHolder(b)) * mult;
+      }
+      if (sortField === "status") {
+        const sa = a.cancelledAt ? "CANCELLED" : a.status;
+        const sb = b.cancelledAt ? "CANCELLED" : b.status;
+        return sa.localeCompare(sb) * mult;
+      }
       return (
         (new Date(a.collectedAt).getTime() - new Date(b.collectedAt).getTime()) *
         mult
       );
     });
-  }, [tickets, statusFilter, query, sortField, sortDirection]);
+  }, [tickets, statusFilter, stageFilter, query, sortField, sortDirection]);
 
-  const kanbanBase = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return tickets.filter((t) => {
-      if (!q) return true;
-      return (
-        t.ticketNo.toLowerCase().includes(q) ||
-        t.componentUnit.serialNumber.toLowerCase().includes(q) ||
-        t.componentUnit.item.name.toLowerCase().includes(q) ||
-        t.school.name.toLowerCase().includes(q) ||
-        t.reportedIssue.toLowerCase().includes(q)
-      );
-    });
-  }, [tickets, query]);
-
-  const openCount = statusCounts.OPEN ?? 0;
-  const inRepairCount = statusCounts.IN_REPAIR ?? 0;
-  const readyCount = statusCounts.READY_FOR_RETURN ?? 0;
+  const stageLinks: Array<{
+    key: Exclude<StageFilterKey, "ALL">;
+    label: string;
+    count: number;
+  }> = [
+    { key: "INSPECT", label: "Inspect", count: counts.INSPECT },
+    { key: "NOTIFY", label: "Notify", count: counts.NOTIFY },
+    { key: "REPAIR", label: "Repair & Test", count: counts.REPAIR },
+    { key: "RETURN", label: "Return", count: counts.RETURN },
+  ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PageHeader
-        title="Service Tickets"
-        subtitle="Broken items, inspection steps, and return to school"
+        title="Service"
+        subtitle="Track broken units from receive to return"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <DateRangeFilter />
@@ -193,77 +252,44 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
               href="/service/new"
               className={cn(
                 buttonVariants({ size: "sm" }),
-                "h-9 px-4 text-[13px]"
+                "h-8 px-3 text-xs",
               )}
             >
-              <Plus className="h-4 w-4" />
-              Collect Faulty
+              <Plus className="h-3.5 w-3.5" />
+              Receive
             </Link>
           </div>
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Open Tickets</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-amber-700">
-              {openCount}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Active workshop queue
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-            <Clock className="h-4 w-4" />
-          </span>
-        </div>
-
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">In Repair</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-sky-700">
-              {inRepairCount}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Currently on bench
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
-            <Wrench className="h-4 w-4" />
-          </span>
-        </div>
-
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">
-              Ready to Return
-            </p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
-              {readyCount}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Passed QC testing
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-            <CheckCircle2 className="h-4 w-4" />
-          </span>
-        </div>
-      </div>
-
       <TableSection
         filterBar={
-          <div className="flex w-full flex-col gap-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex w-full flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search ticket, serial, item, school..."
-                className="h-9 w-64 text-[13px] sm:w-80"
+                placeholder="Search serial, ticket, or owner..."
+                className="h-8 w-64 text-xs sm:w-72"
               />
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-1 rounded-lg border border-border/80 bg-slate-50 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewMode("kanban");
+                      setStageFilter("ALL");
+                    }}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                      viewMode === "kanban"
+                        ? "bg-white text-slate-900 shadow-sm"
+                        : "text-slate-500 hover:text-slate-800",
+                    )}
+                  >
+                    <Columns3 className="h-3.5 w-3.5" />
+                    Board
+                  </button>
                   <button
                     type="button"
                     onClick={() => setViewMode("list")}
@@ -271,126 +297,150 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
                       "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                       viewMode === "list"
                         ? "bg-white text-slate-900 shadow-sm"
-                        : "text-slate-500 hover:text-slate-800"
+                        : "text-slate-500 hover:text-slate-800",
                     )}
                   >
                     <List className="h-3.5 w-3.5" />
                     List
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("kanban")}
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                      viewMode === "kanban"
-                        ? "bg-white text-slate-900 shadow-sm"
-                        : "text-slate-500 hover:text-slate-800"
-                    )}
-                  >
-                    <Columns3 className="h-3.5 w-3.5" />
-                    Kanban
-                  </button>
                 </div>
-                <span className="text-[13px] text-slate-500">
+                <span className="text-xs text-slate-500">
                   <strong className="font-mono font-medium text-slate-700">
-                    {viewMode === "kanban"
-                      ? kanbanBase.length
-                      : filtered.length}
+                    {filtered.length}
                   </strong>{" "}
-                  {(viewMode === "kanban" ? kanbanBase.length : filtered.length) ===
-                  1
-                    ? "ticket"
-                    : "tickets"}
+                  {filtered.length === 1 ? "ticket" : "tickets"}
                 </span>
               </div>
             </div>
 
-            {viewMode === "list" ? (
-              <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
-                {STATUS_FILTERS.map((s) => {
-                  const count = statusCounts[s.value] ?? 0;
-                  if (
-                    s.value !== "OPEN" &&
-                    s.value !== "ALL" &&
-                    count === 0 &&
-                    statusFilter !== s.value
-                  ) {
-                    return null;
-                  }
-                  const active = statusFilter === s.value;
-                  return (
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
+              {STATUS_FILTERS.map((s) => {
+                const count = counts[s.value as keyof typeof counts] ?? 0;
+                const active = stageFilter === "ALL" && statusFilter === s.value;
+                return (
+                  <button
+                    key={s.value}
+                    type="button"
+                    onClick={() => {
+                      setStageFilter("ALL");
+                      setStatusFilter(s.value);
+                    }}
+                    className={cn(
+                      filterPillClassName(active),
+                      "h-7 px-2.5 text-[11px]",
+                    )}
+                  >
+                    <span>{s.label}</span>
+                    <span className="ml-1 font-mono text-[10px] opacity-75">
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+
+              {viewMode === "list"
+                ? stageLinks.map((st) => (
                     <button
-                      key={s.value}
+                      key={st.key}
                       type="button"
-                      onClick={() => setStatusFilter(s.value)}
-                      className={filterPillClassName(active)}
+                      onClick={() => toggleStageCard(st.key)}
+                      className={cn(
+                        filterPillClassName(stageFilter === st.key),
+                        "h-7 px-2.5 text-[11px]",
+                      )}
                     >
-                      <span>{s.label}</span>
+                      <span>{st.label}</span>
+                      <span className="ml-1 font-mono text-[10px] opacity-75">
+                        {st.count}
+                      </span>
                     </button>
-                  );
-                })}
-              </div>
-            ) : null}
+                  ))
+                : null}
+            </div>
           </div>
         }
       >
         {viewMode === "kanban" ? (
-          <div className="grid gap-3 p-4 md:grid-cols-5">
+          <div className="grid gap-2.5 p-3 md:grid-cols-5">
             {KANBAN_COLUMNS.map((col) => {
-              const colTickets = kanbanBase.filter((t) =>
-                col.statuses.includes(t.status)
-              );
+              const colTickets = filtered.filter((t) => {
+                if (t.cancelledAt && col.key === "CLOSED") return true;
+                if (t.cancelledAt) return false;
+                return resolveTicketStage(t) === col.key;
+              });
               return (
                 <div
                   key={col.key}
                   className={cn(
-                    "flex flex-col rounded-xl border p-2.5",
-                    col.accent
+                    "flex flex-col rounded-xl border p-2",
+                    col.accent,
                   )}
                 >
-                  <div className="mb-2 flex items-center justify-between px-1">
+                  <Link
+                    href={col.href}
+                    className="mb-1.5 flex items-center justify-between px-1 hover:opacity-80"
+                  >
                     <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">
                       {col.title}
                     </span>
-                    <span className="rounded bg-white/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+                    <span className="inline-flex items-center gap-1 rounded bg-white/80 px-1.5 py-px font-mono text-[10px] font-semibold text-slate-600">
                       {colTickets.length}
+                      {col.key !== "CLOSED" ? (
+                        <ArrowUpRight className="h-2.5 w-2.5 text-slate-400" />
+                      ) : null}
                     </span>
-                  </div>
-                  <div className="space-y-2">
+                  </Link>
+                  <div className="space-y-1.5">
                     {colTickets.length === 0 ? (
-                      <p className="py-6 text-center text-[11px] text-slate-400">
-                        No tickets
+                      <p className="py-4 text-center text-[11px] text-slate-400">
+                        Empty
                       </p>
                     ) : (
-                      colTickets.map((t) => (
-                        <Link
-                          key={t.id}
-                          href={`/service/${t.id}`}
-                          className="block rounded-lg border border-white bg-white p-2.5 text-xs shadow-xs transition hover:border-sky-300"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-1">
-                            <span className="whitespace-nowrap font-mono font-semibold text-sky-700">
-                              {t.ticketNo}
-                            </span>
-                            <StatusBadge value={t.status} />
-                          </div>
-                          <p className="mt-1 font-mono text-[11px] text-slate-600">
-                            {t.componentUnit.serialNumber}
-                          </p>
-                          <p className="mt-0.5 truncate font-medium text-slate-800">
-                            {t.school.name}
-                          </p>
-                          <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-500">
-                            {t.reportedIssue}
-                          </p>
-                          <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
-                            <span>{t.technician?.name ?? "Unassigned"}</span>
-                            <span className=""tabular-nums >
-                              {formatDate(t.collectedAt)}
-                            </span>
-                          </div>
-                        </Link>
-                      ))
+                      colTickets.map((t) => {
+                        const showBadge =
+                          Boolean(t.cancelledAt) ||
+                          col.key === "REPAIR" ||
+                          (col.key === "CLOSED" && t.status !== "CLOSED");
+                        return (
+                          <Link
+                            key={t.id}
+                            href={`/service/${t.id}`}
+                            className="block rounded-lg border border-white bg-white px-2.5 py-2 text-xs shadow-xs transition hover:border-sky-300"
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="truncate font-mono text-[11px] font-semibold text-sky-700">
+                                {t.ticketNo}
+                              </span>
+                              {showBadge ? (
+                                <StatusBadge
+                                  value={
+                                    t.cancelledAt
+                                      ? "CANCELLED"
+                                      : col.key === "REPAIR" &&
+                                          t.decision !== "PENDING"
+                                        ? t.decision
+                                        : t.status
+                                  }
+                                />
+                              ) : null}
+                            </div>
+                            <p className="mt-0.5 truncate text-[11px] font-medium text-slate-800">
+                              {t.componentUnit.item.name} ·{" "}
+                              <span className="font-mono text-slate-500">
+                                {t.componentUnit.serialNumber}
+                              </span>
+                            </p>
+                            <div className="mt-1 flex items-center justify-between gap-1 text-[10.5px] text-slate-400">
+                              <span className="truncate text-slate-600">
+                                {getTicketHolder(t)}
+                              </span>
+                              <span className="shrink-0 tabular-nums">
+                                {formatDate(t.collectedAt)}
+                              </span>
+                            </div>
+                          </Link>
+                        );
+                      })
                     )}
                   </div>
                 </div>
@@ -402,9 +452,9 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
             <EmptyState
               icon={Wrench}
               title={
-                query.trim() || statusFilter !== "OPEN"
-                  ? "No service tickets match"
-                  : "No open service tickets"
+                query.trim() || statusFilter !== "ALL" || stageFilter !== "ALL"
+                  ? "No matching tickets"
+                  : "No tickets"
               }
             />
           </div>
@@ -412,16 +462,16 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
           <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-10 text-center">No.</TableHead>
+                <TableHead className="w-10 text-center">#</TableHead>
                 <SortableTableHead
                   label="Ticket"
                   active={sortField === "ticket"}
                   direction={sortDirection}
                   onSort={() => toggleSort("ticket")}
                 />
-                <TableHead>Item / S/N</TableHead>
+                <TableHead>Unit</TableHead>
                 <SortableTableHead
-                  label="School"
+                  label="Owner"
                   active={sortField === "school"}
                   direction={sortDirection}
                   onSort={() => toggleSort("school")}
@@ -433,14 +483,14 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
                   direction={sortDirection}
                   onSort={() => toggleSort("status")}
                 />
-                <TableHead>Tech</TableHead>
+                <TableHead>Staff</TableHead>
                 <SortableTableHead
-                  label="Collected"
+                  label="Date"
                   active={sortField === "collected"}
                   direction={sortDirection}
                   onSort={() => toggleSort("collected")}
                 />
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="w-8" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -448,14 +498,22 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
                 const warranty = formatWarrantySummary(
                   t.componentUnit.warrantyEnd
                     ? new Date(t.componentUnit.warrantyEnd)
-                    : null
+                    : null,
                 );
+                const holder = getTicketHolder(t);
                 return (
-                  <TableRow key={t.id} className="h-11 text-xs">
+                  <TableRow
+                    key={t.id}
+                    onClick={() => router.push(`/service/${t.id}`)}
+                    className={cn(
+                      "h-10 cursor-pointer text-xs transition-colors hover:bg-sky-50/50",
+                      t.cancelledAt ? "bg-slate-50/70 opacity-75" : undefined,
+                    )}
+                  >
                     <TableCell className="text-center font-mono text-slate-400 tabular-nums">
                       {idx + 1}
                     </TableCell>
-                    <TableCell>
+                    <TableCell onClick={(e) => e.stopPropagation()}>
                       <CodePill
                         href={`/service/${t.id}`}
                         className="px-1.5 py-0.5 text-[10.5px]"
@@ -463,21 +521,33 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
                         {t.ticketNo}
                       </CodePill>
                     </TableCell>
-                    <TableCell className="max-w-[145px]">
-                      <div className="truncate font-semibold text-slate-900">
+                    <TableCell className="max-w-[165px]">
+                      <div className="truncate font-medium text-slate-900">
                         {t.componentUnit.item.name}
                       </div>
-                      <div className="mt-0.5">
+                      <div
+                        className="mt-0.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <CodePill
                           href={`/inventory/units/${encodeURIComponent(t.componentUnit.serialNumber)}`}
-                          className="px-1.5 py-0 text-[10.5px]"
+                          className="px-1.5 py-0 text-[10px]"
                         >
                           {t.componentUnit.serialNumber}
                         </CodePill>
                       </div>
                     </TableCell>
-                    <TableCell className="max-w-[115px] truncate text-slate-700">
-                      {t.school.name}
+                    <TableCell className="max-w-[145px]">
+                      <div className="truncate text-slate-700" title={holder}>
+                        {holder}
+                      </div>
+                      {t.componentUnit.deployment ? (
+                        <div className="mt-0.5">
+                          <StatusBadge
+                            value={t.componentUnit.deployment.allocationType}
+                          />
+                        </div>
+                      ) : null}
                     </TableCell>
                     <TableCell>
                       {t.componentUnit.warrantyEnd ? (
@@ -491,7 +561,9 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
                       )}
                     </TableCell>
                     <TableCell>
-                      <StatusBadge value={t.status} />
+                      <StatusBadge
+                        value={t.cancelledAt ? "CANCELLED" : t.status}
+                      />
                     </TableCell>
                     <TableCell className="max-w-[90px] truncate text-muted-foreground">
                       {t.technician?.name ?? "Unassigned"}
@@ -499,14 +571,8 @@ export function ServiceBoard({ tickets }: { tickets: TicketRow[] }) {
                     <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-muted-foreground">
                       {formatDate(t.collectedAt)}
                     </TableCell>
-                    <TableCell className="text-right">
-                      <Link
-                        href={`/service/${t.id}`}
-                        className={rowActionClassName}
-                      >
-                        View
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </Link>
+                    <TableCell className="text-right text-slate-400">
+                      <ChevronRight className="ml-auto h-3.5 w-3.5" />
                     </TableCell>
                   </TableRow>
                 );

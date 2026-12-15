@@ -1,0 +1,214 @@
+import { describe, expect, it } from "vitest";
+import { buildDeliveryNoteItems } from "@/modules/deployments/delivery-note-items";
+import { createDeploymentSchema } from "@/modules/deployments/deployments.schema";
+import {
+  computeDeploymentTotals,
+  DEFAULT_SET_UNIT_PRICE,
+  resolveDiscountAmount,
+} from "@/modules/deployments/set-pricing";
+
+describe("set-pricing and Set/Set+Unique schema validation", () => {
+  it("computes fixed and percentage discounts accurately", () => {
+    expect(DEFAULT_SET_UNIT_PRICE).toBe("450.00");
+
+    expect(
+      resolveDiscountAmount({
+        subtotal: 4500,
+        mode: "FIXED",
+        rawValue: "200",
+      }),
+    ).toEqual({ valid: true, discountAmount: 200 });
+
+    expect(
+      resolveDiscountAmount({
+        subtotal: 4500,
+        mode: "PERCENT",
+        rawValue: "10",
+      }),
+    ).toEqual({ valid: true, discountAmount: 450 });
+
+    expect(
+      resolveDiscountAmount({
+        subtotal: 4500,
+        mode: "PERCENT",
+        rawValue: "120",
+      }).valid,
+    ).toBe(false);
+
+    expect(
+      resolveDiscountAmount({
+        subtotal: 500,
+        mode: "FIXED",
+        rawValue: "900",
+      }),
+    ).toEqual({ valid: true, discountAmount: 500 });
+  });
+
+  it("computes net deployment totals for Set and Set + Unique", () => {
+    expect(
+      computeDeploymentTotals({
+        setCount: 10,
+        setUnitPrice: 450,
+        extraSaleSubtotal: 240,
+        discountAmount: 100,
+      }),
+    ).toEqual({
+      setSubtotal: 4500,
+      grossSubtotal: 4740,
+      appliedDiscount: 100,
+      netTotal: 4640,
+    });
+  });
+
+  it("validates SET and SET_AND_UNIQUE payloads and catches mismatches or duplicates", () => {
+    const validSetAndUnique = createDeploymentSchema.safeParse({
+      allocationType: "SCHOOL",
+      pickMode: "SET_AND_UNIQUE",
+      setCount: 2,
+      setUnitPrice: "450.00",
+      discountAmount: "50.00",
+      funderId: "f_1",
+      schoolId: "s_1",
+      labLocationId: "lab_1",
+      handoverDate: "2026-12-14",
+      setMiniPcSerials: ["PC-1", "PC-2"],
+      setMonitorSerials: ["MON-1", "MON-2"],
+      setBulkItems: [
+        { itemId: "kb_1", quantity: 2 },
+        { itemId: "pad_1", quantity: 2 },
+      ],
+      monitorSerials: ["MON-3"],
+      bulkItems: [{ itemId: "cable_1", quantity: 3 }],
+      saleCosts: [
+        { itemId: "item_mon", saleCost: "120.00" },
+        { itemId: "cable_1", saleCost: "5.00" },
+      ],
+    });
+    expect(validSetAndUnique.success).toBe(true);
+
+    const missingMonitor = createDeploymentSchema.safeParse({
+      allocationType: "PARTNER",
+      pickMode: "SET",
+      setCount: 2,
+      setUnitPrice: "450.00",
+      recipientName: "Partner Co",
+      handoverDate: "2026-12-14",
+      setMiniPcSerials: ["PC-1", "PC-2"],
+      setMonitorSerials: ["MON-1"],
+      setBulkItems: [
+        { itemId: "kb_1", quantity: 2 },
+        { itemId: "pad_1", quantity: 2 },
+      ],
+    });
+    expect(missingMonitor.success).toBe(false);
+
+    const duplicateSerial = createDeploymentSchema.safeParse({
+      allocationType: "PARTNER",
+      pickMode: "SET_AND_UNIQUE",
+      setCount: 1,
+      setUnitPrice: "450.00",
+      recipientName: "Partner Co",
+      handoverDate: "2026-12-14",
+      setMiniPcSerials: ["PC-1"],
+      setMonitorSerials: ["MON-1"],
+      setBulkItems: [
+        { itemId: "kb_1", quantity: 1 },
+        { itemId: "pad_1", quantity: 1 },
+      ],
+      miniPcSerials: ["PC-1"],
+    });
+    expect(duplicateSerial.success).toBe(false);
+  });
+
+  it("separates KOOMPI MiniStation set row from extra unique items on the delivery note", () => {
+    const rows = buildDeliveryNoteItems({
+      setCount: 12,
+      setComponents: [
+        {
+          name: "KOOMPI Mini",
+          category: "MINI_PC",
+          remarkLines: ["Model: V2", "CPU: Intel Processor Alder Lake-N150"],
+        },
+        {
+          name: "KOOMPI Monitor",
+          category: "MONITOR",
+          remarkLines: [
+            "24 inch FHD LED - Resolution: 1920x1080 @75Hz - Port: VGA+HDMI",
+          ],
+        },
+        {
+          name: "Keyboard & Mouse Set",
+          category: "KEYBOARD",
+          remarkLines: ["USB wireless"],
+        },
+        {
+          name: "Mouse Pad",
+          category: "MOUSE_PAD",
+          remarkLines: [],
+        },
+      ],
+      extraItems: [
+        {
+          name: "KOOMPI Mini",
+          qty: 9,
+          remarkLines: ["Model: V2", "CPU: Intel Processor Alder Lake-N150"],
+        },
+        {
+          name: "KOOMPI Monitor",
+          qty: 2,
+          remarkLines: ["24 inch FHD LED - Resolution: 1920x1080 @75Hz"],
+        },
+        {
+          name: "Mouse Pad",
+          qty: 3,
+          remarkLines: [],
+        },
+      ],
+    });
+
+    expect(rows).toEqual([
+      {
+        name: "KOOMPI MiniStation (24inch)",
+        qty: 12,
+        remarkLines: [
+          "Specifications:",
+          "- KOOMPI Mini",
+          "- Model: V2",
+          "- CPU: Intel Processor Alder Lake-N150",
+          "",
+          "KOOMPI Monitor",
+          "- 24 inch FHD LED",
+          "- Resolution: 1920x1080 @75Hz",
+          "- Port: VGA+HDMI",
+          "",
+          "Free accessories:",
+          "- Keyboard & Mouse Set (USB wireless)",
+          "- Mouse Pad",
+        ],
+      },
+      {
+        name: "KOOMPI Mini",
+        qty: 9,
+        remarkLines: [
+          "Specifications:",
+          "- Model: V2",
+          "- CPU: Intel Processor Alder Lake-N150",
+        ],
+      },
+      {
+        name: "KOOMPI Monitor",
+        qty: 2,
+        remarkLines: [
+          "Specifications:",
+          "- 24 inch FHD LED",
+          "- Resolution: 1920x1080 @75Hz",
+        ],
+      },
+      {
+        name: "Mouse Pad",
+        qty: 3,
+        remarkLines: [],
+      },
+    ]);
+  });
+});

@@ -15,7 +15,7 @@ export default async function ReportsPage() {
     <ReportsView
       reconciled={data.reconciled}
       skuMatrix={data.skuMatrix}
-      founderImpact={data.founderImpact}
+      funderImpact={data.funderImpact}
       auditCount={data.auditCount}
     />
   );

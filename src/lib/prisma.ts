@@ -1,11 +1,17 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
-import { PrismaClient } from "@/generated/prisma/client";
+import { Prisma, PrismaClient } from "@/generated/prisma/client";
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
+  prismaSchemaKey?: string;
   pgPool?: Pool;
 };
+
+const CURRENT_SCHEMA_KEY = [
+  ...Object.keys(Prisma.DeploymentScalarFieldEnum),
+  ...Object.keys(Prisma.ServiceTicketScalarFieldEnum),
+].join(",");
 
 export function isDatabaseConfigured(): boolean {
   const url = process.env.DATABASE_URL;
@@ -41,8 +47,19 @@ function createPrismaClient(): PrismaClient {
   return new PrismaClient({ adapter });
 }
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient();
+const cachedPrisma =
+  globalForPrisma.prismaSchemaKey === CURRENT_SCHEMA_KEY
+    ? globalForPrisma.prisma
+    : undefined;
+
+export const DB_TX_OPTIONS = {
+  maxWait: 10000,
+  timeout: 30000,
+} as const;
+
+export const prisma = cachedPrisma ?? createPrismaClient();
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
+  globalForPrisma.prismaSchemaKey = CURRENT_SCHEMA_KEY;
 }

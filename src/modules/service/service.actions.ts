@@ -8,13 +8,17 @@ import * as inspectionService from "@/modules/service/inspection.service";
 import * as repairService from "@/modules/service/repair.service";
 import * as replacementService from "@/modules/service/replacement.service";
 import {
+  assignTechnicianSchema,
+  cancelServiceTicketSchema,
   collectFaultySchema,
   consumeRepairPartSchema,
   inspectTicketSchema,
   notifySchoolSchema,
   passQcSchema,
+  removeRepairPartSchema,
   replaceWithNewSchema,
   returnComponentSchema,
+  startOutOfWarrantyRepairSchema,
 } from "@/modules/service/service.schema";
 import * as ticketService from "@/modules/service/ticket.service";
 
@@ -24,11 +28,12 @@ function revalidateServicePaths(ticketId?: string) {
   revalidatePath("/schools");
   revalidatePath("/components");
   revalidatePath("/inventory");
+  revalidatePath("/settings/audit");
   revalidatePath("/");
 }
 
 export async function collectFaultyAction(
-  raw: unknown
+  raw: unknown,
 ): Promise<ActionResult<{ id: string; ticketNo: string }>> {
   try {
     const staff = await requireStaffAction();
@@ -38,7 +43,7 @@ export async function collectFaultyAction(
     }
     const ticket = await ticketService.collectFaultyComponent(
       parsed.data,
-      staff.id
+      staff.id,
     );
     revalidateServicePaths(ticket.id);
     return actionOk({ id: ticket.id, ticketNo: ticket.ticketNo });
@@ -47,8 +52,29 @@ export async function collectFaultyAction(
   }
 }
 
+export async function assignTicketTechnicianAction(
+  raw: unknown,
+): Promise<ActionResult<void>> {
+  try {
+    const staff = await requireStaffAction([
+      StaffRole.ADMIN,
+      StaffRole.COORDINATOR,
+      StaffRole.TECHNICIAN,
+    ]);
+    const parsed = assignTechnicianSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
+    }
+    await ticketService.assignTicketTechnician(parsed.data, staff.id);
+    revalidateServicePaths(parsed.data.ticketId);
+    return actionOk(undefined);
+  } catch (err) {
+    return actionErr(err);
+  }
+}
+
 export async function inspectTicketAction(
-  raw: unknown
+  raw: unknown,
 ): Promise<ActionResult<void>> {
   try {
     const staff = await requireStaffAction([
@@ -68,10 +94,10 @@ export async function inspectTicketAction(
 }
 
 export async function notifySchoolAction(
-  raw: unknown
+  raw: unknown,
 ): Promise<ActionResult<void>> {
   try {
-    await requireStaffAction([
+    const staff = await requireStaffAction([
       StaffRole.ADMIN,
       StaffRole.COORDINATOR,
       StaffRole.TECHNICIAN,
@@ -80,7 +106,28 @@ export async function notifySchoolAction(
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
     }
-    await inspectionService.notifySchool(parsed.data);
+    await inspectionService.notifySchool(parsed.data, staff.id);
+    revalidateServicePaths(parsed.data.ticketId);
+    return actionOk(undefined);
+  } catch (err) {
+    return actionErr(err);
+  }
+}
+
+export async function startOutOfWarrantyRepairAction(
+  raw: unknown,
+): Promise<ActionResult<void>> {
+  try {
+    const staff = await requireStaffAction([
+      StaffRole.ADMIN,
+      StaffRole.COORDINATOR,
+      StaffRole.TECHNICIAN,
+    ]);
+    const parsed = startOutOfWarrantyRepairSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
+    }
+    await inspectionService.startOutOfWarrantyRepair(parsed.data, staff.id);
     revalidateServicePaths(parsed.data.ticketId);
     return actionOk(undefined);
   } catch (err) {
@@ -89,7 +136,7 @@ export async function notifySchoolAction(
 }
 
 export async function consumeRepairPartAction(
-  raw: unknown
+  raw: unknown,
 ): Promise<ActionResult<void>> {
   try {
     const staff = await requireStaffAction([
@@ -109,16 +156,40 @@ export async function consumeRepairPartAction(
   }
 }
 
-export async function passRepairQcAction(
-  raw: unknown
+export async function removeRepairPartAction(
+  raw: unknown,
 ): Promise<ActionResult<void>> {
   try {
-    await requireStaffAction([StaffRole.ADMIN, StaffRole.TECHNICIAN]);
+    const staff = await requireStaffAction([
+      StaffRole.ADMIN,
+      StaffRole.TECHNICIAN,
+      StaffRole.WAREHOUSE,
+    ]);
+    const parsed = removeRepairPartSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
+    }
+    await repairService.removeRepairPart(parsed.data, staff.id);
+    revalidateServicePaths(parsed.data.ticketId);
+    return actionOk(undefined);
+  } catch (err) {
+    return actionErr(err);
+  }
+}
+
+export async function passRepairQcAction(
+  raw: unknown,
+): Promise<ActionResult<void>> {
+  try {
+    const staff = await requireStaffAction([
+      StaffRole.ADMIN,
+      StaffRole.TECHNICIAN,
+    ]);
     const parsed = passQcSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
     }
-    await repairService.passRepairQc(parsed.data);
+    await repairService.passRepairQc(parsed.data, staff.id);
     revalidateServicePaths(parsed.data.ticketId);
     return actionOk(undefined);
   } catch (err) {
@@ -127,7 +198,7 @@ export async function passRepairQcAction(
 }
 
 export async function returnRepairedComponentAction(
-  raw: unknown
+  raw: unknown,
 ): Promise<ActionResult<void>> {
   try {
     const staff = await requireStaffAction([
@@ -149,7 +220,7 @@ export async function returnRepairedComponentAction(
 }
 
 export async function replaceWithNewAction(
-  raw: unknown
+  raw: unknown,
 ): Promise<ActionResult<void>> {
   try {
     const staff = await requireStaffAction([
@@ -163,6 +234,27 @@ export async function replaceWithNewAction(
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
     }
     await replacementService.replaceWithNewComponent(parsed.data, staff.id);
+    revalidateServicePaths(parsed.data.ticketId);
+    return actionOk(undefined);
+  } catch (err) {
+    return actionErr(err);
+  }
+}
+
+export async function cancelServiceTicketAction(
+  raw: unknown,
+): Promise<ActionResult<void>> {
+  try {
+    const staff = await requireStaffAction([
+      StaffRole.ADMIN,
+      StaffRole.COORDINATOR,
+      StaffRole.TECHNICIAN,
+    ]);
+    const parsed = cancelServiceTicketSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
+    }
+    await ticketService.cancelServiceTicket(parsed.data, staff.id);
     revalidateServicePaths(parsed.data.ticketId);
     return actionOk(undefined);
   } catch (err) {

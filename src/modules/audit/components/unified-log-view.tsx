@@ -87,8 +87,9 @@ const ENTITY_OPTIONS = [
   { value: "StockMovement", label: "Stock Movement" },
   { value: "StockBalance", label: "Stock Balance" },
   { value: "Deployment", label: "Deployment" },
+  { value: "ServiceTicket", label: "Service Ticket" },
   { value: "ComponentUnit", label: "Unit" },
-  { value: "Founder", label: "Funder" },
+  { value: "funder", label: "Funder" },
   { value: "School", label: "School" },
 ];
 
@@ -136,7 +137,7 @@ export function UnifiedLogView({
 }) {
   const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<LogTabKey>(
-    initialTab === "audit" ? "audit" : "movements"
+    initialTab === "audit" ? "audit" : "movements",
   );
 
   // Stock Movements tab state
@@ -240,12 +241,15 @@ export function UnifiedLogView({
 
   const movEffSize =
     movPageSize <= 0 ? Math.max(1, filteredMovements.length) : movPageSize;
-  const movTotalPages = Math.max(1, Math.ceil(filteredMovements.length / movEffSize));
+  const movTotalPages = Math.max(
+    1,
+    Math.ceil(filteredMovements.length / movEffSize),
+  );
   const movSafePage = Math.min(movPage, movTotalPages);
   const movStartIndex = (movSafePage - 1) * movEffSize;
   const pagedMovements = filteredMovements.slice(
     movStartIndex,
-    movStartIndex + movEffSize
+    movStartIndex + movEffSize,
   );
 
   const filteredAuditLogs = useMemo(() => {
@@ -284,13 +288,13 @@ export function UnifiedLogView({
     auditPageSize <= 0 ? Math.max(1, filteredAuditLogs.length) : auditPageSize;
   const auditTotalPages = Math.max(
     1,
-    Math.ceil(filteredAuditLogs.length / auditEffSize)
+    Math.ceil(filteredAuditLogs.length / auditEffSize),
   );
   const auditSafePage = Math.min(auditPage, auditTotalPages);
   const auditStartIndex = (auditSafePage - 1) * auditEffSize;
   const pagedAuditLogs = filteredAuditLogs.slice(
     auditStartIndex,
-    auditStartIndex + auditEffSize
+    auditStartIndex + auditEffSize,
   );
 
   return (
@@ -306,7 +310,7 @@ export function UnifiedLogView({
                 href={exportHref}
                 className={cn(
                   buttonVariants({ variant: "outline", size: "sm" }),
-                  "h-9 gap-1.5 px-3 text-xs"
+                  "h-9 gap-1.5 px-3 text-xs",
                 )}
               >
                 <Download className="h-3.5 w-3.5 text-sky-600" />
@@ -369,7 +373,9 @@ export function UnifiedLogView({
                           setTypeFilter(opt.value);
                           setMovPage(1);
                         }}
-                        className={filterPillClassName(typeFilter === opt.value)}
+                        className={filterPillClassName(
+                          typeFilter === opt.value,
+                        )}
                       >
                         {opt.label}
                       </button>
@@ -492,7 +498,7 @@ export function UnifiedLogView({
                   start={movStartIndex + 1}
                   end={Math.min(
                     movStartIndex + pagedMovements.length,
-                    filteredMovements.length
+                    filteredMovements.length,
                   )}
                   total={filteredMovements.length}
                   unitLabel="entries"
@@ -544,7 +550,9 @@ export function UnifiedLogView({
                         setEntityFilter(opt.value);
                         setAuditPage(1);
                       }}
-                      className={filterPillClassName(entityFilter === opt.value)}
+                      className={filterPillClassName(
+                        entityFilter === opt.value,
+                      )}
                     >
                       {opt.label}
                     </button>
@@ -664,7 +672,7 @@ export function UnifiedLogView({
                   start={auditStartIndex + 1}
                   end={Math.min(
                     auditStartIndex + pagedAuditLogs.length,
-                    filteredAuditLogs.length
+                    filteredAuditLogs.length,
                   )}
                   total={filteredAuditLogs.length}
                   unitLabel="events"
@@ -714,8 +722,7 @@ function PaginationFooter({
         <strong className="font-mono text-slate-900">
           {start}–{end}
         </strong>{" "}
-        of{" "}
-        <strong className="font-mono text-slate-900">{total}</strong>{" "}
+        of <strong className="font-mono text-slate-900">{total}</strong>{" "}
         {unitLabel}
       </span>
 
@@ -731,7 +738,7 @@ function PaginationFooter({
                 "rounded px-2 py-0.5 font-mono text-xs transition-colors",
                 pageSize === size
                   ? "bg-sky-600 font-semibold text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200",
               )}
             >
               {size === 0 ? "All" : size}

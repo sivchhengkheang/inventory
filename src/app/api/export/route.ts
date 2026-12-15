@@ -92,7 +92,7 @@ export async function GET(request: NextRequest) {
     const stations = await prisma.labStation.findMany({
       include: {
         location: { include: { school: true } },
-        founder: true,
+        funder: true,
         components: { include: { item: true } },
       },
       orderBy: [{ location: { name: "asc" } }, { stationCode: "asc" }],
@@ -105,7 +105,7 @@ export async function GET(request: NextRequest) {
         s.location.name,
         s.stationCode,
         s.status,
-        s.founder?.name ?? "",
+        s.funder?.name ?? "",
         s.components.map((c) => `${c.item.sku}:${c.serialNumber}`).join("; "),
       ]),
     );
@@ -122,7 +122,7 @@ export async function GET(request: NextRequest) {
     const deployments = await prisma.deployment.findMany({
       where: dateFilter ? { handoverDate: dateFilter } : undefined,
       include: {
-        founder: { select: { name: true, phone: true } },
+        funder: { select: { name: true, phone: true } },
         school: { select: { name: true } },
         labLocation: { select: { name: true } },
         _count: { select: { components: true, stations: true } },
@@ -146,22 +146,39 @@ export async function GET(request: NextRequest) {
         "Status",
         "Remark",
       ],
-      deployments.map((d, idx) => [
-        idx + 1,
-        d.deploymentNo,
-        d.handoverDate.toISOString().slice(0, 10),
-        d.allocationType,
-        d.recipientName ?? d.founder?.name ?? "",
-        d.recipientPhone ?? d.founder?.phone ?? "",
-        d.school
-          ? `${d.school.name}${d.labLocation ? ` · ${d.labLocation.name}` : ""}`
-          : "External",
-        d._count.components || d.stationCount,
-        d.unitPrice ? d.unitPrice.toString() : "0.00",
-        d.totalAmount ? d.totalAmount.toString() : "0.00",
-        d.returnedAt ? "Returned" : "Active",
-        d.notes ?? "",
-      ]),
+      deployments.map((d, idx) => {
+        const setParts: string[] = [];
+        if (d.setCount && d.setCount > 0) {
+          setParts.push(
+            `${d.setCount} set(s)${d.setUnitPrice ? ` @ $${d.setUnitPrice.toString()}` : ""}`,
+          );
+        }
+        if (d.discountAmount && Number(d.discountAmount) > 0) {
+          setParts.push(`discount -$${d.discountAmount.toString()}`);
+        }
+        const baseRemark =
+          d.cancelledAt && d.cancelReason ? d.cancelReason : (d.notes ?? "");
+        const remark = [setParts.join(", "), baseRemark]
+          .filter(Boolean)
+          .join(" | ");
+
+        return [
+          idx + 1,
+          d.deploymentNo,
+          d.handoverDate.toISOString().slice(0, 10),
+          d.allocationType,
+          d.recipientName ?? d.funder?.name ?? "",
+          d.recipientPhone ?? d.funder?.phone ?? "",
+          d.school
+            ? `${d.school.name}${d.labLocation ? ` · ${d.labLocation.name}` : ""}`
+            : "External",
+          d._count.components || d.stationCount,
+          d.unitPrice ? d.unitPrice.toString() : "0.00",
+          d.totalAmount ? d.totalAmount.toString() : "0.00",
+          d.cancelledAt ? "Cancelled" : d.returnedAt ? "Returned" : "Active",
+          remark,
+        ];
+      }),
     );
 
     return new NextResponse(csv, {

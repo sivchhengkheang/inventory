@@ -38,17 +38,17 @@ const SYSTEM_LOCATION_FALLBACKS: Record<
   string,
   { name: string; type: LocationType }
 > = {
-  "HQ-STOCK": { name: "KOOMPI Main Stockroom", type: LocationType.HQ_STOCK },
-  "HQ-STAGING": { name: "Staging & Assembly", type: LocationType.STAGING },
-  "HQ-BENCH": {
+  STOCK: { name: "KOOMPI Main Stockroom", type: LocationType.HQ_STOCK },
+  STAGING: { name: "Staging & Assembly", type: LocationType.STAGING },
+  BENCH: {
     name: "Inspection & Repair Bench",
     type: LocationType.REPAIR_BENCH,
   },
-  "HQ-REFURB": {
+  REFURB: {
     name: "Refurbished / Tested Stock",
     type: LocationType.REFURBISHED,
   },
-  "HQ-SCRAP": { name: "Broken / Scrap", type: LocationType.SCRAP },
+  SCRAP: { name: "Broken / Scrap", type: LocationType.SCRAP },
   "TRANSIT-OUT": { name: "In Transit (Outbound)", type: LocationType.TRANSIT },
   "TRANSIT-IN": { name: "In Transit (Inbound)", type: LocationType.TRANSIT },
   "EXTERNAL-ALLOC": {
@@ -482,7 +482,7 @@ export async function getStockLevelsData() {
                 unitPrice: true,
               },
             },
-            founder: { select: { name: true } },
+            funder: { select: { name: true } },
             station: { select: { stationCode: true } },
           },
           orderBy: { serialNumber: "asc" },
@@ -593,12 +593,11 @@ export async function getStockLevelsData() {
           : item.unitPrice
             ? item.unitPrice.toString()
             : null;
-        const resolvedSaleCost = isDeployed
-          ? (c.saleCost?.toString() ??
-            c.deployment?.unitPrice?.toString() ??
-            item.saleCost?.toString() ??
-            null)
-          : null;
+        const resolvedSaleCost =
+          c.saleCost?.toString() ??
+          (isDeployed ? c.deployment?.unitPrice?.toString() : null) ??
+          item.saleCost?.toString() ??
+          null;
         return {
           id: c.id,
           serialNumber: c.serialNumber,
@@ -616,7 +615,7 @@ export async function getStockLevelsData() {
           allocationType: c.deployment?.allocationType ?? null,
           recipientName:
             c.deployment?.recipientName ??
-            c.founder?.name ??
+            c.funder?.name ??
             c.location.school?.name ??
             null,
           recipientPhone: c.deployment?.recipientPhone ?? null,
@@ -881,6 +880,7 @@ export async function createInlineCatalogItem(
       categoryLabel: customLabel,
       brand: input.brand || null,
       model: input.model || null,
+      specs: input.specs?.trim() || null,
       uom: input.uom || "pcs",
       trackingMode: input.trackingMode,
       minStockLevel: 5,
@@ -984,7 +984,7 @@ export async function listComponentUnits(filters?: {
         },
       },
       station: { select: { id: true, stationCode: true } },
-      founder: { select: { id: true, name: true } },
+      funder: { select: { id: true, name: true } },
       deployment: {
         select: {
           id: true,
@@ -1015,10 +1015,10 @@ export async function returnComponentToStock(
       unit.status === ComponentStatus.IN_STOCK ||
       unit.status === ComponentStatus.REFURBISHED
     ) {
-      throw new Error("Unit is already in HQ stock");
+      throw new Error("Unit is already in stock");
     }
 
-    const hqStock = await getSystemLocation(tx, "HQ-STOCK");
+    const hqStock = await getSystemLocation(tx, "STOCK");
     const fromLocationId = unit.locationId;
     const now = new Date();
 
@@ -1029,7 +1029,7 @@ export async function returnComponentToStock(
         locationId: hqStock.id,
         stationId: null,
         returnedAt: now,
-        remark: note?.trim() || unit.remark || "Returned to HQ stock",
+        remark: note?.trim() || unit.remark || "Returned to stock",
       },
     });
 
@@ -1065,7 +1065,7 @@ export async function returnComponentToStock(
       quantity: 1,
       referenceType: "RETURN",
       referenceId: unit.serialNumber,
-      note: note?.trim() || "Returned to HQ stock",
+      note: note?.trim() || "Returned to stock",
       performedById,
     });
 
@@ -1073,10 +1073,10 @@ export async function returnComponentToStock(
       entityType: "ComponentUnit",
       entityId: unit.id,
       action: "RETURN_TO_STOCK",
-      summary: `Returned ${unit.serialNumber} to HQ Stock`,
+      summary: `Returned ${unit.serialNumber} to stock`,
       beforeData: { status: unit.status, locationId: fromLocationId },
       afterData: { status: ComponentStatus.IN_STOCK, locationId: hqStock.id },
-      reason: note?.trim() || "Returned to HQ stock",
+      reason: note?.trim() || "Returned to stock",
       performedById,
     });
 
@@ -1088,7 +1088,7 @@ const COMPONENT_DETAIL_INCLUDE = {
   item: true,
   location: { include: { school: true } },
   station: true,
-  founder: true,
+  funder: true,
   deployment: true,
   movements: {
     include: {

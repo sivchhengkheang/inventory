@@ -21,7 +21,7 @@ export default async function NewDeploymentPage({
 
   return (
     <NewDeploymentForm
-      founders={data.founders}
+      funders={data.funders}
       schools={data.schools}
       availableComponents={data.availableComponents}
       bulkItems={data.bulkItems}

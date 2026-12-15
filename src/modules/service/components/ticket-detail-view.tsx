@@ -1,131 +1,105 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { Check } from "lucide-react";
-import { toast } from "sonner";
+import {
+  ArrowUpRight,
+  Check,
+  Clock,
+  MoreHorizontal,
+  Printer,
+  XCircle,
+} from "lucide-react";
 import { PageHeader, SurfaceSection } from "@/components/shared/page-palette";
+import { ProofPhotoViewerButton } from "@/components/shared/proof-photo-field";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { StyledSelect } from "@/components/shared/styled-select";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn, formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
 import { formatWarrantySummary } from "@/lib/warranty";
 import {
-  consumeRepairPartAction,
-  inspectTicketAction,
-  notifySchoolAction,
-  passRepairQcAction,
-  replaceWithNewAction,
-  returnRepairedComponentAction,
-} from "@/modules/service/service.actions";
+  CancelTicketDialog,
+  InspectTicketActionPanel,
+  NotifyTicketActionPanel,
+  RepairBenchActionPanel,
+  ReplaceTicketActionPanel,
+  ReturnTicketActionPanel,
+  ServiceSlipDialog,
+} from "@/modules/service/components/service-step-actions";
+import {
+  getTicketContactSummary,
+  getTicketHolderLabel,
+  resolveTicketStage,
+  type BulkSparePartOption,
+  type ReplacementCandidateOption,
+  type SerializedSparePartOption,
+  type ServiceAuditEntry,
+  type ServiceTicketDetailData,
+  type TechnicianOption,
+} from "@/modules/service/service-workflow";
 
-interface TicketDetailProps {
-  ticket: {
-    id: string;
-    ticketNo: string;
-    status: string;
-    decision: string;
-    reportedIssue: string;
-    collectedAt: Date | string;
-    warrantyEligible: boolean | null;
-    inspectionNotes: string | null;
-    schoolNotifiedAt: Date | string | null;
-    schoolNotificationNote: string | null;
-    qcPassedAt: Date | string | null;
-    qcNotes: string | null;
-    closedAt: Date | string | null;
-    school: {
-      id: string;
-      name: string;
-      focalPerson: string | null;
-      phone: string | null;
-    };
-    station: { id: string; stationCode: string } | null;
-    componentUnit: {
-      id: string;
-      serialNumber: string;
-      status: string;
-      warrantyStart: Date | string | null;
-      warrantyEnd: Date | string | null;
-      item: { sku: string; name: string };
-      founder: { name: string } | null;
-    };
-    partUsages: Array<{
-      id: string;
-      quantity: number;
-      unitCost: string | null;
-      item: { sku: string; name: string };
-    }>;
-    replacement: {
-      replacementType: string;
-      newComponent: {
-        id: string;
-        serialNumber: string;
-        item: { sku: string; name: string };
-      };
-    } | null;
-  };
-  bulkSpareParts: Array<{
-    id: string;
-    sku: string;
-    name: string;
-    hqQuantity: number;
-  }>;
-  replacementCandidates: Array<{
-    id: string;
-    serialNumber: string;
-    location: { name: string };
-  }>;
-}
+const STEPS = ["Receive", "Inspect", "Notify", "Repair & Test", "Return"] as const;
 
-const STEPS = [
-  "Collected",
-  "Inspected",
-  "School Notified",
-  "Fix / Replace",
-  "Returned",
-];
-
-function resolveActiveStep(ticket: TicketDetailProps["ticket"]): number {
-  if (ticket.status === "CLOSED") return 5;
-  if (ticket.status === "READY_TO_RETURN") return 4;
-  if (
-    ticket.status === "SCHOOL_NOTIFIED" ||
-    ticket.status === "IN_REPAIR" ||
-    ticket.status === "QC_TESTING"
-  ) {
-    return 3;
-  }
-  if (ticket.decision !== "PENDING" && !ticket.schoolNotifiedAt) return 2;
+function resolveStepIndex(ticket: ServiceTicketDetailData): number {
+  const stage = resolveTicketStage(ticket);
+  if (stage === "CLOSED") return 5;
+  if (stage === "RETURN") return 4;
+  if (stage === "REPAIR") return 3;
+  if (stage === "NOTIFY") return 2;
   return 1;
 }
 
-const DECISION_OPTIONS = [
-  { value: "FIX", label: "Fix (Repairable)" },
-  { value: "REPLACE_NEW", label: "Replace New (1-Yr Warranty)" },
-  { value: "OUT_OF_WARRANTY", label: "Out of Warranty" },
-];
-
-const WARRANTY_OPTIONS = [
-  { value: "YES", label: "Eligible (Within 1 Year)" },
-  { value: "NO", label: "Not Eligible" },
-];
-
-const REPLACEMENT_TYPE_OPTIONS = [
-  { value: "FIRST_YEAR_WARRANTY", label: "1st-Year Warranty" },
-  { value: "PAID", label: "Paid Replacement" },
-];
+function resolveNextActionMessage(
+  ticket: ServiceTicketDetailData,
+  activeStep: number,
+): string {
+  if (ticket.cancelledAt) {
+    return `Ticket cancelled on ${formatDateTime(ticket.cancelledAt)} — unit put back where it came from.`;
+  }
+  if (activeStep === 5) {
+    return `Completed on ${formatDateTime(ticket.closedAt)} — all steps finished.`;
+  }
+  if (activeStep === 1) {
+    return "Next Step: Check the unit below and save Inspect to unlock Notify.";
+  }
+  if (activeStep === 2) {
+    return "Next Step: Call the school or owner and save Notify below.";
+  }
+  if (activeStep === 3) {
+    const inBench =
+      ticket.status === "IN_REPAIR" || ticket.status === "QC_TESTING";
+    return inBench
+      ? "Next Step: Add any parts used, write a test note, and mark Fixed (or Can't Fix) below."
+      : "Next Step: Pick a new unit from stock and upload sign-off photo to close.";
+  }
+  return "Next Step: Upload receiver sign-off photo to return, or keep unit in office stock.";
+}
 
 export function TicketDetailView({
   ticket,
+  currentStaff = null,
+  auditLogs = [],
   bulkSpareParts,
+  serializedSpareParts = [],
   replacementCandidates,
-}: TicketDetailProps) {
-  const [pending, startTransition] = useTransition();
-  const activeStep = resolveActiveStep(ticket);
+}: {
+  ticket: ServiceTicketDetailData;
+  technicians?: TechnicianOption[];
+  currentStaff?: { id: string; name: string; role: string } | null;
+  auditLogs?: ServiceAuditEntry[];
+  bulkSpareParts: BulkSparePartOption[];
+  serializedSpareParts?: SerializedSparePartOption[];
+  replacementCandidates: ReplacementCandidateOption[];
+}) {
+  const activeStep = resolveStepIndex(ticket);
+  const holderName = getTicketHolderLabel(ticket);
+  const contact = getTicketContactSummary(ticket);
+  const contactLabel = [contact.name, contact.phone].filter(Boolean).join(" · ");
 
   const warrantySummary = formatWarrantySummary(
     ticket.componentUnit.warrantyEnd
@@ -133,145 +107,44 @@ export function TicketDetailView({
       : null,
   );
 
-  const [decision, setDecision] = useState(
-    ticket.decision === "PENDING" ? "FIX" : ticket.decision,
-  );
-  const [warrantyEligible, setWarrantyEligible] = useState(
-    ticket.warrantyEligible ?? warrantySummary.valid,
-  );
-  const [inspectionNotes, setInspectionNotes] = useState(
-    ticket.inspectionNotes ?? "",
-  );
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [slipOpen, setSlipOpen] = useState(false);
 
-  const [notifyNote, setNotifyNote] = useState(
-    ticket.schoolNotificationNote ?? "",
-  );
-
-  const [partItemId, setPartItemId] = useState(bulkSpareParts[0]?.id ?? "");
-  const [partQty, setPartQty] = useState("1");
-  const [qcNotes, setQcNotes] = useState("Tested & passed");
-
-  const [newComponentId, setNewComponentId] = useState(
-    replacementCandidates[0]?.id ?? "",
-  );
-  const [replacementType, setReplacementType] = useState(
-    warrantySummary.valid ? "FIRST_YEAR_WARRANTY" : "PAID",
-  );
-  const [replaceNotes, setReplaceNotes] = useState("");
-
-  function handleInspect(e: FormEvent) {
-    e.preventDefault();
-    startTransition(async () => {
-      const res = await inspectTicketAction({
-        ticketId: ticket.id,
-        decision,
-        warrantyEligible,
-        inspectionNotes,
-      });
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success("Inspection saved");
-    });
-  }
-
-  function handleNotify(e: FormEvent) {
-    e.preventDefault();
-    startTransition(async () => {
-      const res = await notifySchoolAction({
-        ticketId: ticket.id,
-        schoolNotificationNote: notifyNote,
-      });
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success("School notification logged");
-    });
-  }
-
-  function handleConsumePart(e: FormEvent) {
-    e.preventDefault();
-    startTransition(async () => {
-      const res = await consumeRepairPartAction({
-        ticketId: ticket.id,
-        itemId: partItemId,
-        quantity: Number(partQty),
-      });
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success("Spare part consumed");
-    });
-  }
-
-  function handlePassQc() {
-    startTransition(async () => {
-      const res = await passRepairQcAction({
-        ticketId: ticket.id,
-        qcNotes,
-      });
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success("QC passed — ready to return");
-    });
-  }
-
-  function handleReturn(destination: "ORIGINAL_STATION" | "REFURBISHED_STOCK") {
-    startTransition(async () => {
-      const res = await returnRepairedComponentAction({
-        ticketId: ticket.id,
-        destination,
-      });
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success("Ticket closed");
-    });
-  }
-
-  function handleReplace(e: FormEvent) {
-    e.preventDefault();
-    startTransition(async () => {
-      const res = await replaceWithNewAction({
-        ticketId: ticket.id,
-        newComponentId,
-        replacementType,
-        notes: replaceNotes,
-      });
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success("New replacement issued & ticket closed");
-    });
-  }
+  const isClosedOrCancelled =
+    ticket.status === "CLOSED" || Boolean(ticket.cancelledAt);
+  const inRepairBench =
+    ticket.status === "IN_REPAIR" || ticket.status === "QC_TESTING";
 
   const partsTotalCost = ticket.partUsages.reduce(
     (sum, p) => sum + (p.unitCost ? Number(p.unitCost) * p.quantity : 0),
     0,
   );
+  const feeAmount = ticket.repairFee ? Number(ticket.repairFee) : 0;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PageHeader
         title={ticket.ticketNo}
         monoTitle
         backHref="/service"
         badge={
           <>
-            <StatusBadge value={ticket.status} />
-            <StatusBadge value={ticket.decision} />
+            <StatusBadge
+              value={ticket.cancelledAt ? "CANCELLED" : ticket.status}
+            />
+            {ticket.decision !== "PENDING" ? (
+              <StatusBadge value={ticket.decision} />
+            ) : null}
+            {ticket.componentUnit.deployment ? (
+              <StatusBadge
+                value={ticket.componentUnit.deployment.allocationType}
+              />
+            ) : null}
           </>
         }
         subtitle={
           <>
-            {ticket.school.name}
+            {holderName}
             {ticket.station ? ` · ${ticket.station.stationCode}` : ""} ·{" "}
             <Link
               href={`/components/${ticket.componentUnit.id}`}
@@ -281,10 +154,61 @@ export function TicketDetailView({
             </Link>
           </>
         }
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs"
+              onClick={() => setSlipOpen(true)}
+            >
+              <Printer className="h-3.5 w-3.5" />
+              Print Slip
+            </Button>
+
+            {!isClosedOrCancelled ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  aria-label="Ticket menu"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "icon-sm" }),
+                    "h-8 w-8",
+                  )}
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuItem
+                    onClick={() => setCancelOpen(true)}
+                    className="text-xs text-rose-600 focus:text-rose-700"
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    Cancel Ticket...
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
+        }
       />
 
+      {/* Next required action banner */}
+      <div
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium",
+          ticket.cancelledAt
+            ? "border-rose-200 bg-rose-50/70 text-rose-900"
+            : activeStep === 5
+              ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
+              : "border-sky-200 bg-sky-50/75 text-sky-950",
+        )}
+      >
+        <span>{resolveNextActionMessage(ticket, activeStep)}</span>
+      </div>
+
       {/* 5-step progress stepper */}
-      <SurfaceSection bodyClassName="grid grid-cols-2 gap-2 p-3 sm:grid-cols-5">
+      <SurfaceSection bodyClassName="grid grid-cols-2 gap-2 p-2.5 sm:grid-cols-5">
         {STEPS.map((label, idx) => {
           const done = idx < activeStep;
           const current = idx === activeStep;
@@ -292,7 +216,7 @@ export function TicketDetailView({
             <div
               key={label}
               className={cn(
-                "flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-all",
+                "flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all",
                 done &&
                   "bg-gradient-to-br from-emerald-50 to-emerald-100/80 text-emerald-800 shadow-[0_2px_6px_-1px_rgba(16,185,129,0.14),inset_0_1.5px_2px_rgba(255,255,255,0.85)]",
                 current && "clay-btn-primary rounded-xl font-semibold",
@@ -316,16 +240,16 @@ export function TicketDetailView({
       </SurfaceSection>
 
       {/* Metadata strip */}
-      <div className="clay-surface grid gap-3 rounded-2xl border border-white/80 p-5 text-xs sm:grid-cols-4">
+      <div className="clay-surface grid gap-3 rounded-2xl border border-white/80 p-4 text-xs sm:grid-cols-4">
         <div>
-          <p className="text-muted-foreground">Component</p>
+          <p className="text-muted-foreground">Product</p>
           <p className="mt-0.5 font-medium">
             <span className="font-mono">{ticket.componentUnit.item.sku}</span> ·{" "}
             {ticket.componentUnit.item.name}
           </p>
         </div>
         <div>
-          <p className="text-muted-foreground">1-Yr Warranty</p>
+          <p className="text-muted-foreground">Warranty</p>
           <div className="mt-0.5">
             <StatusBadge
               value={warrantySummary.valid ? "VALID" : "EXPIRED"}
@@ -335,262 +259,105 @@ export function TicketDetailView({
           </div>
         </div>
         <div>
-          <p className="text-muted-foreground">School Contact</p>
-          <p className="mt-0.5 font-medium">
-            {[ticket.school.focalPerson, ticket.school.phone]
-              .filter(Boolean)
-              .join(" · ") || "—"}
-          </p>
+          <p className="text-muted-foreground">Contact</p>
+          <p className="mt-0.5 font-medium">{contactLabel || "—"}</p>
         </div>
         <div>
-          <p className="text-muted-foreground">Collected</p>
-          <p className="tabular-nums mt-0.5">
-            {formatDate(ticket.collectedAt)}
+          <p className="text-muted-foreground">Staff</p>
+          <p className="mt-0.5 font-medium">
+            {!isClosedOrCancelled && currentStaff
+              ? currentStaff.name
+              : (ticket.technician?.name ?? "Unassigned")}
           </p>
+          {!isClosedOrCancelled &&
+          currentStaff &&
+          ticket.technician?.name &&
+          ticket.technician.name !== currentStaff.name ? (
+            <p className="mt-0.5 text-[10.5px] text-slate-400">
+              Last: {ticket.technician.name}
+            </p>
+          ) : null}
         </div>
-        <div className="border-t pt-2.5 sm:col-span-4">
-          <p className="text-muted-foreground">Reported Issue</p>
-          <p className="mt-0.5 text-zinc-900">{ticket.reportedIssue}</p>
+        <div className="flex flex-wrap items-start justify-between gap-2 border-t pt-2 sm:col-span-4">
+          <div>
+            <p className="text-muted-foreground">
+              Problem · Received {formatDateTime(ticket.collectedAt)}
+              {ticket.createdBy ? ` by ${ticket.createdBy.name}` : ""}
+            </p>
+            <p className="mt-0.5 text-zinc-900">{ticket.reportedIssue}</p>
+          </div>
+          {ticket.intakePhoto ? (
+            <ProofPhotoViewerButton
+              src={ticket.intakePhoto}
+              deploymentNo={`${ticket.ticketNo}-intake`}
+              signedBy={`Collected ${formatDate(ticket.collectedAt)}`}
+            />
+          ) : null}
         </div>
       </div>
 
-      {/* Active step + right-side Service Log */}
+      {/* Active step + right-side Audit Trail */}
       <div className="grid items-start gap-4 lg:grid-cols-5">
-        <div className="space-y-4 lg:col-span-3">
+        <div className="space-y-3 lg:col-span-3">
           {activeStep === 1 ? (
-            <form
-              onSubmit={handleInspect}
-              className="clay-surface space-y-3 rounded-2xl border border-white/80 p-5"
-            >
-              <p className="text-xs font-semibold">
-                Step 2 · Inspection & Warranty
-              </p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label className="text-xs">Decision</Label>
-                  <StyledSelect
-                    value={decision}
-                    onValueChange={setDecision}
-                    options={DECISION_OPTIONS}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Warranty Coverage</Label>
-                  <StyledSelect
-                    value={warrantyEligible ? "YES" : "NO"}
-                    onValueChange={(v) => setWarrantyEligible(v === "YES")}
-                    options={WARRANTY_OPTIONS}
-                  />
-                </div>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Check Note</Label>
-                <Textarea
-                  required
-                  rows={3}
-                  value={inspectionNotes}
-                  onChange={(e) => setInspectionNotes(e.target.value)}
-                  placeholder="What is wrong and how to fix..."
-                  className="text-sm"
-                />
-              </div>
-              <Button
-                type="submit"
-                size="sm"
-                className="h-9 text-xs"
-                disabled={pending}
-              >
-                Save Check
-              </Button>
-            </form>
-          ) : null}
-
-          {activeStep === 2 ? (
-            <form
-              onSubmit={handleNotify}
-              className="clay-surface space-y-3 rounded-2xl border border-white/80 p-5"
-            >
-              <p className="text-xs font-semibold">
-                Step 3 · Inform School ({ticket.decision.replaceAll("_", " ")})
-              </p>
-              <div className="space-y-1">
-                <Label className="text-xs">Message to School</Label>
-                <Textarea
-                  required
-                  rows={3}
-                  value={notifyNote}
-                  onChange={(e) => setNotifyNote(e.target.value)}
-                  placeholder="Called teacher; confirmed repair or swap..."
-                  className="text-sm"
-                />
-              </div>
-              <Button
-                type="submit"
-                size="sm"
-                className="h-9 text-xs"
-                disabled={pending}
-              >
-                Mark School Notified
-              </Button>
-            </form>
-          ) : null}
-
-          {activeStep === 3 && ticket.decision === "FIX" ? (
-            <div className="space-y-4">
-              <form
-                onSubmit={handleConsumePart}
-                className="clay-surface space-y-3 rounded-2xl border border-white/80 p-5"
-              >
-                <p className="text-xs font-semibold">
-                  Step 4 · Consume Spare Parts
-                </p>
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="col-span-2 space-y-1">
-                    <Label className="text-xs">Spare Part (HQ Stock)</Label>
-                    <StyledSelect
-                      value={partItemId}
-                      onValueChange={setPartItemId}
-                      options={bulkSpareParts.map((b) => ({
-                        value: b.id,
-                        label: `${b.sku} · ${b.name} (${b.hqQuantity})`,
-                      }))}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Qty</Label>
-                    <Input
-                      type="number"
-                      min={1}
-                      value={partQty}
-                      onChange={(e) => setPartQty(e.target.value)}
-                      className="h-9 font-mono text-xs"
-                    />
-                  </div>
-                </div>
-                <Button
-                  type="submit"
-                  variant="outline"
-                  size="sm"
-                  className="h-8 text-xs"
-                  disabled={pending || !partItemId}
-                >
-                  Consume Part
-                </Button>
-              </form>
-
-              <div className="clay-surface space-y-3 rounded-2xl border border-white/80 p-5">
-                <p className="text-xs font-semibold">Step 4 · QC Sign-Off</p>
-                <div className="space-y-1">
-                  <Label className="text-xs">QC Notes</Label>
-                  <Input
-                    value={qcNotes}
-                    onChange={(e) => setQcNotes(e.target.value)}
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-9 text-xs"
-                  disabled={pending}
-                  onClick={handlePassQc}
-                >
-                  Pass QC & Ready to Return
-                </Button>
-              </div>
+            <div className="clay-surface space-y-2.5 rounded-2xl border border-white/80 p-4">
+              <p className="text-xs font-semibold">Inspect</p>
+              <InspectTicketActionPanel ticket={ticket} />
             </div>
           ) : null}
 
-          {activeStep === 3 && ticket.decision !== "FIX" ? (
-            <form
-              onSubmit={handleReplace}
-              className="clay-surface space-y-3 rounded-2xl border border-white/80 p-5"
-            >
+          {activeStep === 2 ? (
+            <div className="clay-surface space-y-2.5 rounded-2xl border border-white/80 p-4">
               <p className="text-xs font-semibold">
-                Step 4 · Issue New Replacement Unit
+                Notify ({ticket.decision.replaceAll("_", " ")})
               </p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label className="text-xs">
-                    New Unit ({ticket.componentUnit.item.sku})
-                  </Label>
-                  <StyledSelect
-                    value={newComponentId}
-                    onValueChange={setNewComponentId}
-                    placeholder="No IN_STOCK units available"
-                    options={replacementCandidates.map((c) => ({
-                      value: c.id,
-                      label: `${c.serialNumber} (${c.location.name})`,
-                    }))}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Replacement Type</Label>
-                  <StyledSelect
-                    value={replacementType}
-                    onValueChange={setReplacementType}
-                    options={REPLACEMENT_TYPE_OPTIONS}
-                  />
-                </div>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Notes</Label>
-                <Input
-                  value={replaceNotes}
-                  onChange={(e) => setReplaceNotes(e.target.value)}
-                  placeholder="Old item moved to Broken / Scrap"
-                  className="h-9 text-sm"
-                />
-              </div>
-              <Button
-                type="submit"
-                size="sm"
-                className="h-9 text-xs"
-                disabled={pending || !newComponentId}
-              >
-                Deliver New Unit & Close Ticket
-              </Button>
-            </form>
+              <NotifyTicketActionPanel ticket={ticket} />
+            </div>
+          ) : null}
+
+          {activeStep === 3 && inRepairBench ? (
+            <div className="clay-surface space-y-2.5 rounded-2xl border border-white/80 p-4">
+              <p className="text-xs font-semibold">Repair &amp; Test</p>
+              <RepairBenchActionPanel
+                ticket={ticket}
+                bulkSpareParts={bulkSpareParts}
+                serializedSpareParts={serializedSpareParts}
+                replacementCandidates={replacementCandidates}
+              />
+            </div>
+          ) : null}
+
+          {activeStep === 3 && !inRepairBench ? (
+            <div className="clay-surface space-y-2.5 rounded-2xl border border-white/80 p-4">
+              <p className="text-xs font-semibold">Repair &amp; Test</p>
+              <ReplaceTicketActionPanel
+                ticket={ticket}
+                replacementCandidates={replacementCandidates}
+              />
+            </div>
           ) : null}
 
           {activeStep === 4 ? (
-            <div className="clay-surface space-y-3 rounded-2xl border border-white/80 p-5">
-              <p className="text-xs font-semibold">
-                Step 5 · Return Repaired Component
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {ticket.station ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-9 text-xs"
-                    disabled={pending}
-                    onClick={() => handleReturn("ORIGINAL_STATION")}
-                  >
-                    Return to {ticket.school.name} ({ticket.station.stationCode}
-                    )
-                  </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-9 text-xs"
-                  disabled={pending}
-                  onClick={() => handleReturn("REFURBISHED_STOCK")}
-                >
-                  Move to Refurbished Stock
-                </Button>
-              </div>
+            <div className="clay-surface space-y-2.5 rounded-2xl border border-white/80 p-4">
+              <p className="text-xs font-semibold">Return</p>
+              <ReturnTicketActionPanel ticket={ticket} />
             </div>
           ) : null}
 
           {activeStep === 5 ? (
-            <div className="clay-surface space-y-2 rounded-2xl border border-white/80 p-5 text-xs">
+            <div className="clay-surface space-y-2 rounded-2xl border border-white/80 p-4 text-xs">
               <p className="font-semibold text-zinc-900">
-                Closed · {formatDate(ticket.closedAt)}
+                {ticket.cancelledAt
+                  ? `Cancelled · ${formatDateTime(ticket.cancelledAt)}`
+                  : `Closed · ${formatDateTime(ticket.closedAt)}`}
               </p>
-              {ticket.replacement ? (
+              {ticket.cancelledAt ? (
+                <p className="text-muted-foreground">
+                  Reason:{" "}
+                  {ticket.cancelReason ??
+                    "Cancelled and restored to origin location."}
+                </p>
+              ) : ticket.replacement ? (
                 <p className="text-muted-foreground">
                   Replaced with{" "}
                   <Link
@@ -603,63 +370,117 @@ export function TicketDetailView({
                 </p>
               ) : (
                 <p className="text-muted-foreground">
-                  {ticket.qcNotes ?? "Repair completed and returned."}
+                  {ticket.qcNotes ?? "Completed and returned."}
                 </p>
               )}
+              {ticket.returnSignedBy || ticket.returnProofImage ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+                  <p className="text-slate-700">
+                    Received by{" "}
+                    <span className="font-medium text-slate-900">
+                      {ticket.returnSignedBy ?? "Recipient"}
+                    </span>
+                    {ticket.returnContactPhone
+                      ? ` · ${ticket.returnContactPhone}`
+                      : ""}
+                  </p>
+                  {ticket.returnProofImage ? (
+                    <ProofPhotoViewerButton
+                      src={ticket.returnProofImage}
+                      deploymentNo={`${ticket.ticketNo}-return`}
+                      signedBy={ticket.returnSignedBy}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>
 
-        <div className="clay-surface space-y-3 rounded-2xl border border-white/80 p-5 text-xs lg:col-span-2">
-          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-            Service Log
-          </h3>
+        {/* Right column: Parts Cost & Activity History */}
+        <div className="clay-surface space-y-3 rounded-2xl border border-white/80 p-4 text-xs lg:col-span-2">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              History
+            </h3>
+            <Link
+              href="/settings/audit"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-700 hover:underline"
+            >
+              Full Log
+              <ArrowUpRight className="h-3 w-3" />
+            </Link>
+          </div>
 
-          <div className="space-y-2.5">
-            <div>
-              <p className="text-muted-foreground">Inspection</p>
-              <p className="mt-0.5 text-zinc-900">
-                {ticket.inspectionNotes ?? "Pending"}
-              </p>
-            </div>
-            <div className="border-t pt-2.5">
-              <p className="text-muted-foreground">School Notice</p>
-              <p className="mt-0.5 text-zinc-900">
-                {ticket.schoolNotificationNote ?? "Not sent yet"}
-              </p>
-            </div>
-            <div className="border-t pt-2.5">
-              <div className="flex items-center justify-between">
-                <p className="text-muted-foreground">
-                  Parts Used ({ticket.partUsages.length})
-                </p>
-                {partsTotalCost > 0 ? (
-                  <span className="tabular-nums font-medium">
-                    {formatCurrency(partsTotalCost)}
+          {ticket.partUsages.length > 0 || feeAmount > 0 ? (
+            <div className="space-y-1.5 border-b pb-2.5">
+              {ticket.partUsages.length > 0 ? (
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-muted-foreground">
+                    Parts ({ticket.partUsages.length})
                   </span>
-                ) : null}
-              </div>
-              {ticket.partUsages.length === 0 ? (
-                <p className="mt-0.5 text-muted-foreground">None</p>
-              ) : (
-                <div className="mt-1 space-y-1">
-                  {ticket.partUsages.map((p) => (
-                    <div key={p.id} className="flex justify-between">
-                      <span>
-                        <span className="font-mono">{p.item.sku}</span> ×{" "}
-                        {p.quantity}
+                  <span className="text-right font-medium text-zinc-900 tabular-nums">
+                    {partsTotalCost > 0
+                      ? formatCurrency(partsTotalCost)
+                      : `${ticket.partUsages.reduce((s, p) => s + p.quantity, 0)} used`}
+                  </span>
+                </div>
+              ) : null}
+              {feeAmount > 0 || partsTotalCost > 0 ? (
+                <div className="flex items-center justify-between font-medium">
+                  <span className="text-muted-foreground">Total Cost</span>
+                  <span className="tabular-nums text-slate-900">
+                    {formatCurrency(partsTotalCost + feeAmount)}
+                  </span>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="space-y-2">
+            {auditLogs.length === 0 ? (
+              <p className="text-[11px] text-slate-400">No logged events yet</p>
+            ) : (
+              <div className="space-y-2">
+                {auditLogs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="rounded-lg border border-slate-100 bg-slate-50/75 p-2 text-[11px]"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-slate-500">
+                      <span className="font-semibold text-slate-800">
+                        {log.performedBy.name}
                       </span>
-                      <span className="tabular-nums text-muted-foreground">
-                        {formatCurrency(p.unitCost)}
+                      <span className="inline-flex items-center gap-1 font-mono text-[10px] tabular-nums">
+                        <Clock className="h-2.5 w-2.5" />
+                        {formatDateTime(log.createdAt)}
                       </span>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                    <p className="mt-0.5 text-slate-700">{log.summary}</p>
+                    {log.reason ? (
+                      <p className="mt-0.5 text-[10.5px] text-rose-700">
+                        Reason: {log.reason}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
+
+      <ServiceSlipDialog
+        ticket={ticket}
+        open={slipOpen}
+        onOpenChange={setSlipOpen}
+      />
+
+      <CancelTicketDialog
+        ticket={ticket}
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+      />
     </div>
   );
 }

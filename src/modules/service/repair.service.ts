@@ -4,7 +4,8 @@ import {
   StationStatus,
   TicketStatus,
 } from "@/generated/prisma/client";
-import { prisma } from "@/lib/prisma";
+import { DB_TX_OPTIONS, prisma } from "@/lib/prisma";
+import { recordAuditLog } from "@/modules/audit/audit.service";
 import {
   applyStockDelta,
   getSystemLocation,
@@ -13,48 +14,172 @@ import {
 import type {
   consumeRepairPartSchema,
   passQcSchema,
+  removeRepairPartSchema,
   returnComponentSchema,
 } from "@/modules/service/service.schema";
 import type { z } from "zod";
 
+type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+export interface RestorablePartUsage {
+  id: string;
+  itemId: string;
+  componentUnitId: string | null;
+  quantity: number;
+  item: { name: string };
+}
+
+export function parseOptionalFee(
+  raw?: string | null,
+): string | null | undefined {
+  if (raw === undefined) return undefined;
+  const clean = raw?.trim() ?? "";
+  if (!clean) return null;
+  return Number(clean).toFixed(2);
+}
+
+export async function restorePartUsagesToStock(
+  tx: TxClient,
+  params: {
+    ticketNo: string;
+    usages: RestorablePartUsage[];
+    staffId: string;
+    notePrefix: string;
+  },
+) {
+  if (params.usages.length === 0) return;
+
+  const [hqStock, bench] = await Promise.all([
+    getSystemLocation(tx, "STOCK"),
+    getSystemLocation(tx, "BENCH"),
+  ]);
+
+  for (const usage of params.usages) {
+    await applyStockDelta(tx, {
+      itemId: usage.itemId,
+      locationId: hqStock.id,
+      delta: usage.quantity,
+    });
+
+    if (usage.componentUnitId) {
+      await tx.componentUnit.update({
+        where: { id: usage.componentUnitId },
+        data: {
+          status: ComponentStatus.IN_STOCK,
+          locationId: hqStock.id,
+          stationId: null,
+        },
+      });
+    }
+
+    await recordMovement(tx, {
+      itemId: usage.itemId,
+      componentUnitId: usage.componentUnitId ?? undefined,
+      fromLocationId: bench.id,
+      toLocationId: hqStock.id,
+      movementType: MovementType.ADJUSTMENT,
+      quantity: usage.quantity,
+      referenceType: "SERVICE_TICKET",
+      referenceId: params.ticketNo,
+      note: `${params.notePrefix} ${usage.quantity}x ${usage.item.name} back to stock`,
+      performedById: params.staffId,
+    });
+  }
+
+  await tx.repairPartUsage.deleteMany({
+    where: { id: { in: params.usages.map((u) => u.id) } },
+  });
+}
+
 export async function consumeRepairPart(
   input: z.infer<typeof consumeRepairPartSchema>,
-  staffId: string
+  staffId: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const ticket = await tx.serviceTicket.findUnique({
       where: { id: input.ticketId },
     });
     if (!ticket) throw new Error("Service ticket not found");
-    if (ticket.status === TicketStatus.CLOSED) {
+    if (ticket.status === TicketStatus.CLOSED || ticket.cancelledAt) {
       throw new Error("Cannot consume parts on a closed ticket");
     }
 
     const item = await tx.itemCatalog.findUnique({
       where: { id: input.itemId },
     });
-    if (!item || item.trackingMode !== "BULK") {
-      throw new Error("Select a valid bulk spare part");
+    if (!item) {
+      throw new Error("Select a valid spare part");
     }
 
-    const hqStock = await getSystemLocation(tx, "HQ-STOCK");
-    const bench = await getSystemLocation(tx, "HQ-BENCH");
+    const hqStock = await getSystemLocation(tx, "STOCK");
+    const bench = await getSystemLocation(tx, "BENCH");
+
+    let consumedQty = input.quantity;
+    let partUnitId: string | null = null;
+    let sourceLocationId = hqStock.id;
+    let unitCost = item.unitCost;
+    let summaryLabel = `${consumedQty}x ${item.name}`;
+
+    if (item.trackingMode === "SERIALIZED") {
+      if (!input.componentUnitId) {
+        throw new Error(`Select a serial number for ${item.name}`);
+      }
+      const partUnit = await tx.componentUnit.findUnique({
+        where: { id: input.componentUnitId },
+      });
+      if (!partUnit || partUnit.itemId !== item.id) {
+        throw new Error("Selected serialized spare part does not match catalog item");
+      }
+      if (partUnit.status !== ComponentStatus.IN_STOCK) {
+        throw new Error(`Spare part ${partUnit.serialNumber} is not IN_STOCK`);
+      }
+      consumedQty = 1;
+      partUnitId = partUnit.id;
+      sourceLocationId = partUnit.locationId;
+      unitCost = partUnit.unitCost ?? item.unitCost;
+      summaryLabel = `${item.name} (${partUnit.serialNumber})`;
+
+      await tx.componentUnit.update({
+        where: { id: partUnit.id },
+        data: {
+          status: ComponentStatus.IN_REPAIR,
+          locationId: bench.id,
+          stationId: null,
+        },
+      });
+    } else {
+      const hqBalance = await tx.stockBalance.findUnique({
+        where: {
+          itemId_locationId: { itemId: item.id, locationId: hqStock.id },
+        },
+        select: { quantity: true },
+      });
+      const availableQty = hqBalance?.quantity ?? 0;
+      if (availableQty < consumedQty) {
+        throw new Error(
+          `Not enough "${item.name}" in stock (${availableQty} available)`,
+        );
+      }
+    }
 
     await applyStockDelta(tx, {
       itemId: item.id,
-      locationId: hqStock.id,
-      delta: -input.quantity,
+      locationId: sourceLocationId,
+      delta: -consumedQty,
     });
 
     const movement = await recordMovement(tx, {
       itemId: item.id,
-      fromLocationId: hqStock.id,
+      componentUnitId: partUnitId ?? undefined,
+      fromLocationId: sourceLocationId,
       toLocationId: bench.id,
       movementType: MovementType.REPAIR_CONSUME,
-      quantity: input.quantity,
+      quantity: consumedQty,
       referenceType: "SERVICE_TICKET",
       referenceId: ticket.ticketNo,
-      note: "Spare part consumed during repair",
+      note: partUnitId
+        ? `Spare part ${summaryLabel} installed during repair`
+        : "Spare part consumed during repair",
       performedById: staffId,
     });
 
@@ -62,8 +187,9 @@ export async function consumeRepairPart(
       data: {
         serviceTicketId: ticket.id,
         itemId: item.id,
-        quantity: input.quantity,
-        unitCost: item.unitCost,
+        componentUnitId: partUnitId,
+        quantity: consumedQty,
+        unitCost,
         stockMovementId: movement.id,
       },
     });
@@ -74,24 +200,140 @@ export async function consumeRepairPart(
     ) {
       await tx.serviceTicket.update({
         where: { id: ticket.id },
-        data: { status: TicketStatus.IN_REPAIR },
+        data: {
+          status: TicketStatus.IN_REPAIR,
+          technicianId: staffId,
+        },
+      });
+      await tx.componentUnit.update({
+        where: { id: ticket.componentUnitId },
+        data: { status: ComponentStatus.IN_REPAIR },
+      });
+    } else if (ticket.technicianId !== staffId) {
+      await tx.serviceTicket.update({
+        where: { id: ticket.id },
+        data: { technicianId: staffId },
       });
     }
-  });
+
+    await recordAuditLog(tx, {
+      entityType: "ServiceTicket",
+      entityId: ticket.id,
+      action: "SERVICE_PART_CONSUMED",
+      summary: `Consumed ${summaryLabel} on ${ticket.ticketNo}`,
+      afterData: {
+        itemId: item.id,
+        componentUnitId: partUnitId,
+        quantity: consumedQty,
+      },
+      performedById: staffId,
+    });
+  }, DB_TX_OPTIONS);
 }
 
-export async function passRepairQc(input: z.infer<typeof passQcSchema>) {
+export async function removeRepairPart(
+  input: z.infer<typeof removeRepairPartSchema>,
+  staffId: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    const usage = await tx.repairPartUsage.findUnique({
+      where: { id: input.partUsageId },
+      include: {
+        serviceTicket: true,
+        item: { select: { name: true } },
+      },
+    });
+    if (!usage || usage.serviceTicketId !== input.ticketId) {
+      throw new Error("Spare part usage record not found");
+    }
+    if (
+      usage.serviceTicket.status === TicketStatus.CLOSED ||
+      usage.serviceTicket.status === TicketStatus.READY_TO_RETURN ||
+      usage.serviceTicket.cancelledAt
+    ) {
+      throw new Error("Cannot remove parts after QC sign-off or ticket close");
+    }
+
+    await restorePartUsagesToStock(tx, {
+      ticketNo: usage.serviceTicket.ticketNo,
+      usages: [usage],
+      staffId,
+      notePrefix: "Returned",
+    });
+
+    if (usage.serviceTicket.technicianId !== staffId) {
+      await tx.serviceTicket.update({
+        where: { id: usage.serviceTicket.id },
+        data: { technicianId: staffId },
+      });
+    }
+
+    await recordAuditLog(tx, {
+      entityType: "ServiceTicket",
+      entityId: usage.serviceTicket.id,
+      action: "SERVICE_PART_REMOVED",
+      summary: `Removed ${usage.quantity}x ${usage.item.name} on ${usage.serviceTicket.ticketNo}`,
+      afterData: {
+        itemId: usage.itemId,
+        componentUnitId: usage.componentUnitId,
+        quantity: usage.quantity,
+      },
+      performedById: staffId,
+    });
+  }, DB_TX_OPTIONS);
+}
+
+export async function passRepairQc(
+  input: z.infer<typeof passQcSchema>,
+  staffId: string,
+) {
   return prisma.$transaction(async (tx) => {
     const ticket = await tx.serviceTicket.findUnique({
       where: { id: input.ticketId },
     });
     if (!ticket) throw new Error("Service ticket not found");
+    if (ticket.status === TicketStatus.CLOSED || ticket.cancelledAt) {
+      throw new Error("Ticket is already closed");
+    }
 
+    const parsedFee = parseOptionalFee(input.repairFee);
+
+    if (input.outcome === "FAIL") {
+      const failNote = input.qcNotes?.trim() || "QC failed — returned for rework";
+      await tx.serviceTicket.update({
+        where: { id: ticket.id },
+        data: {
+          qcPassedAt: null,
+          qcNotes: failNote,
+          technicianId: staffId,
+          ...(parsedFee !== undefined ? { repairFee: parsedFee } : {}),
+          status: TicketStatus.IN_REPAIR,
+        },
+      });
+      await tx.componentUnit.update({
+        where: { id: ticket.componentUnitId },
+        data: { status: ComponentStatus.IN_REPAIR },
+      });
+      await recordAuditLog(tx, {
+        entityType: "ServiceTicket",
+        entityId: ticket.id,
+        action: "SERVICE_QC_FAILED",
+        summary: `QC failed on ${ticket.ticketNo}: ${failNote}`,
+        beforeData: { status: ticket.status },
+        afterData: { status: TicketStatus.IN_REPAIR },
+        performedById: staffId,
+      });
+      return;
+    }
+
+    const notes = input.qcNotes?.trim() || "QC passed";
     await tx.serviceTicket.update({
       where: { id: ticket.id },
       data: {
         qcPassedAt: new Date(),
-        qcNotes: input.qcNotes || "QC passed",
+        qcNotes: notes,
+        technicianId: staffId,
+        ...(parsedFee !== undefined ? { repairFee: parsedFee } : {}),
         status: TicketStatus.READY_TO_RETURN,
       },
     });
@@ -100,12 +342,22 @@ export async function passRepairQc(input: z.infer<typeof passQcSchema>) {
       where: { id: ticket.componentUnitId },
       data: { status: ComponentStatus.QC_TESTING },
     });
-  });
+
+    await recordAuditLog(tx, {
+      entityType: "ServiceTicket",
+      entityId: ticket.id,
+      action: "SERVICE_QC_PASSED",
+      summary: `Passed QC on ${ticket.ticketNo}: ${notes}`,
+      beforeData: { status: ticket.status },
+      afterData: { status: TicketStatus.READY_TO_RETURN, repairFee: parsedFee ?? null },
+      performedById: staffId,
+    });
+  }, DB_TX_OPTIONS);
 }
 
 export async function returnRepairedComponent(
   input: z.infer<typeof returnComponentSchema>,
-  staffId: string
+  staffId: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const ticket = await tx.serviceTicket.findUnique({
@@ -113,21 +365,54 @@ export async function returnRepairedComponent(
       include: {
         componentUnit: true,
         station: true,
+        school: { select: { name: true } },
+        partUsages: {
+          include: { item: { select: { name: true } } },
+        },
       },
     });
     if (!ticket) throw new Error("Service ticket not found");
+    if (ticket.status === TicketStatus.CLOSED || ticket.cancelledAt) {
+      throw new Error("Ticket is already closed");
+    }
+
+    if (input.restoreParts && ticket.partUsages.length > 0) {
+      await restorePartUsagesToStock(tx, {
+        ticketNo: ticket.ticketNo,
+        usages: ticket.partUsages,
+        staffId,
+        notePrefix: "Returned unused test part:",
+      });
+    }
 
     const fromLocationId = ticket.componentUnit.locationId;
+    const schoolLoc =
+      ticket.schoolId && !ticket.station && !ticket.originLocationId
+        ? await tx.location.findFirst({
+            where: { schoolId: ticket.schoolId },
+            select: { id: true },
+          })
+        : null;
+    const originTargetLocationId =
+      ticket.station?.locationId ??
+      ticket.originLocationId ??
+      schoolLoc?.id ??
+      null;
 
-    if (input.destination === "ORIGINAL_STATION" && ticket.station) {
-      const targetLocationId = ticket.station.locationId;
+    let installedPartStatus: ComponentStatus;
+    let installedPartLocationId: string;
+    let installedPartStationId: string | null = null;
 
+    if (input.destination === "ORIGINAL_STATION" && originTargetLocationId) {
+      installedPartStatus = ComponentStatus.DEPLOYED;
+      installedPartLocationId = originTargetLocationId;
+      installedPartStationId = ticket.station?.id ?? null;
       await tx.componentUnit.update({
         where: { id: ticket.componentUnitId },
         data: {
           status: ComponentStatus.DEPLOYED,
-          locationId: targetLocationId,
-          stationId: ticket.station.id,
+          locationId: originTargetLocationId,
+          stationId: ticket.station?.id ?? null,
         },
       });
 
@@ -138,7 +423,64 @@ export async function returnRepairedComponent(
       });
       await applyStockDelta(tx, {
         itemId: ticket.componentUnit.itemId,
-        locationId: targetLocationId,
+        locationId: originTargetLocationId,
+        delta: 1,
+      });
+
+      const destLabel = ticket.station
+        ? ticket.station.stationCode
+        : ticket.school?.name ?? ticket.recipientName ?? "origin recipient";
+
+      await recordMovement(tx, {
+        itemId: ticket.componentUnit.itemId,
+        componentUnitId: ticket.componentUnitId,
+        fromLocationId,
+        toLocationId: originTargetLocationId,
+        movementType: MovementType.RETURN_TO_SCHOOL,
+        quantity: 1,
+        referenceType: "SERVICE_TICKET",
+        referenceId: ticket.ticketNo,
+        note: input.notes?.trim() || `Returned to ${destLabel}`,
+        performedById: staffId,
+      });
+
+      if (ticket.station) {
+        const otherOpenTickets = await tx.serviceTicket.count({
+          where: {
+            stationId: ticket.station.id,
+            id: { not: ticket.id },
+            status: { not: TicketStatus.CLOSED },
+          },
+        });
+
+        if (otherOpenTickets === 0) {
+          await tx.labStation.update({
+            where: { id: ticket.station.id },
+            data: { status: StationStatus.ACTIVE },
+          });
+        }
+      }
+    } else if (input.destination === "SCRAP") {
+      const scrap = await getSystemLocation(tx, "SCRAP");
+      installedPartStatus = ComponentStatus.SCRAPPED_RMA;
+      installedPartLocationId = scrap.id;
+      await tx.componentUnit.update({
+        where: { id: ticket.componentUnitId },
+        data: {
+          status: ComponentStatus.SCRAPPED_RMA,
+          locationId: scrap.id,
+          stationId: null,
+        },
+      });
+
+      await applyStockDelta(tx, {
+        itemId: ticket.componentUnit.itemId,
+        locationId: fromLocationId,
+        delta: -1,
+      });
+      await applyStockDelta(tx, {
+        itemId: ticket.componentUnit.itemId,
+        locationId: scrap.id,
         delta: 1,
       });
 
@@ -146,31 +488,18 @@ export async function returnRepairedComponent(
         itemId: ticket.componentUnit.itemId,
         componentUnitId: ticket.componentUnitId,
         fromLocationId,
-        toLocationId: targetLocationId,
-        movementType: MovementType.RETURN_TO_SCHOOL,
+        toLocationId: scrap.id,
+        movementType: MovementType.SCRAP,
         quantity: 1,
         referenceType: "SERVICE_TICKET",
         referenceId: ticket.ticketNo,
-        note: `Returned to ${ticket.station.stationCode}`,
+        note: input.notes?.trim() || "Scrapped / RMA from service",
         performedById: staffId,
       });
-
-      const otherOpenTickets = await tx.serviceTicket.count({
-        where: {
-          stationId: ticket.station.id,
-          id: { not: ticket.id },
-          status: { not: TicketStatus.CLOSED },
-        },
-      });
-
-      if (otherOpenTickets === 0) {
-        await tx.labStation.update({
-          where: { id: ticket.station.id },
-          data: { status: StationStatus.ACTIVE },
-        });
-      }
     } else {
-      const refurb = await getSystemLocation(tx, "HQ-REFURB");
+      const refurb = await getSystemLocation(tx, "REFURB");
+      installedPartStatus = ComponentStatus.REFURBISHED;
+      installedPartLocationId = refurb.id;
 
       await tx.componentUnit.update({
         where: { id: ticket.componentUnitId },
@@ -201,17 +530,72 @@ export async function returnRepairedComponent(
         quantity: 1,
         referenceType: "SERVICE_TICKET",
         referenceId: ticket.ticketNo,
-        note: "Placed in refurbished stock",
+        note: input.notes?.trim() || "Placed in refurbished stock",
         performedById: staffId,
       });
     }
+
+    if (!input.restoreParts) {
+      const serializedPartIds = ticket.partUsages
+        .map((u) => u.componentUnitId)
+        .filter((id): id is string => Boolean(id));
+      if (serializedPartIds.length > 0) {
+        await tx.componentUnit.updateMany({
+          where: { id: { in: serializedPartIds } },
+          data: {
+            status: installedPartStatus,
+            locationId: installedPartLocationId,
+            stationId: installedPartStationId,
+          },
+        });
+      }
+    }
+
+    const parsedFee = parseOptionalFee(input.repairFee);
+    const signedByClean = input.returnSignedBy?.trim() || null;
+    const contactPhoneClean = input.returnContactPhone?.trim() || null;
+    const proofImageClean = input.returnProofImage?.trim() || null;
 
     await tx.serviceTicket.update({
       where: { id: ticket.id },
       data: {
         status: TicketStatus.CLOSED,
         closedAt: new Date(),
+        technicianId: staffId,
+        ...(parsedFee !== undefined ? { repairFee: parsedFee } : {}),
+        ...(input.destination === "ORIGINAL_STATION"
+          ? {
+              returnSignedBy: signedByClean,
+              returnContactPhone: contactPhoneClean,
+              returnProofImage: proofImageClean,
+            }
+          : {}),
       },
     });
-  });
+
+    await recordAuditLog(tx, {
+      entityType: "ServiceTicket",
+      entityId: ticket.id,
+      action: "SERVICE_CLOSED",
+      summary:
+        input.destination === "ORIGINAL_STATION"
+          ? `Returned unit (${ticket.ticketNo}) to ${ticket.station?.stationCode ?? ticket.school?.name ?? ticket.recipientName ?? "origin"}${signedByClean ? ` (signed by ${signedByClean})` : ""}`
+          : input.destination === "SCRAP"
+            ? `Moved unit (${ticket.ticketNo}) to Scrap/RMA`
+            : `Moved repaired unit (${ticket.ticketNo}) to refurbished stock`,
+      beforeData: { status: ticket.status },
+      afterData: {
+        status: TicketStatus.CLOSED,
+        destination: input.destination,
+        ...(input.destination === "ORIGINAL_STATION"
+          ? {
+              returnSignedBy: signedByClean,
+              returnContactPhone: contactPhoneClean,
+              hasProofPhoto: Boolean(proofImageClean),
+            }
+          : {}),
+      },
+      performedById: staffId,
+    });
+  }, DB_TX_OPTIONS);
 }

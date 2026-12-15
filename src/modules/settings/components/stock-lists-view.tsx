@@ -11,7 +11,6 @@ import {
   PackagePlus,
   Pencil,
   Plus,
-  Ruler,
   Search,
   Tag,
   Trash2,
@@ -36,6 +35,7 @@ import {
   SortableTableHead,
   type SortDirection,
 } from "@/components/shared/sortable-head";
+import { SpecificationsEditor } from "@/components/shared/specifications-editor";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { StyledSelect } from "@/components/shared/styled-select";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -64,6 +64,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCategoryLabel } from "@/lib/categories";
+import { buildItemSpecsValue, extractSpecMetaFields } from "@/lib/spec-lines";
 import { cn, computeProfitLoss, formatCurrency } from "@/lib/utils";
 import {
   createCatalogItemAction,
@@ -104,9 +105,9 @@ export interface StockListItemRow {
   canDelete: boolean;
 }
 
-type TabKey = "items" | "categories" | "brands" | "units";
+type TabKey = "items" | "categories" | "brands";
 
-const VALID_TABS = new Set<TabKey>(["items", "categories", "brands", "units"]);
+const VALID_TABS = new Set<TabKey>(["items", "categories", "brands"]);
 
 const TRACKING_OPTIONS = [
   { value: "SERIALIZED", label: "With S/N" },
@@ -130,12 +131,7 @@ interface ItemFormState {
   unitPrice: string;
   saleCost: string;
   unitCost: string;
-  uom: string;
   minStockLevel: string;
-  cpu: string;
-  ram: string;
-  storage: string;
-  os: string;
   specs: string;
   serialPrefix: string;
 }
@@ -143,7 +139,6 @@ interface ItemFormState {
 function createInitialItemForm(
   item: StockListItemRow | null,
   defaultCategory: string,
-  defaultUnit: string,
 ): ItemFormState {
   if (!item) {
     return {
@@ -159,12 +154,7 @@ function createInitialItemForm(
       unitPrice: "",
       saleCost: "",
       unitCost: "",
-      uom: defaultUnit,
       minStockLevel: "5",
-      cpu: "",
-      ram: "",
-      storage: "",
-      os: "",
       specs: "",
       serialPrefix: "",
     };
@@ -179,13 +169,8 @@ function createInitialItemForm(
     unitPrice: item.unitPrice ?? "",
     saleCost: item.saleCost ?? "",
     unitCost: item.unitCost ?? "",
-    uom: item.uom || defaultUnit,
     minStockLevel: String(item.minStockLevel ?? 5),
-    cpu: item.cpu ?? "",
-    ram: item.ram ?? "",
-    storage: item.storage ?? "",
-    os: item.os ?? "",
-    specs: item.specs ?? "",
+    specs: buildItemSpecsValue(item),
     serialPrefix: item.serialPrefix ?? "",
   };
 }
@@ -194,13 +179,12 @@ export function StockListsView({
   items,
   categories,
   brands,
-  units,
   initialTab,
 }: {
   items: StockListItemRow[];
   categories: StockListLookupRow[];
   brands: StockListLookupRow[];
-  units: StockListLookupRow[];
+  units?: StockListLookupRow[];
   initialTab?: string;
 }) {
   const router = useRouter();
@@ -232,11 +216,7 @@ export function StockListsView({
   const [inlineValue, setInlineValue] = useState("");
   const [bulkPriceDialogOpen, setBulkPriceDialogOpen] = useState(false);
   const [itemForm, setItemForm] = useState<ItemFormState>(() =>
-    createInitialItemForm(
-      null,
-      categories[0]?.code ?? "MINI_PC",
-      units[0]?.code ?? "pcs",
-    ),
+    createInitialItemForm(null, categories[0]?.code ?? "MINI_PC"),
   );
 
   function refreshAll() {
@@ -282,10 +262,8 @@ export function StockListsView({
         return (pa - pb) * mult;
       }
       if (itemSortField === "cost") {
-        const ca =
-          a.deployedQuantity > 0 && a.saleCost ? Number(a.saleCost) : 0;
-        const cb =
-          b.deployedQuantity > 0 && b.saleCost ? Number(b.saleCost) : 0;
+        const ca = a.saleCost ? Number(a.saleCost) : 0;
+        const cb = b.saleCost ? Number(b.saleCost) : 0;
         return (ca - cb) * mult;
       }
       return (a.hqQuantity - b.hqQuantity) * mult;
@@ -320,30 +298,9 @@ export function StockListsView({
     return list;
   })();
 
-  const unitSelectOptions = (() => {
-    const list: Array<{ value: string; label: string }> = [];
-    const seen = new Set<string>();
-    for (const u of units) {
-      if (!seen.has(u.code)) {
-        seen.add(u.code);
-        list.push({ value: u.code, label: u.label });
-      }
-    }
-    if (itemForm.uom && !seen.has(itemForm.uom)) {
-      list.push({ value: itemForm.uom, label: itemForm.uom });
-    }
-    return list;
-  })();
-
   function openNewItemDialog() {
     setEditingItem(null);
-    setItemForm(
-      createInitialItemForm(
-        null,
-        categories[0]?.code ?? "MINI_PC",
-        units[0]?.code ?? "pcs",
-      ),
-    );
+    setItemForm(createInitialItemForm(null, categories[0]?.code ?? "MINI_PC"));
     setItemDialogOpen(true);
   }
 
@@ -355,11 +312,7 @@ export function StockListsView({
         (item.categoryLabel &&
           c.label.toLowerCase() === item.categoryLabel.toLowerCase()),
     );
-    const form = createInitialItemForm(
-      item,
-      categories[0]?.code ?? "MINI_PC",
-      units[0]?.code ?? "pcs",
-    );
+    const form = createInitialItemForm(item, categories[0]?.code ?? "MINI_PC");
     if (matchingCat) {
       form.categoryCode = matchingCat.code;
     }
@@ -372,6 +325,10 @@ export function StockListsView({
     const selectedCat = categories.find(
       (c) => c.code === itemForm.categoryCode,
     );
+    const metaSpecs =
+      itemForm.categoryCode === "MINI_PC"
+        ? extractSpecMetaFields(itemForm.specs)
+        : { cpu: null, ram: null, storage: null, os: null };
     const payload = {
       ...(editingItem ? { id: editingItem.id } : {}),
       sku: itemForm.sku || null,
@@ -385,15 +342,10 @@ export function StockListsView({
       unitPrice: itemForm.unitPrice || null,
       saleCost: itemForm.saleCost || null,
       unitCost: itemForm.unitCost || null,
-      uom: itemForm.uom || "pcs",
+      uom: editingItem?.uom || "pcs",
       minStockLevel: Number(itemForm.minStockLevel) || 0,
-      cpu: itemForm.categoryCode === "MINI_PC" ? itemForm.cpu || null : null,
-      ram: itemForm.categoryCode === "MINI_PC" ? itemForm.ram || null : null,
-      storage:
-        itemForm.categoryCode === "MINI_PC" ? itemForm.storage || null : null,
-      os: itemForm.categoryCode === "MINI_PC" ? itemForm.os || null : null,
-      specs:
-        itemForm.categoryCode === "MINI_PC" ? null : itemForm.specs || null,
+      ...metaSpecs,
+      specs: itemForm.specs || null,
       serialPrefix:
         itemForm.trackingMode === "SERIALIZED"
           ? itemForm.serialPrefix || null
@@ -602,7 +554,7 @@ export function StockListsView({
     <div className="space-y-4">
       <PageHeader
         title="Product"
-        subtitle="Manage items, prices, specs, categories, brands, and units"
+        subtitle="Manage items, prices, specs, categories, and brands"
         actions={
           <Link
             href="/inventory/stock-in"
@@ -632,10 +584,6 @@ export function StockListsView({
             Categories
           </TabsTrigger>
           <TabsTrigger value="brands">Brands</TabsTrigger>
-          <TabsTrigger value="units">
-            <Ruler className="h-3.5 w-3.5" />
-            Units
-          </TabsTrigger>
         </TabsList>
 
         {/* Tab 1: Items & Specs / Prices */}
@@ -751,7 +699,6 @@ export function StockListsView({
                       />
                       <TableHead>Category</TableHead>
                       <TableHead>Specs</TableHead>
-                      <TableHead>Unit</TableHead>
                       <SortableTableHead
                         label="Price"
                         align="right"
@@ -773,7 +720,7 @@ export function StockListsView({
                         P/L
                       </TableHead>
                       <SortableTableHead
-                        label="HQ"
+                        label="Stock"
                         align="right"
                         active={itemSortField === "stock"}
                         direction={itemSortDir}
@@ -790,11 +737,11 @@ export function StockListsView({
                         item.sku;
                       const checked = selectedItemSet.has(item.id);
                       const hasDeployed = item.deployedQuantity > 0;
-                      const displayedCost = hasDeployed ? item.saleCost : null;
-                      const unitProfitLoss = hasDeployed
-                        ? (item.deployedProfitLoss ??
-                          computeProfitLoss(item.unitPrice, displayedCost))
-                        : null;
+                      const displayedCost = item.saleCost;
+                      const unitProfitLoss =
+                        hasDeployed && item.deployedProfitLoss !== null
+                          ? item.deployedProfitLoss
+                          : computeProfitLoss(item.unitPrice, displayedCost);
                       return (
                         <TableRow
                           key={item.id}
@@ -839,9 +786,6 @@ export function StockListsView({
                           <TableCell className="max-w-[140px] whitespace-normal">
                             <SpecTags tags={specTags} />
                           </TableCell>
-                          <TableCell className="font-mono text-slate-600">
-                            {item.uom}
-                          </TableCell>
                           <TableCell className="text-right font-mono font-medium tabular-nums text-slate-900">
                             {renderMoneyCell(
                               item,
@@ -852,17 +796,13 @@ export function StockListsView({
                           </TableCell>
                           <TableCell
                             className="text-right font-mono font-medium tabular-nums text-slate-900"
-                            title={
-                              hasDeployed
-                                ? "Click to edit sale Cost"
-                                : "Empty until product is deployed"
-                            }
+                            title="Click to edit Cost (Sale)"
                           >
                             {renderMoneyCell(
                               item,
                               "saleCost",
                               displayedCost,
-                              hasDeployed,
+                              true,
                             )}
                           </TableCell>
                           <TableCell className="text-right">
@@ -902,17 +842,15 @@ export function StockListsView({
                                     <DollarSign className="h-3.5 w-3.5" />
                                     Edit Price (Get In)
                                   </DropdownMenuItem>
-                                  {hasDeployed ? (
-                                    <DropdownMenuItem
-                                      onClick={() =>
-                                        startInlineEdit(item, "saleCost")
-                                      }
-                                      className="text-xs"
-                                    >
-                                      <DollarSign className="h-3.5 w-3.5" />
-                                      Edit Cost (Sale)
-                                    </DropdownMenuItem>
-                                  ) : null}
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      startInlineEdit(item, "saleCost")
+                                    }
+                                    className="text-xs"
+                                  >
+                                    <DollarSign className="h-3.5 w-3.5" />
+                                    Edit Cost (Sale)
+                                  </DropdownMenuItem>
                                   <DropdownMenuItem
                                     onClick={() => openEditItemDialog(item)}
                                     className="text-xs"
@@ -964,22 +902,11 @@ export function StockListsView({
             onMutated={refreshAll}
           />
         </TabsContent>
-
-        {/* Tab 4: Units */}
-        <TabsContent value="units">
-          <LookupTabPanel
-            kind="UNIT"
-            singularLabel="Unit"
-            placeholder="e.g. pcs, set, box, pack..."
-            rows={units}
-            onMutated={refreshAll}
-          />
-        </TabsContent>
       </Tabs>
 
       {/* Item Add / Edit Dialog */}
       <Dialog open={itemDialogOpen} onOpenChange={setItemDialogOpen}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-sm">
               {editingItem ? `Edit Item · ${editingItem.sku}` : "New Item"}
@@ -995,7 +922,7 @@ export function StockListsView({
                   onChange={(e) =>
                     setItemForm((f) => ({ ...f, name: e.target.value }))
                   }
-                  placeholder="KOOMPI Mini Station PC"
+                  placeholder="Mini_PC"
                   className="h-9 text-sm"
                 />
               </div>
@@ -1071,93 +998,22 @@ export function StockListsView({
               </div>
             </div>
 
-            {itemForm.categoryCode === "MINI_PC" ? (
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label className="text-xs">CPU</Label>
-                  <Input
-                    value={itemForm.cpu}
-                    onChange={(e) =>
-                      setItemForm((f) => ({ ...f, cpu: e.target.value }))
-                    }
-                    placeholder="Intel N150"
-                    className="h-9 text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">RAM</Label>
-                  <Input
-                    value={itemForm.ram}
-                    onChange={(e) =>
-                      setItemForm((f) => ({ ...f, ram: e.target.value }))
-                    }
-                    placeholder="16GB DDR4"
-                    className="h-9 text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Storage</Label>
-                  <Input
-                    value={itemForm.storage}
-                    onChange={(e) =>
-                      setItemForm((f) => ({ ...f, storage: e.target.value }))
-                    }
-                    placeholder="256GB NVMe"
-                    className="h-9 text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">OS</Label>
-                  <Input
-                    value={itemForm.os}
-                    onChange={(e) =>
-                      setItemForm((f) => ({ ...f, os: e.target.value }))
-                    }
-                    placeholder="KOOMPI OS"
-                    className="h-9 text-xs"
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-1">
-                <Label className="text-xs">
-                  {itemForm.categoryCode === "MONITOR"
-                    ? "Display Specs"
-                    : "Specs"}
-                </Label>
-                <Input
-                  value={itemForm.specs}
-                  onChange={(e) =>
-                    setItemForm((f) => ({ ...f, specs: e.target.value }))
-                  }
-                  placeholder={
-                    itemForm.categoryCode === "MONITOR"
-                      ? "e.g. 24-inch 1920x1080 IPS 70Hz (HDMI + VGA)"
-                      : "e.g. USB Wired 104-key, 1.5m cable"
-                  }
-                  className="h-9 text-xs"
-                />
-              </div>
-            )}
+            <SpecificationsEditor
+              value={itemForm.specs}
+              onChange={(nextSpecs) =>
+                setItemForm((f) => ({ ...f, specs: nextSpecs }))
+              }
+              label="Specifications"
+            />
 
             <div
               className={cn(
                 "grid gap-3",
                 itemForm.trackingMode === "SERIALIZED"
-                  ? "sm:grid-cols-3"
-                  : "sm:grid-cols-2",
+                  ? "sm:grid-cols-2"
+                  : "sm:grid-cols-1",
               )}
             >
-              <div className="space-y-1">
-                <Label className="text-xs">Unit</Label>
-                <StyledSelect
-                  value={itemForm.uom}
-                  onValueChange={(val) =>
-                    setItemForm((f) => ({ ...f, uom: val }))
-                  }
-                  options={unitSelectOptions}
-                />
-              </div>
               <div className="space-y-1">
                 <Label className="text-xs">Tracking</Label>
                 <StyledSelect
@@ -1225,7 +1081,7 @@ export function StockListsView({
         targetCode={deletingItem?.sku ?? ""}
         warning={
           deletingItem && !deletingItem.canDelete
-            ? `This item has stock (${deletingItem.hqQuantity} in HQ) or unit/movement history. Deleting it will permanently remove its stock units and movement history too.`
+            ? `This item has stock (${deletingItem.hqQuantity} in stock) or unit/movement history. Deleting it will permanently remove its stock units and movement history too.`
             : undefined
         }
         confirmLabel="Delete Item"

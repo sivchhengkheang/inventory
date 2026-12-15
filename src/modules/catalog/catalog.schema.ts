@@ -28,7 +28,7 @@ export const createCatalogItemSchema = z.object({
   ram: z.string().trim().max(60).optional().nullable(),
   storage: z.string().trim().max(60).optional().nullable(),
   os: z.string().trim().max(60).optional().nullable(),
-  specs: z.string().trim().max(300).optional().nullable(),
+  specs: z.string().trim().max(2000).optional().nullable(),
   serialPrefix: z.string().trim().max(40).optional().nullable(),
 });
 

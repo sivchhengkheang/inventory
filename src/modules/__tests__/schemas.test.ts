@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildItemSpecsValue,
+  extractSpecMetaFields,
+  formatModelSpec,
+  parseSpecLines,
+  serializeSpecLines,
+} from "@/lib/spec-lines";
+import {
   createCatalogItemSchema,
   deleteCatalogItemSchema,
   updateCatalogItemSchema,
   updateCatalogPricesSchema,
 } from "@/modules/catalog/catalog.schema";
 import {
+  cancelDeploymentSchema,
   confirmDeliverySchema,
   createDeploymentSchema,
 } from "@/modules/deployments/deployments.schema";
@@ -21,7 +29,7 @@ import {
   updateUnitSchema,
 } from "@/modules/inventory/inventory.schema";
 import {
-  updateFounderContactsSchema,
+  updateFunderContactsSchema,
   updateSchoolContactsSchema,
 } from "@/modules/parties/parties.schema";
 import {
@@ -29,9 +37,16 @@ import {
   receivePurchaseOrderSchema,
 } from "@/modules/purchasing/purchasing.schema";
 import {
+  assignTechnicianSchema,
+  cancelServiceTicketSchema,
   collectFaultySchema,
+  consumeRepairPartSchema,
   inspectTicketSchema,
+  notifySchoolSchema,
+  passQcSchema,
+  removeRepairPartSchema,
   replaceWithNewSchema,
+  returnComponentSchema,
 } from "@/modules/service/service.schema";
 import {
   deleteLocationSchema,
@@ -63,7 +78,7 @@ describe("domain validation schemas", () => {
 
   it("defaults deployment warranty to 12 months", () => {
     const parsed = createDeploymentSchema.parse({
-      founderId: "f1",
+      funderId: "f1",
       schoolId: "s1",
       labLocationId: "l1",
       handoverDate: "2026-12-04",
@@ -89,22 +104,71 @@ describe("domain validation schemas", () => {
       confirmDeliverySchema.safeParse({
         deploymentId: "dep_1",
         handoverSignedBy: "Teacher Sok",
+        recipientPhone: "012 345 678",
+        handoverProofImage: "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
       }).success,
     ).toBe(true);
     expect(
       confirmDeliverySchema.safeParse({
         deploymentId: "dep_1",
+        handoverSignedBy: "Teacher Sok",
+        handoverProofImage: "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+      }).success,
+    ).toBe(false);
+    expect(
+      confirmDeliverySchema.safeParse({
+        deploymentId: "dep_1",
+        handoverSignedBy: "Teacher Sok",
+        recipientPhone: "012 345 678",
+      }).success,
+    ).toBe(false);
+    expect(
+      confirmDeliverySchema.safeParse({
+        deploymentId: "dep_1",
+        handoverSignedBy: "Teacher Sok",
+        recipientPhone: "012 345 678",
+        handoverProofImage: "not-an-image",
+      }).success,
+    ).toBe(false);
+    expect(
+      confirmDeliverySchema.safeParse({
+        deploymentId: "dep_1",
         handoverSignedBy: " ",
+        recipientPhone: "012 345 678",
+        handoverProofImage: "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
       }).success,
     ).toBe(false);
   });
 
   it("enforces non-pending decision on service inspection and valid replacement payload", () => {
-    const collect = collectFaultySchema.safeParse({
+    const collectMissingCategory = collectFaultySchema.safeParse({
       componentUnitId: "unit_1",
       reportedIssue: "Monitor power LED dead",
     });
-    expect(collect.success).toBe(true);
+    expect(collectMissingCategory.success).toBe(false);
+
+    const collectShortDesc = collectFaultySchema.safeParse({
+      componentUnitId: "unit_1",
+      issueCategory: "Display / Screen",
+      reportedIssue: "Broken",
+    });
+    expect(collectShortDesc.success).toBe(false);
+
+    const collectWithDate = collectFaultySchema.safeParse({
+      componentUnitId: "unit_1",
+      collectedAt: "2026-12-14",
+      issueCategory: "Display / Screen",
+      reportedIssue: "Monitor power LED dead on arrival",
+    });
+    expect(collectWithDate.success).toBe(true);
+
+    const collectInvalidDate = collectFaultySchema.safeParse({
+      componentUnitId: "unit_1",
+      collectedAt: "not-a-date",
+      issueCategory: "Display / Screen",
+      reportedIssue: "Monitor power LED dead on arrival",
+    });
+    expect(collectInvalidDate.success).toBe(false);
 
     const pendingInspect = inspectTicketSchema.safeParse({
       ticketId: "t1",
@@ -114,12 +178,137 @@ describe("domain validation schemas", () => {
     });
     expect(pendingInspect.success).toBe(false);
 
-    const replace = replaceWithNewSchema.safeParse({
+    const replaceMissingHandover = replaceWithNewSchema.safeParse({
       ticketId: "t1",
       newComponentId: "unit_2",
       replacementType: "FIRST_YEAR_WARRANTY",
     });
+    expect(replaceMissingHandover.success).toBe(false);
+
+    const replace = replaceWithNewSchema.safeParse({
+      ticketId: "t1",
+      newComponentId: "unit_2",
+      replacementType: "FIRST_YEAR_WARRANTY",
+      returnSignedBy: "Teacher Sok",
+      returnContactPhone: "012 345 678",
+      returnProofImage: "data:image/jpeg;base64,/9j/4AAQ",
+      repairFee: "35.00",
+      restoreParts: true,
+    });
     expect(replace.success).toBe(true);
+
+    expect(
+      replaceWithNewSchema.safeParse({
+        ticketId: "t1",
+        newComponentId: "unit_2",
+        replacementType: "PAID",
+        returnSignedBy: "Teacher Sok",
+        returnContactPhone: "012 345 678",
+        returnProofImage: "data:image/jpeg;base64,/9j/4AAQ",
+        repairFee: "abc",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      consumeRepairPartSchema.safeParse({
+        ticketId: "t1",
+        itemId: "item_m2",
+        componentUnitId: "unit_m2_1",
+        quantity: 1,
+      }).success,
+    ).toBe(true);
+    expect(
+      consumeRepairPartSchema.safeParse({
+        ticketId: "t1",
+        itemId: "item_bulk",
+        quantity: 2,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      returnComponentSchema.safeParse({
+        ticketId: "t1",
+        destination: "ORIGINAL_STATION",
+        returnSignedBy: "Teacher Sok",
+        returnContactPhone: "012 345 678",
+      }).success,
+    ).toBe(false);
+    expect(
+      returnComponentSchema.safeParse({
+        ticketId: "t1",
+        destination: "ORIGINAL_STATION",
+        returnSignedBy: "Teacher Sok",
+        returnContactPhone: "012 345 678",
+        returnProofImage: "data:image/jpeg;base64,/9j/4AAQ",
+      }).success,
+    ).toBe(true);
+    expect(
+      returnComponentSchema.safeParse({
+        ticketId: "t1",
+        destination: "REFURBISHED_STOCK",
+      }).success,
+    ).toBe(true);
+    expect(
+      returnComponentSchema.safeParse({
+        ticketId: "t1",
+        destination: "SCRAP",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      collectFaultySchema.safeParse({
+        componentUnitId: "unit_1",
+        issueCategory: "Physical Damage",
+        reportedIssue: "Cracked screen bezel and hinges",
+        technicianId: "tech_1",
+        intakePhoto: "data:image/jpeg;base64,/9j/4AAQ",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      notifySchoolSchema.safeParse({
+        ticketId: "t1",
+        schoolNotificationNote: "Approved paid repair",
+        nextAction: "PROCEED_REPAIR",
+        repairFee: "25.00",
+      }).success,
+    ).toBe(true);
+    expect(
+      notifySchoolSchema.safeParse({
+        ticketId: "t1",
+        schoolNotificationNote: "Approved paid repair",
+        repairFee: "abc",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      passQcSchema.safeParse({
+        ticketId: "t1",
+        outcome: "FAIL",
+        qcNotes: "Still flickers",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      assignTechnicianSchema.safeParse({ ticketId: "t1", technicianId: "u1" })
+        .success,
+    ).toBe(true);
+    expect(
+      removeRepairPartSchema.safeParse({ ticketId: "t1", partUsageId: "p1" })
+        .success,
+    ).toBe(true);
+    expect(
+      cancelServiceTicketSchema.safeParse({
+        ticketId: "t1",
+        reason: "",
+      }).success,
+    ).toBe(false);
+    expect(
+      cancelServiceTicketSchema.safeParse({
+        ticketId: "t1",
+        reason: "Resolved on site by school tech",
+      }).success,
+    ).toBe(true);
   });
 
   it("validates inline catalog lookup, location, and item creation schemas", () => {
@@ -186,10 +375,10 @@ describe("domain validation schemas", () => {
     expect(signedHandover.success).toBe(true);
 
     expect(
-      updateFounderContactsSchema.safeParse({
-        founderId: "f_1",
+      updateFunderContactsSchema.safeParse({
+        funderId: "f_1",
         phone: "012 345 678",
-        email: "founder@koompi.org",
+        email: "funder@koompi.org",
       }).success,
     ).toBe(true);
 
@@ -217,7 +406,7 @@ describe("domain validation schemas", () => {
     expect(
       updateCatalogItemSchema.safeParse({
         id: "item_1",
-        name: "KOOMPI Mini Station PC",
+        name: "Mini_PC",
         category: "MINI_PC",
         trackingMode: "SERIALIZED",
         uom: "set",
@@ -326,5 +515,87 @@ describe("domain validation schemas", () => {
         unitPrice: "abc",
       }).success,
     ).toBe(false);
+
+    expect(
+      cancelDeploymentSchema.safeParse({
+        deploymentId: "dep_1",
+        reason: "Wrong lab selected",
+      }).success,
+    ).toBe(true);
+    expect(
+      cancelDeploymentSchema.safeParse({
+        deploymentId: "",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("parses, serializes, and validates multi-line product specifications", () => {
+    const parsed = parseSpecLines(
+      "- 24 inch FHD LED\n- Resolution: 1920x1080 @75Hz - Port: VGA+HDMI\n- Resolution: 1920x1080 @75Hz",
+    );
+    expect(parsed).toEqual([
+      "24 inch FHD LED",
+      "Resolution: 1920x1080 @75Hz",
+      "Port: VGA+HDMI",
+    ]);
+
+    const serialized = serializeSpecLines([
+      "- Graphics: Intel UHD Graphics",
+      "  ",
+      "Dimensions: 115mm*113mm*40mm",
+      "Dimensions: 115mm*113mm*40mm",
+    ]);
+    expect(serialized).toBe(
+      "Graphics: Intel UHD Graphics\nDimensions: 115mm*113mm*40mm",
+    );
+
+    const longSpecs = Array.from(
+      { length: 12 },
+      (_, i) => `Feature ${i + 1}: 1234567890abcdef1234567890`,
+    ).join("\n");
+    expect(
+      createCatalogItemSchema.safeParse({
+        name: "KOOMPI Mini V2",
+        category: "MINI_PC",
+        trackingMode: "SERIALIZED",
+        specs: longSpecs,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      quickCreateItemSchema.safeParse({
+        name: "KOOMPI Monitor 24in",
+        categoryCode: "MONITOR",
+        trackingMode: "SERIALIZED",
+        specs: serialized,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      buildItemSpecsValue({
+        cpu: "Intel N150",
+        ram: "16GB DDR4",
+        storage: "256GB NVMe",
+        os: null,
+        specs: "Graphics: Intel UHD Graphics",
+      }),
+    ).toBe(
+      "CPU: Intel N150\nRAM: 16GB DDR4\nStorage: 256GB NVMe\nGraphics: Intel UHD Graphics",
+    );
+
+    expect(
+      extractSpecMetaFields(
+        "CPU: Intel N150\nRAM: 16GB DDR4\nStorage: 256GB NVMe\nOS: KOOMPI OS\nGraphics: Intel UHD Graphics",
+      ),
+    ).toEqual({
+      cpu: "Intel N150",
+      ram: "16GB DDR4",
+      storage: "256GB NVMe",
+      os: "KOOMPI OS",
+    });
+
+    expect(formatModelSpec("V2")).toBe("Model: V2");
+    expect(formatModelSpec("Model: V2")).toBe("Model: V2");
+    expect(formatModelSpec("  ")).toBeNull();
   });
 });

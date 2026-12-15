@@ -40,14 +40,16 @@ interface OverviewProps {
     id: string;
     ticketNo: string;
     collectedAt: Date | string;
-    school: { name: string };
+    recipientName?: string | null;
+    school: { name: string } | null;
     componentUnit: { serialNumber: string; item: { sku: string } };
   }>;
   needSchoolNotice: Array<{
     id: string;
     ticketNo: string;
     decision: string;
-    school: { name: string };
+    recipientName?: string | null;
+    school: { name: string } | null;
     componentUnit: { serialNumber: string; item: { sku: string } };
   }>;
   lowStockSkus: Array<{
@@ -104,7 +106,7 @@ export function OverviewView({
 
   const tiles = [
     {
-      label: "In HQ Stock",
+      label: "In Stock",
       sublabel: `${stats.inStockBulk} bulk · Ready`,
       value: stats.inStockUnits,
       href: "/inventory",
@@ -152,7 +154,7 @@ export function OverviewView({
     <div className="space-y-4">
       <PageHeader
         title="Overview"
-        subtitle="HQ stock, school labs, workshop tickets, and recent activity"
+        subtitle="Main stock, school labs, workshop tickets, and recent activity"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <DateRangeFilter />
@@ -299,7 +301,7 @@ export function OverviewView({
                           {t.componentUnit.serialNumber}
                         </span>
                         <span className="truncate text-muted-foreground">
-                          · {t.school.name}
+                          · {t.school?.name ?? t.recipientName ?? "External"}
                         </span>
                       </div>
                       <span className="tabular-nums shrink-0 text-[11px] text-muted-foreground">
@@ -327,7 +329,8 @@ export function OverviewView({
                           {t.ticketNo}
                         </span>
                         <span className="truncate text-muted-foreground">
-                          {t.school.name} · {t.componentUnit.serialNumber}
+                          {t.school?.name ?? t.recipientName ?? "External"} ·{" "}
+                          {t.componentUnit.serialNumber}
                         </span>
                       </div>
                       <StatusBadge value={t.decision} />

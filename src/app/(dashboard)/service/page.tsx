@@ -2,7 +2,10 @@ import { DbSetupBanner } from "@/components/shared/db-setup-banner";
 import { resolveDateRange, toPrismaDateFilter } from "@/lib/date-range";
 import { isDatabaseConfigured } from "@/lib/prisma";
 import { ServiceBoard } from "@/modules/service/components/service-board";
-import { listServiceTickets } from "@/modules/service/ticket.service";
+import {
+  getServiceStepCounts,
+  listServiceTickets,
+} from "@/modules/service/ticket.service";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +20,9 @@ export default async function ServicePage({
 
   const params = await searchParams;
   const dateFilter = toPrismaDateFilter(resolveDateRange(params));
-  const tickets = await listServiceTickets(dateFilter);
-  return <ServiceBoard tickets={tickets} />;
+  const [tickets, stepCounts] = await Promise.all([
+    listServiceTickets(dateFilter),
+    getServiceStepCounts(),
+  ]);
+  return <ServiceBoard tickets={tickets} stepCounts={stepCounts} />;
 }

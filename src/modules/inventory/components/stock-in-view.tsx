@@ -25,10 +25,16 @@ import {
   type ComboboxOption,
 } from "@/components/shared/catalog-combobox";
 import { PageHeader, SurfaceSection } from "@/components/shared/page-palette";
+import { SpecificationsEditor } from "@/components/shared/specifications-editor";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  buildItemSpecsValue,
+  extractSpecMetaFields,
+  parseSpecLines,
+} from "@/lib/spec-lines";
 import { cn, formatCurrency } from "@/lib/utils";
 import {
   createInlineCatalogItemAction,
@@ -80,7 +86,7 @@ export function StockInView({
   lookups: {
     categories: LookupRecord[];
     brands: LookupRecord[];
-    units: LookupRecord[];
+    units?: LookupRecord[];
   };
   initialCategory?: string;
 }) {
@@ -95,13 +101,13 @@ export function StockInView({
     initialLookups.categories
   );
   const [brands, setBrands] = useState<LookupRecord[]>(initialLookups.brands);
-  const [units, setUnits] = useState<LookupRecord[]>(initialLookups.units);
   const [knownSerials, setKnownSerials] = useState<string[]>(
     initialExistingSerials
   );
 
   const defaultLoc =
-    initialLocations.find((l) => l.code === "HQ-STOCK")?.id ??
+    initialLocations.find((l) => l.code === "STOCK" || l.code === "HQ-STOCK")
+      ?.id ??
     initialLocations[0]?.id ??
     "";
 
@@ -117,15 +123,12 @@ export function StockInView({
   const [brand, setBrand] = useState(matchedItem?.brand ?? "KOOMPI");
   const [model, setModel] = useState(matchedItem?.model ?? "");
   const [unitPrice, setUnitPrice] = useState(matchedItem?.unitPrice ?? "");
-  const [uom, setUom] = useState(matchedItem?.uom ?? "pcs");
   const [quantity, setQuantity] = useState("1");
   const [locationId, setLocationId] = useState(defaultLoc);
   const [note, setNote] = useState("");
-  const [cpu, setCpu] = useState(matchedItem?.cpu ?? "");
-  const [ram, setRam] = useState(matchedItem?.ram ?? "");
-  const [storage, setStorage] = useState(matchedItem?.storage ?? "");
-  const [os, setOs] = useState(matchedItem?.os ?? "");
-  const [specs, setSpecs] = useState(matchedItem?.specs ?? "");
+  const [specs, setSpecs] = useState(() =>
+    matchedItem ? buildItemSpecsValue(matchedItem) : "",
+  );
   const [unitCost, setUnitCost] = useState(matchedItem?.unitCost ?? "");
   const [showExtraDetails, setShowExtraDetails] = useState(false);
 
@@ -168,12 +171,7 @@ export function StockInView({
       setModel(found.model ?? "");
       setUnitPrice(found.unitPrice ?? "");
       setUnitCost(found.unitCost ?? "");
-      setUom(found.uom || "pcs");
-      setCpu(found.cpu ?? "");
-      setRam(found.ram ?? "");
-      setStorage(found.storage ?? "");
-      setOs(found.os ?? "");
-      setSpecs(found.specs ?? "");
+      setSpecs(buildItemSpecsValue(found));
       const savedPrefix = found.serialPrefix ?? "";
       setSerialPrefix(savedPrefix);
       setPrefixDraft(savedPrefix);
@@ -216,23 +214,6 @@ export function StockInView({
     return { value: created.label, label: created.label };
   }
 
-  async function handleCreateUnit(label: string): Promise<ComboboxOption | null> {
-    const res = await createLookupOptionAction({
-      kind: "UNIT",
-      label,
-    });
-    if (!res.ok) {
-      toast.error(res.error);
-      throw new Error(res.error);
-    }
-    const created = res.data;
-    setUnits((prev) =>
-      [...prev, created].sort((a, b) => a.label.localeCompare(b.label))
-    );
-    toast.success(`Unit "${created.label}" added`);
-    return { value: created.code, label: created.label };
-  }
-
   async function handleCreateLocation(name: string): Promise<ComboboxOption | null> {
     const res = await createInlineLocationAction({ name });
     if (!res.ok) {
@@ -260,7 +241,8 @@ export function StockInView({
       categoryLabel: activeCatOption?.label ?? categoryCode,
       brand: brand || null,
       model: model || null,
-      uom: uom || "pcs",
+      specs: specs || null,
+      uom: "pcs",
       trackingMode: tracking,
     });
     if (!res.ok) {
@@ -405,6 +387,10 @@ export function StockInView({
     }
 
     startTransition(async () => {
+      const metaSpecs =
+        selectedItem.category === "MINI_PC"
+          ? extractSpecMetaFields(specs)
+          : { cpu: null, ram: null, storage: null, os: null };
       const res = await stockInAction({
         itemId: selectedItem.id,
         locationId,
@@ -415,12 +401,8 @@ export function StockInView({
         serialNumbers: isSerialized ? serialList : undefined,
         brand: brand || null,
         model: model || null,
-        cpu: selectedItem.category === "MINI_PC" ? cpu || null : null,
-        ram: selectedItem.category === "MINI_PC" ? ram || null : null,
-        storage:
-          selectedItem.category === "MINI_PC" ? storage || null : null,
-        os: selectedItem.category === "MINI_PC" ? os || null : null,
-        specs: selectedItem.category !== "MINI_PC" ? specs || null : null,
+        ...metaSpecs,
+        specs: specs || null,
         remark: note || null,
       });
 
@@ -430,7 +412,7 @@ export function StockInView({
       }
 
       toast.success(
-        `Added +${res.data.count} ${uom || "pcs"} of ${selectedItem.name} to ${selectedLocation?.name ?? "stock"}`
+        `Added +${res.data.count} of ${selectedItem.name} to ${selectedLocation?.name ?? "stock"}`
       );
 
       if (isSerialized && serialList.length > 0) {
@@ -484,17 +466,6 @@ export function StockInView({
     return Array.from(map.values());
   }, [brands, brand]);
 
-  const unitOptions: ComboboxOption[] = useMemo(() => {
-    const map = new Map<string, ComboboxOption>();
-    for (const u of units) {
-      map.set(u.code, { value: u.code, label: u.label });
-    }
-    if (uom && !map.has(uom)) {
-      map.set(uom, { value: uom, label: uom });
-    }
-    return Array.from(map.values());
-  }, [units, uom]);
-
   const locationOptions: ComboboxOption[] = useMemo(
     () =>
       locations.map((loc) => ({
@@ -509,7 +480,7 @@ export function StockInView({
     <div className="space-y-4">
       <PageHeader
         title="Stock In"
-        subtitle="Add new items to HQ stock fast"
+        subtitle="Add new items to stock fast"
         backHref="/inventory"
         actions={
           <Link
@@ -589,121 +560,50 @@ export function StockInView({
               </div>
             </div>
 
-            {(selectedItem?.category ?? categoryCode) === "MINI_PC" ? (
-              <>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Model</Label>
-                    <Input
-                      value={model}
-                      onChange={(e) => setModel(e.target.value)}
-                      placeholder="e.g. KOOMPI Mini v2"
-                      className="h-9 text-xs"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Price (Get In $)</Label>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={unitPrice}
-                      onChange={(e) => setUnitPrice(e.target.value)}
-                      placeholder="0.00"
-                      className="h-9 font-mono text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">CPU</Label>
-                    <Input
-                      value={cpu}
-                      onChange={(e) => setCpu(e.target.value)}
-                      placeholder="N150"
-                      className="h-9 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">RAM</Label>
-                    <Input
-                      value={ram}
-                      onChange={(e) => setRam(e.target.value)}
-                      placeholder="16GB"
-                      className="h-9 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">Storage</Label>
-                    <Input
-                      value={storage}
-                      onChange={(e) => setStorage(e.target.value)}
-                      placeholder="256GB"
-                      className="h-9 text-xs"
-                    />
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium">Model</Label>
-                  <Input
-                    value={model}
-                    onChange={(e) => setModel(e.target.value)}
-                    placeholder="e.g. KOOMPI Monitor 24in"
-                    className="h-9 text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium">Price (Get In $)</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={unitPrice}
-                    onChange={(e) => setUnitPrice(e.target.value)}
-                    placeholder="0.00"
-                    className="h-9 font-mono text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium">
-                    {(selectedItem?.category ?? categoryCode) === "MONITOR"
-                      ? "Display Specs"
-                      : "Specs"}
-                  </Label>
-                  <Input
-                    value={specs}
-                    onChange={(e) => setSpecs(e.target.value)}
-                    placeholder={
-                      (selectedItem?.category ?? categoryCode) === "MONITOR"
-                        ? "e.g. 22-inch FHD IPS 75Hz"
-                        : "e.g. Full-size USB / 800x300mm"
-                    }
-                    className="h-9 text-xs"
-                  />
-                </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label className="text-xs font-medium">Model</Label>
+                <Input
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                  placeholder="Model / Variant"
+                  className="h-9 text-xs"
+                />
               </div>
-            )}
+
+              <div className="space-y-1">
+                <Label className="text-xs font-medium">Price (Get In $)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={unitPrice}
+                  onChange={(e) => setUnitPrice(e.target.value)}
+                  placeholder="0.00"
+                  className="h-9 font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <SpecificationsEditor
+              value={specs}
+              onChange={setSpecs}
+              label="Specifications"
+            />
           </div>
 
           {/* Section 2: Count, Serials & Location */}
           <div className="space-y-3 border-t border-border/70 pt-4">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               {isSerialized
-                ? "2. Unit, Location & Serial Numbers"
-                : "2. Quantity, Unit & Location"}
+                ? "2. Location & Serial Numbers"
+                : "2. Quantity & Location"}
             </h3>
 
             <div
               className={cn(
                 "grid gap-3",
-                isSerialized ? "sm:grid-cols-2" : "sm:grid-cols-3"
+                isSerialized ? "sm:grid-cols-1" : "sm:grid-cols-2"
               )}
             >
               {!isSerialized ? (
@@ -720,19 +620,6 @@ export function StockInView({
                   />
                 </div>
               ) : null}
-
-              <div className="space-y-1">
-                <Label className="text-xs font-medium">Unit</Label>
-                <CatalogCombobox
-                  value={uom}
-                  onValueChange={setUom}
-                  options={unitOptions}
-                  fieldLabel="Unit"
-                  placeholder="pcs"
-                  onCreateNew={handleCreateUnit}
-                  testId="stock-in-unit-combobox"
-                />
-              </div>
 
               <div className="space-y-1">
                 <Label className="text-xs font-medium">Location</Label>
@@ -942,29 +829,12 @@ export function StockInView({
                 ) : (
                   <ChevronDown className="h-3.5 w-3.5" />
                 )}
-                Details (OS & Remark)
+                Details (Remark)
               </button>
 
               {showExtraDetails ? (
-                <div className="mt-2 grid gap-3 rounded-xl border border-border/80 bg-slate-50/60 p-3 sm:grid-cols-2">
-                  {(selectedItem?.category ?? categoryCode) === "MINI_PC" ? (
-                    <div className="space-y-1">
-                      <Label className="text-xs font-medium">OS</Label>
-                      <Input
-                        value={os}
-                        onChange={(e) => setOs(e.target.value)}
-                        placeholder="KOOMPI OS"
-                        className="h-9 bg-white text-xs"
-                      />
-                    </div>
-                  ) : null}
-                  <div
-                    className={cn(
-                      "space-y-1",
-                      (selectedItem?.category ?? categoryCode) !== "MINI_PC" &&
-                        "sm:col-span-2"
-                    )}
-                  >
+                <div className="mt-2 rounded-xl border border-border/80 bg-slate-50/60 p-3">
+                  <div className="space-y-1">
                     <Label className="text-xs font-medium">Remark</Label>
                     <Input
                       value={note}
@@ -1018,7 +888,7 @@ export function StockInView({
                 }
                 onClick={() => submitStockIn(false)}
               >
-                Save & Close ({incomingCount} {uom || "pcs"})
+                Save & Close ({incomingCount})
               </Button>
             </div>
           </div>
@@ -1046,19 +916,13 @@ export function StockInView({
                       ?.label ?? categoryCode}
                   </span>
                 </div>
-                {(selectedItem.category === "MINI_PC"
-                  ? [cpu, ram, storage].some(Boolean)
-                  : Boolean(specs)) ? (
+                {parseSpecLines(specs).length > 0 ? (
                   <div className="flex items-center justify-between gap-2">
                     <span className="shrink-0 text-muted-foreground">
-                      {selectedItem.category === "MONITOR"
-                        ? "Display Specs"
-                        : "Specs"}
+                      Specifications
                     </span>
                     <span className="truncate text-right font-mono text-slate-700">
-                      {selectedItem.category === "MINI_PC"
-                        ? [cpu, ram, storage].filter(Boolean).join(" / ")
-                        : specs}
+                      {parseSpecLines(specs).join(" / ")}
                     </span>
                   </div>
                 ) : null}
@@ -1113,20 +977,19 @@ export function StockInView({
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">In Stock Now</span>
                   <span className="font-mono tabular-nums">
-                    {currentLocationStock} {uom || selectedItem.uom}
+                    {currentLocationStock}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Adding</span>
                   <span className="font-semibold text-emerald-700 tabular-nums">
-                    +{incomingCount} {uom || selectedItem.uom}
+                    +{incomingCount}
                   </span>
                 </div>
                 <div className="flex items-center justify-between border-t border-slate-200/80 pt-2">
                   <span className="font-medium text-slate-700">New Total</span>
                   <span className="text-sm font-bold tabular-nums text-slate-900">
-                    {currentLocationStock + incomingCount}{" "}
-                    {uom || selectedItem.uom}
+                    {currentLocationStock + incomingCount}
                   </span>
                 </div>
                 {unitPrice && incomingCount > 0 ? (

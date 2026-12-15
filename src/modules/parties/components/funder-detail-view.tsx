@@ -25,8 +25,8 @@ import { formatCategoryLabel, ITEM_CATEGORY_META } from "@/lib/categories";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { formatWarrantySummary } from "@/lib/warranty";
 
-type FounderDetailProps = {
-  founder: {
+type FunderDetailProps = {
+  funder: {
     id: string;
     name: string;
     organization: string | null;
@@ -84,7 +84,7 @@ type FounderDetailProps = {
   };
 };
 
-export function FounderDetailView({ founder }: FounderDetailProps) {
+export function FunderDetailView({ funder }: FunderDetailProps) {
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [query, setQuery] = useState("");
 
@@ -94,17 +94,17 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
   >();
   const uniqueLabIds = new Set<string>();
 
-  for (const s of founder.stations) {
+  for (const s of funder.stations) {
     if (s.location.school) {
       uniqueSchools.set(s.location.school.id, s.location.school);
       uniqueLabIds.add(s.location.id);
     }
   }
-  for (const d of founder.deployments) {
+  for (const d of funder.deployments) {
     if (d.school) uniqueSchools.set(d.school.id, d.school);
     if (d.labLocation) uniqueLabIds.add(d.labLocation.id);
   }
-  for (const c of founder.components) {
+  for (const c of funder.components) {
     if (c.location.school) {
       uniqueSchools.set(c.location.school.id, {
         ...c.location.school,
@@ -114,11 +114,11 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
     }
   }
 
-  const activeUnits = founder.components.filter(
+  const activeUnits = funder.components.filter(
     (c) => c.status === "DEPLOYED" || c.status === "IN_TRANSIT_OUT",
   );
 
-  const totalInvestment = founder.deployments.reduce((sum, d) => {
+  const totalInvestment = funder.deployments.reduce((sum, d) => {
     const depUnitPrice = d.unitPrice ? Number(d.unitPrice) : null;
     if (d.components.length > 0) {
       return (
@@ -137,11 +137,11 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
 
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const c of founder.components) {
+    for (const c of funder.components) {
       counts.set(c.item.category, (counts.get(c.item.category) ?? 0) + 1);
     }
     return counts;
-  }, [founder.components]);
+  }, [funder.components]);
 
   const categoryFilters = useMemo(() => {
     const baseOrder = ITEM_CATEGORY_META.map((c) => c.value);
@@ -153,7 +153,7 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
 
   const q = query.trim().toLowerCase();
   const filteredComponents = useMemo(() => {
-    return founder.components.filter((c) => {
+    return funder.components.filter((c) => {
       if (selectedCategory !== "ALL" && c.item.category !== selectedCategory) {
         return false;
       }
@@ -167,15 +167,15 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
         formatCategoryLabel(c.item.category).toLowerCase().includes(q)
       );
     });
-  }, [founder.components, selectedCategory, q]);
+  }, [funder.components, selectedCategory, q]);
 
   return (
     <div className="space-y-4">
       <PageHeader
-        title={founder.name}
+        title={funder.name}
         backHref="/funders"
         subtitle={
-          [founder.organization, founder.phone, founder.email]
+          [funder.organization, funder.phone, funder.email]
             .filter(Boolean)
             .join(" · ") || "No contact info recorded"
         }
@@ -211,7 +211,7 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
           <p className="mt-1 text-xl font-semibold tracking-tight tabular-nums text-emerald-700">
             {activeUnits.length}
             <span className="ml-1.5 text-xs font-normal text-slate-400">
-              / {founder.components.length} total
+              / {funder.components.length} total
             </span>
           </p>
         </div>
@@ -223,16 +223,16 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
         </div>
       </div>
 
-      {founder.notes ? (
+      {funder.notes ? (
         <SurfaceSection
           title="Funder Notes"
           bodyClassName="text-xs text-slate-700"
         >
-          {founder.notes}
+          {funder.notes}
         </SurfaceSection>
       ) : null}
 
-      <TableSection title="Orders Sent" count={founder.deployments.length}>
+      <TableSection title="Orders Sent" count={funder.deployments.length}>
         <Table>
           <TableHeader>
             <TableRow className="h-9 text-xs">
@@ -245,7 +245,7 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {founder.deployments.length === 0 ? (
+            {funder.deployments.length === 0 ? (
               <TableRow>
                 <TableCell
                   colSpan={6}
@@ -255,7 +255,7 @@ export function FounderDetailView({ founder }: FounderDetailProps) {
                 </TableCell>
               </TableRow>
             ) : (
-              founder.deployments.map((d, idx) => (
+              funder.deployments.map((d, idx) => (
                 <TableRow key={d.id} className="h-9 text-xs">
                   <TableCell className="text-center font-mono text-slate-400">
                     {idx + 1}

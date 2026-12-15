@@ -1,9 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import {
   BOTTOM_NAV_ITEMS,
   SIDEBAR_GROUPS,
@@ -78,15 +79,15 @@ function NavLink({
       title={collapsed ? label : undefined}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group relative flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors duration-150",
+        "group relative flex items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors duration-150",
+        nested ? "h-7.5 px-2.5 text-[12.5px]" : "h-8",
         active
           ? "ui-nav-active bg-sky-50 text-slate-900"
           : "text-slate-600 hover:bg-slate-100/70 hover:text-slate-900",
-        nested && "pl-9",
-        collapsed && "h-9 justify-center px-0"
+        collapsed && "h-9 justify-center px-0",
       )}
     >
-      {active && !collapsed ? (
+      {active && !collapsed && !nested ? (
         <span
           aria-hidden="true"
           className="absolute top-1.5 bottom-1.5 -left-3 w-[3px] rounded-r-full bg-sky-600"
@@ -95,8 +96,9 @@ function NavLink({
       {Icon ? (
         <Icon
           className={cn(
-            "h-4 w-4 shrink-0 transition-colors",
-            active ? "text-sky-600" : "text-slate-400 group-hover:text-slate-600"
+            "shrink-0 transition-colors",
+            nested ? "h-3.5 w-3.5" : "h-4 w-4",
+            active ? "text-sky-600" : "text-slate-400 group-hover:text-slate-600",
           )}
         />
       ) : null}
@@ -131,33 +133,78 @@ function NavEntry({
 }) {
   const badge = item.badgeKey === "openTickets" ? openTicketsCount : undefined;
   const children = item.children ?? [];
-  const childActive = children.some((c) => isRouteActive(pathname, c.href, children));
+  const hasChildren = children.length > 0;
+  const groupActive =
+    hasChildren &&
+    (isRouteActive(pathname, item.href, siblings) ||
+      children.some((c) => isRouteActive(pathname, c.href, children)));
+  const [manualOpen, setManualOpen] = useState<boolean | null>(null);
+  const expanded = manualOpen ?? groupActive;
 
-  return (
-    <>
+  if (!hasChildren || collapsed) {
+    return (
       <NavLink
         href={item.href}
         label={item.label}
         icon={item.icon}
-        active={childActive || isRouteActive(pathname, item.href, siblings)}
+        active={groupActive || isRouteActive(pathname, item.href, siblings)}
         collapsed={collapsed}
         badge={badge}
         onNavigate={onNavigate}
       />
-      {!collapsed && (childActive || isRouteActive(pathname, item.href, siblings))
-        ? children.map((child) => (
+    );
+  }
+
+  const Icon = item.icon;
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setManualOpen((prev) => !(prev ?? groupActive))}
+        aria-expanded={expanded}
+        className={cn(
+          "group relative flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] font-medium transition-colors duration-150",
+          groupActive
+            ? "bg-sky-50/70 text-slate-900"
+            : "text-slate-600 hover:bg-slate-100/70 hover:text-slate-900",
+        )}
+      >
+        <Icon
+          className={cn(
+            "h-4 w-4 shrink-0 transition-colors",
+            groupActive ? "text-sky-600" : "text-slate-400 group-hover:text-slate-600",
+          )}
+        />
+        <span className="truncate">{item.label}</span>
+        {badge !== undefined && badge > 0 ? (
+          <CountChip value={badge} active={groupActive} />
+        ) : null}
+        <ChevronDown
+          className={cn(
+            "h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-150",
+            badge === undefined || badge === 0 ? "ml-auto" : "ml-1",
+            expanded && "rotate-180",
+          )}
+        />
+      </button>
+
+      {expanded ? (
+        <div className="mt-1 ml-4 space-y-0.5 border-l border-slate-200/85 pl-2">
+          {children.map((child) => (
             <NavLink
               key={child.href}
               href={child.href}
               label={child.label}
+              icon={child.icon}
               active={isRouteActive(pathname, child.href, children)}
               collapsed={false}
               nested
               onNavigate={onNavigate}
             />
-          ))
-        : null}
-    </>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

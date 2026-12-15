@@ -43,7 +43,7 @@ export default async function ComponentsPage({
     <div className="space-y-4">
       <PageHeader
         title="Serial Search"
-        subtitle="Find any item by S/N across HQ, schools, and repairs"
+        subtitle="Find any item by S/N across stock, schools, and repairs"
       />
 
       <ComponentsFilterBar

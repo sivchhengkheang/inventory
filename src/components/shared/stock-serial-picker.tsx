@@ -47,9 +47,9 @@ export function StockSerialPicker({
   value,
   onChange,
   options,
-  placeholder = "Select S/N from HQ stock...",
+  placeholder = "Select S/N from stock...",
   searchPlaceholder = "Search S/N, item, or model...",
-  emptyStockText = "No units in HQ stock",
+  emptyStockText = "No units in stock",
   targetCount,
   disabled,
   testId,
@@ -213,7 +213,7 @@ export function StockSerialPicker({
                 {filtered.length === 0 ? (
                   <p className="px-2.5 py-4 text-center text-xs text-muted-foreground">
                     {unpickedOptions.length === 0
-                      ? "All available HQ stock serials have been selected."
+                      ? "All available stock serials have been selected."
                       : "No matching in-stock S/N found."}
                   </p>
                 ) : (
@@ -443,10 +443,10 @@ export function StockBulkPicker({
         >
           <span className="truncate text-left">
             {inStockBulkCount === 0
-              ? "No bulk accessories in HQ stock"
+              ? "No bulk accessories in stock"
               : selectedItems.length > 0
                 ? `${selectedItems.length} accessory item(s) picked — click to add more`
-                : "Select accessory from HQ stock (Keyboard & Mouse, Mouse Pad, Spare Part...)"}
+                : "Select accessory from stock (Keyboard & Mouse Set, Mouse Pad, Spare Part...)"}
           </span>
           <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         </Popover.Trigger>
@@ -469,7 +469,7 @@ export function StockBulkPicker({
                     setActiveIndex(0);
                   }}
                   onKeyDown={handleSearchKeyDown}
-                  placeholder="Search Keyboard & Mouse, Mouse Pad, Spare Part..."
+                  placeholder="Search Keyboard & Mouse Set, Mouse Pad, Spare Part..."
                   className="h-6 w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
                 />
               </div>
@@ -528,7 +528,7 @@ export function StockBulkPicker({
                                 : "bg-emerald-50 text-emerald-700"
                             )}
                           >
-                            {item.hqQuantity} {item.uom} in HQ
+                            {item.hqQuantity} {item.uom} in stock
                           </span>
                         </span>
                       </button>
@@ -551,7 +551,7 @@ export function StockBulkPicker({
               <div className="min-w-0">
                 <p className="truncate font-medium text-slate-900">{b.name}</p>
                 <p className="font-mono text-[11px] text-muted-foreground">
-                  In HQ: {b.hqQuantity} {b.uom}
+                  In Stock: {b.hqQuantity} {b.uom}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">

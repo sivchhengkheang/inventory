@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { InlineCopyIcon } from "@/components/shared/copy-button";
 import { buttonVariants } from "@/components/ui/button";
+import { parseSpecLines } from "@/lib/spec-lines";
 import { cn, formatSignedCurrency } from "@/lib/utils";
 
 /** Shared action pill styling for table row actions. */
@@ -83,6 +84,9 @@ export function buildSpecTags(
   if (direct.length > 0) return direct;
 
   if (!fallbackSpecs) return [];
+  if (/[\r\n]|\s+-\s+/.test(fallbackSpecs)) {
+    return parseSpecLines(fallbackSpecs);
+  }
   return fallbackSpecs
     .split(/\s*(?:\/|·|\|)\s*/)
     .map((s) => s.trim())

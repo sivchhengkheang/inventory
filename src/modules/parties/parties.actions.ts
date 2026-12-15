@@ -6,16 +6,16 @@ import { actionErr, actionOk, type ActionResult } from "@/lib/action-result";
 import { requireStaffAction } from "@/lib/auth";
 import {
   attachComponentToStationSchema,
-  createFounderSchema,
+  createFunderSchema,
   createSchoolLabSchema,
   createSchoolSchema,
-  updateFounderContactsSchema,
+  updateFunderContactsSchema,
   updateSchoolContactsSchema,
   updateStationNotesSchema,
 } from "@/modules/parties/parties.schema";
 import * as partiesService from "@/modules/parties/parties.service";
 
-export async function createFounderAction(
+export async function createFunderAction(
   raw: unknown,
 ): Promise<ActionResult<{ id: string }>> {
   try {
@@ -24,11 +24,11 @@ export async function createFounderAction(
       StaffRole.COORDINATOR,
       StaffRole.WAREHOUSE,
     ]);
-    const parsed = createFounderSchema.safeParse(raw);
+    const parsed = createFunderSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
     }
-    const created = await partiesService.createFounder(parsed.data);
+    const created = await partiesService.createFunder(parsed.data);
     revalidatePath("/funders");
     revalidatePath("/deployments/new");
     return actionOk({ id: created.id });
@@ -133,7 +133,7 @@ export async function attachComponentToStationAction(
   }
 }
 
-export async function updateFounderContactsAction(
+export async function updateFunderContactsAction(
   raw: unknown,
 ): Promise<ActionResult<void>> {
   try {
@@ -142,13 +142,13 @@ export async function updateFounderContactsAction(
       StaffRole.COORDINATOR,
       StaffRole.WAREHOUSE,
     ]);
-    const parsed = updateFounderContactsSchema.safeParse(raw);
+    const parsed = updateFunderContactsSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
     }
-    await partiesService.updateFounderContacts(parsed.data, staff.id);
+    await partiesService.updateFunderContacts(parsed.data, staff.id);
     revalidatePath("/funders");
-    revalidatePath(`/funders/${parsed.data.founderId}`);
+    revalidatePath(`/funders/${parsed.data.funderId}`);
     revalidatePath("/reports");
     revalidatePath("/settings/audit");
     return actionOk(undefined);

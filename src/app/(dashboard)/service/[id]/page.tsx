@@ -22,7 +22,11 @@ export default async function ServiceTicketDetailPage({
   return (
     <TicketDetailView
       ticket={data.ticket}
+      technicians={data.technicians}
+      currentStaff={data.currentStaff}
+      auditLogs={data.auditLogs}
       bulkSpareParts={data.bulkSpareParts}
+      serializedSpareParts={data.serializedSpareParts}
       replacementCandidates={data.replacementCandidates}
     />
   );

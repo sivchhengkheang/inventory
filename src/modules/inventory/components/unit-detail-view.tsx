@@ -77,12 +77,12 @@ export function UnitDetailView({
         <div>
           <p className="text-muted-foreground">Sponsor</p>
           <p className="mt-0.5 font-medium">
-            {unit.founder ? (
+            {unit.funder ? (
               <Link
-                href={`/funders/${unit.founder.id}`}
+                href={`/funders/${unit.funder.id}`}
                 className="text-sky-700 hover:underline"
               >
-                {unit.founder.name}
+                {unit.funder.name}
               </Link>
             ) : (
               "—"
@@ -147,8 +147,8 @@ export function UnitDetailView({
           <p className="text-muted-foreground">Allocation / Recipient</p>
           <p className="mt-0.5 font-medium">
             {unit.deployment
-              ? `${unit.deployment.allocationType} · ${unit.deployment.recipientName ?? unit.founder?.name ?? unit.deployment.deploymentNo}${unit.deployment.recipientPhone ? ` (${unit.deployment.recipientPhone})` : ""}`
-              : (unit.founder?.name ?? "—")}
+              ? `${unit.deployment.allocationType} · ${unit.deployment.recipientName ?? unit.funder?.name ?? unit.deployment.deploymentNo}${unit.deployment.recipientPhone ? ` (${unit.deployment.recipientPhone})` : ""}`
+              : (unit.funder?.name ?? "—")}
           </p>
         </div>
         <div>
@@ -250,7 +250,7 @@ export function UnitDetailView({
               <TableRow className="h-9 text-xs">
                 <TableHead className="w-12 text-center">No.</TableHead>
                 <TableHead>Ticket</TableHead>
-                <TableHead>School</TableHead>
+                <TableHead>School / Recipient</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Decision</TableHead>
                 <TableHead>Collected</TableHead>
@@ -270,7 +270,9 @@ export function UnitDetailView({
                       {t.ticketNo}
                     </Link>
                   </TableCell>
-                  <TableCell>{t.school.name}</TableCell>
+                  <TableCell>
+                    {t.school?.name ?? t.recipientName ?? "External"}
+                  </TableCell>
                   <TableCell>
                     <StatusBadge value={t.status} />
                   </TableCell>

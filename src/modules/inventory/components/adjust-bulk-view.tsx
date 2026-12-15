@@ -20,7 +20,9 @@ export function AdjustBulkView({
 }) {
   const [pending, startTransition] = useTransition();
   const defaultLoc =
-    locations.find((l) => l.code === "HQ-STOCK")?.id ?? locations[0]?.id ?? "";
+    locations.find((l) => l.code === "STOCK" || l.code === "HQ-STOCK")?.id ??
+    locations[0]?.id ??
+    "";
 
   const [adjItemId, setAdjItemId] = useState(items[0]?.id ?? "");
   const [adjLocationId, setAdjLocationId] = useState(defaultLoc);

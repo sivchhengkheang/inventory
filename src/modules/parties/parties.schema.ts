@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const createFounderSchema = z.object({
+export const createFunderSchema = z.object({
   name: z.string().trim().min(2, "Funder name required").max(120),
   organization: z.string().trim().max(120).optional(),
   phone: z.string().trim().max(40).optional(),
@@ -36,8 +36,8 @@ export const attachComponentToStationSchema = z.object({
   componentUnitId: z.string().min(1, "Select a component"),
 });
 
-export const updateFounderContactsSchema = z.object({
-  founderId: z.string().min(1),
+export const updateFunderContactsSchema = z.object({
+  funderId: z.string().min(1),
   organization: z.string().trim().max(120).optional().nullable(),
   phone: z.string().trim().max(40).optional().nullable(),
   email: z

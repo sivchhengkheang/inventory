@@ -48,11 +48,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  createFounderAction,
-  updateFounderContactsAction,
+  createFunderAction,
+  updateFunderContactsAction,
 } from "@/modules/parties/parties.actions";
 
-interface FounderRow {
+interface FunderRow {
   id: string;
   name: string;
   organization: string | null;
@@ -65,7 +65,7 @@ interface FounderRow {
   };
 }
 
-export function FoundersView({ founders }: { founders: FounderRow[] }) {
+export function FundersView({ funders }: { funders: FunderRow[] }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
@@ -74,7 +74,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
     "name" | "orders" | "items" | null
   >(null);
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
-  const [editingFounder, setEditingFounder] = useState<FounderRow | null>(null);
+  const [editingFunder, setEditingFunder] = useState<FunderRow | null>(null);
   const [editOrg, setEditOrg] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editEmail, setEditEmail] = useState("");
@@ -93,19 +93,19 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
     }
   }
 
-  function openEditFounder(f: FounderRow) {
-    setEditingFounder(f);
+  function openEditFunder(f: FunderRow) {
+    setEditingFunder(f);
     setEditOrg(f.organization ?? "");
     setEditPhone(f.phone ?? "");
     setEditEmail(f.email ?? "");
   }
 
-  function handleSaveFounderEdit(e: FormEvent) {
+  function handleSaveFunderEdit(e: FormEvent) {
     e.preventDefault();
-    if (!editingFounder) return;
+    if (!editingFunder) return;
     startTransition(async () => {
-      const res = await updateFounderContactsAction({
-        founderId: editingFounder.id,
+      const res = await updateFunderContactsAction({
+        funderId: editingFunder.id,
         organization: editOrg,
         phone: editPhone,
         email: editEmail,
@@ -114,8 +114,8 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
         toast.error(res.error);
         return;
       }
-      toast.success(`Updated ${editingFounder.name} contacts`);
-      setEditingFounder(null);
+      toast.success(`Updated ${editingFunder.name} contacts`);
+      setEditingFunder(null);
       router.refresh();
     });
   }
@@ -123,14 +123,14 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = q
-      ? founders.filter(
+      ? funders.filter(
           (f) =>
             f.name.toLowerCase().includes(q) ||
             (f.organization ?? "").toLowerCase().includes(q) ||
             (f.phone ?? "").toLowerCase().includes(q) ||
             (f.email ?? "").toLowerCase().includes(q),
         )
-      : [...founders];
+      : [...funders];
 
     if (!sortField) return list;
     const mult = sortDirection === "asc" ? 1 : -1;
@@ -141,18 +141,18 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
       }
       return (a._count.components - b._count.components) * mult;
     });
-  }, [founders, query, sortField, sortDirection]);
+  }, [funders, query, sortField, sortDirection]);
 
-  const totalDeployments = founders.reduce(
+  const totalDeployments = funders.reduce(
     (sum, f) => sum + f._count.deployments,
     0,
   );
-  const totalItems = founders.reduce((sum, f) => sum + f._count.components, 0);
+  const totalItems = funders.reduce((sum, f) => sum + f._count.components, 0);
 
   function handleCreate(e: FormEvent) {
     e.preventDefault();
     startTransition(async () => {
-      const res = await createFounderAction({
+      const res = await createFunderAction({
         name,
         organization,
         phone,
@@ -194,7 +194,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
           <div>
             <p className="text-xs font-medium text-slate-500">Funders</p>
             <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
-              {founders.length}
+              {funders.length}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
               Registered partners
@@ -322,7 +322,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
                   : "No funders recorded"
               }
               action={
-                founders.length === 0 ? (
+                funders.length === 0 ? (
                   <Button
                     type="button"
                     size="sm"
@@ -421,7 +421,7 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-40">
                             <DropdownMenuItem
-                              onClick={() => openEditFounder(f)}
+                              onClick={() => openEditFunder(f)}
                               className="text-xs"
                             >
                               <Pencil className="h-3.5 w-3.5" />
@@ -440,18 +440,18 @@ export function FoundersView({ founders }: { founders: FounderRow[] }) {
       </TableSection>
 
       <Dialog
-        open={Boolean(editingFounder)}
+        open={Boolean(editingFunder)}
         onOpenChange={(v) => {
-          if (!v) setEditingFounder(null);
+          if (!v) setEditingFunder(null);
         }}
       >
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-sm">
-              Edit Contacts · {editingFounder?.name}
+              Edit Contacts · {editingFunder?.name}
             </DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSaveFounderEdit} className="space-y-3">
+          <form onSubmit={handleSaveFunderEdit} className="space-y-3">
             <div className="space-y-1">
               <Label className="text-xs">Organization</Label>
               <Input
