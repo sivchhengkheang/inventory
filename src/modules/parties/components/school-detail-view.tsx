@@ -646,18 +646,17 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
           <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-10 text-center">No.</TableHead>
                 <TableHead>Category</TableHead>
                 <TableHead>Item / Model</TableHead>
                 <TableHead>S/N / Qty</TableHead>
                 <TableHead>Sponsor</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Warranty / Service</TableHead>
-                <TableHead className="text-right">Details</TableHead>
+                <TableHead>Details</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredRows.map((row, idx) => {
+              {filteredRows.map((row) => {
                 const warranty = row.warrantyEnd
                   ? formatWarrantySummary(new Date(row.warrantyEnd))
                   : null;
@@ -667,9 +666,6 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                     key={`${row.kind}-${row.id}`}
                     className="h-11 text-xs"
                   >
-                    <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                      {idx + 1}
-                    </TableCell>
                     <TableCell>
                       <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 whitespace-nowrap">
                         {formatCategoryLabel(row.category)}
@@ -732,7 +728,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell>
                       {row.serialNumber ? (
                         <Link
                           href={`/inventory/units/${encodeURIComponent(row.serialNumber)}`}

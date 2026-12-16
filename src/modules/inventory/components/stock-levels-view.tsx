@@ -1107,9 +1107,6 @@ export function StockLevelsView({
                                 className="h-3.5 w-3.5 cursor-pointer rounded border-slate-300 accent-sky-600"
                               />
                             </TableHead>
-                            <TableHead className="w-8 text-center">
-                              No.
-                            </TableHead>
                             <SortableTableHead
                               label="Item"
                               active={sortField === "item"}
@@ -1120,13 +1117,12 @@ export function StockLevelsView({
                             <TableHead>Specs</TableHead>
                             <SortableTableHead
                               label="Price"
-                              align="right"
                               active={sortField === "price"}
                               direction={sortDirection}
                               onSort={() => toggleSort("price")}
                             />
-                            <TableHead className="text-right">Cost</TableHead>
-                            <TableHead className="text-right whitespace-nowrap">
+                            <TableHead>Cost</TableHead>
+                            <TableHead className="whitespace-nowrap">
                               P/L
                             </TableHead>
                             <SortableTableHead
@@ -1141,13 +1137,13 @@ export function StockLevelsView({
                               direction={sortDirection}
                               onSort={() => toggleSort("location")}
                             />
-                            <TableHead className="text-right">
+                            <TableHead>
                               Actions
                             </TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {pagedUnits.map(({ item, unit }, idx) => {
+                          {pagedUnits.map(({ item, unit }) => {
                             const specTags = getUnitSpecTags(item, unit);
                             const locationText = formatUnitLocation(unit);
                             const checked = selectedSet.has(unit.id);
@@ -1173,11 +1169,8 @@ export function StockLevelsView({
                                     className="h-3.5 w-3.5 cursor-pointer rounded border-slate-300 accent-sky-600"
                                   />
                                 </TableCell>
-                                <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                                  {startIndex + idx + 1}
-                                </TableCell>
-                                <TableCell className="min-w-0 max-w-[135px]">
-                                  <div className="flex items-center gap-1.5 ">
+                                <TableCell className="min-w-0 max-w-[165px]">
+                                  <div className="flex items-center justify-start gap-1.5">
                                     <span className="text-slate-400">
                                       <CategoryIcon category={item.category} />
                                     </span>
@@ -1205,24 +1198,24 @@ export function StockLevelsView({
                                     {unit.serialNumber}
                                   </CodePill>
                                 </TableCell>
-                                <TableCell className="max-w-[140px] whitespace-normal">
+                                <TableCell className="max-w-[160px] whitespace-normal">
                                   <SpecTags tags={specTags} />
                                 </TableCell>
-                                <TableCell className="text-right font-medium tabular-nums text-slate-800">
+                                <TableCell className="font-medium tabular-nums text-slate-800">
                                   {unit.unitPrice
                                     ? formatCurrency(unit.unitPrice)
                                     : "—"}
                                 </TableCell>
-                                <TableCell className="text-right font-medium tabular-nums text-slate-800">
+                                <TableCell className="font-medium tabular-nums text-slate-800">
                                   {unitSaleCost
                                     ? formatCurrency(unitSaleCost)
                                     : "—"}
                                 </TableCell>
-                                <TableCell className="text-right">
+                                <TableCell>
                                   <ProfitLossPill diff={unitProfitLoss} />
                                 </TableCell>
                                 <TableCell>
-                                  <div className="flex flex-wrap items-center gap-1">
+                                  <div className="flex flex-wrap items-center justify-start gap-1">
                                     <StatusBadge value={unit.status} />
                                     {unit.returnedAt ? (
                                       <StatusBadge value="RETURNED" />
@@ -1230,13 +1223,13 @@ export function StockLevelsView({
                                   </div>
                                 </TableCell>
                                 <TableCell
-                                  className="max-w-[115px] truncate text-slate-600"
+                                  className="max-w-[140px] truncate text-slate-600"
                                   title={locationText}
                                 >
                                   {locationText}
                                 </TableCell>
-                                <TableCell className="text-right">
-                                  <div className="flex items-center justify-end gap-0.5">
+                                <TableCell>
+                                  <div className="flex items-center justify-start gap-0.5">
                                     <button
                                       type="button"
                                       onClick={() =>
@@ -1399,21 +1392,20 @@ export function StockLevelsView({
                 <Table compact>
                   <TableHeader>
                     <TableRow className="h-9 text-xs">
-                      <TableHead className="w-10 text-center">No.</TableHead>
                       <TableHead>Item / Model</TableHead>
                       <TableHead>Specs</TableHead>
-                      <TableHead className="text-right">In Stock</TableHead>
-                      <TableHead className="text-right">Out</TableHead>
-                      <TableHead className="text-right">Price</TableHead>
-                      <TableHead className="text-right">Cost</TableHead>
-                      <TableHead className="text-right">P/L</TableHead>
-                      <TableHead className="text-right">Stock Value</TableHead>
+                      <TableHead>In Stock</TableHead>
+                      <TableHead>Out</TableHead>
+                      <TableHead>Price</TableHead>
+                      <TableHead>Cost</TableHead>
+                      <TableHead>P/L</TableHead>
+                      <TableHead>Stock Value</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                      <TableHead>Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {bulkItems.map((row, idx) => {
+                    {bulkItems.map((row) => {
                       const low = row.hqQuantity <= row.minStockLevel;
                       const unitPriceNum = row.unitPrice
                         ? Number(row.unitPrice)
@@ -1430,11 +1422,8 @@ export function StockLevelsView({
                       );
                       return (
                         <TableRow key={row.id} className="h-11 text-xs">
-                          <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                            {idx + 1}
-                          </TableCell>
-                          <TableCell className="max-w-[190px]">
-                            <div className="flex items-center gap-2">
+                          <TableCell className="max-w-[200px]">
+                            <div className="flex items-center justify-start gap-2">
                               <span className="text-slate-400">
                                 <CategoryIcon category={row.category} />
                               </span>
@@ -1457,24 +1446,24 @@ export function StockLevelsView({
                           <TableCell className="max-w-[200px] whitespace-normal">
                             <SpecTags tags={bulkSpecTags} />
                           </TableCell>
-                          <TableCell className="text-right font-mono font-semibold tabular-nums text-slate-900">
+                          <TableCell className="font-mono font-semibold tabular-nums text-slate-900">
                             {row.hqQuantity}
                           </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
+                          <TableCell className="font-mono tabular-nums text-muted-foreground">
                             {row.schoolQuantity}
                           </TableCell>
-                          <TableCell className="text-right tabular-nums text-slate-700">
+                          <TableCell className="tabular-nums text-slate-700">
                             {row.unitPrice
                               ? formatCurrency(row.unitPrice)
                               : "—"}
                           </TableCell>
-                          <TableCell className="text-right tabular-nums text-slate-700">
+                          <TableCell className="tabular-nums text-slate-700">
                             {bulkSaleCost ? formatCurrency(bulkSaleCost) : "—"}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell>
                             <ProfitLossPill diff={bulkProfitLoss} />
                           </TableCell>
-                          <TableCell className="text-right font-medium tabular-nums text-slate-900">
+                          <TableCell className="font-medium tabular-nums text-slate-900">
                             {unitPriceNum > 0
                               ? formatCurrency(stockValue)
                               : "—"}
@@ -1490,8 +1479,8 @@ export function StockLevelsView({
                               <StatusBadge value="OK" label="OK" tone="green" />
                             )}
                           </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-1">
+                          <TableCell>
+                            <div className="flex items-center justify-start gap-1">
                               <button
                                 type="button"
                                 onClick={() => setAdjustItem(row)}
@@ -1608,6 +1597,7 @@ export function StockLevelsView({
                   <p className="text-slate-400">Specs</p>
                   <div className="mt-1">
                     <SpecTags
+                      inline
                       tags={getUnitSpecTags(detailEntry.item, detailEntry.unit)}
                     />
                   </div>

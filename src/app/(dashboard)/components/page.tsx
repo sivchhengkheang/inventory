@@ -73,19 +73,18 @@ export default async function ComponentsPage({
           <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-8 text-center">No.</TableHead>
                 <TableHead>Item / Model</TableHead>
                 <TableHead>S/N</TableHead>
                 <TableHead>Specs</TableHead>
-                <TableHead className="text-right">Price</TableHead>
+                <TableHead>Price</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Location</TableHead>
                 <TableHead>Warranty</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {units.map((unit, idx) => {
+              {units.map((unit) => {
                 const warranty = formatWarrantySummary(unit.warrantyEnd);
                 const model = unit.model ?? unit.item.model ?? null;
                 const specTags = buildSpecTags(
@@ -115,9 +114,6 @@ export default async function ComponentsPage({
 
                 return (
                   <TableRow key={unit.id} className="h-11 text-xs">
-                    <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                      {idx + 1}
-                    </TableCell>
                     <TableCell className="max-w-[125px]">
                       <div className="truncate font-semibold text-slate-900" title={unit.item.name}>
                         {unit.item.name}
@@ -139,16 +135,16 @@ export default async function ComponentsPage({
                     <TableCell className="max-w-[145px] whitespace-normal">
                       <SpecTags tags={specTags} />
                     </TableCell>
-                    <TableCell className="text-right font-mono font-medium tabular-nums text-slate-800">
+                    <TableCell className="font-mono font-medium tabular-nums text-slate-800">
                       {price ? formatCurrency(price) : "—"}
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-wrap items-center gap-1">
+                      <div className="flex flex-wrap items-center justify-start gap-1">
                         <StatusBadge value={unit.status} />
                         {unit.returnedAt ? <StatusBadge value="RETURNED" /> : null}
                       </div>
                     </TableCell>
-                    <TableCell className="max-w-[105px] truncate text-slate-700" title={locationLabel}>
+                    <TableCell className="max-w-[140px] truncate text-slate-700" title={locationLabel}>
                       {unit.location.school ? (
                         <Link
                           href={`/schools/${unit.location.school.id}`}
@@ -171,7 +167,7 @@ export default async function ComponentsPage({
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell>
                       <Link
                         href={`/inventory/units/${encodeURIComponent(unit.serialNumber)}`}
                         className={`${rowActionClassName} h-7 px-2.5 text-[11px]`}

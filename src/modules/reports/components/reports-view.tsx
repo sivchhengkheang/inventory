@@ -162,55 +162,51 @@ export function ReportsView({
         <Table compact>
           <TableHeader>
             <TableRow className="h-9 text-xs">
-              <TableHead className="w-12 text-center">No.</TableHead>
               <TableHead>Item</TableHead>
               <TableHead>Category</TableHead>
-              <TableHead className="text-right">In Stock</TableHead>
-              <TableHead className="text-right">Out</TableHead>
-              <TableHead className="text-right">Repair</TableHead>
-              <TableHead className="text-right">Broken</TableHead>
-              <TableHead className="text-right">Price</TableHead>
-              <TableHead className="text-right">Cost</TableHead>
-              <TableHead className="text-right">Profit / Loss</TableHead>
-              <TableHead className="text-right">Stock Value</TableHead>
+              <TableHead>In Stock</TableHead>
+              <TableHead>Out</TableHead>
+              <TableHead>Repair</TableHead>
+              <TableHead>Broken</TableHead>
+              <TableHead>Price</TableHead>
+              <TableHead>Cost</TableHead>
+              <TableHead>Profit / Loss</TableHead>
+              <TableHead>Stock Value</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {skuMatrix.map((row, idx) => (
+            {skuMatrix.map((row) => (
               <TableRow key={row.id} className="h-10 text-xs">
-                <TableCell className="text-center font-mono text-slate-400">
-                  {idx + 1}
-                </TableCell>
                 <TableCell className="font-medium text-slate-900">
                   {row.name}
                 </TableCell>
                 <TableCell className="text-slate-600">
                   {formatCategoryLabel(row.category)}
                 </TableCell>
-                <TableCell className="text-right font-mono font-semibold tabular-nums">
+                <TableCell className="font-mono font-semibold tabular-nums">
                   {row.hqQuantity}
                 </TableCell>
-                <TableCell className="text-right font-mono tabular-nums text-sky-700">
+                <TableCell className="font-mono tabular-nums text-sky-700">
                   {row.schoolQuantity}
                 </TableCell>
-                <TableCell className="text-right font-mono tabular-nums text-amber-700">
+                <TableCell className="font-mono tabular-nums text-amber-700">
                   {row.repairQuantity}
                 </TableCell>
-                <TableCell className="text-right font-mono tabular-nums text-slate-400">
+                <TableCell className="font-mono tabular-nums text-slate-400">
                   {row.scrappedQuantity}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">
+                <TableCell className="tabular-nums">
                   {row.unitPrice > 0 ? formatCurrency(row.unitPrice) : "—"}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">
+                <TableCell className="tabular-nums">
                   {row.saleCost !== null ? formatCurrency(row.saleCost) : "—"}
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell>
                   <ProfitLossPill
                     diff={row.schoolQuantity > 0 ? row.profitLoss : null}
                   />
                 </TableCell>
-                <TableCell className="text-right font-semibold tabular-nums text-emerald-700">
+                <TableCell className="font-semibold tabular-nums text-emerald-700">
                   {row.hqValue > 0 ? formatCurrency(row.hqValue) : "—"}
                 </TableCell>
               </TableRow>
@@ -223,21 +219,17 @@ export function ReportsView({
         <Table>
           <TableHeader>
             <TableRow className="h-9 text-xs">
-              <TableHead className="w-12 text-center">No.</TableHead>
               <TableHead>Funder</TableHead>
               <TableHead>Organization</TableHead>
-              <TableHead className="text-right">Orders</TableHead>
-              <TableHead className="text-right">Active Items Out</TableHead>
-              <TableHead className="text-right">Total Value</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead>Orders</TableHead>
+              <TableHead>Active Items Out</TableHead>
+              <TableHead>Total Value</TableHead>
+              <TableHead>Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {funderImpact.map((f, idx) => (
+            {funderImpact.map((f) => (
               <TableRow key={f.id} className="h-10 text-xs">
-                <TableCell className="text-center font-mono text-slate-400">
-                  {idx + 1}
-                </TableCell>
                 <TableCell className="font-medium text-slate-900">
                   <Link
                     href={`/funders/${f.id}`}
@@ -249,16 +241,16 @@ export function ReportsView({
                 <TableCell className="text-muted-foreground">
                   {f.organization ?? "—"}
                 </TableCell>
-                <TableCell className="text-right font-mono tabular-nums">
+                <TableCell className="font-mono tabular-nums">
                   {f.deployments}
                 </TableCell>
-                <TableCell className="text-right font-mono font-semibold tabular-nums text-sky-700">
+                <TableCell className="font-mono font-semibold tabular-nums text-sky-700">
                   {f.activeOut}
                 </TableCell>
-                <TableCell className="text-right font-semibold tabular-nums text-emerald-700">
+                <TableCell className="font-semibold tabular-nums text-emerald-700">
                   {formatCurrency(f.totalValue)}
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell>
                   <Link
                     href={`/funders/${f.id}`}
                     className={rowActionClassName}

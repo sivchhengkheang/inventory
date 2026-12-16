@@ -272,18 +272,14 @@ export function AppearanceView() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-12 text-center">No.</TableHead>
               <TableHead>Code</TableHead>
               <TableHead>Component</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="text-right">Action</TableHead>
+              <TableHead>Action</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             <TableRow>
-              <TableCell className="text-center font-mono text-xs text-slate-400 tabular-nums">
-                1
-              </TableCell>
               <TableCell>
                 <CodePill>MPC-101</CodePill>
               </TableCell>
@@ -293,14 +289,11 @@ export function AppearanceView() {
               <TableCell>
                 <StatusBadge value="DEPLOYED" />
               </TableCell>
-              <TableCell className="text-right">
+              <TableCell>
                 <span className={rowActionClassName}>Inspect Unit</span>
               </TableCell>
             </TableRow>
             <TableRow>
-              <TableCell className="text-center font-mono text-xs text-slate-400 tabular-nums">
-                2
-              </TableCell>
               <TableCell>
                 <CodePill>SRV-261204-YGGT</CodePill>
               </TableCell>
@@ -310,7 +303,7 @@ export function AppearanceView() {
               <TableCell>
                 <StatusBadge value="IN_REPAIR" />
               </TableCell>
-              <TableCell className="text-right">
+              <TableCell>
                 <span className={rowActionClassName}>View Ticket</span>
               </TableCell>
             </TableRow>

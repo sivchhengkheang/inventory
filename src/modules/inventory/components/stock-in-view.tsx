@@ -56,6 +56,7 @@ interface CatalogOption {
   minStockLevel: number;
   unitCost: string | null;
   unitPrice: string | null;
+  saleCost: string | null;
   model: string | null;
   cpu: string | null;
   ram: string | null;
@@ -123,6 +124,7 @@ export function StockInView({
   const [brand, setBrand] = useState(matchedItem?.brand ?? "KOOMPI");
   const [model, setModel] = useState(matchedItem?.model ?? "");
   const [unitPrice, setUnitPrice] = useState(matchedItem?.unitPrice ?? "");
+  const [saleCost, setSaleCost] = useState(matchedItem?.saleCost ?? "");
   const [quantity, setQuantity] = useState("1");
   const [locationId, setLocationId] = useState(defaultLoc);
   const [note, setNote] = useState("");
@@ -148,6 +150,8 @@ export function StockInView({
   const selectedItem = items.find((i) => i.id === itemId);
   const isSerialized = selectedItem?.trackingMode === "SERIALIZED";
   const selectedLocation = locations.find((l) => l.id === locationId);
+  const hasPresetPrice = Boolean(selectedItem?.unitPrice?.trim());
+  const hasPresetCost = Boolean(selectedItem?.saleCost?.trim());
 
   const currentLocationStock = balances
     .filter((b) => b.itemId === selectedItem?.id && b.locationId === locationId)
@@ -170,6 +174,7 @@ export function StockInView({
       if (found.brand) setBrand(found.brand);
       setModel(found.model ?? "");
       setUnitPrice(found.unitPrice ?? "");
+      setSaleCost(found.saleCost ?? "");
       setUnitCost(found.unitCost ?? "");
       setSpecs(buildItemSpecsValue(found));
       const savedPrefix = found.serialPrefix ?? "";
@@ -396,6 +401,7 @@ export function StockInView({
         locationId,
         unitCost: unitCost || null,
         unitPrice: unitPrice || null,
+        saleCost: saleCost || null,
         note,
         quantity: isSerialized ? undefined : Number(quantity),
         serialNumbers: isSerialized ? serialList : undefined,
@@ -417,6 +423,24 @@ export function StockInView({
 
       if (isSerialized && serialList.length > 0) {
         setKnownSerials((prev) => [...prev, ...serialList]);
+      }
+
+      const trimmedPrice = unitPrice.trim();
+      const trimmedCost = saleCost.trim();
+      if (trimmedPrice || trimmedCost) {
+        const nextPrice = trimmedPrice ? Number(trimmedPrice).toFixed(2) : null;
+        const nextCost = trimmedCost ? Number(trimmedCost).toFixed(2) : null;
+        setItems((prev) =>
+          prev.map((item) =>
+            item.id === selectedItem.id
+              ? {
+                  ...item,
+                  ...(nextPrice ? { unitPrice: nextPrice } : {}),
+                  ...(nextCost ? { saleCost: nextCost } : {}),
+                }
+              : item
+          )
+        );
       }
 
       if (addAnother) {
@@ -560,7 +584,16 @@ export function StockInView({
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div
+              className={cn(
+                "grid gap-3",
+                !hasPresetPrice && !hasPresetCost
+                  ? "sm:grid-cols-3"
+                  : !hasPresetPrice || !hasPresetCost
+                    ? "sm:grid-cols-2"
+                    : "sm:grid-cols-1"
+              )}
+            >
               <div className="space-y-1">
                 <Label className="text-xs font-medium">Model</Label>
                 <Input
@@ -571,18 +604,35 @@ export function StockInView({
                 />
               </div>
 
-              <div className="space-y-1">
-                <Label className="text-xs font-medium">Price (Get In $)</Label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={unitPrice}
-                  onChange={(e) => setUnitPrice(e.target.value)}
-                  placeholder="0.00"
-                  className="h-9 font-mono text-xs"
-                />
-              </div>
+              {!hasPresetPrice ? (
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium">Price (Get In $)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={unitPrice}
+                    onChange={(e) => setUnitPrice(e.target.value)}
+                    placeholder="0.00"
+                    className="h-9 font-mono text-xs"
+                  />
+                </div>
+              ) : null}
+
+              {!hasPresetCost ? (
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium">Cost (Sale $)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={saleCost}
+                    onChange={(e) => setSaleCost(e.target.value)}
+                    placeholder="0.00"
+                    className="h-9 font-mono text-xs"
+                  />
+                </div>
+              ) : null}
             </div>
 
             <SpecificationsEditor
@@ -927,9 +977,15 @@ export function StockInView({
                   </div>
                 ) : null}
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Price</span>
+                  <span className="text-muted-foreground">Price (Get In)</span>
                   <span className="tabular-nums font-medium">
                     {unitPrice ? formatCurrency(unitPrice) : "—"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Cost (Sale)</span>
+                  <span className="tabular-nums font-medium">
+                    {saleCost ? formatCurrency(saleCost) : "—"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">

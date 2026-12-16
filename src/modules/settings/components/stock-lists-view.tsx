@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   Check,
   DollarSign,
+  Layers,
   MoreHorizontal,
   Package,
   PackagePlus,
@@ -17,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { CustomSegmentDialog } from "@/components/shared/custom-segment-dialog";
 import {
   EditProductPricesDialog,
   normalizePriceDraft,
@@ -77,6 +79,8 @@ import {
   LookupTabPanel,
   type StockListLookupRow,
 } from "@/modules/settings/components/stock-list-shared";
+import type { DeploymentSegmentRecord } from "@/modules/deployments/custom-segments";
+import { deleteDeploymentSegmentAction } from "@/modules/settings/settings.actions";
 
 export interface StockListItemRow {
   id: string;
@@ -105,9 +109,14 @@ export interface StockListItemRow {
   canDelete: boolean;
 }
 
-type TabKey = "items" | "categories" | "brands";
+type TabKey = "items" | "categories" | "brands" | "segments";
 
-const VALID_TABS = new Set<TabKey>(["items", "categories", "brands"]);
+const VALID_TABS = new Set<TabKey>([
+  "items",
+  "categories",
+  "brands",
+  "segments",
+]);
 
 const TRACKING_OPTIONS = [
   { value: "SERIALIZED", label: "With S/N" },
@@ -179,12 +188,14 @@ export function StockListsView({
   items,
   categories,
   brands,
+  segments = [],
   initialTab,
 }: {
   items: StockListItemRow[];
   categories: StockListLookupRow[];
   brands: StockListLookupRow[];
   units?: StockListLookupRow[];
+  segments?: DeploymentSegmentRecord[];
   initialTab?: string;
 }) {
   const router = useRouter();
@@ -215,6 +226,11 @@ export function StockListsView({
   } | null>(null);
   const [inlineValue, setInlineValue] = useState("");
   const [bulkPriceDialogOpen, setBulkPriceDialogOpen] = useState(false);
+  const [segmentDialogOpen, setSegmentDialogOpen] = useState(false);
+  const [editingSegment, setEditingSegment] =
+    useState<DeploymentSegmentRecord | null>(null);
+  const [deletingSegment, setDeletingSegment] =
+    useState<DeploymentSegmentRecord | null>(null);
   const [itemForm, setItemForm] = useState<ItemFormState>(() =>
     createInitialItemForm(null, categories[0]?.code ?? "MINI_PC"),
   );
@@ -453,7 +469,7 @@ export function StockListsView({
 
     if (isEditing) {
       return (
-        <div className="inline-flex items-center justify-end gap-1">
+        <div className="inline-flex items-center justify-start gap-1">
           <div className="relative">
             <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">
               $
@@ -475,7 +491,7 @@ export function StockListsView({
                   cancelInlineEdit();
                 }
               }}
-              className="h-7 w-22 pl-5 pr-1.5 text-right font-mono text-xs"
+              className="h-7 w-22 pl-5 pr-1.5 text-left font-mono text-xs"
             />
           </div>
           <button
@@ -509,7 +525,7 @@ export function StockListsView({
         type="button"
         onClick={() => startInlineEdit(item, field)}
         title={`Click to edit ${label}`}
-        className="group/price inline-flex items-center justify-end gap-1 rounded-md px-1.5 py-1 text-right transition-colors hover:bg-slate-100"
+        className="group/price inline-flex items-center justify-start gap-1 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-slate-100"
       >
         <span>{displayValue ? formatCurrency(displayValue) : "—"}</span>
         <Pencil className="h-3 w-3 text-slate-400 opacity-0 transition-opacity group-hover/price:opacity-100 group-hover/row:opacity-75" />
@@ -584,6 +600,10 @@ export function StockListsView({
             Categories
           </TabsTrigger>
           <TabsTrigger value="brands">Brands</TabsTrigger>
+          <TabsTrigger value="segments">
+            <Layers className="h-3.5 w-3.5" />
+            Segments
+          </TabsTrigger>
         </TabsList>
 
         {/* Tab 1: Items & Specs / Prices */}
@@ -690,7 +710,6 @@ export function StockListsView({
                           className="h-3.5 w-3.5 cursor-pointer rounded border-slate-300 accent-sky-600"
                         />
                       </TableHead>
-                      <TableHead className="w-8 text-center">No.</TableHead>
                       <SortableTableHead
                         label="Item / Model"
                         active={itemSortField === "name"}
@@ -701,36 +720,33 @@ export function StockListsView({
                       <TableHead>Specs</TableHead>
                       <SortableTableHead
                         label="Price"
-                        align="right"
                         active={itemSortField === "price"}
                         direction={itemSortDir}
                         onSort={() => toggleItemSort("price")}
                       />
                       <SortableTableHead
                         label="Cost"
-                        align="right"
                         active={itemSortField === "cost"}
                         direction={itemSortDir}
                         onSort={() => toggleItemSort("cost")}
                       />
                       <TableHead
-                        className="text-right whitespace-nowrap"
+                        className="whitespace-nowrap"
                         title="Profit / Loss (Cost - Price)"
                       >
                         P/L
                       </TableHead>
                       <SortableTableHead
                         label="Stock"
-                        align="right"
                         active={itemSortField === "stock"}
                         direction={itemSortDir}
                         onSort={() => toggleItemSort("stock")}
                       />
-                      <TableHead className="w-20 text-right">Action</TableHead>
+                      <TableHead className="w-24">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredItems.map((item, idx) => {
+                    {filteredItems.map((item) => {
                       const specTags = getItemSpecTags(item);
                       const modelBrand =
                         [item.model, item.brand].filter(Boolean).join(" · ") ||
@@ -757,10 +773,7 @@ export function StockListsView({
                               className="h-3.5 w-3.5 cursor-pointer rounded border-slate-300 accent-sky-600"
                             />
                           </TableCell>
-                          <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                            {idx + 1}
-                          </TableCell>
-                          <TableCell className="min-w-0 max-w-[140px]">
+                          <TableCell className="min-w-0 max-w-[180px]">
                             <div
                               className="truncate font-semibold text-slate-900"
                               title={item.name}
@@ -783,10 +796,10 @@ export function StockListsView({
                               }
                             />
                           </TableCell>
-                          <TableCell className="max-w-[140px] whitespace-normal">
+                          <TableCell className="max-w-[180px] whitespace-normal">
                             <SpecTags tags={specTags} />
                           </TableCell>
-                          <TableCell className="text-right font-mono font-medium tabular-nums text-slate-900">
+                          <TableCell className="font-mono font-medium tabular-nums text-slate-900">
                             {renderMoneyCell(
                               item,
                               "unitPrice",
@@ -795,7 +808,7 @@ export function StockListsView({
                             )}
                           </TableCell>
                           <TableCell
-                            className="text-right font-mono font-medium tabular-nums text-slate-900"
+                            className="font-mono font-medium tabular-nums text-slate-900"
                             title="Click to edit Cost (Sale)"
                           >
                             {renderMoneyCell(
@@ -805,14 +818,14 @@ export function StockListsView({
                               true,
                             )}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell>
                             <ProfitLossPill diff={unitProfitLoss} />
                           </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums text-slate-700">
+                          <TableCell className="font-mono tabular-nums text-slate-700">
                             {item.hqQuantity}
                           </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-1">
+                          <TableCell>
+                            <div className="flex items-center justify-start gap-1">
                               <button
                                 type="button"
                                 className={cn(rowActionClassName, "h-7 px-2.5")}
@@ -901,6 +914,117 @@ export function StockListsView({
             rows={brands}
             onMutated={refreshAll}
           />
+        </TabsContent>
+
+        {/* Tab 4: Custom Deployment Segments */}
+        <TabsContent value="segments">
+          <TableSection
+            commandBar={
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-9 rounded-full px-4 text-[13px] font-semibold"
+                  onClick={() => {
+                    setEditingSegment(null);
+                    setSegmentDialogOpen(true);
+                  }}
+                >
+                  <Plus className="h-4 w-4" />
+                  New Segment
+                </Button>
+                <span className="text-xs text-slate-500">
+                  Optional segments shown beside Mini Station, Content Server,
+                  and Projector on Deployments.
+                </span>
+              </>
+            }
+          >
+            {segments.length === 0 ? (
+              <EmptyState
+                icon={Layers}
+                title="No custom segments yet — click New Segment to add one"
+              />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Segment</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Delivery Note Title</TableHead>
+                    <TableHead>Components</TableHead>
+                    <TableHead>Price</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {segments.map((seg) => (
+                    <TableRow key={seg.id}>
+                      <TableCell className="font-semibold text-slate-900">
+                        {seg.name}
+                      </TableCell>
+                      <TableCell>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                          {seg.segmentType === "SET" ? "Bundled Set" : "Item"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-xs text-slate-600">
+                        {seg.deliveryTitle}
+                      </TableCell>
+                      <TableCell className="text-xs text-slate-600">
+                        {seg.slots
+                          .map((slot) =>
+                            seg.segmentType === "SET"
+                              ? `${slot.quantityPerSet}× ${slot.label}`
+                              : slot.label,
+                          )
+                          .join(" · ")}
+                      </TableCell>
+                      <TableCell className="font-mono text-xs tabular-nums">
+                        {seg.defaultSetPrice
+                          ? formatCurrency(seg.defaultSetPrice)
+                          : "From item(s)"}
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge
+                          value={seg.active ? "ACTIVE" : "INACTIVE"}
+                          label={seg.active ? "Active" : "Hidden"}
+                        />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            onClick={() => {
+                              setEditingSegment(seg);
+                              setSegmentDialogOpen(true);
+                            }}
+                            className={rowActionClassName}
+                          >
+                            <Pencil className="h-3 w-3" />
+                            Edit
+                          </Button>
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="ghost"
+                            onClick={() => setDeletingSegment(seg)}
+                            className="h-7 px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                            aria-label={`Delete ${seg.name}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </TableSection>
         </TabsContent>
       </Tabs>
 
@@ -1088,6 +1212,46 @@ export function StockListsView({
         pending={pending}
         onClose={() => setDeletingItem(null)}
         onConfirm={confirmDeleteItem}
+      />
+
+      <CustomSegmentDialog
+        open={segmentDialogOpen}
+        onOpenChange={setSegmentDialogOpen}
+        editing={editingSegment}
+        categories={categories.map((c) => ({ code: c.code, label: c.label }))}
+        catalogItems={items.map((item) => ({
+          id: item.id,
+          sku: item.sku,
+          name: item.name,
+          category: item.category,
+          categoryLabel: item.categoryLabel,
+          trackingMode: item.trackingMode,
+        }))}
+        onSaved={() => refreshAll()}
+      />
+
+      <ConfirmDeleteDialog
+        open={Boolean(deletingSegment)}
+        title="Delete Segment"
+        targetName={deletingSegment?.name ?? ""}
+        targetCode={deletingSegment?.deliveryTitle ?? ""}
+        confirmLabel="Delete Segment"
+        pending={pending}
+        onClose={() => setDeletingSegment(null)}
+        onConfirm={() => {
+          if (!deletingSegment) return;
+          const target = deletingSegment;
+          startTransition(async () => {
+            const res = await deleteDeploymentSegmentAction({ id: target.id });
+            if (!res.ok) {
+              toast.error(res.error);
+              return;
+            }
+            toast.success(`Deleted segment "${target.name}"`);
+            setDeletingSegment(null);
+            refreshAll();
+          });
+        }}
       />
     </div>
   );

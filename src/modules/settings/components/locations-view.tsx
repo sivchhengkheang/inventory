@@ -346,7 +346,6 @@ export function LocationsView({
               <Table compact>
                 <TableHeader>
                   <TableRow className="h-9 text-xs">
-                    <TableHead className="w-9 text-center">No.</TableHead>
                     <SortableTableHead
                       label="Name"
                       active={sortField === "name"}
@@ -358,20 +357,16 @@ export function LocationsView({
                     <TableHead>Scope</TableHead>
                     <SortableTableHead
                       label="Stock"
-                      align="right"
                       active={sortField === "stock"}
                       direction={sortDir}
                       onSort={() => toggleSort("stock")}
                     />
-                    <TableHead className="w-24 text-right">Action</TableHead>
+                    <TableHead className="w-24">Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredLocations.map((loc, idx) => (
+                  {filteredLocations.map((loc) => (
                     <TableRow key={loc.id} className="h-11 text-xs">
-                      <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                        {idx + 1}
-                      </TableCell>
                       <TableCell
                         className="max-w-[240px]"
                         title={
@@ -434,11 +429,11 @@ export function LocationsView({
                       <TableCell className="text-slate-500">
                         {loc.isSystem ? "System" : "Custom"}
                       </TableCell>
-                      <TableCell className="text-right font-mono tabular-nums text-slate-700">
+                      <TableCell className="font-mono tabular-nums text-slate-700">
                         {loc.stockQuantity}
                       </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1">
+                      <TableCell>
+                        <div className="flex items-center justify-start gap-1">
                           <button
                             type="button"
                             className={cn(rowActionClassName, "h-7 px-2.5")}
@@ -578,7 +573,7 @@ export function LocationsView({
                   placeholder={
                     isSchoolLocationForm
                       ? "e.g. Hun Sen Saang Height School"
-                      : "e.g. KOOMPI Main Stockroom"
+                      : "e.g. KOOMPI Office"
                   }
                   className="h-9 text-sm"
                 />

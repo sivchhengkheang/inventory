@@ -89,6 +89,15 @@ export interface DeploymentRow {
   stationCount: number;
   setCount?: number | null;
   setUnitPrice?: string | null;
+  serverSetCount?: number | null;
+  serverSetUnitPrice?: string | null;
+  customSegments?: Array<{
+    id: string;
+    segmentId: string | null;
+    title: string;
+    setCount: number;
+    unitPrice: string | null;
+  }>;
   discountAmount?: string | null;
   unitPrice: string | null;
   totalAmount: string | null;
@@ -555,10 +564,9 @@ export function DeploymentsView({
             />
           </div>
         ) : (
-          <Table compact className="[&_td]:px-2 [&_th]:px-2">
+          <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-7 text-center">#</TableHead>
                 <SortableTableHead
                   label="Order"
                   active={sortField === "order"}
@@ -570,24 +578,22 @@ export function DeploymentsView({
                 <TableHead>Destination</TableHead>
                 <SortableTableHead
                   label="Items"
-                  align="right"
                   active={sortField === "items"}
                   direction={sortDirection}
                   onSort={() => toggleSort("items")}
                 />
                 <SortableTableHead
                   label="Total"
-                  align="right"
                   active={sortField === "total"}
                   direction={sortDirection}
                   onSort={() => toggleSort("total")}
                 />
                 <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((d, idx) => {
+              {filtered.map((d) => {
                 const warrantyEnd = calculateWarrantyEnd(
                   new Date(d.handoverDate),
                   d.warrantyMonths,
@@ -616,9 +622,6 @@ export function DeploymentsView({
                       d.cancelledAt ? "bg-slate-50/70 opacity-75" : undefined,
                     )}
                   >
-                    <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                      {idx + 1}
-                    </TableCell>
                     <TableCell>
                       <CodePill className="px-1.5 py-0.5 text-[10.5px]">
                         {d.deploymentNo}
@@ -630,7 +633,7 @@ export function DeploymentsView({
                     <TableCell>
                       <StatusBadge value={d.allocationType} />
                     </TableCell>
-                    <TableCell className="max-w-[100px]">
+                    <TableCell className="max-w-[160px]">
                       <div className="truncate font-semibold text-slate-900">
                         {recipient}
                       </div>
@@ -641,12 +644,12 @@ export function DeploymentsView({
                       ) : null}
                     </TableCell>
                     <TableCell
-                      className="max-w-[105px] truncate text-slate-700"
+                      className="max-w-[180px] truncate text-slate-700"
                       title={destination}
                     >
                       {destination}
                     </TableCell>
-                    <TableCell className="text-right font-semibold tabular-nums">
+                    <TableCell className="font-semibold tabular-nums">
                       <div>
                         <span>{qty}</span>
                         {(d.scrappedUnits ?? 0) > 0 ? (
@@ -657,13 +660,27 @@ export function DeploymentsView({
                       </div>
                       {d.setCount && d.setCount > 0 ? (
                         <div className="text-[10px] font-normal text-sky-700">
-                          {d.setCount} set{d.setCount === 1 ? "" : "s"}
+                          {d.setCount} mini set{d.setCount === 1 ? "" : "s"}
                         </div>
                       ) : null}
+                      {d.serverSetCount && d.serverSetCount > 0 ? (
+                        <div className="text-[10px] font-normal text-indigo-700">
+                          {d.serverSetCount} server set
+                          {d.serverSetCount === 1 ? "" : "s"}
+                        </div>
+                      ) : null}
+                      {(d.customSegments ?? []).map((cs) => (
+                        <div
+                          key={cs.id}
+                          className="text-[10px] font-normal text-teal-700"
+                        >
+                          {cs.setCount} {cs.title}
+                        </div>
+                      ))}
                     </TableCell>
                     <TableCell
                       className={cn(
-                        "text-right font-semibold tabular-nums",
+                        "font-semibold tabular-nums",
                         d.cancelledAt
                           ? "text-slate-400 line-through"
                           : "text-slate-900",
@@ -678,6 +695,13 @@ export function DeploymentsView({
                         </div>
                       ) : null}
                       {!d.cancelledAt &&
+                      d.serverSetCount &&
+                      d.serverSetUnitPrice ? (
+                        <div className="text-[10px] font-normal text-indigo-600">
+                          {formatCurrency(d.serverSetUnitPrice)}/srv
+                        </div>
+                      ) : null}
+                      {!d.cancelledAt &&
                       d.discountAmount &&
                       Number(d.discountAmount) > 0 ? (
                         <div className="text-[10px] font-normal text-amber-700">
@@ -685,14 +709,14 @@ export function DeploymentsView({
                         </div>
                       ) : null}
                     </TableCell>
-                    <TableCell className="max-w-[120px]">
-                      <div className="flex flex-col gap-0.5">
+                    <TableCell className="max-w-[180px]">
+                      <div className="flex flex-col items-start gap-0.5">
                         {d.cancelledAt ? (
                           <>
                             <StatusBadge value="CANCELLED" />
                             {d.cancelReason ? (
                               <span
-                                className="max-w-[140px] truncate text-[10.5px] text-slate-500"
+                                className="max-w-[160px] truncate text-[10.5px] text-slate-500"
                                 title={d.cancelReason}
                               >
                                 {d.cancelReason}
@@ -716,7 +740,7 @@ export function DeploymentsView({
                               </span>
                             )}
                             {d.handoverSignedBy ? (
-                              <div className="flex flex-wrap items-center gap-1">
+                              <div className="flex flex-wrap items-center justify-start gap-1">
                                 <span className="max-w-[125px] truncate text-[10.5px] font-medium text-emerald-700">
                                   Signed · {d.handoverSignedBy}
                                 </span>
@@ -741,8 +765,8 @@ export function DeploymentsView({
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
+                    <TableCell>
+                      <div className="flex items-center justify-start gap-1">
                         {d.school ? (
                           <Link
                             href={`/schools/${d.school.id}`}
@@ -859,7 +883,7 @@ export function DeploymentsView({
                 onClick={() => triggerDeliveryNotePrint(true)}
               >
                 <Printer className="h-3.5 w-3.5 text-sky-600" />
-                Print Delivery Note (2-Copy Landscape)
+                Print Delivery Note (2 Copies)
               </Button>
             </DialogTitle>
           </DialogHeader>
@@ -965,7 +989,7 @@ export function DeploymentsView({
                 onClick={() => triggerDeliveryNotePrint(true)}
               >
                 <Printer className="h-3.5 w-3.5 text-rose-600" />
-                Print Cancellation Note (2-Copy Landscape)
+                Print Cancellation Note (2 Copies)
               </Button>
             </DialogTitle>
           </DialogHeader>

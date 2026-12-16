@@ -7,12 +7,16 @@ import { requireStaffAction } from "@/lib/auth";
 import {
   createLocationSchema,
   createStaffSchema,
+  deleteDeploymentSegmentSchema,
   deleteLocationSchema,
   deleteLookupSchema,
   updateLocationSchema,
   updateLookupSchema,
+  updateStaffProfileSchema,
   updateStaffRoleSchema,
+  upsertDeploymentSegmentSchema,
 } from "@/modules/settings/settings.schema";
+import type { DeploymentSegmentRecord } from "@/modules/deployments/custom-segments";
 import * as settingsService from "@/modules/settings/settings.service";
 
 function revalidateStockSettingPaths() {
@@ -139,6 +143,58 @@ export async function updateStaffUserAction(
     }
     await settingsService.updateStaffUser(parsed.data);
     revalidatePath("/settings/team");
+    return actionOk(undefined);
+  } catch (err) {
+    return actionErr(err);
+  }
+}
+
+export async function updateStaffProfileAction(
+  raw: unknown
+): Promise<ActionResult<void>> {
+  try {
+    await requireStaffAction([StaffRole.ADMIN]);
+    const parsed = updateStaffProfileSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
+    }
+    await settingsService.updateStaffProfile(parsed.data);
+    revalidatePath("/settings/team");
+    revalidatePath("/", "layout");
+    return actionOk(undefined);
+  } catch (err) {
+    return actionErr(err);
+  }
+}
+
+export async function upsertDeploymentSegmentAction(
+  raw: unknown,
+): Promise<ActionResult<DeploymentSegmentRecord>> {
+  try {
+    await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    const parsed = upsertDeploymentSegmentSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
+    }
+    const saved = await settingsService.upsertDeploymentSegment(parsed.data);
+    revalidateStockSettingPaths();
+    return actionOk(saved);
+  } catch (err) {
+    return actionErr(err);
+  }
+}
+
+export async function deleteDeploymentSegmentAction(
+  raw: unknown,
+): Promise<ActionResult<void>> {
+  try {
+    await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    const parsed = deleteDeploymentSegmentSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
+    }
+    await settingsService.deleteDeploymentSegment(parsed.data.id);
+    revalidateStockSettingPaths();
     return actionOk(undefined);
   } catch (err) {
     return actionErr(err);

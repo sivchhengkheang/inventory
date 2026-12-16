@@ -25,6 +25,9 @@ export default async function NewDeploymentPage({
       schools={data.schools}
       availableComponents={data.availableComponents}
       bulkItems={data.bulkItems}
+      customSegments={data.customSegments}
+      categories={data.categories}
+      catalogItems={data.catalogItems}
       initialSchoolId={schoolId}
       initialLabId={labId}
     />

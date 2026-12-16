@@ -220,27 +220,23 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
             <Table compact>
               <TableHeader>
                 <TableRow className="h-9 text-xs">
-                  <TableHead className="w-12 text-center">No.</TableHead>
-                  <TableHead className="w-[122px]">Time</TableHead>
-                  <TableHead className="w-[96px]">Type</TableHead>
+                  <TableHead>Time</TableHead>
+                  <TableHead>Type</TableHead>
                   <TableHead>Item / S/N</TableHead>
                   <TableHead>Route</TableHead>
-                  <TableHead className="w-11 text-right">Qty</TableHead>
+                  <TableHead className="w-14">Qty</TableHead>
                   <TableHead>Ref / Note</TableHead>
-                  <TableHead className="w-[116px]">By</TableHead>
+                  <TableHead>By</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {pagedMovements.map((m, idx) => {
+                {pagedMovements.map((m) => {
                   const routeText = `${m.fromLocation?.name ?? "Office"} → ${m.toLocation?.name ?? "Consumed"}`;
                   const noteText =
                     [m.referenceId, m.note].filter(Boolean).join(" · ") || "—";
 
                   return (
                     <TableRow key={m.id} className="h-10 text-xs">
-                      <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                        {startIndex + idx + 1}
-                      </TableCell>
                       <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-muted-foreground">
                         {formatDateTime(m.createdAt)}
                       </TableCell>
@@ -268,7 +264,7 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
                       >
                         {routeText}
                       </TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">
+                      <TableCell className="font-medium tabular-nums">
                         {m.quantity}
                       </TableCell>
                       <TableCell

@@ -268,23 +268,19 @@ export function LookupTabPanel({
           <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-12 text-center">No.</TableHead>
                 <TableHead>Name</TableHead>
-                <TableHead className="text-right">{usageColumnLabel}</TableHead>
-                <TableHead className="w-36 text-right">Action</TableHead>
+                <TableHead>{usageColumnLabel}</TableHead>
+                <TableHead className="w-36">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredRows.map((row, idx) => {
+              {filteredRows.map((row) => {
                 const isEditing = editingId === row.id;
                 return (
                   <TableRow key={row.id} className="h-11 text-xs">
-                    <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                      {idx + 1}
-                    </TableCell>
                     <TableCell className="font-medium text-slate-900">
                       {isEditing ? (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center justify-start gap-1.5">
                           <Input
                             autoFocus
                             value={editingLabel}
@@ -297,7 +293,7 @@ export function LookupTabPanel({
                                 setEditingId(null);
                               }
                             }}
-                            className="h-8 max-w-[220px] text-xs"
+                            className="h-8 max-w-[220px] text-left text-xs"
                           />
                           <Button
                             type="button"
@@ -320,7 +316,7 @@ export function LookupTabPanel({
                           </Button>
                         </div>
                       ) : (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center justify-start gap-2">
                           <span>{row.label}</span>
                           {row.isCore ? (
                             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
@@ -330,11 +326,11 @@ export function LookupTabPanel({
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums text-slate-600">
+                    <TableCell className="tabular-nums text-slate-600">
                       {row.usedCount}
                     </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1.5">
+                    <TableCell>
+                      <div className="flex justify-start gap-1.5">
                         <button
                           type="button"
                           className={rowActionClassName}

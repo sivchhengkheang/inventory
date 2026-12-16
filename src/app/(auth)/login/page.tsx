@@ -1,64 +1,52 @@
-"use client";
-
-import { useState, type FormEvent } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  createSupabaseBrowserClient,
-  isSupabaseConfigured,
-} from "@/lib/supabase/client";
+import { redirect } from "next/navigation";
+import { UnauthorizedRoleDialog } from "@/components/auth/unauthorized-role-dialog";
+import { buttonVariants } from "@/components/ui/button";
+import { getCurrentStaff, isDevAuthBypassEnabled } from "@/lib/auth";
+import { cn } from "@/lib/utils";
 import logo from "../../../../public/koompi-stock-logo.png";
 
-export default function LoginPage() {
-  const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+export const dynamic = "force-dynamic";
 
-  const supabaseReady = isSupabaseConfigured();
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; next?: string }>;
+}) {
+  const { error, next } = await searchParams;
+  const safeNext =
+    next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-
-    if (!supabaseReady) {
-      router.push("/");
-      router.refresh();
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const supabase = createSupabaseBrowserClient();
-      const { error: authError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-      if (authError) {
-        setError(authError.message);
-        return;
-      }
-      router.push("/");
-      router.refresh();
-    } finally {
-      setLoading(false);
-    }
+  const current = await getCurrentStaff();
+  if (current && !current.isDevBypass) {
+    redirect(safeNext);
   }
+
+  const devBypass = isDevAuthBypassEnabled();
+  const signInHref =
+    safeNext !== "/"
+      ? `/auth/sign-in?next=${encodeURIComponent(safeNext)}`
+      : "/auth/sign-in";
+  const dialogError =
+    error === "role_unassigned" || error === "account_inactive"
+      ? error
+      : undefined;
 
   return (
     <div className="ui-canvas relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+      <UnauthorizedRoleDialog key={dialogError ?? "none"} error={dialogError} />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(60%_100%_at_50%_0%,var(--color-sky-100),transparent)]"
       />
       <div className="clay-surface relative w-full max-w-[380px] rounded-3xl border border-white/85 p-7">
         <div className="mb-6 flex flex-col items-center text-center">
-          <Image src={logo} alt="KOOMPI" className="mb-3 h-10 w-10 object-contain" priority />
+          <Image
+            src={logo}
+            alt="KOOMPI"
+            className="mb-3 h-10 w-10 object-contain"
+            priority
+          />
           <h1 className="text-lg font-semibold tracking-tight text-slate-900">
             Welcome back
           </h1>
@@ -67,48 +55,39 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="email" className="text-xs">
-              Email
-            </Label>
-            <Input
-              id="email"
-              type="email"
-              required={supabaseReady}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="staff@koompi.com"
-              className="h-9 text-sm"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="password" className="text-xs">
-              Password
-            </Label>
-            <Input
-              id="password"
-              type="password"
-              required={supabaseReady}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="h-9 text-sm"
-            />
-          </div>
-
-          {error ? (
-            <p className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
-              {error}
+        <div className="space-y-4">
+          {error === "sign_in_failed" ? (
+            <p
+              role="alert"
+              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+            >
+              Sign-in didn&apos;t finish. Try again.
             </p>
           ) : null}
 
-          <Button type="submit" className="h-9 w-full text-[13px]" disabled={loading}>
-            {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-            {supabaseReady ? "Sign in" : "Continue (Dev Mode)"}
-          </Button>
-        </form>
+          {devBypass ? (
+            <a
+              href={safeNext}
+              className={cn(
+                buttonVariants({ size: "default" }),
+                "h-10 w-full text-[13px]",
+              )}
+            >
+              Continue (Dev Mode)
+            </a>
+          ) : (
+            /* Plain <a> rather than <Link>: /auth/sign-in redirects externally to the hosted sign-in page. */
+            <a
+              href={signInHref}
+              className={cn(
+                buttonVariants({ size: "default" }),
+                "h-10 w-full text-[13px]",
+              )}
+            >
+              Sign in
+            </a>
+          )}
+        </div>
       </div>
     </div>
   );

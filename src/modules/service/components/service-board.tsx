@@ -462,7 +462,6 @@ export function ServiceBoard({
           <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-10 text-center">#</TableHead>
                 <SortableTableHead
                   label="Ticket"
                   active={sortField === "ticket"}
@@ -494,7 +493,7 @@ export function ServiceBoard({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((t, idx) => {
+              {filtered.map((t) => {
                 const warranty = formatWarrantySummary(
                   t.componentUnit.warrantyEnd
                     ? new Date(t.componentUnit.warrantyEnd)
@@ -510,9 +509,6 @@ export function ServiceBoard({
                       t.cancelledAt ? "bg-slate-50/70 opacity-75" : undefined,
                     )}
                   >
-                    <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                      {idx + 1}
-                    </TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <CodePill
                         href={`/service/${t.id}`}
@@ -571,8 +567,8 @@ export function ServiceBoard({
                     <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-muted-foreground">
                       {formatDate(t.collectedAt)}
                     </TableCell>
-                    <TableCell className="text-right text-slate-400">
-                      <ChevronRight className="ml-auto h-3.5 w-3.5" />
+                    <TableCell className="text-slate-400">
+                      <ChevronRight className="h-3.5 w-3.5" />
                     </TableCell>
                   </TableRow>
                 );

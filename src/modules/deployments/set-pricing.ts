@@ -38,14 +38,19 @@ export function resolveDiscountAmount(params: {
   };
 }
 
-/** Computes net deployment total from set pricing, extra unique items, and discount. */
+/** Computes net deployment total from set pricing, content server sets, custom sets, extra unique items, and discount. */
 export function computeDeploymentTotals(params: {
   setCount: number;
   setUnitPrice: number | null;
+  serverSetCount?: number;
+  serverSetUnitPrice?: number | null;
+  customSets?: Array<{ setCount: number; setUnitPrice: number | null }>;
   extraSaleSubtotal: number;
   discountAmount: number;
 }): {
   setSubtotal: number;
+  serverSetSubtotal: number;
+  customSetsSubtotal: number;
   grossSubtotal: number;
   appliedDiscount: number;
   netTotal: number;
@@ -54,8 +59,31 @@ export function computeDeploymentTotals(params: {
     params.setCount > 0 && params.setUnitPrice !== null
       ? Math.round(params.setCount * params.setUnitPrice * 100) / 100
       : 0;
+  const serverCount = params.serverSetCount ?? 0;
+  const serverPrice = params.serverSetUnitPrice ?? null;
+  const serverSetSubtotal =
+    serverCount > 0 && serverPrice !== null
+      ? Math.round(serverCount * serverPrice * 100) / 100
+      : 0;
+  const customSetsSubtotal =
+    Math.round(
+      (params.customSets ?? []).reduce(
+        (sum, cs) =>
+          sum +
+          (cs.setCount > 0 && cs.setUnitPrice !== null
+            ? cs.setCount * cs.setUnitPrice
+            : 0),
+        0,
+      ) * 100,
+    ) / 100;
   const grossSubtotal =
-    Math.round((setSubtotal + params.extraSaleSubtotal) * 100) / 100;
+    Math.round(
+      (setSubtotal +
+        serverSetSubtotal +
+        customSetsSubtotal +
+        params.extraSaleSubtotal) *
+        100,
+    ) / 100;
   const appliedDiscount = Math.min(
     grossSubtotal,
     Math.max(0, Math.round(params.discountAmount * 100) / 100),
@@ -64,5 +92,12 @@ export function computeDeploymentTotals(params: {
     0,
     Math.round((grossSubtotal - appliedDiscount) * 100) / 100,
   );
-  return { setSubtotal, grossSubtotal, appliedDiscount, netTotal };
+  return {
+    setSubtotal,
+    serverSetSubtotal,
+    customSetsSubtotal,
+    grossSubtotal,
+    appliedDiscount,
+    netTotal,
+  };
 }

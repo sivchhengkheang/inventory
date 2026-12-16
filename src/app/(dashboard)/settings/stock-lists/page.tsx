@@ -31,6 +31,7 @@ export default async function SettingsStockListsPage({
       categories={data.categories}
       brands={data.brands}
       units={data.units}
+      segments={data.segments}
       initialTab={tab}
     />
   );

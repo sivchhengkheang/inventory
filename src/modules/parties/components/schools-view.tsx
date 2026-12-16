@@ -234,7 +234,6 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
           <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-10 text-center">No.</TableHead>
                 <SortableTableHead
                   label="School"
                   active={sortField === "name"}
@@ -245,24 +244,22 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
                 <TableHead>Focal Contact</TableHead>
                 <SortableTableHead
                   label="Labs"
-                  align="right"
                   active={sortField === "labs"}
                   direction={sortDirection}
                   onSort={() => toggleSort("labs")}
                 />
                 <SortableTableHead
                   label="Items"
-                  align="right"
                   active={sortField === "items"}
                   direction={sortDirection}
                   onSort={() => toggleSort("items")}
                 />
                 <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((s, idx) => (
+              {filtered.map((s) => (
                 <TableRow
                   key={s.id}
                   className="h-11 cursor-pointer text-xs"
@@ -271,20 +268,17 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
                     router.push(`/schools/${s.id}`);
                   }}
                 >
-                  <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                    {idx + 1}
-                  </TableCell>
-                  <TableCell className="max-w-[230px] font-medium">
+                  <TableCell className="max-w-[240px] font-medium">
                     <Link
                       href={`/schools/${s.id}`}
-                      className="inline-flex max-w-full items-center gap-2 text-slate-900 hover:text-sky-700"
+                      className="inline-flex max-w-full items-center justify-start gap-2 text-slate-900 hover:text-sky-700"
                     >
                       <InitialAvatar name={s.name} />
                       <span className="truncate">{s.name}</span>
                     </Link>
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-start gap-1.5">
                       <span>{s.province ?? "—"}</span>
                       {s.mapUrl ? (
                         <a
@@ -300,13 +294,13 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
                       ) : null}
                     </div>
                   </TableCell>
-                  <TableCell className="max-w-[170px] truncate text-muted-foreground" title={[s.focalPerson, s.phone].filter(Boolean).join(" · ")}>
+                  <TableCell className="max-w-[190px] truncate text-muted-foreground" title={[s.focalPerson, s.phone].filter(Boolean).join(" · ")}>
                     {[s.focalPerson, s.phone].filter(Boolean).join(" · ") || "—"}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell className="tabular-nums">
                     {s.labCount}
                   </TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">
+                  <TableCell className="font-mono tabular-nums">
                     {s.totalItems}
                   </TableCell>
                   <TableCell>
@@ -322,7 +316,7 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
                       <StatusBadge value="ACTIVE" label="All Good" tone="green" />
                     )}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell>
                     <Link href={`/schools/${s.id}`} className={rowActionClassName}>
                       View
                       <ChevronRight className="h-3.5 w-3.5" />

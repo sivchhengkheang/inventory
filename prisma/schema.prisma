@@ -15,6 +15,7 @@ enum StaffRole {
   WAREHOUSE
   COORDINATOR
   TECHNICIAN
+  USER
 }
 
 enum LocationType {
@@ -134,14 +135,17 @@ enum PurchaseOrderStatus {
 }
 
 model StaffUser {
-  id             String   @id @default(cuid())
-  supabaseAuthId String?  @unique
-  email          String   @unique
+  id             String    @id @default(cuid())
+  kidSub         String?   @unique
+  kidNumber      String?
+  supabaseAuthId String?   @unique
+  email          String?   @unique
   name           String
+  avatarUrl      String?
   role           StaffRole @default(WAREHOUSE)
-  active         Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   movementsPerformed StockMovement[]
   deploymentsCreated Deployment[]
@@ -290,10 +294,12 @@ model Deployment {
   recipientPhone String?
   handoverDate   DateTime
   warrantyMonths Int            @default(12)
-  stationCount   Int            @default(1)
-  setCount       Int?
-  setUnitPrice   Decimal?       @db.Decimal(12, 2)
-  discountAmount Decimal?       @db.Decimal(12, 2)
+  stationCount       Int            @default(1)
+  setCount           Int?
+  setUnitPrice       Decimal?       @db.Decimal(12, 2)
+  serverSetCount     Int?
+  serverSetUnitPrice Decimal?       @db.Decimal(12, 2)
+  discountAmount     Decimal?       @db.Decimal(12, 2)
   unitPrice      Decimal?       @db.Decimal(12, 2)
   totalAmount       Decimal?       @db.Decimal(12, 2)
   handoverSignedBy  String?
@@ -312,8 +318,9 @@ model Deployment {
   school      School?         @relation(fields: [schoolId], references: [id])
   labLocation Location?       @relation(fields: [labLocationId], references: [id])
   createdBy   StaffUser       @relation(fields: [createdById], references: [id])
-  stations    LabStation[]
-  components  ComponentUnit[]
+  stations       LabStation[]
+  components     ComponentUnit[]
+  customSegments DeploymentCustomSegment[]
 
   @@index([allocationType])
   @@index([funderId])
@@ -588,4 +595,60 @@ model StocktakeEntry {
 
   @@index([sessionId])
   @@index([itemId])
+}
+
+enum DeploymentSegmentType {
+  ITEM
+  SET
+}
+
+enum SegmentSlotMatchType {
+  CATEGORY
+  ITEM
+}
+
+model DeploymentSegment {
+  id              String                @id @default(cuid())
+  name            String                @unique
+  deliveryTitle   String
+  segmentType     DeploymentSegmentType @default(ITEM)
+  defaultSetPrice Decimal?              @db.Decimal(12, 2)
+  active          Boolean               @default(true)
+  sortOrder       Int                   @default(0)
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  slots       DeploymentSegmentSlot[]
+  deployments DeploymentCustomSegment[]
+
+  @@index([active, sortOrder])
+}
+
+model DeploymentSegmentSlot {
+  id             String               @id @default(cuid())
+  segmentId      String
+  label          String
+  matchType      SegmentSlotMatchType @default(ITEM)
+  matchValue     String
+  quantityPerSet Int                  @default(1)
+  sortOrder      Int                  @default(0)
+
+  segment DeploymentSegment @relation(fields: [segmentId], references: [id], onDelete: Cascade)
+
+  @@index([segmentId])
+}
+
+model DeploymentCustomSegment {
+  id           String   @id @default(cuid())
+  deploymentId String
+  segmentId    String?
+  title        String
+  setCount     Int
+  unitPrice    Decimal? @db.Decimal(12, 2)
+
+  deployment Deployment         @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+  segment    DeploymentSegment? @relation(fields: [segmentId], references: [id], onDelete: SetNull)
+
+  @@index([deploymentId])
+  @@index([segmentId])
 }

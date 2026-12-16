@@ -236,11 +236,10 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
         <Table>
           <TableHeader>
             <TableRow className="h-9 text-xs">
-              <TableHead className="w-12 text-center">No.</TableHead>
               <TableHead>Deployment</TableHead>
               <TableHead>School · Lab</TableHead>
               <TableHead>Type</TableHead>
-              <TableHead className="text-right">Items Sent</TableHead>
+              <TableHead>Items Sent</TableHead>
               <TableHead>Handover Date</TableHead>
             </TableRow>
           </TableHeader>
@@ -248,18 +247,15 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
             {funder.deployments.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={6}
+                  colSpan={5}
                   className="py-8 text-center text-xs text-muted-foreground"
                 >
                   No sponsored deployments recorded yet
                 </TableCell>
               </TableRow>
             ) : (
-              funder.deployments.map((d, idx) => (
+              funder.deployments.map((d) => (
                 <TableRow key={d.id} className="h-9 text-xs">
-                  <TableCell className="text-center font-mono text-slate-400">
-                    {idx + 1}
-                  </TableCell>
                   <TableCell>
                     <CodePill>{d.deploymentNo}</CodePill>
                   </TableCell>
@@ -279,7 +275,7 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
                   <TableCell>
                     <StatusBadge value={d.allocationType} />
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell className="tabular-nums">
                     {d.components.length || d.stationCount} items
                   </TableCell>
                   <TableCell className="tabular-nums text-muted-foreground">
@@ -331,7 +327,6 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
         <Table>
           <TableHeader>
             <TableRow className="h-9 text-xs">
-              <TableHead className="w-12 text-center">No.</TableHead>
               <TableHead>Category</TableHead>
               <TableHead>Serial Number</TableHead>
               <TableHead>Item / Model</TableHead>
@@ -344,7 +339,7 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
             {filteredComponents.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={7}
+                  colSpan={6}
                   className="py-8 text-center text-xs text-muted-foreground"
                 >
                   {q || selectedCategory !== "ALL"
@@ -353,15 +348,12 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
                 </TableCell>
               </TableRow>
             ) : (
-              filteredComponents.map((c, idx) => {
+              filteredComponents.map((c) => {
                 const w = formatWarrantySummary(
                   c.warrantyEnd ? new Date(c.warrantyEnd) : null,
                 );
                 return (
                   <TableRow key={c.id} className="h-9 text-xs">
-                    <TableCell className="text-center font-mono text-slate-400">
-                      {idx + 1}
-                    </TableCell>
                     <TableCell>
                       <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
                         {formatCategoryLabel(c.item.category)}
