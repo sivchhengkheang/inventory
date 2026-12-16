@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { slotMatchesCatalogItem } from "@/modules/deployments/custom-segments";
 import { buildDeliveryNoteItems } from "@/modules/deployments/delivery-note-items";
 import { createDeploymentSchema } from "@/modules/deployments/deployments.schema";
 import {
@@ -55,6 +56,7 @@ describe("set-pricing and Set/Set+Unique schema validation", () => {
     ).toEqual({
       setSubtotal: 4500,
       serverSetSubtotal: 0,
+      customSetsSubtotal: 0,
       grossSubtotal: 4740,
       appliedDiscount: 100,
       netTotal: 4640,
@@ -66,15 +68,17 @@ describe("set-pricing and Set/Set+Unique schema validation", () => {
         setUnitPrice: 450,
         serverSetCount: 1,
         serverSetUnitPrice: 435,
+        customSets: [{ setCount: 2, setUnitPrice: 250 }],
         extraSaleSubtotal: 120,
         discountAmount: 55,
       }),
     ).toEqual({
       setSubtotal: 4500,
       serverSetSubtotal: 435,
-      grossSubtotal: 5055,
+      customSetsSubtotal: 500,
+      grossSubtotal: 5555,
       appliedDiscount: 55,
-      netTotal: 5000,
+      netTotal: 5500,
     });
   });
 
@@ -334,6 +338,113 @@ describe("set-pricing and Set/Set+Unique schema validation", () => {
       "",
       "Router",
       "- Dual-band Wi-Fi Router",
+    ]);
+  });
+
+  it("allows Projector-only or combined Mini Station + Server + Projector deployments in SET mode", () => {
+    const projectorOnlyInSetMode = createDeploymentSchema.safeParse({
+      allocationType: "SCHOOL",
+      pickMode: "SET",
+      funderId: "f_1",
+      schoolId: "s_1",
+      labLocationId: "lab_1",
+      handoverDate: "2026-12-16",
+      extraSerials: ["PROJ-001"],
+      saleCosts: [{ itemId: "proj_item", saleCost: "315.00" }],
+    });
+    expect(projectorOnlyInSetMode.success).toBe(true);
+
+    const combinedWithProjector = createDeploymentSchema.safeParse({
+      allocationType: "SCHOOL",
+      pickMode: "SET",
+      setCount: 1,
+      setUnitPrice: "450.00",
+      serverSetCount: 1,
+      serverSetUnitPrice: "1500.00",
+      funderId: "f_1",
+      schoolId: "s_1",
+      labLocationId: "lab_1",
+      handoverDate: "2026-12-16",
+      setMiniPcSerials: ["PC-1"],
+      setMonitorSerials: ["MON-1"],
+      setBulkItems: [
+        { itemId: "kb_1", quantity: 1 },
+        { itemId: "pad_1", quantity: 1 },
+      ],
+      serverSetMiniPcSerials: ["SRV-1"],
+      serverSetRouterSerials: ["RTR-1"],
+      extraSerials: ["PROJ-001"],
+    });
+    expect(combinedWithProjector.success).toBe(true);
+  });
+
+  it("matches custom segment slots, validates custom set schemas, and outputs custom set delivery note rows", () => {
+    expect(
+      slotMatchesCatalogItem(
+        { matchType: "CATEGORY", matchValue: "Projector" },
+        { id: "i_1", category: "OTHER", categoryLabel: "Projector" },
+      ),
+    ).toBe(true);
+    expect(
+      slotMatchesCatalogItem(
+        { matchType: "ITEM", matchValue: "i_2" },
+        { id: "i_2", category: "OTHER", categoryLabel: null },
+      ),
+    ).toBe(true);
+
+    const validCustomSet = createDeploymentSchema.safeParse({
+      allocationType: "SCHOOL",
+      pickMode: "SET",
+      funderId: "f_1",
+      schoolId: "s_1",
+      labLocationId: "lab_1",
+      handoverDate: "2026-12-16",
+      customSets: [
+        {
+          segmentId: "seg_solar",
+          title: "KOOMPI Solar Kit",
+          setCount: 2,
+          unitPrice: "250.00",
+          serialNumbers: ["SOL-1", "SOL-2"],
+          bulkItems: [{ itemId: "cable_1", quantity: 2 }],
+        },
+      ],
+    });
+    expect(validCustomSet.success).toBe(true);
+
+    const noteRows = buildDeliveryNoteItems({
+      customSets: [
+        {
+          title: "KOOMPI Solar Kit",
+          setCount: 2,
+          components: [
+            {
+              name: "Solar Panel",
+              category: "OTHER",
+              remarkLines: ["100W Monocrystalline"],
+            },
+            {
+              name: "Battery Pack",
+              category: "OTHER",
+              remarkLines: ["24V 50Ah"],
+            },
+          ],
+        },
+      ],
+    });
+    expect(noteRows).toEqual([
+      {
+        name: "KOOMPI Solar Kit",
+        qty: 2,
+        remarkLines: [
+          "Specifications:",
+          "- Solar Panel",
+          "- 100W Monocrystalline",
+          "",
+          "Battery Pack",
+          "- 24V 50Ah",
+        ],
+      },
     ]);
   });
 });

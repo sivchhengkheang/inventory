@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   Check,
   DollarSign,
+  Layers,
   MoreHorizontal,
   Package,
   PackagePlus,
@@ -17,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { CustomSegmentDialog } from "@/components/shared/custom-segment-dialog";
 import {
   EditProductPricesDialog,
   normalizePriceDraft,
@@ -77,6 +79,8 @@ import {
   LookupTabPanel,
   type StockListLookupRow,
 } from "@/modules/settings/components/stock-list-shared";
+import type { DeploymentSegmentRecord } from "@/modules/deployments/custom-segments";
+import { deleteDeploymentSegmentAction } from "@/modules/settings/settings.actions";
 
 export interface StockListItemRow {
   id: string;
@@ -105,9 +109,14 @@ export interface StockListItemRow {
   canDelete: boolean;
 }
 
-type TabKey = "items" | "categories" | "brands";
+type TabKey = "items" | "categories" | "brands" | "segments";
 
-const VALID_TABS = new Set<TabKey>(["items", "categories", "brands"]);
+const VALID_TABS = new Set<TabKey>([
+  "items",
+  "categories",
+  "brands",
+  "segments",
+]);
 
 const TRACKING_OPTIONS = [
   { value: "SERIALIZED", label: "With S/N" },
@@ -179,12 +188,14 @@ export function StockListsView({
   items,
   categories,
   brands,
+  segments = [],
   initialTab,
 }: {
   items: StockListItemRow[];
   categories: StockListLookupRow[];
   brands: StockListLookupRow[];
   units?: StockListLookupRow[];
+  segments?: DeploymentSegmentRecord[];
   initialTab?: string;
 }) {
   const router = useRouter();
@@ -215,6 +226,11 @@ export function StockListsView({
   } | null>(null);
   const [inlineValue, setInlineValue] = useState("");
   const [bulkPriceDialogOpen, setBulkPriceDialogOpen] = useState(false);
+  const [segmentDialogOpen, setSegmentDialogOpen] = useState(false);
+  const [editingSegment, setEditingSegment] =
+    useState<DeploymentSegmentRecord | null>(null);
+  const [deletingSegment, setDeletingSegment] =
+    useState<DeploymentSegmentRecord | null>(null);
   const [itemForm, setItemForm] = useState<ItemFormState>(() =>
     createInitialItemForm(null, categories[0]?.code ?? "MINI_PC"),
   );
@@ -584,6 +600,10 @@ export function StockListsView({
             Categories
           </TabsTrigger>
           <TabsTrigger value="brands">Brands</TabsTrigger>
+          <TabsTrigger value="segments">
+            <Layers className="h-3.5 w-3.5" />
+            Segments
+          </TabsTrigger>
         </TabsList>
 
         {/* Tab 1: Items & Specs / Prices */}
@@ -895,6 +915,117 @@ export function StockListsView({
             onMutated={refreshAll}
           />
         </TabsContent>
+
+        {/* Tab 4: Custom Deployment Segments */}
+        <TabsContent value="segments">
+          <TableSection
+            commandBar={
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-9 rounded-full px-4 text-[13px] font-semibold"
+                  onClick={() => {
+                    setEditingSegment(null);
+                    setSegmentDialogOpen(true);
+                  }}
+                >
+                  <Plus className="h-4 w-4" />
+                  New Segment
+                </Button>
+                <span className="text-xs text-slate-500">
+                  Optional segments shown beside Mini Station, Content Server,
+                  and Projector on Deployments.
+                </span>
+              </>
+            }
+          >
+            {segments.length === 0 ? (
+              <EmptyState
+                icon={Layers}
+                title="No custom segments yet — click New Segment to add one"
+              />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Segment</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Delivery Note Title</TableHead>
+                    <TableHead>Components</TableHead>
+                    <TableHead>Price</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {segments.map((seg) => (
+                    <TableRow key={seg.id}>
+                      <TableCell className="font-semibold text-slate-900">
+                        {seg.name}
+                      </TableCell>
+                      <TableCell>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                          {seg.segmentType === "SET" ? "Bundled Set" : "Item"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-xs text-slate-600">
+                        {seg.deliveryTitle}
+                      </TableCell>
+                      <TableCell className="text-xs text-slate-600">
+                        {seg.slots
+                          .map((slot) =>
+                            seg.segmentType === "SET"
+                              ? `${slot.quantityPerSet}× ${slot.label}`
+                              : slot.label,
+                          )
+                          .join(" · ")}
+                      </TableCell>
+                      <TableCell className="font-mono text-xs tabular-nums">
+                        {seg.defaultSetPrice
+                          ? formatCurrency(seg.defaultSetPrice)
+                          : "From item(s)"}
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge
+                          value={seg.active ? "ACTIVE" : "INACTIVE"}
+                          label={seg.active ? "Active" : "Hidden"}
+                        />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            onClick={() => {
+                              setEditingSegment(seg);
+                              setSegmentDialogOpen(true);
+                            }}
+                            className={rowActionClassName}
+                          >
+                            <Pencil className="h-3 w-3" />
+                            Edit
+                          </Button>
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="ghost"
+                            onClick={() => setDeletingSegment(seg)}
+                            className="h-7 px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                            aria-label={`Delete ${seg.name}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </TableSection>
+        </TabsContent>
       </Tabs>
 
       {/* Item Add / Edit Dialog */}
@@ -1081,6 +1212,46 @@ export function StockListsView({
         pending={pending}
         onClose={() => setDeletingItem(null)}
         onConfirm={confirmDeleteItem}
+      />
+
+      <CustomSegmentDialog
+        open={segmentDialogOpen}
+        onOpenChange={setSegmentDialogOpen}
+        editing={editingSegment}
+        categories={categories.map((c) => ({ code: c.code, label: c.label }))}
+        catalogItems={items.map((item) => ({
+          id: item.id,
+          sku: item.sku,
+          name: item.name,
+          category: item.category,
+          categoryLabel: item.categoryLabel,
+          trackingMode: item.trackingMode,
+        }))}
+        onSaved={() => refreshAll()}
+      />
+
+      <ConfirmDeleteDialog
+        open={Boolean(deletingSegment)}
+        title="Delete Segment"
+        targetName={deletingSegment?.name ?? ""}
+        targetCode={deletingSegment?.deliveryTitle ?? ""}
+        confirmLabel="Delete Segment"
+        pending={pending}
+        onClose={() => setDeletingSegment(null)}
+        onConfirm={() => {
+          if (!deletingSegment) return;
+          const target = deletingSegment;
+          startTransition(async () => {
+            const res = await deleteDeploymentSegmentAction({ id: target.id });
+            if (!res.ok) {
+              toast.error(res.error);
+              return;
+            }
+            toast.success(`Deleted segment "${target.name}"`);
+            setDeletingSegment(null);
+            refreshAll();
+          });
+        }}
       />
     </div>
   );

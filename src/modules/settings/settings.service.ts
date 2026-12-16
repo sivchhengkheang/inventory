@@ -1,4 +1,11 @@
-import { ItemCategory, LocationType, LookupKind } from "@/generated/prisma/client";
+import {
+  DeploymentSegmentType,
+  ItemCategory,
+  LocationType,
+  LookupKind,
+} from "@/generated/prisma/client";
+import { normalizeUnitPrice } from "@/modules/catalog/catalog.service";
+import type { DeploymentSegmentRecord } from "@/modules/deployments/custom-segments";
 import {
   buildBaseCodeFromName,
   formatCategoryLabel,
@@ -14,6 +21,7 @@ import type {
   updateLookupSchema,
   updateStaffProfileSchema,
   updateStaffRoleSchema,
+  upsertDeploymentSegmentSchema,
 } from "@/modules/settings/settings.schema";
 import type { z } from "zod";
 
@@ -105,12 +113,13 @@ export async function listLocations() {
 }
 
 export async function listStockListsData() {
-  const [catalog, lookups, locations] = await Promise.all([
+  const [catalog, lookups, locations, segments] = await Promise.all([
     listCatalogItems(),
     prisma.catalogLookup.findMany({
       orderBy: [{ kind: "asc" }, { label: "asc" }],
     }),
     listLocations(),
+    listDeploymentSegments(false),
   ]);
 
   const enrichLookup = (row: (typeof lookups)[number]) => {
@@ -167,6 +176,7 @@ export async function listStockListsData() {
     units: enriched.filter((l) => l.kind === LookupKind.UNIT),
     locationTypes: enriched.filter((l) => l.kind === LookupKind.LOCATION_TYPE),
     locations,
+    segments,
   };
 }
 
@@ -836,4 +846,134 @@ export async function updateStaffProfile(
         : {}),
     },
   });
+}
+
+function serializeDeploymentSegment(row: {
+  id: string;
+  name: string;
+  deliveryTitle: string;
+  segmentType: DeploymentSegmentType;
+  defaultSetPrice: { toString(): string } | null;
+  active: boolean;
+  sortOrder: number;
+  slots: Array<{
+    id: string;
+    label: string;
+    matchType: "CATEGORY" | "ITEM";
+    matchValue: string;
+    quantityPerSet: number;
+    sortOrder: number;
+  }>;
+  _count?: { deployments: number };
+}): DeploymentSegmentRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    deliveryTitle: row.deliveryTitle,
+    segmentType: row.segmentType,
+    defaultSetPrice: row.defaultSetPrice ? row.defaultSetPrice.toString() : null,
+    active: row.active,
+    sortOrder: row.sortOrder,
+    slots: row.slots,
+    usedCount: row._count?.deployments ?? 0,
+  };
+}
+
+export async function listDeploymentSegments(
+  activeOnly = false,
+): Promise<DeploymentSegmentRecord[]> {
+  const rows = await prisma.deploymentSegment.findMany({
+    where: activeOnly ? { active: true } : undefined,
+    include: {
+      slots: { orderBy: { sortOrder: "asc" } },
+      _count: { select: { deployments: true } },
+    },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+  });
+  return rows.map(serializeDeploymentSegment);
+}
+
+export async function upsertDeploymentSegment(
+  input: z.infer<typeof upsertDeploymentSegmentSchema>,
+): Promise<DeploymentSegmentRecord> {
+  const name = input.name.trim();
+  const deliveryTitle = input.deliveryTitle?.trim() || name;
+  const defaultSetPrice =
+    input.segmentType === DeploymentSegmentType.SET
+      ? normalizeUnitPrice(input.defaultSetPrice)
+      : null;
+
+  const normalizedSlots =
+    input.segmentType === DeploymentSegmentType.ITEM
+      ? [
+          {
+            label: input.slots[0]?.label.trim() || name,
+            matchType: input.slots[0]!.matchType,
+            matchValue: input.slots[0]!.matchValue.trim(),
+            quantityPerSet: 1,
+            sortOrder: 0,
+          },
+        ]
+      : input.slots.map((slot, idx) => ({
+          label: slot.label.trim(),
+          matchType: slot.matchType,
+          matchValue: slot.matchValue.trim(),
+          quantityPerSet: slot.quantityPerSet,
+          sortOrder: idx,
+        }));
+
+  const duplicate = await prisma.deploymentSegment.findFirst({
+    where: {
+      name: { equals: name, mode: "insensitive" },
+      ...(input.id ? { id: { not: input.id } } : {}),
+    },
+    select: { id: true, name: true },
+  });
+  if (duplicate) {
+    throw new Error(`Segment "${duplicate.name}" already exists`);
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const saved = input.id
+      ? await tx.deploymentSegment.update({
+          where: { id: input.id },
+          data: {
+            name,
+            deliveryTitle,
+            segmentType: input.segmentType,
+            defaultSetPrice,
+            active: input.active,
+            slots: {
+              deleteMany: {},
+              create: normalizedSlots,
+            },
+          },
+          include: {
+            slots: { orderBy: { sortOrder: "asc" } },
+            _count: { select: { deployments: true } },
+          },
+        })
+      : await tx.deploymentSegment.create({
+          data: {
+            name,
+            deliveryTitle,
+            segmentType: input.segmentType,
+            defaultSetPrice,
+            active: input.active,
+            slots: {
+              create: normalizedSlots,
+            },
+          },
+          include: {
+            slots: { orderBy: { sortOrder: "asc" } },
+            _count: { select: { deployments: true } },
+          },
+        });
+
+    return serializeDeploymentSegment(saved);
+  });
+}
+
+export async function deleteDeploymentSegment(id: string) {
+  await prisma.deploymentSegment.delete({ where: { id } });
 }

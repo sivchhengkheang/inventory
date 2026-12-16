@@ -38,17 +38,19 @@ export function resolveDiscountAmount(params: {
   };
 }
 
-/** Computes net deployment total from set pricing, content server sets, extra unique items, and discount. */
+/** Computes net deployment total from set pricing, content server sets, custom sets, extra unique items, and discount. */
 export function computeDeploymentTotals(params: {
   setCount: number;
   setUnitPrice: number | null;
   serverSetCount?: number;
   serverSetUnitPrice?: number | null;
+  customSets?: Array<{ setCount: number; setUnitPrice: number | null }>;
   extraSaleSubtotal: number;
   discountAmount: number;
 }): {
   setSubtotal: number;
   serverSetSubtotal: number;
+  customSetsSubtotal: number;
   grossSubtotal: number;
   appliedDiscount: number;
   netTotal: number;
@@ -63,9 +65,24 @@ export function computeDeploymentTotals(params: {
     serverCount > 0 && serverPrice !== null
       ? Math.round(serverCount * serverPrice * 100) / 100
       : 0;
+  const customSetsSubtotal =
+    Math.round(
+      (params.customSets ?? []).reduce(
+        (sum, cs) =>
+          sum +
+          (cs.setCount > 0 && cs.setUnitPrice !== null
+            ? cs.setCount * cs.setUnitPrice
+            : 0),
+        0,
+      ) * 100,
+    ) / 100;
   const grossSubtotal =
     Math.round(
-      (setSubtotal + serverSetSubtotal + params.extraSaleSubtotal) * 100,
+      (setSubtotal +
+        serverSetSubtotal +
+        customSetsSubtotal +
+        params.extraSaleSubtotal) *
+        100,
     ) / 100;
   const appliedDiscount = Math.min(
     grossSubtotal,
@@ -78,6 +95,7 @@ export function computeDeploymentTotals(params: {
   return {
     setSubtotal,
     serverSetSubtotal,
+    customSetsSubtotal,
     grossSubtotal,
     appliedDiscount,
     netTotal,

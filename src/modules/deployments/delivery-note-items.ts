@@ -25,14 +25,22 @@ function appendSpecBullets(lines: string[], comp: SetComponentSpec) {
   }
 }
 
+export interface CustomSetDeliveryGroup {
+  title: string;
+  setCount: number;
+  components: SetComponentSpec[];
+}
+
 /**
- * Builds Delivery Note rows keeping KOOMPI MiniStation sets and KOOMPI Content Server sets separate from extra unique items.
+ * Builds Delivery Note rows keeping KOOMPI MiniStation sets, KOOMPI Content Server sets,
+ * and optional custom set segments separate from extra unique items.
  */
 export function buildDeliveryNoteItems(params: {
   setCount?: number | null;
   setComponents?: SetComponentSpec[];
   serverSetCount?: number | null;
   serverSetComponents?: SetComponentSpec[];
+  customSets?: CustomSetDeliveryGroup[];
   extraItems?: DeliveryNoteItemRow[];
 }): DeliveryNoteItemRow[] {
   const rows: DeliveryNoteItemRow[] = [];
@@ -117,6 +125,28 @@ export function buildDeliveryNoteItems(params: {
       name: "KOOMPI Content Server",
       qty: serverCount,
       remarkLines: serverLines,
+    });
+  }
+
+  for (const custom of params.customSets ?? []) {
+    if (custom.setCount <= 0 || custom.components.length === 0) continue;
+    const customLines: string[] = [];
+    custom.components.forEach((comp, idx) => {
+      if (idx === 0) {
+        customLines.push("Specifications:");
+        appendSpecBullets(customLines, comp);
+      } else {
+        customLines.push("");
+        customLines.push(comp.name);
+        for (const token of parseSpecLines(comp.remarkLines)) {
+          customLines.push(`- ${token}`);
+        }
+      }
+    });
+    rows.push({
+      name: custom.title,
+      qty: custom.setCount,
+      remarkLines: customLines,
     });
   }
 

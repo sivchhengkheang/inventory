@@ -91,6 +91,13 @@ export interface DeploymentRow {
   setUnitPrice?: string | null;
   serverSetCount?: number | null;
   serverSetUnitPrice?: string | null;
+  customSegments?: Array<{
+    id: string;
+    segmentId: string | null;
+    title: string;
+    setCount: number;
+    unitPrice: string | null;
+  }>;
   discountAmount?: string | null;
   unitPrice: string | null;
   totalAmount: string | null;
@@ -662,6 +669,14 @@ export function DeploymentsView({
                           {d.serverSetCount === 1 ? "" : "s"}
                         </div>
                       ) : null}
+                      {(d.customSegments ?? []).map((cs) => (
+                        <div
+                          key={cs.id}
+                          className="text-[10px] font-normal text-teal-700"
+                        >
+                          {cs.setCount} {cs.title}
+                        </div>
+                      ))}
                     </TableCell>
                     <TableCell
                       className={cn(

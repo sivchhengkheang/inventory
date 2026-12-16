@@ -7,6 +7,15 @@ const bulkLineSchema = z.object({
   quantity: z.coerce.number().int().min(1),
 });
 
+const customSetSelectionSchema = z.object({
+  segmentId: z.string().min(1),
+  title: z.string().trim().min(1).max(120),
+  setCount: z.coerce.number().int().min(1).max(200),
+  unitPrice: unitPriceFieldSchema.optional().nullable(),
+  serialNumbers: z.array(z.string().trim().min(1)).default([]),
+  bulkItems: z.array(bulkLineSchema).default([]),
+});
+
 export const createDeploymentSchema = z
   .object({
     allocationType: z.nativeEnum(AllocationType).default(AllocationType.SCHOOL),
@@ -34,6 +43,7 @@ export const createDeploymentSchema = z
     serverSetMiniPcSerials: z.array(z.string().trim().min(1)).default([]),
     serverSetRouterSerials: z.array(z.string().trim().min(1)).default([]),
     serverSetBulkItems: z.array(bulkLineSchema).default([]),
+    customSets: z.array(customSetSelectionSchema).default([]),
     miniPcSerials: z.array(z.string().trim().min(1)).default([]),
     monitorSerials: z.array(z.string().trim().min(1)).default([]),
     extraSerials: z.array(z.string().trim().min(1)).default([]),
@@ -54,11 +64,23 @@ export const createDeploymentSchema = z
     if (val.pickMode !== "UNIQUE") {
       const targetMiniSets = val.setCount ?? 0;
       const targetServerSets = val.serverSetCount ?? 0;
+      const hasStandaloneExtras =
+        val.miniPcSerials.length +
+          val.monitorSerials.length +
+          val.extraSerials.length +
+          val.bulkItems.reduce((sum, b) => sum + b.quantity, 0) >
+        0;
 
-      if (targetMiniSets < 1 && targetServerSets < 1) {
+      if (
+        targetMiniSets < 1 &&
+        targetServerSets < 1 &&
+        val.customSets.length === 0 &&
+        !hasStandaloneExtras
+      ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Enter at least 1 Mini Station set or Content Server set",
+          message:
+            "Enter at least 1 Mini Station set, Content Server set, or item",
           path: ["setCount"],
         });
       }
@@ -142,12 +164,39 @@ export const createDeploymentSchema = z
         }
       }
 
+      const customSerials: string[] = [];
+      const seenSetSerials = new Set([...miniStationSerials, ...serverSerials]);
+      for (const cs of val.customSets) {
+        const pickedCount =
+          cs.serialNumbers.length +
+          cs.bulkItems.reduce((sum, b) => sum + b.quantity, 0);
+        if (pickedCount < cs.setCount) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Select items for "${cs.title}" (${cs.setCount} set(s))`,
+            path: ["customSets"],
+          });
+        }
+        for (const sn of cs.serialNumbers) {
+          if (seenSetSerials.has(sn)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: `Serial ${sn} cannot be picked across multiple segments`,
+              path: ["customSets"],
+            });
+            break;
+          }
+          seenSetSerials.add(sn);
+          customSerials.push(sn);
+        }
+      }
+
       const extraSerialSet = new Set([
         ...val.miniPcSerials,
         ...val.monitorSerials,
         ...val.extraSerials,
       ]);
-      for (const sn of [...miniStationSerials, ...serverSerials]) {
+      for (const sn of [...miniStationSerials, ...serverSerials, ...customSerials]) {
         if (extraSerialSet.has(sn)) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
@@ -199,6 +248,13 @@ export const createDeploymentSchema = z
       val.serverSetMiniPcSerials.length +
       val.serverSetRouterSerials.length +
       val.serverSetBulkItems.reduce((sum, b) => sum + b.quantity, 0) +
+      val.customSets.reduce(
+        (sum, cs) =>
+          sum +
+          cs.serialNumbers.length +
+          cs.bulkItems.reduce((bs, b) => bs + b.quantity, 0),
+        0,
+      ) +
       val.miniPcSerials.length +
       val.monitorSerials.length +
       val.extraSerials.length +

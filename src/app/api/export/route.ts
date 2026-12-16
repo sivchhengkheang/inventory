@@ -125,6 +125,9 @@ export async function GET(request: NextRequest) {
         funder: { select: { name: true, phone: true } },
         school: { select: { name: true } },
         labLocation: { select: { name: true } },
+        customSegments: {
+          select: { title: true, setCount: true, unitPrice: true },
+        },
         _count: { select: { components: true, stations: true } },
       },
       orderBy: { handoverDate: "desc" },
@@ -156,6 +159,11 @@ export async function GET(request: NextRequest) {
         if (d.serverSetCount && d.serverSetCount > 0) {
           setParts.push(
             `${d.serverSetCount} server set(s)${d.serverSetUnitPrice ? ` @ $${d.serverSetUnitPrice.toString()}` : ""}`,
+          );
+        }
+        for (const cs of d.customSegments) {
+          setParts.push(
+            `${cs.setCount} ${cs.title}${cs.unitPrice ? ` @ $${cs.unitPrice.toString()}` : ""}`,
           );
         }
         if (d.discountAmount && Number(d.discountAmount) > 0) {

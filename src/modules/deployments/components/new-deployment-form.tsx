@@ -20,6 +20,11 @@ import {
   triggerDeliveryNotePrint,
   type DeliveryNoteData,
 } from "@/components/shared/delivery-note-sheet";
+import {
+  CustomSegmentDialog,
+  type SegmentCatalogItemOption,
+  type SegmentCategoryOption,
+} from "@/components/shared/custom-segment-dialog";
 import { normalizePriceDraft } from "@/components/shared/edit-product-prices-dialog";
 import {
   filterPillClassName,
@@ -68,6 +73,11 @@ import {
   getAllocationTypeMeta,
 } from "@/modules/deployments/allocation-types";
 import { buildDeliveryNoteItems } from "@/modules/deployments/delivery-note-items";
+import {
+  slotMatchesCatalogItem,
+  type DeploymentSegmentRecord,
+  type DeploymentSegmentSlotRecord,
+} from "@/modules/deployments/custom-segments";
 import {
   computeDeploymentTotals,
   DEFAULT_SET_UNIT_PRICE,
@@ -122,6 +132,15 @@ function isContentServerLikeItem(item: {
   );
 }
 
+function isProjectorLikeItem(item: {
+  name: string;
+  sku: string;
+  model?: string | null;
+  categoryLabel?: string | null;
+}): boolean {
+  return buildItemSearchHaystack(item).includes("projector");
+}
+
 interface SchoolLabSummary {
   id: string;
   name: string;
@@ -133,6 +152,9 @@ export function NewDeploymentForm({
   schools: initialSchools,
   availableComponents,
   bulkItems,
+  customSegments: initialCustomSegments = [],
+  categories = [],
+  catalogItems = [],
   initialSchoolId,
   initialLabId,
 }: {
@@ -148,6 +170,9 @@ export function NewDeploymentForm({
   }>;
   availableComponents: StockSerialOption[];
   bulkItems: StockBulkOption[];
+  customSegments?: DeploymentSegmentRecord[];
+  categories?: SegmentCategoryOption[];
+  catalogItems?: SegmentCatalogItemOption[];
   initialSchoolId?: string;
   initialLabId?: string;
 }) {
@@ -227,7 +252,10 @@ export function NewDeploymentForm({
       c.item.category !== "MONITOR",
   );
   const serializedRouterCandidates = availableExtras.filter(
-    (c) => !isContentServerLikeItem(c.item),
+    (c) => !isContentServerLikeItem(c.item) && !isProjectorLikeItem(c.item),
+  );
+  const availableProjectors = availableComponents.filter((c) =>
+    isProjectorLikeItem(c.item),
   );
   const serializedRouterMatches = serializedRouterCandidates.filter((c) =>
     isRouterLikeItem(c.item),
@@ -259,6 +287,31 @@ export function NewDeploymentForm({
   const [pickMode, setPickMode] = useState<DeploymentPickMode>("UNIQUE");
   const [includeMiniSet, setIncludeMiniSet] = useState(true);
   const [includeServerSet, setIncludeServerSet] = useState(false);
+  const [includeProjector, setIncludeProjector] = useState(false);
+  const [projectorSerials, setProjectorSerials] = useState<string[]>([]);
+
+  const [customSegmentList, setCustomSegmentList] = useState<
+    DeploymentSegmentRecord[]
+  >(initialCustomSegments);
+  const [activeCustomSegmentIds, setActiveCustomSegmentIds] = useState<
+    string[]
+  >([]);
+  const [customSegmentDialogOpen, setCustomSegmentDialogOpen] = useState(false);
+  const [customSetCounts, setCustomSetCounts] = useState<
+    Record<string, string>
+  >({});
+  const [customSlotSerials, setCustomSlotSerials] = useState<
+    Record<string, string[]>
+  >({});
+  const [customSlotBulkIds, setCustomSlotBulkIds] = useState<
+    Record<string, string>
+  >({});
+  const [customSetPriceOverrides, setCustomSetPriceOverrides] = useState<
+    Record<string, string | null>
+  >({});
+  const [customItemBulkCounts, setCustomItemBulkCounts] = useState<
+    Record<string, Record<string, string>>
+  >({});
 
   const [setCountDraft, setSetCountDraft] = useState("1");
   const parsedSetCount = Math.max(0, Math.floor(Number(setCountDraft) || 0));
@@ -310,6 +363,25 @@ export function NewDeploymentForm({
   const isSetMode = pickMode !== "UNIQUE";
   const hasActiveMiniSet = isSetMode && includeMiniSet;
   const hasActiveServerSet = isSetMode && includeServerSet;
+  const hasActiveProjector = isSetMode && includeProjector;
+  const activeCustomSegments = isSetMode
+    ? customSegmentList.filter((s) => activeCustomSegmentIds.includes(s.id))
+    : [];
+  const activeCustomSetSegments = activeCustomSegments.filter(
+    (s) => s.segmentType === "SET",
+  );
+  const activeCustomItemSegments = activeCustomSegments.filter(
+    (s) => s.segmentType === "ITEM",
+  );
+
+  function resolveCustomSlotOptions(slot: DeploymentSegmentSlotRecord) {
+    const serialOpts = availableComponents.filter((c) =>
+      slotMatchesCatalogItem(slot, c.item),
+    );
+    const bulkOpts = bulkItems.filter((b) => slotMatchesCatalogItem(slot, b));
+    return { serialOpts, bulkOpts };
+  }
+
   const activeMiniSetCount = hasActiveMiniSet ? parsedSetCount : 0;
   const activeServerSetCount = hasActiveServerSet ? parsedServerSetCount : 0;
   const useBulkRouterForServer =
@@ -331,7 +403,22 @@ export function NewDeploymentForm({
         ]
       : [],
   );
-  const setSerialSet = new Set([...miniSetSerialSet, ...serverSetSerialSet]);
+  const projectorSerialSet = new Set(
+    hasActiveProjector ? projectorSerials : [],
+  );
+  const customSegmentSerialList: string[] = [];
+  for (const seg of activeCustomSegments) {
+    for (const slot of seg.slots) {
+      const serials = customSlotSerials[`${seg.id}:${slot.id}`] ?? [];
+      customSegmentSerialList.push(...serials);
+    }
+  }
+  const setSerialSet = new Set([
+    ...miniSetSerialSet,
+    ...serverSetSerialSet,
+    ...projectorSerialSet,
+    ...customSegmentSerialList,
+  ]);
 
   const availableMiniStationMiniPcs = availableMiniPcs;
   const availableServerMiniPcs = contentServerUnits;
@@ -346,8 +433,47 @@ export function NewDeploymentForm({
       : availableMonitors;
   const availableExtraOtherSerials =
     pickMode === "SET_AND_UNIQUE"
-      ? availableExtras.filter((c) => !setSerialSet.has(c.serialNumber))
+      ? availableExtras.filter(
+          (c) =>
+            !setSerialSet.has(c.serialNumber) &&
+            (!hasActiveProjector || !isProjectorLikeItem(c.item)),
+        )
       : availableExtras;
+
+  const customBulkUsageByItem = new Map<string, number>();
+  for (const seg of activeCustomSetSegments) {
+    const segCount = Math.max(
+      0,
+      Math.floor(Number(customSetCounts[seg.id] ?? "1") || 0),
+    );
+    if (segCount <= 0) continue;
+    for (const slot of seg.slots) {
+      const { serialOpts, bulkOpts } = resolveCustomSlotOptions(slot);
+      if (serialOpts.length === 0 && bulkOpts.length > 0) {
+        const chosenId =
+          customSlotBulkIds[`${seg.id}:${slot.id}`] ?? bulkOpts[0]?.id ?? "";
+        if (chosenId) {
+          customBulkUsageByItem.set(
+            chosenId,
+            (customBulkUsageByItem.get(chosenId) ?? 0) +
+              segCount * slot.quantityPerSet,
+          );
+        }
+      }
+    }
+  }
+  for (const seg of activeCustomItemSegments) {
+    const counts = customItemBulkCounts[seg.id] ?? {};
+    for (const [itemId, qty] of Object.entries(counts)) {
+      const parsedQty = Number(qty) || 0;
+      if (parsedQty > 0) {
+        customBulkUsageByItem.set(
+          itemId,
+          (customBulkUsageByItem.get(itemId) ?? 0) + parsedQty,
+        );
+      }
+    }
+  }
 
   const extraBulkOptions =
     pickMode === "SET_AND_UNIQUE"
@@ -366,26 +492,82 @@ export function NewDeploymentForm({
               useBulkRouterForServer &&
               b.id === serverSetRouterItemId
                 ? activeServerSetCount
-                : 0),
+                : 0) -
+              (customBulkUsageByItem.get(b.id) ?? 0),
           ),
         }))
       : bulkItems;
 
-  function toggleMiniSetPackage() {
-    if (includeMiniSet) {
-      setIncludeMiniSet(false);
-      if (!includeServerSet) setIncludeServerSet(true);
-    } else {
-      setIncludeMiniSet(true);
+  function togglePackageSegment(target: "mini" | "server" | "projector") {
+    const nextMini = target === "mini" ? !includeMiniSet : includeMiniSet;
+    const nextServer = target === "server" ? !includeServerSet : includeServerSet;
+    const nextProj =
+      target === "projector" ? !includeProjector : includeProjector;
+
+    if (
+      !nextMini &&
+      !nextServer &&
+      !nextProj &&
+      activeCustomSegmentIds.length === 0
+    ) {
+      if (target === "mini") {
+        setIncludeMiniSet(false);
+        setIncludeServerSet(true);
+      } else {
+        setIncludeMiniSet(true);
+        if (target === "server") setIncludeServerSet(false);
+        if (target === "projector") setIncludeProjector(false);
+      }
+      return;
+    }
+
+    if (nextProj && !includeProjector) {
+      const projectorPool = new Set(
+        availableProjectors.map((p) => p.serialNumber),
+      );
+      setExtraSerials((prev) => prev.filter((sn) => !projectorPool.has(sn)));
+    }
+
+    setIncludeMiniSet(nextMini);
+    setIncludeServerSet(nextServer);
+    setIncludeProjector(nextProj);
+  }
+
+  function toggleCustomSegment(segmentId: string) {
+    const currentlyActive = activeCustomSegmentIds.includes(segmentId);
+    if (currentlyActive) {
+      const remainingCustom = activeCustomSegmentIds.filter(
+        (id) => id !== segmentId,
+      );
+      if (
+        !includeMiniSet &&
+        !includeServerSet &&
+        !includeProjector &&
+        remainingCustom.length === 0
+      ) {
+        setIncludeMiniSet(true);
+      }
+      setActiveCustomSegmentIds(remainingCustom);
+      return;
+    }
+    setActiveCustomSegmentIds((prev) => [...prev, segmentId]);
+  }
+
+  function handleCustomSlotSerialChange(slotKey: string, next: string[]) {
+    setCustomSlotSerials((prev) => ({ ...prev, [slotKey]: next }));
+    if (next.length > 0) {
+      const nextSet = new Set(next);
+      setMiniPcSerials((prev) => prev.filter((sn) => !nextSet.has(sn)));
+      setMonitorSerials((prev) => prev.filter((sn) => !nextSet.has(sn)));
+      setExtraSerials((prev) => prev.filter((sn) => !nextSet.has(sn)));
     }
   }
 
-  function toggleServerSetPackage() {
-    if (includeServerSet) {
-      setIncludeServerSet(false);
-      if (!includeMiniSet) setIncludeMiniSet(true);
-    } else {
-      setIncludeServerSet(true);
+  function handleProjectorChange(next: string[]) {
+    setProjectorSerials(next);
+    if (next.length > 0) {
+      const nextSet = new Set(next);
+      setExtraSerials((prev) => prev.filter((sn) => !nextSet.has(sn)));
     }
   }
 
@@ -528,10 +710,129 @@ export function NewDeploymentForm({
       )
     : [];
 
+  const activeProjectorSerials = hasActiveProjector ? projectorSerials : [];
+
+  const activeCustomItemSerials: string[] = [];
+  const activeCustomItemBulk: Array<{ itemId: string; quantity: number }> = [];
+  for (const seg of activeCustomItemSegments) {
+    const firstSlot = seg.slots[0];
+    if (firstSlot) {
+      activeCustomItemSerials.push(
+        ...(customSlotSerials[`${seg.id}:${firstSlot.id}`] ?? []),
+      );
+    }
+    const bulkMap = customItemBulkCounts[seg.id] ?? {};
+    for (const [itemId, qty] of Object.entries(bulkMap)) {
+      const parsedQty = Number(qty) || 0;
+      if (parsedQty > 0) {
+        activeCustomItemBulk.push({ itemId, quantity: parsedQty });
+      }
+    }
+  }
+
+  const compBySerialMap = new Map(
+    availableComponents.map((c) => [c.serialNumber, c]),
+  );
+
+  function averageSaleCostForSerials(serialsList: string[]): number | null {
+    let sum = 0;
+    let count = 0;
+    for (const sn of serialsList) {
+      const comp = compBySerialMap.get(sn);
+      if (comp?.item.saleCost) {
+        const parsed = Number(comp.item.saleCost);
+        if (Number.isFinite(parsed)) {
+          sum += parsed;
+          count += 1;
+        }
+      }
+    }
+    return count > 0 ? sum / count : null;
+  }
+
+  const customSetSelections = activeCustomSetSegments.map((seg) => {
+    const setCount = Math.max(
+      0,
+      Math.floor(Number(customSetCounts[seg.id] ?? "1") || 0),
+    );
+    const serialNumbers: string[] = [];
+    const bulkMap = new Map<string, number>();
+    let autoSlotSum = 0;
+    let hasAnyAutoPrice = false;
+
+    for (const slot of seg.slots) {
+      const { serialOpts, bulkOpts } = resolveCustomSlotOptions(slot);
+      const slotKey = `${seg.id}:${slot.id}`;
+      if (serialOpts.length > 0 || bulkOpts.length === 0) {
+        const picked = customSlotSerials[slotKey] ?? [];
+        serialNumbers.push(...picked);
+        const unitSale =
+          averageSaleCostForSerials(picked) ??
+          (serialOpts[0]?.item.saleCost
+            ? Number(serialOpts[0].item.saleCost)
+            : null);
+        if (unitSale !== null) {
+          autoSlotSum += unitSale * slot.quantityPerSet;
+          hasAnyAutoPrice = true;
+        }
+      } else {
+        const chosenId = customSlotBulkIds[slotKey] ?? bulkOpts[0]?.id ?? "";
+        if (chosenId && setCount > 0) {
+          const qty = setCount * slot.quantityPerSet;
+          bulkMap.set(chosenId, (bulkMap.get(chosenId) ?? 0) + qty);
+        }
+        const chosenItem = bulkItems.find((b) => b.id === chosenId);
+        if (chosenItem?.saleCost) {
+          autoSlotSum += Number(chosenItem.saleCost) * slot.quantityPerSet;
+          hasAnyAutoPrice = true;
+        }
+      }
+    }
+
+    const bulkList = Array.from(bulkMap.entries()).map(([itemId, quantity]) => ({
+      itemId,
+      quantity,
+    }));
+    const defaultPriceStr = seg.defaultSetPrice
+      ? Number(seg.defaultSetPrice).toFixed(2)
+      : hasAnyAutoPrice
+        ? autoSlotSum.toFixed(2)
+        : "";
+    const unitPriceDraft = customSetPriceOverrides[seg.id] ?? defaultPriceStr;
+    const priceCheck = normalizePriceDraft(unitPriceDraft);
+    const resolvedUnitPrice =
+      priceCheck.valid && priceCheck.normalized !== null
+        ? Number(priceCheck.normalized)
+        : null;
+    const subtotal =
+      resolvedUnitPrice !== null && setCount > 0
+        ? Math.round(setCount * resolvedUnitPrice * 100) / 100
+        : 0;
+
+    return {
+      segment: seg,
+      setCount,
+      serialNumbers,
+      bulkItems: bulkList,
+      unitPriceDraft,
+      priceCheck,
+      resolvedUnitPrice,
+      subtotal,
+    };
+  });
+
+  const allCustomSetSerials = customSetSelections.flatMap(
+    (cs) => cs.serialNumbers,
+  );
+  const allCustomSetBulk = customSetSelections.flatMap((cs) => cs.bulkItems);
+
   const selectedSerials = Array.from(
     new Set([
       ...activeSetSerials,
       ...activeServerSetSerials,
+      ...allCustomSetSerials,
+      ...activeProjectorSerials,
+      ...activeCustomItemSerials,
       ...extraSelectedSerials,
     ]),
   );
@@ -542,6 +843,12 @@ export function NewDeploymentForm({
       map.set(b.itemId, (map.get(b.itemId) ?? 0) + b.quantity);
     }
     for (const b of serverSetBulkSelected) {
+      map.set(b.itemId, (map.get(b.itemId) ?? 0) + b.quantity);
+    }
+    for (const b of allCustomSetBulk) {
+      map.set(b.itemId, (map.get(b.itemId) ?? 0) + b.quantity);
+    }
+    for (const b of activeCustomItemBulk) {
       map.set(b.itemId, (map.get(b.itemId) ?? 0) + b.quantity);
     }
     for (const b of extraBulkSelected) {
@@ -665,9 +972,30 @@ export function NewDeploymentForm({
   const serverSetProductRows = hasActiveServerSet
     ? buildProductRows(activeServerSetSerials, serverSetBulkSelected)
     : [];
+  const projectorProductRows = hasActiveProjector
+    ? buildProductRows(activeProjectorSerials, [])
+    : [];
+  const customItemProductRows =
+    activeCustomItemSegments.length > 0
+      ? buildProductRows(activeCustomItemSerials, activeCustomItemBulk)
+      : [];
+  const customSetSummaries = customSetSelections.map((cs) => {
+    const productRows = buildProductRows(cs.serialNumbers, cs.bulkItems);
+    const buyValue = productRows.reduce((s, r) => s + r.totalBuyValue, 0);
+    return {
+      ...cs,
+      productRows,
+      buyValue,
+    };
+  });
   const extraProductRows = showExtraUnique
     ? buildProductRows(extraSelectedSerials, extraBulkSelected)
     : [];
+  const individualProductRows = [
+    ...projectorProductRows.map((row) => ({ row, isExtra: false })),
+    ...customItemProductRows.map((row) => ({ row, isExtra: false })),
+    ...extraProductRows.map((row) => ({ row, isExtra: isSetMode })),
+  ];
 
   function getRowSaleCostDraft(row: DeploymentCheckRow): string {
     return row.itemId in productSaleCosts
@@ -684,26 +1012,6 @@ export function NewDeploymentForm({
     (s, r) => s + r.totalBuyValue,
     0,
   );
-
-  const compBySerialMap = new Map(
-    availableComponents.map((c) => [c.serialNumber, c]),
-  );
-
-  function averageSaleCostForSerials(serialsList: string[]): number | null {
-    let sum = 0;
-    let count = 0;
-    for (const sn of serialsList) {
-      const comp = compBySerialMap.get(sn);
-      if (comp?.item.saleCost) {
-        const parsed = Number(comp.item.saleCost);
-        if (Number.isFinite(parsed)) {
-          sum += parsed;
-          count += 1;
-        }
-      }
-    }
-    return count > 0 ? sum / count : null;
-  }
 
   const autoServerMiniPrice =
     serverSetMiniPcSerials.length > 0
@@ -753,7 +1061,7 @@ export function NewDeploymentForm({
   let extraComparableSaleTotal = 0;
   let hasExtraComparableRow = false;
 
-  for (const row of extraProductRows) {
+  for (const { row } of individualProductRows) {
     const check = normalizePriceDraft(getRowSaleCostDraft(row));
     if (!check.valid || check.normalized === null) continue;
     const lineSale = Number(check.normalized) * row.qty;
@@ -774,15 +1082,24 @@ export function NewDeploymentForm({
     hasActiveServerSet && resolvedServerSetUnitPrice !== null
       ? Math.round(activeServerSetCount * resolvedServerSetUnitPrice * 100) / 100
       : 0;
+  const customSetsSubtotal = customSetSummaries.reduce(
+    (sum, cs) => sum + (cs.resolvedUnitPrice !== null ? cs.subtotal : 0),
+    0,
+  );
+  const hasAnyCustomSetPrice = customSetSummaries.some(
+    (cs) => cs.resolvedUnitPrice !== null,
+  );
   const grossSaleSubtotal =
     (hasActiveMiniSet && resolvedSetUnitPrice !== null ? setSubtotal : 0) +
     (hasActiveServerSet && resolvedServerSetUnitPrice !== null
       ? serverSetSubtotal
       : 0) +
+    customSetsSubtotal +
     (hasAnyExtraSaleCost ? extraSaleSubtotal : 0);
   const hasAnySalePricing =
     (hasActiveMiniSet && resolvedSetUnitPrice !== null) ||
     (hasActiveServerSet && resolvedServerSetUnitPrice !== null) ||
+    hasAnyCustomSetPrice ||
     hasAnyExtraSaleCost;
 
   const discountCheck = resolveDiscountAmount({
@@ -796,9 +1113,29 @@ export function NewDeploymentForm({
     setUnitPrice: hasActiveMiniSet ? resolvedSetUnitPrice : null,
     serverSetCount: activeServerSetCount,
     serverSetUnitPrice: hasActiveServerSet ? resolvedServerSetUnitPrice : null,
+    customSets: customSetSummaries.map((cs) => ({
+      setCount: cs.setCount,
+      setUnitPrice: cs.resolvedUnitPrice,
+    })),
     extraSaleSubtotal: hasAnyExtraSaleCost ? extraSaleSubtotal : 0,
     discountAmount: discountCheck.valid ? discountCheck.discountAmount : 0,
   });
+
+  const customComparableBuy = customSetSummaries.reduce(
+    (sum, cs) =>
+      sum +
+      (cs.resolvedUnitPrice !== null && cs.buyValue > 0 ? cs.buyValue : 0),
+    0,
+  );
+  const customComparableSale = customSetSummaries.reduce(
+    (sum, cs) =>
+      sum +
+      (cs.resolvedUnitPrice !== null && cs.buyValue > 0 ? cs.subtotal : 0),
+    0,
+  );
+  const hasComparableCustom = customSetSummaries.some(
+    (cs) => cs.resolvedUnitPrice !== null && cs.buyValue > 0,
+  );
 
   const totalSaleValue = orderTotals.netTotal;
   const comparableBuyTotal =
@@ -810,6 +1147,7 @@ export function NewDeploymentForm({
     serverSetBuyValue > 0
       ? serverSetBuyValue
       : 0) +
+    customComparableBuy +
     (hasExtraComparableRow ? extraComparableBuyTotal : 0);
   const comparableGrossSaleTotal =
     (hasActiveMiniSet && resolvedSetUnitPrice !== null && setBuyValue > 0
@@ -820,6 +1158,7 @@ export function NewDeploymentForm({
     serverSetBuyValue > 0
       ? serverSetSubtotal
       : 0) +
+    customComparableSale +
     (hasExtraComparableRow ? extraComparableSaleTotal : 0);
   const comparableNetSaleTotal = Math.max(
     0,
@@ -830,6 +1169,7 @@ export function NewDeploymentForm({
     (hasActiveServerSet &&
       resolvedServerSetUnitPrice !== null &&
       serverSetBuyValue > 0) ||
+    hasComparableCustom ||
     hasExtraComparableRow;
   const totalProfitLoss = hasComparableRow
     ? comparableNetSaleTotal - comparableBuyTotal
@@ -849,8 +1189,13 @@ export function NewDeploymentForm({
 
   function getStep2Error(): string | null {
     if (isSetMode) {
-      if (!hasActiveMiniSet && !hasActiveServerSet) {
-        return "Enable KOOMPI Mini Station Set or KOOMPI Content Server";
+      if (
+        !hasActiveMiniSet &&
+        !hasActiveServerSet &&
+        !hasActiveProjector &&
+        activeCustomSegments.length === 0
+      ) {
+        return "Enable at least one deployment segment";
       }
       if (hasActiveMiniSet) {
         if (activeMiniSetCount < 1) {
@@ -883,6 +1228,43 @@ export function NewDeploymentForm({
           }
         } else if (serverSetRouterSerials.length !== activeServerSetCount) {
           return `Select ${activeServerSetCount} Router S/N for KOOMPI Content Server (${serverSetRouterSerials.length}/${activeServerSetCount} selected)`;
+        }
+      }
+      if (hasActiveProjector && projectorSerials.length < 1) {
+        return "Select at least 1 Projector S/N";
+      }
+      for (const cs of customSetSummaries) {
+        if (cs.setCount < 1) {
+          return `Enter at least 1 set for "${cs.segment.name}"`;
+        }
+        for (const slot of cs.segment.slots) {
+          const { serialOpts, bulkOpts } = resolveCustomSlotOptions(slot);
+          const slotKey = `${cs.segment.id}:${slot.id}`;
+          const targetQty = cs.setCount * slot.quantityPerSet;
+          if (serialOpts.length > 0 || bulkOpts.length === 0) {
+            const picked = customSlotSerials[slotKey] ?? [];
+            if (picked.length !== targetQty) {
+              return `Select ${targetQty} ${slot.label} S/N for "${cs.segment.name}" (${picked.length}/${targetQty} selected)`;
+            }
+          } else {
+            const chosenId = customSlotBulkIds[slotKey] ?? bulkOpts[0]?.id ?? "";
+            if (!chosenId) {
+              return `Select ${slot.label} for "${cs.segment.name}"`;
+            }
+          }
+        }
+      }
+      for (const seg of activeCustomItemSegments) {
+        const firstSlot = seg.slots[0];
+        const serialCount = firstSlot
+          ? (customSlotSerials[`${seg.id}:${firstSlot.id}`] ?? []).length
+          : 0;
+        const bulkQty = Object.values(customItemBulkCounts[seg.id] ?? {}).reduce(
+          (sum, q) => sum + (Number(q) || 0),
+          0,
+        );
+        if (serialCount + bulkQty < 1) {
+          return `Select at least 1 item for "${seg.name}"`;
         }
       }
       const bulkMap = new Map(bulkItems.map((b) => [b.id, b]));
@@ -932,7 +1314,13 @@ export function NewDeploymentForm({
         toast.error("Enter a valid KOOMPI Content Server Set Price ($)");
         return;
       }
-      for (const row of extraProductRows) {
+      for (const cs of customSetSummaries) {
+        if (!cs.priceCheck.valid || cs.priceCheck.normalized === null) {
+          toast.error(`Enter a valid Price ($) for "${cs.segment.name}"`);
+          return;
+        }
+      }
+      for (const { row } of individualProductRows) {
         const check = normalizePriceDraft(getRowSaleCostDraft(row));
         if (!check.valid) {
           toast.error(`Invalid Sale Cost for "${row.name}"`);
@@ -982,7 +1370,16 @@ export function NewDeploymentForm({
         category: row.category,
         remarkLines: row.remarkLines,
       })),
-      extraItems: extraProductRows.map((row) => ({
+      customSets: customSetSummaries.map((cs) => ({
+        title: cs.segment.deliveryTitle,
+        setCount: cs.setCount,
+        components: cs.productRows.map((row) => ({
+          name: row.name,
+          category: row.category,
+          remarkLines: row.remarkLines,
+        })),
+      })),
+      extraItems: individualProductRows.map(({ row }) => ({
         name: row.name,
         qty: row.qty,
         remarkLines: row.remarkLines,
@@ -1009,6 +1406,12 @@ export function NewDeploymentForm({
       toast.error("Enter a valid KOOMPI Content Server Set Price ($)");
       return;
     }
+    for (const cs of customSetSummaries) {
+      if (!cs.priceCheck.valid || cs.priceCheck.normalized === null) {
+        toast.error(`Enter a valid Price ($) for "${cs.segment.name}"`);
+        return;
+      }
+    }
     if (!discountCheck.valid) {
       toast.error(discountCheck.error ?? "Invalid discount");
       return;
@@ -1016,7 +1419,7 @@ export function NewDeploymentForm({
 
     const saleCostsPayload: Array<{ itemId: string; saleCost: string | null }> =
       [];
-    for (const row of extraProductRows) {
+    for (const { row } of individualProductRows) {
       const check = normalizePriceDraft(getRowSaleCostDraft(row));
       if (!check.valid) {
         toast.error(`Invalid Sale Cost for "${row.name}"`);
@@ -1030,6 +1433,30 @@ export function NewDeploymentForm({
       }
     }
 
+    const combinedExtraSerials = Array.from(
+      new Set([
+        ...(hasActiveProjector ? activeProjectorSerials : []),
+        ...activeCustomItemSerials,
+        ...(showExtraUnique ? extraSerials : []),
+      ]),
+    );
+
+    const combinedExtraBulk = (() => {
+      const map = new Map<string, number>();
+      for (const b of activeCustomItemBulk) {
+        map.set(b.itemId, (map.get(b.itemId) ?? 0) + b.quantity);
+      }
+      if (showExtraUnique) {
+        for (const b of extraBulkSelected) {
+          map.set(b.itemId, (map.get(b.itemId) ?? 0) + b.quantity);
+        }
+      }
+      return Array.from(map.entries()).map(([itemId, quantity]) => ({
+        itemId,
+        quantity,
+      }));
+    })();
+
     startTransition(async () => {
       const res = await createDeploymentAction({
         allocationType,
@@ -1040,6 +1467,14 @@ export function NewDeploymentForm({
         serverSetUnitPrice: hasActiveServerSet
           ? serverSetPriceCheck.normalized
           : null,
+        customSets: customSetSummaries.map((cs) => ({
+          segmentId: cs.segment.id,
+          title: cs.segment.deliveryTitle,
+          setCount: cs.setCount,
+          unitPrice: cs.priceCheck.normalized,
+          serialNumbers: cs.serialNumbers,
+          bulkItems: cs.bulkItems,
+        })),
         discountAmount:
           orderTotals.appliedDiscount > 0
             ? orderTotals.appliedDiscount.toFixed(2)
@@ -1065,8 +1500,8 @@ export function NewDeploymentForm({
         serverSetBulkItems: hasActiveServerSet ? serverSetBulkSelected : [],
         miniPcSerials: showExtraUnique ? miniPcSerials : [],
         monitorSerials: showExtraUnique ? monitorSerials : [],
-        extraSerials: showExtraUnique ? extraSerials : [],
-        bulkItems: showExtraUnique ? extraBulkSelected : [],
+        extraSerials: combinedExtraSerials,
+        bulkItems: combinedExtraBulk,
         saleCosts: saleCostsPayload,
         notes,
         handoverSignedBy: null,
@@ -1461,17 +1896,44 @@ export function NewDeploymentForm({
                     <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
-                        onClick={toggleMiniSetPackage}
+                        onClick={() => togglePackageSegment("mini")}
                         className={filterPillClassName(includeMiniSet)}
                       >
                         KOOMPI Mini Station
                       </button>
                       <button
                         type="button"
-                        onClick={toggleServerSetPackage}
+                        onClick={() => togglePackageSegment("server")}
                         className={filterPillClassName(includeServerSet)}
                       >
                         KOOMPI Content Server
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => togglePackageSegment("projector")}
+                        className={filterPillClassName(includeProjector)}
+                      >
+                        Projector
+                      </button>
+                      {customSegmentList.map((seg) => (
+                        <button
+                          key={seg.id}
+                          type="button"
+                          onClick={() => toggleCustomSegment(seg.id)}
+                          className={filterPillClassName(
+                            activeCustomSegmentIds.includes(seg.id),
+                          )}
+                        >
+                          {seg.name}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setCustomSegmentDialogOpen(true)}
+                        className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-slate-300 bg-white px-2.5 text-[11px] font-medium text-slate-600 transition-colors hover:border-sky-400 hover:text-sky-700"
+                      >
+                        <Plus className="h-3 w-3" />
+                        Custom
                       </button>
                     </div>
                   </>
@@ -1494,6 +1956,19 @@ export function NewDeploymentForm({
                     Server: {activeServerSetCount}
                   </span>
                 ) : null}
+                {hasActiveProjector ? (
+                  <span className="rounded-md border border-teal-300 bg-white px-2 py-0.5 font-semibold text-teal-900">
+                    Proj: {projectorSerials.length}
+                  </span>
+                ) : null}
+                {customSetSummaries.map((cs) => (
+                  <span
+                    key={cs.segment.id}
+                    className="rounded-md border border-slate-300 bg-white px-2 py-0.5 font-semibold text-slate-800"
+                  >
+                    {cs.segment.name}: {cs.setCount}
+                  </span>
+                ))}
                 <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-slate-700">
                   PC:{" "}
                   {(hasActiveMiniSet ? stationMiniPcSerials.length : 0) +
@@ -1763,6 +2238,243 @@ export function NewDeploymentForm({
               </div>
             ) : null}
 
+            {hasActiveProjector ? (
+              <div className="space-y-2.5 rounded-xl border border-teal-200/90 bg-teal-50/25 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-teal-100 pb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-slate-900">
+                      Projector
+                    </span>
+                    <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-slate-600">
+                      {(() => {
+                        const unitPrice =
+                          averageSaleCostForSerials(projectorSerials) ??
+                          (availableProjectors[0]?.item.saleCost
+                            ? Number(availableProjectors[0].item.saleCost)
+                            : null);
+                        return unitPrice !== null
+                          ? `${formatCurrency(unitPrice)}/unit`
+                          : "Fetched from item";
+                      })()}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[11px] font-medium text-teal-800">
+                    {projectorSerials.length} selected ·{" "}
+                    {availableProjectors.length} in stock
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs">
+                    Projector S/N ({projectorSerials.length} selected ·{" "}
+                    {availableProjectors.length} in stock)
+                  </Label>
+                  <StockSerialPicker
+                    value={projectorSerials}
+                    onChange={handleProjectorChange}
+                    options={availableProjectors}
+                    placeholder="Select Projector S/N..."
+                    searchPlaceholder="Search S/N or projector..."
+                    emptyStockText="No Projector in stock"
+                    testId="projector-stock-picker"
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            {customSetSummaries.map((cs) => {
+              const seg = cs.segment;
+              return (
+                <div
+                  key={seg.id}
+                  className="space-y-3 rounded-xl border border-slate-200/90 bg-slate-50/40 p-3.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-slate-900">
+                        {seg.name}
+                      </span>
+                      <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-slate-600">
+                        {cs.resolvedUnitPrice !== null
+                          ? `${formatCurrency(cs.resolvedUnitPrice)}/set`
+                          : "Fetched from items"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Label className="text-xs">Sets *</Label>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={200}
+                        value={customSetCounts[seg.id] ?? "1"}
+                        onChange={(e) =>
+                          setCustomSetCounts((prev) => ({
+                            ...prev,
+                            [seg.id]: e.target.value,
+                          }))
+                        }
+                        className="h-8 w-20 bg-white text-right font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div
+                    className={cn(
+                      "grid gap-3",
+                      seg.slots.length > 1 ? "lg:grid-cols-2" : "lg:grid-cols-1",
+                    )}
+                  >
+                    {seg.slots.map((slot) => {
+                      const slotKey = `${seg.id}:${slot.id}`;
+                      const { serialOpts, bulkOpts } =
+                        resolveCustomSlotOptions(slot);
+                      const targetQty = cs.setCount * slot.quantityPerSet;
+
+                      if (serialOpts.length > 0 || bulkOpts.length === 0) {
+                        const picked = customSlotSerials[slotKey] ?? [];
+                        return (
+                          <div key={slot.id} className="space-y-1">
+                            <Label className="text-xs">
+                              {slot.label} S/N ({picked.length}/{targetQty} ·{" "}
+                              {serialOpts.length} in stock)
+                            </Label>
+                            <StockSerialPicker
+                              value={picked}
+                              onChange={(next) =>
+                                handleCustomSlotSerialChange(slotKey, next)
+                              }
+                              options={serialOpts}
+                              targetCount={targetQty}
+                              placeholder={`Select ${slot.label} S/N...`}
+                              searchPlaceholder={`Search ${slot.label} S/N...`}
+                              emptyStockText={`No ${slot.label} in stock`}
+                            />
+                          </div>
+                        );
+                      }
+
+                      const chosenBulkId =
+                        customSlotBulkIds[slotKey] ?? bulkOpts[0]?.id ?? "";
+                      return (
+                        <div key={slot.id} className="space-y-1">
+                          <Label className="text-xs">
+                            {slot.label} ({targetQty})
+                          </Label>
+                          <Select
+                            value={chosenBulkId}
+                            onValueChange={(v) =>
+                              v &&
+                              setCustomSlotBulkIds((prev) => ({
+                                ...prev,
+                                [slotKey]: v,
+                              }))
+                            }
+                          >
+                            <SelectTrigger className="h-8 bg-white text-xs">
+                              <SelectValue>
+                                {(() => {
+                                  const found = bulkItems.find(
+                                    (b) => b.id === chosenBulkId,
+                                  );
+                                  return found
+                                    ? `${found.name} (${found.hqQuantity} in stock)`
+                                    : `Select ${slot.label}`;
+                                })()}
+                              </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                              {bulkOpts.map((item) => (
+                                <SelectItem key={item.id} value={item.id}>
+                                  {item.name} ({item.hqQuantity} in stock)
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+
+            {activeCustomItemSegments.map((seg) => {
+              const slot = seg.slots[0];
+              if (!slot) return null;
+              const slotKey = `${seg.id}:${slot.id}`;
+              const { serialOpts, bulkOpts } = resolveCustomSlotOptions(slot);
+              const pickedSerials = customSlotSerials[slotKey] ?? [];
+              const unitPrice =
+                serialOpts.length > 0
+                  ? (averageSaleCostForSerials(pickedSerials) ??
+                    (serialOpts[0]?.item.saleCost
+                      ? Number(serialOpts[0].item.saleCost)
+                      : null))
+                  : bulkOpts[0]?.saleCost
+                    ? Number(bulkOpts[0].saleCost)
+                    : null;
+
+              return (
+                <div
+                  key={seg.id}
+                  className="space-y-2.5 rounded-xl border border-slate-200/90 bg-slate-50/40 p-3.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-slate-900">
+                        {seg.name}
+                      </span>
+                      <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-slate-600">
+                        {unitPrice !== null
+                          ? `${formatCurrency(unitPrice)}/unit`
+                          : "Fetched from item"}
+                      </span>
+                    </div>
+                    {serialOpts.length > 0 ? (
+                      <span className="font-mono text-[11px] font-medium text-slate-700">
+                        {pickedSerials.length} selected · {serialOpts.length} in
+                        stock
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {serialOpts.length > 0 || bulkOpts.length === 0 ? (
+                    <div className="space-y-1">
+                      <Label className="text-xs">
+                        {slot.label} S/N ({pickedSerials.length} selected ·{" "}
+                        {serialOpts.length} in stock)
+                      </Label>
+                      <StockSerialPicker
+                        value={pickedSerials}
+                        onChange={(next) =>
+                          handleCustomSlotSerialChange(slotKey, next)
+                        }
+                        options={serialOpts}
+                        placeholder={`Select ${slot.label} S/N...`}
+                        searchPlaceholder={`Search ${slot.label} S/N...`}
+                        emptyStockText={`No ${slot.label} in stock`}
+                      />
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      <Label className="text-xs">{slot.label} Quantity</Label>
+                      <StockBulkPicker
+                        items={bulkOpts}
+                        selectedCounts={customItemBulkCounts[seg.id] ?? {}}
+                        onChange={(next) =>
+                          setCustomItemBulkCounts((prev) => ({
+                            ...prev,
+                            [seg.id]: next,
+                          }))
+                        }
+                        defaultQuantity={1}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
             {showExtraUnique ? (
               <div
                 className={cn(
@@ -1860,7 +2572,10 @@ export function NewDeploymentForm({
                 <p className="text-[11px] text-muted-foreground">Items</p>
                 <p className="mt-0.5 font-mono text-base font-bold text-slate-900">
                   {totalSelectedUnits}
-                  {hasActiveMiniSet || hasActiveServerSet ? (
+                  {hasActiveMiniSet ||
+                  hasActiveServerSet ||
+                  hasActiveProjector ||
+                  activeCustomSegments.length > 0 ? (
                     <span className="ml-1.5 font-sans text-[11px] font-medium text-sky-700">
                       (
                       {[
@@ -1870,6 +2585,12 @@ export function NewDeploymentForm({
                         hasActiveServerSet
                           ? `${activeServerSetCount} server set${activeServerSetCount === 1 ? "" : "s"}`
                           : null,
+                        hasActiveProjector
+                          ? `${projectorSerials.length} projector${projectorSerials.length === 1 ? "" : "s"}`
+                          : null,
+                        ...customSetSummaries.map(
+                          (cs) => `${cs.setCount} ${cs.segment.name}`,
+                        ),
                       ]
                         .filter(Boolean)
                         .join(" · ")}
@@ -2037,7 +2758,69 @@ export function NewDeploymentForm({
                     </TableRow>
                   ) : null}
 
-                  {extraProductRows.map((row) => {
+                  {customSetSummaries.map((cs) => (
+                    <TableRow
+                      key={cs.segment.id}
+                      className="h-11 bg-slate-50/70 text-xs"
+                    >
+                      <TableCell className="min-w-0 max-w-[260px]">
+                        <div className="truncate font-semibold text-slate-900">
+                          {cs.segment.deliveryTitle}
+                        </div>
+                        <div className="truncate text-[11px] text-slate-500">
+                          {cs.productRows
+                            .map((r) => `${r.qty} ${r.name}`)
+                            .join(" · ")}
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-semibold tabular-nums text-slate-800">
+                        {cs.setCount}
+                      </TableCell>
+                      <TableCell className="tabular-nums text-slate-700">
+                        {cs.buyValue > 0 && cs.setCount > 0
+                          ? formatCurrency(cs.buyValue / cs.setCount)
+                          : "—"}
+                      </TableCell>
+                      <TableCell>
+                        <div className="relative inline-block">
+                          <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">
+                            $
+                          </span>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            aria-label={`Sale price per ${cs.segment.name}`}
+                            value={cs.unitPriceDraft}
+                            onChange={(e) =>
+                              setCustomSetPriceOverrides((prev) => ({
+                                ...prev,
+                                [cs.segment.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="0.00"
+                            className="h-8 w-24 pl-5 pr-2 text-left font-mono text-xs"
+                          />
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <ProfitLossPill
+                          diff={
+                            cs.resolvedUnitPrice !== null && cs.buyValue > 0
+                              ? cs.subtotal - cs.buyValue
+                              : null
+                          }
+                        />
+                      </TableCell>
+                      <TableCell className="font-semibold tabular-nums text-slate-900">
+                        {cs.resolvedUnitPrice !== null
+                          ? formatCurrency(cs.subtotal)
+                          : "—"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+
+                  {individualProductRows.map(({ row, isExtra }) => {
                     const draft = getRowSaleCostDraft(row);
                     const check = normalizePriceDraft(draft);
                     const saleUnit =
@@ -2052,10 +2835,13 @@ export function NewDeploymentForm({
                         : computeProfitLoss(row.buyUnitPrice, saleUnit);
 
                     return (
-                      <TableRow key={row.itemId} className="h-11 text-xs">
+                      <TableRow
+                        key={`${isExtra ? "extra" : "item"}-${row.itemId}`}
+                        className="h-11 text-xs"
+                      >
                         <TableCell className="min-w-0 max-w-[240px]">
                           <div className="truncate font-semibold text-slate-900">
-                            {isSetMode ? `Extra · ${row.name}` : row.name}
+                            {isExtra ? `Extra · ${row.name}` : row.name}
                           </div>
                           <div className="truncate text-[11px] text-slate-500">
                             {row.serials.length > 0
@@ -2545,7 +3331,7 @@ export function NewDeploymentForm({
                 onClick={() => triggerDeliveryNotePrint(true)}
               >
                 <Printer className="h-3.5 w-3.5 text-rose-600" />
-                Print Cancellation Note (2-Copy Landscape)
+                Print Cancellation Note (2 Copies)
               </Button>
             </DialogTitle>
           </DialogHeader>
@@ -2556,6 +3342,26 @@ export function NewDeploymentForm({
           ) : null}
         </DialogContent>
       </Dialog>
+
+      <CustomSegmentDialog
+        open={customSegmentDialogOpen}
+        onOpenChange={setCustomSegmentDialogOpen}
+        categories={categories}
+        catalogItems={catalogItems}
+        onSaved={(created) => {
+          setCustomSegmentList((prev) =>
+            [...prev.filter((s) => s.id !== created.id), created].sort((a, b) =>
+              a.name.localeCompare(b.name),
+            ),
+          );
+          if (created.active) {
+            setActiveCustomSegmentIds((prev) =>
+              prev.includes(created.id) ? prev : [...prev, created.id],
+            );
+          }
+          router.refresh();
+        }}
+      />
     </div>
   );
 }
