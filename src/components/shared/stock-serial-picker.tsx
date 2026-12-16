@@ -19,6 +19,7 @@ export interface StockSerialOption {
     name: string;
     model?: string | null;
     category: string;
+    categoryLabel?: string | null;
     unitPrice?: string | null;
     saleCost?: string | null;
     cpu?: string | null;
@@ -309,6 +310,7 @@ export interface StockBulkOption {
   name: string;
   model?: string | null;
   category: string;
+  categoryLabel?: string | null;
   uom: string;
   unitPrice?: string | null;
   saleCost?: string | null;

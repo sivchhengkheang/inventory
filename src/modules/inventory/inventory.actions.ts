@@ -75,6 +75,7 @@ export async function createInlineCatalogItemAction(
     minStockLevel: number;
     unitCost: string | null;
     unitPrice: string | null;
+    saleCost: string | null;
     model: string | null;
     cpu: string | null;
     ram: string | null;

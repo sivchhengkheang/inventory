@@ -71,3 +71,29 @@ export const updateStaffRoleSchema = z.object({
   role: z.nativeEnum(StaffRole),
   active: z.boolean(),
 });
+
+const avatarUrlSchema = z
+  .string()
+  .trim()
+  .max(950_000, "Profile photo is too large")
+  .optional()
+  .nullable()
+  .refine(
+    (val) => {
+      if (!val) return true;
+      if (val.startsWith("data:image/")) return true;
+      try {
+        const parsed = new URL(val);
+        return parsed.protocol === "http:" || parsed.protocol === "https:";
+      } catch {
+        return false;
+      }
+    },
+    { message: "Upload an image or enter a valid image URL" }
+  );
+
+export const updateStaffProfileSchema = z.object({
+  id: z.string().min(1, "Staff ID required"),
+  name: z.string().trim().min(2, "Name must be at least 2 characters").max(100),
+  avatarUrl: avatarUrlSchema,
+});

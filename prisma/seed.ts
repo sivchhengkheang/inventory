@@ -20,26 +20,7 @@ const SYSTEM_LOCATIONS: Array<{
   name: string;
   type: LocationType;
 }> = [
-  { code: "STOCK", name: "KOOMPI Main Stockroom", type: LocationType.HQ_STOCK },
-  { code: "STAGING", name: "Staging & Assembly", type: LocationType.STAGING },
-  {
-    code: "BENCH",
-    name: "Inspection & Repair Bench",
-    type: LocationType.REPAIR_BENCH,
-  },
-  {
-    code: "REFURB",
-    name: "Refurbished / Tested Stock",
-    type: LocationType.REFURBISHED,
-  },
-  { code: "SCRAP", name: "Scrap / Supplier RMA", type: LocationType.SCRAP },
-  { code: "TRANSIT-OUT", name: "In Transit (Outbound)", type: LocationType.TRANSIT },
-  { code: "TRANSIT-IN", name: "In Transit (Inbound)", type: LocationType.TRANSIT },
-  {
-    code: "EXTERNAL-ALLOC",
-    name: "Partner / Customer / External",
-    type: LocationType.ALLOCATED,
-  },
+  { code: "STOCK", name: "KOOMPI Office", type: LocationType.HQ_STOCK },
 ];
 
 const DEFAULT_LOOKUPS: Array<{

@@ -252,19 +252,18 @@ export function CatalogView({
           <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-10 text-center">No.</TableHead>
                 <TableHead>Item / Model</TableHead>
                 <TableHead>Specs</TableHead>
                 <TableHead>Category</TableHead>
                 <TableHead>Mode</TableHead>
-                <TableHead className="text-right">In Stock</TableHead>
-                <TableHead className="text-right">Min</TableHead>
-                <TableHead className="text-right">Cost</TableHead>
-                <TableHead className="text-right">Price</TableHead>
+                <TableHead>In Stock</TableHead>
+                <TableHead>Min</TableHead>
+                <TableHead>Cost</TableHead>
+                <TableHead>Price</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((item, idx) => {
+              {filtered.map((item) => {
                 const low = item.hqQuantity <= item.minStockLevel;
                 const specTags = buildSpecTags([
                   item.cpu,
@@ -274,9 +273,6 @@ export function CatalogView({
                 ]);
                 return (
                   <TableRow key={item.id} className="h-11 text-xs">
-                    <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                      {idx + 1}
-                    </TableCell>
                     <TableCell className="max-w-[190px]">
                       <div className="truncate font-semibold text-slate-900" title={item.name}>
                         {item.name}
@@ -296,18 +292,18 @@ export function CatalogView({
                     <TableCell>
                       <StatusBadge value={item.trackingMode} />
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="font-mono tabular-nums">
                       <span className={low ? "font-semibold text-rose-600" : ""}>
                         {item.hqQuantity}
                       </span>
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums text-muted-foreground">
+                    <TableCell className="font-mono tabular-nums text-muted-foreground">
                       {item.minStockLevel}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell className="tabular-nums">
                       {formatCurrency(item.unitCost)}
                     </TableCell>
-                    <TableCell className="text-right font-medium tabular-nums">
+                    <TableCell className="font-medium tabular-nums">
                       {formatCurrency(item.unitPrice)}
                     </TableCell>
                   </TableRow>

@@ -207,7 +207,6 @@ export function UnitDetailView({
         <Table>
           <TableHeader>
             <TableRow className="h-9 text-xs">
-              <TableHead className="w-12 text-center">No.</TableHead>
               <TableHead>Time</TableHead>
               <TableHead>Type</TableHead>
               <TableHead>Route</TableHead>
@@ -216,11 +215,8 @@ export function UnitDetailView({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {unit.movements.map((m, idx) => (
+            {unit.movements.map((m) => (
               <TableRow key={m.id} className="h-9 text-xs">
-                <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                  {idx + 1}
-                </TableCell>
                 <TableCell className="tabular-nums whitespace-nowrap text-muted-foreground">
                   {formatDateTime(m.createdAt)}
                 </TableCell>
@@ -248,7 +244,6 @@ export function UnitDetailView({
           <Table>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-12 text-center">No.</TableHead>
                 <TableHead>Ticket</TableHead>
                 <TableHead>School / Recipient</TableHead>
                 <TableHead>Status</TableHead>
@@ -257,11 +252,8 @@ export function UnitDetailView({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {unit.tickets.map((t, idx) => (
+              {unit.tickets.map((t) => (
                 <TableRow key={t.id} className="h-9 text-xs">
-                  <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                    {idx + 1}
-                  </TableCell>
                   <TableCell className="font-mono font-medium">
                     <Link
                       href={`/service/${t.id}`}

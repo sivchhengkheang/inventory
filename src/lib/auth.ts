@@ -1,33 +1,45 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { StaffRole } from "@/generated/prisma/client";
-import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import {
-  createSupabaseServerClient,
-  isSupabaseServerConfigured,
-} from "@/lib/supabase/server";
+  ACCESS_COOKIE,
+  REFRESH_COOKIE,
+  clearSession,
+  isKidConfigured,
+  kidServer,
+  refreshSession,
+  sessionEnded,
+  writeSession,
+} from "@/lib/kid";
+import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
 export interface SessionStaff {
   id: string;
-  email: string;
+  sub?: string | null;
+  kidNumber?: string | null;
+  email: string | null;
   name: string;
+  avatarUrl?: string | null;
   role: StaffRole;
   isDevBypass?: boolean;
 }
 
 const DEV_STAFF_FALLBACK: SessionStaff = {
   id: "dev-admin-stub",
+  sub: null,
+  kidNumber: null,
   email: "kheangsivechheng@gmail.com",
   name: "Sivchheng Kheang",
+  avatarUrl: null,
   role: StaffRole.ADMIN,
   isDevBypass: true,
 };
 
 export function isDevAuthBypassEnabled(): boolean {
-  if (process.env.DEV_AUTH_BYPASS === "true") return true;
-  if (process.env.NODE_ENV !== "production" && !isSupabaseServerConfigured()) {
-    return true;
+  if (isKidConfigured()) {
+    return false;
   }
-  return false;
+  return process.env.DEV_AUTH_BYPASS === "true";
 }
 
 export async function getCurrentStaff(): Promise<SessionStaff | null> {
@@ -43,15 +55,16 @@ export async function getCurrentStaff(): Promise<SessionStaff | null> {
       if (activeStaff) {
         return {
           id: activeStaff.id,
+          sub: activeStaff.kidSub,
+          kidNumber: activeStaff.kidNumber,
           email: activeStaff.email,
           name: activeStaff.name,
+          avatarUrl: activeStaff.avatarUrl,
           role: activeStaff.role,
           isDevBypass: true,
         };
       }
 
-      // Fall back to any existing StaffUser record (or seed a default admin) so
-      // foreign keys like createdById/performedById never fail with "dev-admin-stub".
       const existingStaff =
         (await prisma.staffUser.findFirst({
           orderBy: [{ role: "asc" }, { createdAt: "asc" }],
@@ -67,8 +80,11 @@ export async function getCurrentStaff(): Promise<SessionStaff | null> {
 
       return {
         id: existingStaff.id,
+        sub: existingStaff.kidSub,
+        kidNumber: existingStaff.kidNumber,
         email: existingStaff.email,
         name: existingStaff.name,
+        avatarUrl: existingStaff.avatarUrl,
         role: existingStaff.role,
         isDevBypass: true,
       };
@@ -77,40 +93,72 @@ export async function getCurrentStaff(): Promise<SessionStaff | null> {
     }
   }
 
-  if (!isSupabaseServerConfigured()) {
+  if (!isKidConfigured()) {
     return null;
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const jar = await cookies();
+  const token = jar.get(ACCESS_COOKIE)?.value;
+  let claims = token
+    ? await kidServer()
+        .getUserInfo(token)
+        .catch(() => null)
+    : null;
 
-  if (!user?.email) {
+  if (!claims?.sub) {
+    const refresh = jar.get(REFRESH_COOKIE)?.value;
+    if (!refresh) {
+      return null;
+    }
+    try {
+      const tokens = await refreshSession(refresh);
+      claims =
+        tokens.user ??
+        (await kidServer()
+          .getUserInfo(tokens.access_token)
+          .catch(() => null));
+      try {
+        writeSession(jar, tokens);
+      } catch {
+        // Ignore when called inside Server Component render (proxy handles cookie writes).
+      }
+    } catch (err) {
+      if (sessionEnded(err)) {
+        try {
+          clearSession(jar);
+        } catch {
+          // Ignore when called inside Server Component render.
+        }
+      }
+      return null;
+    }
+  }
+
+  if (!claims?.sub) {
     return null;
   }
 
-  const staff = await prisma.staffUser.findFirst({
-    where: {
-      active: true,
-      OR: [{ supabaseAuthId: user.id }, { email: user.email }],
-    },
+  const staff = await prisma.staffUser.findUnique({
+    where: { kidSub: claims.sub },
   });
 
-  if (!staff) {
+  if (!staff || !staff.active || staff.role === StaffRole.USER) {
     return null;
   }
 
   return {
     id: staff.id,
+    sub: staff.kidSub,
+    kidNumber: staff.kidNumber,
     email: staff.email,
     name: staff.name,
+    avatarUrl: staff.avatarUrl,
     role: staff.role,
   };
 }
 
 export async function requireStaffPage(
-  allowedRoles?: StaffRole[]
+  allowedRoles?: StaffRole[],
 ): Promise<SessionStaff> {
   const staff = await getCurrentStaff();
   if (!staff) {
@@ -123,7 +171,7 @@ export async function requireStaffPage(
 }
 
 export async function requireStaffAction(
-  allowedRoles?: StaffRole[]
+  allowedRoles?: StaffRole[],
 ): Promise<SessionStaff> {
   const staff = await getCurrentStaff();
   if (!staff) {

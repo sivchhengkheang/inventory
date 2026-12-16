@@ -12,6 +12,7 @@ import type {
   createStaffSchema,
   updateLocationSchema,
   updateLookupSchema,
+  updateStaffProfileSchema,
   updateStaffRoleSchema,
 } from "@/modules/settings/settings.schema";
 import type { z } from "zod";
@@ -813,5 +814,26 @@ export async function updateStaffUser(
   return prisma.staffUser.update({
     where: { id: input.id },
     data: { role: input.role, active: input.active },
+  });
+}
+
+export async function updateStaffProfile(
+  input: z.infer<typeof updateStaffProfileSchema>
+) {
+  const existing = await prisma.staffUser.findUnique({
+    where: { id: input.id },
+  });
+  if (!existing) {
+    throw new Error("Staff user not found");
+  }
+
+  return prisma.staffUser.update({
+    where: { id: input.id },
+    data: {
+      name: input.name.trim(),
+      ...(input.avatarUrl !== undefined
+        ? { avatarUrl: input.avatarUrl?.trim() || null }
+        : {}),
+    },
   });
 }

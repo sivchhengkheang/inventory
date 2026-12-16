@@ -70,7 +70,7 @@ const STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
   BULK: { label: "Bulk", tone: "gray" },
 
   // LocationType
-  HQ_STOCK: { label: "Main Stockroom", tone: "gray" },
+  HQ_STOCK: { label: "Main Stock", tone: "gray" },
   STAGING: { label: "Staging", tone: "blue" },
   REPAIR_BENCH: { label: "Repair Bench", tone: "amber" },
   TRANSIT: { label: "In Transit", tone: "blue" },
@@ -90,7 +90,9 @@ const STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
   // UserRole
   ADMIN: { label: "Admin", tone: "blue" },
   WAREHOUSE: { label: "Warehouse", tone: "gray" },
+  COORDINATOR: { label: "Coordinator", tone: "blue" },
   TECHNICIAN: { label: "Technician", tone: "amber" },
+  USER: { label: "User (Pending)", tone: "amber" },
 };
 
 interface StatusBadgeProps {

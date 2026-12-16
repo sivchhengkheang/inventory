@@ -89,6 +89,39 @@ const WIZARD_STEPS = [
   { id: 4, title: "Sign & Save" },
 ];
 
+function buildItemSearchHaystack(item: {
+  name: string;
+  sku: string;
+  model?: string | null;
+  categoryLabel?: string | null;
+}): string {
+  return `${item.name} ${item.sku} ${item.model ?? ""} ${item.categoryLabel ?? ""}`.toLowerCase();
+}
+
+function isRouterLikeItem(item: {
+  name: string;
+  sku: string;
+  model?: string | null;
+  categoryLabel?: string | null;
+}): boolean {
+  return buildItemSearchHaystack(item).includes("router");
+}
+
+function isContentServerLikeItem(item: {
+  name: string;
+  sku: string;
+  model?: string | null;
+  categoryLabel?: string | null;
+}): boolean {
+  const haystack = buildItemSearchHaystack(item);
+  return (
+    haystack.includes("content server") ||
+    haystack.includes("content-server") ||
+    haystack.includes("content_server") ||
+    /\bserver\b/.test(haystack)
+  );
+}
+
 interface SchoolLabSummary {
   id: string;
   name: string;
@@ -179,15 +212,30 @@ export function NewDeploymentForm({
   const isSchool = allocationType === "SCHOOL";
   const sendTypeMeta = getAllocationTypeMeta(allocationType);
 
+  const contentServerUnits = availableComponents.filter(
+    (c) => !isRouterLikeItem(c.item) && isContentServerLikeItem(c.item),
+  );
   const availableMiniPcs = availableComponents.filter(
-    (c) => c.item.category === "MINI_PC",
+    (c) => c.item.category === "MINI_PC" && !isContentServerLikeItem(c.item),
   );
   const availableMonitors = availableComponents.filter(
     (c) => c.item.category === "MONITOR",
   );
   const availableExtras = availableComponents.filter(
-    (c) => c.item.category !== "MINI_PC" && c.item.category !== "MONITOR",
+    (c) =>
+      (c.item.category !== "MINI_PC" || isContentServerLikeItem(c.item)) &&
+      c.item.category !== "MONITOR",
   );
+  const serializedRouterCandidates = availableExtras.filter(
+    (c) => !isContentServerLikeItem(c.item),
+  );
+  const serializedRouterMatches = serializedRouterCandidates.filter((c) =>
+    isRouterLikeItem(c.item),
+  );
+  const resolvedSerializedRouterOptions =
+    serializedRouterMatches.length > 0
+      ? serializedRouterMatches
+      : serializedRouterCandidates;
 
   const keyboardBulkOptions = bulkItems.filter(
     (b) =>
@@ -200,12 +248,18 @@ export function NewDeploymentForm({
       b.name.toLowerCase().includes("mouse pad") ||
       b.name.toLowerCase().includes("mousepad"),
   );
+  const routerBulkMatches = bulkItems.filter((b) => isRouterLikeItem(b));
   const resolvedKeyboardOptions =
     keyboardBulkOptions.length > 0 ? keyboardBulkOptions : bulkItems;
   const resolvedMousePadOptions =
     mousePadBulkOptions.length > 0 ? mousePadBulkOptions : bulkItems;
+  const resolvedBulkRouterOptions =
+    routerBulkMatches.length > 0 ? routerBulkMatches : bulkItems;
 
   const [pickMode, setPickMode] = useState<DeploymentPickMode>("UNIQUE");
+  const [includeMiniSet, setIncludeMiniSet] = useState(true);
+  const [includeServerSet, setIncludeServerSet] = useState(false);
+
   const [setCountDraft, setSetCountDraft] = useState("1");
   const parsedSetCount = Math.max(0, Math.floor(Number(setCountDraft) || 0));
   const [stationMiniPcSerials, setStationMiniPcSerials] = useState<string[]>(
@@ -228,16 +282,60 @@ export function NewDeploymentForm({
   const [setUnitPriceDraft, setSetUnitPriceDraft] = useState(
     DEFAULT_SET_UNIT_PRICE,
   );
+
+  const [serverSetCountDraft, setServerSetCountDraft] = useState("1");
+  const parsedServerSetCount = Math.max(
+    0,
+    Math.floor(Number(serverSetCountDraft) || 0),
+  );
+  const [serverSetMiniPcSerials, setServerSetMiniPcSerials] = useState<
+    string[]
+  >([]);
+  const [serverSetRouterSerials, setServerSetRouterSerials] = useState<
+    string[]
+  >([]);
+  const [serverSetRouterItemId, setServerSetRouterItemId] = useState(
+    () => routerBulkMatches[0]?.id ?? bulkItems[0]?.id ?? "",
+  );
+  const [serverRouterPickMode, setServerRouterPickMode] = useState<
+    "SERIAL" | "BULK"
+  >(() => (serializedRouterMatches.length > 0 ? "SERIAL" : "BULK"));
+  const [serverSetPriceOverride, setServerSetPriceOverride] = useState<
+    string | null
+  >(null);
+
   const [discountMode, setDiscountMode] = useState<DiscountMode>("FIXED");
   const [discountDraft, setDiscountDraft] = useState("");
 
   const isSetMode = pickMode !== "UNIQUE";
+  const hasActiveMiniSet = isSetMode && includeMiniSet;
+  const hasActiveServerSet = isSetMode && includeServerSet;
+  const activeMiniSetCount = hasActiveMiniSet ? parsedSetCount : 0;
+  const activeServerSetCount = hasActiveServerSet ? parsedServerSetCount : 0;
+  const useBulkRouterForServer =
+    (serverRouterPickMode === "BULK" && routerBulkMatches.length > 0) ||
+    (serializedRouterMatches.length === 0 && routerBulkMatches.length > 0) ||
+    (serializedRouterCandidates.length === 0 && bulkItems.length > 0);
+
   const showExtraUnique =
     pickMode === "UNIQUE" || pickMode === "SET_AND_UNIQUE";
-  const setSerialSet = new Set([
-    ...stationMiniPcSerials,
-    ...stationMonitorSerials,
-  ]);
+
+  const miniSetSerialSet = new Set(
+    hasActiveMiniSet ? [...stationMiniPcSerials, ...stationMonitorSerials] : [],
+  );
+  const serverSetSerialSet = new Set(
+    hasActiveServerSet
+      ? [
+          ...serverSetMiniPcSerials,
+          ...(useBulkRouterForServer ? [] : serverSetRouterSerials),
+        ]
+      : [],
+  );
+  const setSerialSet = new Set([...miniSetSerialSet, ...serverSetSerialSet]);
+
+  const availableMiniStationMiniPcs = availableMiniPcs;
+  const availableServerMiniPcs = contentServerUnits;
+
   const availableExtraMiniPcs =
     pickMode === "SET_AND_UNIQUE"
       ? availableMiniPcs.filter((c) => !setSerialSet.has(c.serialNumber))
@@ -246,6 +344,11 @@ export function NewDeploymentForm({
     pickMode === "SET_AND_UNIQUE"
       ? availableMonitors.filter((c) => !setSerialSet.has(c.serialNumber))
       : availableMonitors;
+  const availableExtraOtherSerials =
+    pickMode === "SET_AND_UNIQUE"
+      ? availableExtras.filter((c) => !setSerialSet.has(c.serialNumber))
+      : availableExtras;
+
   const extraBulkOptions =
     pickMode === "SET_AND_UNIQUE"
       ? bulkItems.map((b) => ({
@@ -253,17 +356,45 @@ export function NewDeploymentForm({
           hqQuantity: Math.max(
             0,
             b.hqQuantity -
-              (b.id === setKeyboardItemId ? parsedSetCount : 0) -
-              (b.id === setMousePadItemId ? parsedSetCount : 0),
+              (hasActiveMiniSet && b.id === setKeyboardItemId
+                ? activeMiniSetCount
+                : 0) -
+              (hasActiveMiniSet && b.id === setMousePadItemId
+                ? activeMiniSetCount
+                : 0) -
+              (hasActiveServerSet &&
+              useBulkRouterForServer &&
+              b.id === serverSetRouterItemId
+                ? activeServerSetCount
+                : 0),
           ),
         }))
       : bulkItems;
+
+  function toggleMiniSetPackage() {
+    if (includeMiniSet) {
+      setIncludeMiniSet(false);
+      if (!includeServerSet) setIncludeServerSet(true);
+    } else {
+      setIncludeMiniSet(true);
+    }
+  }
+
+  function toggleServerSetPackage() {
+    if (includeServerSet) {
+      setIncludeServerSet(false);
+      if (!includeMiniSet) setIncludeMiniSet(true);
+    } else {
+      setIncludeServerSet(true);
+    }
+  }
 
   function handleSetMiniPcChange(next: string[]) {
     setStationMiniPcSerials(next);
     if (next.length > 0) {
       const nextSet = new Set(next);
       setMiniPcSerials((prev) => prev.filter((sn) => !nextSet.has(sn)));
+      setServerSetMiniPcSerials((prev) => prev.filter((sn) => !nextSet.has(sn)));
     }
   }
 
@@ -272,6 +403,24 @@ export function NewDeploymentForm({
     if (next.length > 0) {
       const nextSet = new Set(next);
       setMonitorSerials((prev) => prev.filter((sn) => !nextSet.has(sn)));
+    }
+  }
+
+  function handleServerMiniPcChange(next: string[]) {
+    setServerSetMiniPcSerials(next);
+    if (next.length > 0) {
+      const nextSet = new Set(next);
+      setMiniPcSerials((prev) => prev.filter((sn) => !nextSet.has(sn)));
+      setExtraSerials((prev) => prev.filter((sn) => !nextSet.has(sn)));
+      setStationMiniPcSerials((prev) => prev.filter((sn) => !nextSet.has(sn)));
+    }
+  }
+
+  function handleServerRouterSerialChange(next: string[]) {
+    setServerSetRouterSerials(next);
+    if (next.length > 0) {
+      const nextSet = new Set(next);
+      setExtraSerials((prev) => prev.filter((sn) => !nextSet.has(sn)));
     }
   }
 
@@ -347,28 +496,52 @@ export function NewDeploymentForm({
     : [];
 
   const setBulkSelected =
-    isSetMode && parsedSetCount > 0
+    hasActiveMiniSet && activeMiniSetCount > 0
       ? [
           ...(setKeyboardItemId
-            ? [{ itemId: setKeyboardItemId, quantity: parsedSetCount }]
+            ? [{ itemId: setKeyboardItemId, quantity: activeMiniSetCount }]
             : []),
           ...(setMousePadItemId && setMousePadItemId !== setKeyboardItemId
-            ? [{ itemId: setMousePadItemId, quantity: parsedSetCount }]
+            ? [{ itemId: setMousePadItemId, quantity: activeMiniSetCount }]
             : []),
         ]
       : [];
 
-  const activeSetSerials = isSetMode
+  const serverSetBulkSelected =
+    hasActiveServerSet &&
+    useBulkRouterForServer &&
+    activeServerSetCount > 0 &&
+    serverSetRouterItemId
+      ? [{ itemId: serverSetRouterItemId, quantity: activeServerSetCount }]
+      : [];
+
+  const activeSetSerials = hasActiveMiniSet
     ? Array.from(new Set([...stationMiniPcSerials, ...stationMonitorSerials]))
     : [];
 
+  const activeServerSetSerials = hasActiveServerSet
+    ? Array.from(
+        new Set([
+          ...serverSetMiniPcSerials,
+          ...(useBulkRouterForServer ? [] : serverSetRouterSerials),
+        ]),
+      )
+    : [];
+
   const selectedSerials = Array.from(
-    new Set([...activeSetSerials, ...extraSelectedSerials]),
+    new Set([
+      ...activeSetSerials,
+      ...activeServerSetSerials,
+      ...extraSelectedSerials,
+    ]),
   );
 
   const mergedBulkSelected = (() => {
     const map = new Map<string, number>();
     for (const b of setBulkSelected) {
+      map.set(b.itemId, (map.get(b.itemId) ?? 0) + b.quantity);
+    }
+    for (const b of serverSetBulkSelected) {
       map.set(b.itemId, (map.get(b.itemId) ?? 0) + b.quantity);
     }
     for (const b of extraBulkSelected) {
@@ -486,8 +659,11 @@ export function NewDeploymentForm({
     selectedSerials,
     mergedBulkSelected,
   );
-  const setProductRows = isSetMode
+  const setProductRows = hasActiveMiniSet
     ? buildProductRows(activeSetSerials, setBulkSelected)
+    : [];
+  const serverSetProductRows = hasActiveServerSet
+    ? buildProductRows(activeServerSetSerials, serverSetBulkSelected)
     : [];
   const extraProductRows = showExtraUnique
     ? buildProductRows(extraSelectedSerials, extraBulkSelected)
@@ -504,11 +680,71 @@ export function NewDeploymentForm({
     0,
   );
   const setBuyValue = setProductRows.reduce((s, r) => s + r.totalBuyValue, 0);
+  const serverSetBuyValue = serverSetProductRows.reduce(
+    (s, r) => s + r.totalBuyValue,
+    0,
+  );
+
+  const compBySerialMap = new Map(
+    availableComponents.map((c) => [c.serialNumber, c]),
+  );
+
+  function averageSaleCostForSerials(serialsList: string[]): number | null {
+    let sum = 0;
+    let count = 0;
+    for (const sn of serialsList) {
+      const comp = compBySerialMap.get(sn);
+      if (comp?.item.saleCost) {
+        const parsed = Number(comp.item.saleCost);
+        if (Number.isFinite(parsed)) {
+          sum += parsed;
+          count += 1;
+        }
+      }
+    }
+    return count > 0 ? sum / count : null;
+  }
+
+  const autoServerMiniPrice =
+    serverSetMiniPcSerials.length > 0
+      ? averageSaleCostForSerials(serverSetMiniPcSerials)
+      : availableServerMiniPcs[0]?.item.saleCost
+        ? Number(availableServerMiniPcs[0].item.saleCost)
+        : null;
+  const autoServerRouterPrice = useBulkRouterForServer
+    ? (() => {
+        const found = bulkItems.find((b) => b.id === serverSetRouterItemId);
+        return found?.saleCost ? Number(found.saleCost) : null;
+      })()
+    : serverSetRouterSerials.length > 0
+      ? averageSaleCostForSerials(serverSetRouterSerials)
+      : resolvedSerializedRouterOptions[0]?.item.saleCost
+        ? Number(resolvedSerializedRouterOptions[0].item.saleCost)
+        : null;
+
+  const autoServerSetPriceNum =
+    autoServerMiniPrice !== null || autoServerRouterPrice !== null
+      ? Math.round(
+          ((autoServerMiniPrice ?? 0) + (autoServerRouterPrice ?? 0)) * 100,
+        ) / 100
+      : null;
+  const autoServerSetPriceStr =
+    autoServerSetPriceNum !== null ? autoServerSetPriceNum.toFixed(2) : "";
+  const serverSetUnitPriceDraft =
+    serverSetPriceOverride ?? autoServerSetPriceStr;
 
   const setPriceCheck = normalizePriceDraft(setUnitPriceDraft);
   const resolvedSetUnitPrice =
-    isSetMode && setPriceCheck.valid && setPriceCheck.normalized !== null
+    hasActiveMiniSet && setPriceCheck.valid && setPriceCheck.normalized !== null
       ? Number(setPriceCheck.normalized)
+      : null;
+
+  const serverSetPriceCheck = normalizePriceDraft(serverSetUnitPriceDraft);
+  const resolvedServerSetUnitPrice =
+    hasActiveServerSet &&
+    serverSetPriceCheck.valid &&
+    serverSetPriceCheck.normalized !== null
+      ? Number(serverSetPriceCheck.normalized)
       : null;
 
   let extraSaleSubtotal = 0;
@@ -531,14 +767,23 @@ export function NewDeploymentForm({
   }
 
   const setSubtotal =
-    isSetMode && resolvedSetUnitPrice !== null
-      ? Math.round(parsedSetCount * resolvedSetUnitPrice * 100) / 100
+    hasActiveMiniSet && resolvedSetUnitPrice !== null
+      ? Math.round(activeMiniSetCount * resolvedSetUnitPrice * 100) / 100
+      : 0;
+  const serverSetSubtotal =
+    hasActiveServerSet && resolvedServerSetUnitPrice !== null
+      ? Math.round(activeServerSetCount * resolvedServerSetUnitPrice * 100) / 100
       : 0;
   const grossSaleSubtotal =
-    (isSetMode && resolvedSetUnitPrice !== null ? setSubtotal : 0) +
+    (hasActiveMiniSet && resolvedSetUnitPrice !== null ? setSubtotal : 0) +
+    (hasActiveServerSet && resolvedServerSetUnitPrice !== null
+      ? serverSetSubtotal
+      : 0) +
     (hasAnyExtraSaleCost ? extraSaleSubtotal : 0);
   const hasAnySalePricing =
-    (isSetMode && resolvedSetUnitPrice !== null) || hasAnyExtraSaleCost;
+    (hasActiveMiniSet && resolvedSetUnitPrice !== null) ||
+    (hasActiveServerSet && resolvedServerSetUnitPrice !== null) ||
+    hasAnyExtraSaleCost;
 
   const discountCheck = resolveDiscountAmount({
     subtotal: grossSaleSubtotal,
@@ -547,27 +792,44 @@ export function NewDeploymentForm({
   });
 
   const orderTotals = computeDeploymentTotals({
-    setCount: isSetMode ? parsedSetCount : 0,
-    setUnitPrice: isSetMode ? resolvedSetUnitPrice : null,
+    setCount: activeMiniSetCount,
+    setUnitPrice: hasActiveMiniSet ? resolvedSetUnitPrice : null,
+    serverSetCount: activeServerSetCount,
+    serverSetUnitPrice: hasActiveServerSet ? resolvedServerSetUnitPrice : null,
     extraSaleSubtotal: hasAnyExtraSaleCost ? extraSaleSubtotal : 0,
     discountAmount: discountCheck.valid ? discountCheck.discountAmount : 0,
   });
 
   const totalSaleValue = orderTotals.netTotal;
   const comparableBuyTotal =
-    (isSetMode && resolvedSetUnitPrice !== null && setBuyValue > 0
+    (hasActiveMiniSet && resolvedSetUnitPrice !== null && setBuyValue > 0
       ? setBuyValue
-      : 0) + (hasExtraComparableRow ? extraComparableBuyTotal : 0);
+      : 0) +
+    (hasActiveServerSet &&
+    resolvedServerSetUnitPrice !== null &&
+    serverSetBuyValue > 0
+      ? serverSetBuyValue
+      : 0) +
+    (hasExtraComparableRow ? extraComparableBuyTotal : 0);
   const comparableGrossSaleTotal =
-    (isSetMode && resolvedSetUnitPrice !== null && setBuyValue > 0
+    (hasActiveMiniSet && resolvedSetUnitPrice !== null && setBuyValue > 0
       ? setSubtotal
-      : 0) + (hasExtraComparableRow ? extraComparableSaleTotal : 0);
+      : 0) +
+    (hasActiveServerSet &&
+    resolvedServerSetUnitPrice !== null &&
+    serverSetBuyValue > 0
+      ? serverSetSubtotal
+      : 0) +
+    (hasExtraComparableRow ? extraComparableSaleTotal : 0);
   const comparableNetSaleTotal = Math.max(
     0,
     comparableGrossSaleTotal - orderTotals.appliedDiscount,
   );
   const hasComparableRow =
-    (isSetMode && resolvedSetUnitPrice !== null && setBuyValue > 0) ||
+    (hasActiveMiniSet && resolvedSetUnitPrice !== null && setBuyValue > 0) ||
+    (hasActiveServerSet &&
+      resolvedServerSetUnitPrice !== null &&
+      serverSetBuyValue > 0) ||
     hasExtraComparableRow;
   const totalProfitLoss = hasComparableRow
     ? comparableNetSaleTotal - comparableBuyTotal
@@ -587,21 +849,41 @@ export function NewDeploymentForm({
 
   function getStep2Error(): string | null {
     if (isSetMode) {
-      if (parsedSetCount < 1) {
-        return "Enter at least 1 KOOMPI Mini Station set";
+      if (!hasActiveMiniSet && !hasActiveServerSet) {
+        return "Enable KOOMPI Mini Station Set or KOOMPI Content Server";
       }
-      if (stationMiniPcSerials.length !== parsedSetCount) {
-        return `Select ${parsedSetCount} Mini PC S/N for the sets (${stationMiniPcSerials.length}/${parsedSetCount} selected)`;
+      if (hasActiveMiniSet) {
+        if (activeMiniSetCount < 1) {
+          return "Enter at least 1 KOOMPI Mini Station set";
+        }
+        if (stationMiniPcSerials.length !== activeMiniSetCount) {
+          return `Select ${activeMiniSetCount} Mini PC S/N for the station sets (${stationMiniPcSerials.length}/${activeMiniSetCount} selected)`;
+        }
+        if (stationMonitorSerials.length !== activeMiniSetCount) {
+          return `Select ${activeMiniSetCount} Monitor S/N for the station sets (${stationMonitorSerials.length}/${activeMiniSetCount} selected)`;
+        }
+        if (
+          !setKeyboardItemId ||
+          !setMousePadItemId ||
+          setKeyboardItemId === setMousePadItemId
+        ) {
+          return "Select both Keyboard & Mouse Set and Mouse Pad SKUs for the station sets";
+        }
       }
-      if (stationMonitorSerials.length !== parsedSetCount) {
-        return `Select ${parsedSetCount} Monitor S/N for the sets (${stationMonitorSerials.length}/${parsedSetCount} selected)`;
-      }
-      if (
-        !setKeyboardItemId ||
-        !setMousePadItemId ||
-        setKeyboardItemId === setMousePadItemId
-      ) {
-        return "Select both Keyboard & Mouse Set and Mouse Pad SKUs for the sets";
+      if (hasActiveServerSet) {
+        if (activeServerSetCount < 1) {
+          return "Enter at least 1 KOOMPI Content Server set";
+        }
+        if (serverSetMiniPcSerials.length !== activeServerSetCount) {
+          return `Select ${activeServerSetCount} Mini unit S/N for KOOMPI Content Server (${serverSetMiniPcSerials.length}/${activeServerSetCount} selected)`;
+        }
+        if (useBulkRouterForServer) {
+          if (!serverSetRouterItemId) {
+            return "Select a Router item for KOOMPI Content Server";
+          }
+        } else if (serverSetRouterSerials.length !== activeServerSetCount) {
+          return `Select ${activeServerSetCount} Router S/N for KOOMPI Content Server (${serverSetRouterSerials.length}/${activeServerSetCount} selected)`;
+        }
       }
       const bulkMap = new Map(bulkItems.map((b) => [b.id, b]));
       for (const reqItem of mergedBulkSelected) {
@@ -636,8 +918,18 @@ export function NewDeploymentForm({
       }
     }
     if (step === 3) {
-      if (isSetMode && (!setPriceCheck.valid || setPriceCheck.normalized === null)) {
-        toast.error("Enter a valid Set Price ($)");
+      if (
+        hasActiveMiniSet &&
+        (!setPriceCheck.valid || setPriceCheck.normalized === null)
+      ) {
+        toast.error("Enter a valid KOOMPI Mini Station Set Price ($)");
+        return;
+      }
+      if (
+        hasActiveServerSet &&
+        (!serverSetPriceCheck.valid || serverSetPriceCheck.normalized === null)
+      ) {
+        toast.error("Enter a valid KOOMPI Content Server Set Price ($)");
         return;
       }
       for (const row of extraProductRows) {
@@ -678,8 +970,14 @@ export function NewDeploymentForm({
     province: (isSchool ? selectedSchool?.province : "") || "",
     address: (isSchool ? selectedSchool?.address : "") || "",
     items: buildDeliveryNoteItems({
-      setCount: isSetMode ? parsedSetCount : null,
+      setCount: hasActiveMiniSet ? activeMiniSetCount : null,
       setComponents: setProductRows.map((row) => ({
+        name: row.name,
+        category: row.category,
+        remarkLines: row.remarkLines,
+      })),
+      serverSetCount: hasActiveServerSet ? activeServerSetCount : null,
+      serverSetComponents: serverSetProductRows.map((row) => ({
         name: row.name,
         category: row.category,
         remarkLines: row.remarkLines,
@@ -697,8 +995,18 @@ export function NewDeploymentForm({
   };
 
   function handleSaveDeployment() {
-    if (isSetMode && (!setPriceCheck.valid || setPriceCheck.normalized === null)) {
-      toast.error("Enter a valid Set Price ($)");
+    if (
+      hasActiveMiniSet &&
+      (!setPriceCheck.valid || setPriceCheck.normalized === null)
+    ) {
+      toast.error("Enter a valid KOOMPI Mini Station Set Price ($)");
+      return;
+    }
+    if (
+      hasActiveServerSet &&
+      (!serverSetPriceCheck.valid || serverSetPriceCheck.normalized === null)
+    ) {
+      toast.error("Enter a valid KOOMPI Content Server Set Price ($)");
       return;
     }
     if (!discountCheck.valid) {
@@ -726,8 +1034,12 @@ export function NewDeploymentForm({
       const res = await createDeploymentAction({
         allocationType,
         pickMode,
-        setCount: isSetMode ? parsedSetCount : null,
-        setUnitPrice: isSetMode ? setPriceCheck.normalized : null,
+        setCount: hasActiveMiniSet ? activeMiniSetCount : null,
+        setUnitPrice: hasActiveMiniSet ? setPriceCheck.normalized : null,
+        serverSetCount: hasActiveServerSet ? activeServerSetCount : null,
+        serverSetUnitPrice: hasActiveServerSet
+          ? serverSetPriceCheck.normalized
+          : null,
         discountAmount:
           orderTotals.appliedDiscount > 0
             ? orderTotals.appliedDiscount.toFixed(2)
@@ -740,9 +1052,17 @@ export function NewDeploymentForm({
         handoverDate,
         warrantyMonths: Number(warrantyMonths),
         stationCount: Math.max(1, totalSelectedUnits),
-        setMiniPcSerials: isSetMode ? stationMiniPcSerials : [],
-        setMonitorSerials: isSetMode ? stationMonitorSerials : [],
-        setBulkItems: isSetMode ? setBulkSelected : [],
+        setMiniPcSerials: hasActiveMiniSet ? stationMiniPcSerials : [],
+        setMonitorSerials: hasActiveMiniSet ? stationMonitorSerials : [],
+        setBulkItems: hasActiveMiniSet ? setBulkSelected : [],
+        serverSetMiniPcSerials: hasActiveServerSet
+          ? serverSetMiniPcSerials
+          : [],
+        serverSetRouterSerials:
+          hasActiveServerSet && !useBulkRouterForServer
+            ? serverSetRouterSerials
+            : [],
+        serverSetBulkItems: hasActiveServerSet ? serverSetBulkSelected : [],
         miniPcSerials: showExtraUnique ? miniPcSerials : [],
         monitorSerials: showExtraUnique ? monitorSerials : [],
         extraSerials: showExtraUnique ? extraSerials : [],
@@ -1135,6 +1455,27 @@ export function NewDeploymentForm({
                     </button>
                   ))}
                 </div>
+                {isSetMode ? (
+                  <>
+                    <span className="h-4 w-px bg-slate-200" />
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={toggleMiniSetPackage}
+                        className={filterPillClassName(includeMiniSet)}
+                      >
+                        KOOMPI Mini Station
+                      </button>
+                      <button
+                        type="button"
+                        onClick={toggleServerSetPackage}
+                        className={filterPillClassName(includeServerSet)}
+                      >
+                        KOOMPI Content Server
+                      </button>
+                    </div>
+                  </>
+                ) : null}
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
@@ -1143,19 +1484,25 @@ export function NewDeploymentForm({
                     {selectedSchool?.name ?? "—"} · {labName}
                   </span>
                 ) : null}
-                {isSetMode ? (
+                {hasActiveMiniSet ? (
                   <span className="rounded-md border border-sky-300 bg-white px-2 py-0.5 font-semibold text-sky-900">
-                    Sets: {parsedSetCount}
+                    Mini: {activeMiniSetCount}
+                  </span>
+                ) : null}
+                {hasActiveServerSet ? (
+                  <span className="rounded-md border border-indigo-300 bg-white px-2 py-0.5 font-semibold text-indigo-900">
+                    Server: {activeServerSetCount}
                   </span>
                 ) : null}
                 <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-slate-700">
                   PC:{" "}
-                  {(isSetMode ? stationMiniPcSerials.length : 0) +
+                  {(hasActiveMiniSet ? stationMiniPcSerials.length : 0) +
+                    (hasActiveServerSet ? serverSetMiniPcSerials.length : 0) +
                     (showExtraUnique ? miniPcSerials.length : 0)}
                 </span>
                 <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-slate-700">
                   Mon:{" "}
-                  {(isSetMode ? stationMonitorSerials.length : 0) +
+                  {(hasActiveMiniSet ? stationMonitorSerials.length : 0) +
                     (showExtraUnique ? monitorSerials.length : 0)}
                 </span>
                 {bulkUnitsCount > 0 ? (
@@ -1166,7 +1513,7 @@ export function NewDeploymentForm({
               </div>
             </div>
 
-            {isSetMode ? (
+            {hasActiveMiniSet ? (
               <div className="space-y-3 rounded-xl border border-sky-200/90 bg-sky-50/30 p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-100 pb-2.5">
                   <div className="flex items-center gap-2">
@@ -1194,12 +1541,13 @@ export function NewDeploymentForm({
                   <div className="space-y-1">
                     <Label className="text-xs">
                       Set Mini PC S/N ({stationMiniPcSerials.length}/
-                      {parsedSetCount} · {availableMiniPcs.length} in stock)
+                      {parsedSetCount} · {availableMiniStationMiniPcs.length} in
+                      stock)
                     </Label>
                     <StockSerialPicker
                       value={stationMiniPcSerials}
                       onChange={handleSetMiniPcChange}
-                      options={availableMiniPcs}
+                      options={availableMiniStationMiniPcs}
                       targetCount={parsedSetCount}
                       placeholder="Select Mini PC S/N..."
                       searchPlaceholder="Search S/N or model..."
@@ -1290,6 +1638,131 @@ export function NewDeploymentForm({
               </div>
             ) : null}
 
+            {hasActiveServerSet ? (
+              <div className="space-y-3 rounded-xl border border-indigo-200/90 bg-indigo-50/30 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-slate-900">
+                      KOOMPI Content Server
+                    </span>
+                    <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-slate-600">
+                      {resolvedServerSetUnitPrice !== null
+                        ? `${formatCurrency(resolvedServerSetUnitPrice)}/set`
+                        : "Fetched from items"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Label className="text-xs">Sets *</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={200}
+                      value={serverSetCountDraft}
+                      onChange={(e) => setServerSetCountDraft(e.target.value)}
+                      className="h-8 w-20 bg-white text-right font-mono text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-3 lg:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs">
+                      Content Server S/N ({serverSetMiniPcSerials.length}/
+                      {parsedServerSetCount} · {availableServerMiniPcs.length}{" "}
+                      in stock)
+                    </Label>
+                    <StockSerialPicker
+                      value={serverSetMiniPcSerials}
+                      onChange={handleServerMiniPcChange}
+                      options={availableServerMiniPcs}
+                      targetCount={parsedServerSetCount}
+                      placeholder="Select Content Server S/N..."
+                      searchPlaceholder="Search S/N or server..."
+                      emptyStockText="No Content Server in stock"
+                      testId="server-set-mini-pc-picker"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label className="text-xs">
+                        {useBulkRouterForServer
+                          ? `Router (${parsedServerSetCount})`
+                          : `Router S/N (${serverSetRouterSerials.length}/${parsedServerSetCount} · ${resolvedSerializedRouterOptions.length} in stock)`}
+                      </Label>
+                      {serializedRouterMatches.length > 0 &&
+                      routerBulkMatches.length > 0 ? (
+                        <div className="flex items-center rounded-md border border-indigo-200 bg-white p-0.5 text-[10.5px]">
+                          <button
+                            type="button"
+                            onClick={() => setServerRouterPickMode("SERIAL")}
+                            className={cn(
+                              "rounded px-1.5 py-0.5 font-medium",
+                              !useBulkRouterForServer
+                                ? "bg-indigo-600 text-white"
+                                : "text-slate-600",
+                            )}
+                          >
+                            S/N
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setServerRouterPickMode("BULK")}
+                            className={cn(
+                              "rounded px-1.5 py-0.5 font-medium",
+                              useBulkRouterForServer
+                                ? "bg-indigo-600 text-white"
+                                : "text-slate-600",
+                            )}
+                          >
+                            Bulk
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {useBulkRouterForServer ? (
+                      <Select
+                        value={serverSetRouterItemId}
+                        onValueChange={(v) => v && setServerSetRouterItemId(v)}
+                      >
+                        <SelectTrigger className="h-8 bg-white text-xs">
+                          <SelectValue>
+                            {(() => {
+                              const found = bulkItems.find(
+                                (b) => b.id === serverSetRouterItemId,
+                              );
+                              return found
+                                ? `${found.name} (${found.hqQuantity} in stock)`
+                                : "Select Router item";
+                            })()}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {resolvedBulkRouterOptions.map((item) => (
+                            <SelectItem key={item.id} value={item.id}>
+                              {item.name} ({item.hqQuantity} in stock)
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <StockSerialPicker
+                        value={serverSetRouterSerials}
+                        onChange={handleServerRouterSerialChange}
+                        options={resolvedSerializedRouterOptions}
+                        targetCount={parsedServerSetCount}
+                        placeholder="Select Router S/N..."
+                        searchPlaceholder="Search S/N or router..."
+                        emptyStockText="No Router S/N in stock"
+                        testId="server-set-router-picker"
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
             {showExtraUnique ? (
               <div
                 className={cn(
@@ -1345,15 +1818,15 @@ export function NewDeploymentForm({
                     />
                   </div>
 
-                  {availableExtras.length > 0 ? (
+                  {availableExtraOtherSerials.length > 0 ? (
                     <div className="space-y-1">
                       <Label className="text-xs">
-                        Other S/N ({availableExtras.length} in stock)
+                        Other S/N ({availableExtraOtherSerials.length} in stock)
                       </Label>
                       <StockSerialPicker
                         value={extraSerials}
                         onChange={setExtraSerials}
-                        options={availableExtras}
+                        options={availableExtraOtherSerials}
                         placeholder="Select other S/N..."
                         searchPlaceholder="Search S/N or item..."
                         emptyStockText="No other S/N in stock"
@@ -1387,9 +1860,20 @@ export function NewDeploymentForm({
                 <p className="text-[11px] text-muted-foreground">Items</p>
                 <p className="mt-0.5 font-mono text-base font-bold text-slate-900">
                   {totalSelectedUnits}
-                  {isSetMode ? (
+                  {hasActiveMiniSet || hasActiveServerSet ? (
                     <span className="ml-1.5 font-sans text-[11px] font-medium text-sky-700">
-                      ({parsedSetCount} set{parsedSetCount === 1 ? "" : "s"})
+                      (
+                      {[
+                        hasActiveMiniSet
+                          ? `${activeMiniSetCount} mini set${activeMiniSetCount === 1 ? "" : "s"}`
+                          : null,
+                        hasActiveServerSet
+                          ? `${activeServerSetCount} server set${activeServerSetCount === 1 ? "" : "s"}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      )
                     </span>
                   ) : null}
                 </p>
@@ -1429,15 +1913,15 @@ export function NewDeploymentForm({
                 <TableHeader>
                   <TableRow className="h-9 text-xs">
                     <TableHead>Product</TableHead>
-                    <TableHead className="text-right">Qty</TableHead>
-                    <TableHead className="text-right">Get In</TableHead>
-                    <TableHead className="text-right">Sale $</TableHead>
-                    <TableHead className="text-right">P / L</TableHead>
-                    <TableHead className="text-right">Total</TableHead>
+                    <TableHead>Qty</TableHead>
+                    <TableHead>Get In</TableHead>
+                    <TableHead>Sale $</TableHead>
+                    <TableHead>P / L</TableHead>
+                    <TableHead>Total</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {isSetMode ? (
+                  {hasActiveMiniSet ? (
                     <TableRow className="h-11 bg-sky-50/40 text-xs">
                       <TableCell className="min-w-0 max-w-[260px]">
                         <div className="truncate font-semibold text-slate-900">
@@ -1445,19 +1929,19 @@ export function NewDeploymentForm({
                         </div>
                         <div className="truncate text-[11px] text-slate-500">
                           {stationMiniPcSerials.length} PC ·{" "}
-                          {stationMonitorSerials.length} Mon · {parsedSetCount}{" "}
-                          KB · {parsedSetCount} Pad
+                          {stationMonitorSerials.length} Mon ·{" "}
+                          {activeMiniSetCount} KB · {activeMiniSetCount} Pad
                         </div>
                       </TableCell>
-                      <TableCell className="text-right font-semibold tabular-nums text-slate-800">
-                        {parsedSetCount}
+                      <TableCell className="font-semibold tabular-nums text-slate-800">
+                        {activeMiniSetCount}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums text-slate-700">
-                        {setBuyValue > 0 && parsedSetCount > 0
-                          ? formatCurrency(setBuyValue / parsedSetCount)
+                      <TableCell className="tabular-nums text-slate-700">
+                        {setBuyValue > 0 && activeMiniSetCount > 0
+                          ? formatCurrency(setBuyValue / activeMiniSetCount)
                           : "—"}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell>
                         <div className="relative inline-block">
                           <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">
                             $
@@ -1472,11 +1956,11 @@ export function NewDeploymentForm({
                               setSetUnitPriceDraft(e.target.value)
                             }
                             placeholder={DEFAULT_SET_UNIT_PRICE}
-                            className="h-8 w-24 pl-5 pr-2 text-right font-mono text-xs"
+                            className="h-8 w-24 pl-5 pr-2 text-left font-mono text-xs"
                           />
                         </div>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell>
                         <ProfitLossPill
                           diff={
                             resolvedSetUnitPrice !== null && setBuyValue > 0
@@ -1485,9 +1969,69 @@ export function NewDeploymentForm({
                           }
                         />
                       </TableCell>
-                      <TableCell className="text-right font-semibold tabular-nums text-slate-900">
+                      <TableCell className="font-semibold tabular-nums text-slate-900">
                         {resolvedSetUnitPrice !== null
                           ? formatCurrency(setSubtotal)
+                          : "—"}
+                      </TableCell>
+                    </TableRow>
+                  ) : null}
+
+                  {hasActiveServerSet ? (
+                    <TableRow className="h-11 bg-indigo-50/40 text-xs">
+                      <TableCell className="min-w-0 max-w-[260px]">
+                        <div className="truncate font-semibold text-slate-900">
+                          KOOMPI Content Server
+                        </div>
+                        <div className="truncate text-[11px] text-slate-500">
+                          {serverSetMiniPcSerials.length} Mini ·{" "}
+                          {useBulkRouterForServer
+                            ? `${activeServerSetCount} Router`
+                            : `${serverSetRouterSerials.length} Router`}
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-semibold tabular-nums text-slate-800">
+                        {activeServerSetCount}
+                      </TableCell>
+                      <TableCell className="tabular-nums text-slate-700">
+                        {serverSetBuyValue > 0 && activeServerSetCount > 0
+                          ? formatCurrency(
+                              serverSetBuyValue / activeServerSetCount,
+                            )
+                          : "—"}
+                      </TableCell>
+                      <TableCell>
+                        <div className="relative inline-block">
+                          <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">
+                            $
+                          </span>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            aria-label="Sale price per KOOMPI Content Server set"
+                            value={serverSetUnitPriceDraft}
+                            onChange={(e) =>
+                              setServerSetPriceOverride(e.target.value)
+                            }
+                            placeholder="0.00"
+                            className="h-8 w-24 pl-5 pr-2 text-left font-mono text-xs"
+                          />
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <ProfitLossPill
+                          diff={
+                            resolvedServerSetUnitPrice !== null &&
+                            serverSetBuyValue > 0
+                              ? serverSetSubtotal - serverSetBuyValue
+                              : null
+                          }
+                        />
+                      </TableCell>
+                      <TableCell className="font-semibold tabular-nums text-slate-900">
+                        {resolvedServerSetUnitPrice !== null
+                          ? formatCurrency(serverSetSubtotal)
                           : "—"}
                       </TableCell>
                     </TableRow>
@@ -1519,15 +2063,15 @@ export function NewDeploymentForm({
                               : row.subtitle}
                           </div>
                         </TableCell>
-                        <TableCell className="text-right font-semibold tabular-nums text-slate-800">
+                        <TableCell className="font-semibold tabular-nums text-slate-800">
                           {row.qty}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums text-slate-700">
+                        <TableCell className="tabular-nums text-slate-700">
                           {row.buyUnitPrice !== null
                             ? formatCurrency(row.buyUnitPrice)
                             : "—"}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell>
                           <div className="relative inline-block">
                             <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">
                               $
@@ -1545,14 +2089,14 @@ export function NewDeploymentForm({
                                 }))
                               }
                               placeholder="0.00"
-                              className="h-8 w-24 pl-5 pr-2 text-right font-mono text-xs"
+                              className="h-8 w-24 pl-5 pr-2 text-left font-mono text-xs"
                             />
                           </div>
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell>
                           <ProfitLossPill diff={linePl} />
                         </TableCell>
-                        <TableCell className="text-right font-semibold tabular-nums text-slate-900">
+                        <TableCell className="font-semibold tabular-nums text-slate-900">
                           {lineSaleTotal !== null
                             ? formatCurrency(lineSaleTotal)
                             : "—"}
@@ -1625,8 +2169,11 @@ export function NewDeploymentForm({
                     : recipientName || funderName}
                 </strong>{" "}
                 · {sendTypeMeta.label}
-                {isSetMode
-                  ? ` · ${parsedSetCount}×${formatCurrency(resolvedSetUnitPrice ?? 450)}`
+                {hasActiveMiniSet
+                  ? ` · ${activeMiniSetCount}×${formatCurrency(resolvedSetUnitPrice ?? 450)}`
+                  : ""}
+                {hasActiveServerSet
+                  ? ` · ${activeServerSetCount}×${resolvedServerSetUnitPrice !== null ? formatCurrency(resolvedServerSetUnitPrice) : "—"} (Server)`
                   : ""}{" "}
                 · {handoverDate} · {warrantyMonths}mo
               </div>

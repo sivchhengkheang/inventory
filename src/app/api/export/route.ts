@@ -150,7 +150,12 @@ export async function GET(request: NextRequest) {
         const setParts: string[] = [];
         if (d.setCount && d.setCount > 0) {
           setParts.push(
-            `${d.setCount} set(s)${d.setUnitPrice ? ` @ $${d.setUnitPrice.toString()}` : ""}`,
+            `${d.setCount} mini set(s)${d.setUnitPrice ? ` @ $${d.setUnitPrice.toString()}` : ""}`,
+          );
+        }
+        if (d.serverSetCount && d.serverSetCount > 0) {
+          setParts.push(
+            `${d.serverSetCount} server set(s)${d.serverSetUnitPrice ? ` @ $${d.serverSetUnitPrice.toString()}` : ""}`,
           );
         }
         if (d.discountAmount && Number(d.discountAmount) > 0) {

@@ -63,7 +63,7 @@ export interface AuditLogRow {
   performedBy: {
     id: string;
     name: string;
-    email: string;
+    email: string | null;
     role: string;
   };
 }
@@ -408,7 +408,6 @@ export function UnifiedLogView({
                 <Table compact>
                   <TableHeader>
                     <TableRow className="h-9 text-xs">
-                      <TableHead className="w-10 text-center">No.</TableHead>
                       <SortableTableHead
                         label="Time"
                         active={movSortField === "time"}
@@ -427,7 +426,6 @@ export function UnifiedLogView({
                       <TableHead>Route</TableHead>
                       <SortableTableHead
                         label="Qty"
-                        align="right"
                         active={movSortField === "qty"}
                         direction={movSortDir}
                         onSort={() => toggleMovSort("qty")}
@@ -438,7 +436,7 @@ export function UnifiedLogView({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {pagedMovements.map((m, idx) => {
+                    {pagedMovements.map((m) => {
                       const routeText = `${m.fromLocation?.name ?? "Office"} → ${m.toLocation?.name ?? "Consumed"}`;
                       const noteText =
                         [m.referenceId, m.note].filter(Boolean).join(" · ") ||
@@ -446,9 +444,6 @@ export function UnifiedLogView({
 
                       return (
                         <TableRow key={m.id} className="h-11 text-xs">
-                          <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                            {movStartIndex + idx + 1}
-                          </TableCell>
                           <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-muted-foreground">
                             {formatDateTime(m.createdAt)}
                           </TableCell>
@@ -476,7 +471,7 @@ export function UnifiedLogView({
                           >
                             {routeText}
                           </TableCell>
-                          <TableCell className="text-right font-semibold tabular-nums text-slate-900">
+                          <TableCell className="font-semibold tabular-nums text-slate-900">
                             {m.quantity}
                           </TableCell>
                           <TableCell
@@ -573,7 +568,6 @@ export function UnifiedLogView({
                 <Table compact>
                   <TableHeader>
                     <TableRow className="h-9 text-xs">
-                      <TableHead className="w-10 text-center">No.</TableHead>
                       <SortableTableHead
                         label="Time"
                         active={auditSortField === "time"}
@@ -600,11 +594,8 @@ export function UnifiedLogView({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {pagedAuditLogs.map((log, idx) => (
+                    {pagedAuditLogs.map((log) => (
                       <TableRow key={log.id} className="h-11 text-xs">
-                        <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                          {auditStartIndex + idx + 1}
-                        </TableCell>
                         <TableCell className="tabular-nums whitespace-nowrap text-[10.5px] text-muted-foreground">
                           {formatDateTime(log.createdAt)}
                         </TableCell>

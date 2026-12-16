@@ -38,7 +38,7 @@ const SYSTEM_LOCATION_FALLBACKS: Record<
   string,
   { name: string; type: LocationType }
 > = {
-  STOCK: { name: "KOOMPI Main Stockroom", type: LocationType.HQ_STOCK },
+  STOCK: { name: "KOOMPI Office", type: LocationType.HQ_STOCK },
   STAGING: { name: "Staging & Assembly", type: LocationType.STAGING },
   BENCH: {
     name: "Inspection & Repair Bench",
@@ -177,6 +177,16 @@ export async function stockIn(
           ? item.unitPrice.toString()
           : null;
 
+      const hasIncomingSaleCost =
+        input.saleCost !== undefined &&
+        input.saleCost !== null &&
+        input.saleCost.trim() !== "";
+      const incomingSaleCost = hasIncomingSaleCost
+        ? normalizeUnitPrice(input.saleCost)
+        : item.saleCost
+          ? item.saleCost.toString()
+          : null;
+
       const catalogPatch: Prisma.ItemCatalogUpdateInput = {};
       if (
         input.unitCost !== undefined &&
@@ -200,12 +210,13 @@ export async function stockIn(
         });
       }
 
-      if (hasIncomingPrice) {
+      if (hasIncomingPrice || hasIncomingSaleCost) {
         await applyCatalogPriceUpdate(tx, {
           item,
-          rawNextPrice: incomingBuyPrice,
+          ...(hasIncomingPrice ? { rawNextPrice: incomingBuyPrice } : {}),
+          ...(hasIncomingSaleCost ? { rawNextSaleCost: incomingSaleCost } : {}),
           performedById,
-          reason: input.note?.trim() || "Updated get-in price on Stock In",
+          reason: input.note?.trim() || "Updated price/cost on Stock In",
         });
       }
 
@@ -269,6 +280,7 @@ export async function stockIn(
           locationId: input.locationId,
           unitCost,
           purchasePrice: incomingBuyPrice,
+          saleCost: incomingSaleCost,
         }));
 
         // Insert in 500-row batches to avoid per-item timeouts and stay below Postgres parameter limits
@@ -725,6 +737,7 @@ export async function getStockInFormData() {
           minStockLevel: true,
           unitCost: true,
           unitPrice: true,
+          saleCost: true,
           model: true,
           cpu: true,
           ram: true,
@@ -756,6 +769,7 @@ export async function getStockInFormData() {
       ...i,
       unitCost: i.unitCost ? i.unitCost.toString() : null,
       unitPrice: i.unitPrice ? i.unitPrice.toString() : null,
+      saleCost: i.saleCost ? i.saleCost.toString() : null,
     })),
     locations,
     existingSerials: existingSerialRows.map((u) => u.serialNumber),
@@ -891,6 +905,7 @@ export async function createInlineCatalogItem(
     ...created,
     unitCost: created.unitCost ? created.unitCost.toString() : null,
     unitPrice: created.unitPrice ? created.unitPrice.toString() : null,
+    saleCost: created.saleCost ? created.saleCost.toString() : null,
   };
 }
 

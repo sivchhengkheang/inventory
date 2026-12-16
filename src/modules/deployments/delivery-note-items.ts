@@ -18,12 +18,21 @@ function detectMonitorSizeLabel(monitors: SetComponentSpec[]): string | null {
   return null;
 }
 
+function appendSpecBullets(lines: string[], comp: SetComponentSpec) {
+  lines.push(`- ${comp.name}`);
+  for (const token of parseSpecLines(comp.remarkLines)) {
+    lines.push(`- ${token}`);
+  }
+}
+
 /**
- * Builds Delivery Note rows keeping KOOMPI MiniStation sets separate from extra unique items.
+ * Builds Delivery Note rows keeping KOOMPI MiniStation sets and KOOMPI Content Server sets separate from extra unique items.
  */
 export function buildDeliveryNoteItems(params: {
   setCount?: number | null;
   setComponents?: SetComponentSpec[];
+  serverSetCount?: number | null;
+  serverSetComponents?: SetComponentSpec[];
   extraItems?: DeliveryNoteItemRow[];
 }): DeliveryNoteItemRow[] {
   const rows: DeliveryNoteItemRow[] = [];
@@ -41,10 +50,7 @@ export function buildDeliveryNoteItems(params: {
     if (miniPcs.length > 0) {
       specLines.push("Specifications:");
       for (const pc of miniPcs) {
-        specLines.push(`- ${pc.name}`);
-        for (const token of parseSpecLines(pc.remarkLines)) {
-          specLines.push(`- ${token}`);
-        }
+        appendSpecBullets(specLines, pc);
       }
     }
 
@@ -75,6 +81,42 @@ export function buildDeliveryNoteItems(params: {
         : "KOOMPI MiniStation",
       qty: count,
       remarkLines: specLines,
+    });
+  }
+
+  const serverCount = params.serverSetCount ?? 0;
+  const serverComponents = params.serverSetComponents ?? [];
+  if (serverCount > 0 && serverComponents.length > 0) {
+    const serverLines: string[] = [];
+    const serverUnits = serverComponents.filter(
+      (c) =>
+        c.category === "MINI_PC" ||
+        (c.name.toLowerCase().includes("server") &&
+          !c.name.toLowerCase().includes("router")),
+    );
+    const others = serverComponents.filter((c) => !serverUnits.includes(c));
+
+    if (serverUnits.length > 0) {
+      serverLines.push("Specifications:");
+      for (const unit of serverUnits) {
+        appendSpecBullets(serverLines, unit);
+      }
+    }
+    if (others.length > 0) {
+      if (serverLines.length > 0) serverLines.push("");
+      if (serverUnits.length === 0) serverLines.push("Specifications:");
+      for (const item of others) {
+        serverLines.push(item.name);
+        for (const token of parseSpecLines(item.remarkLines)) {
+          serverLines.push(`- ${token}`);
+        }
+      }
+    }
+
+    rows.push({
+      name: "KOOMPI Content Server",
+      qty: serverCount,
+      remarkLines: serverLines,
     });
   }
 

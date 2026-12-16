@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { InlineCopyIcon } from "@/components/shared/copy-button";
+import { SpecTagsPopover } from "@/components/shared/spec-tags-popover";
 import { buttonVariants } from "@/components/ui/button";
 import { parseSpecLines } from "@/lib/spec-lines";
 import { cn, formatSignedCurrency } from "@/lib/utils";
@@ -93,35 +94,39 @@ export function buildSpecTags(
     .filter(Boolean);
 }
 
-/** Light-gray inline specification pills so hardware specs read cleanly without truncation. */
+/** Specification preview button with dropdown popover (or inline tags inside detail panels). */
 export function SpecTags({
   tags,
+  inline = false,
   className,
 }: {
   tags: string[];
+  inline?: boolean;
   className?: string;
 }) {
   if (tags.length === 0) {
     return <span className="text-muted-foreground">—</span>;
   }
-  return (
-    <div
-      className={cn(
-        "flex-no-wrap items-center gap-1 overflow-hidden",
-        className,
-      )}
-    >
-      {tags.map((tag, idx) => (
-        <span
-          key={`${tag}-${idx}`}
-          className=" max-w-[155px] truncate px-1.5 font-mono text-[10.5px] leading-tight font-medium text-slate-700"
-          title={tag}
-        >
-          {tag}
-        </span>
-      ))}
-    </div>
-  );
+  if (inline) {
+    return (
+      <div
+        className={cn(
+          "flex flex-wrap items-center justify-start gap-1.5",
+          className,
+        )}
+      >
+        {tags.map((tag, idx) => (
+          <span
+            key={`${tag}-${idx}`}
+            className="rounded-md border border-slate-200/80 bg-slate-50 px-2 py-0.5 font-mono text-[11px] leading-tight font-medium text-slate-700"
+          >
+            {tag}
+          </span>
+        ))}
+      </div>
+    );
+  }
+  return <SpecTagsPopover tags={tags} className={className} />;
 }
 
 /** Compact Profit / Loss pill (Sale Cost - Get-in Price). Shows em dash when not comparable. */

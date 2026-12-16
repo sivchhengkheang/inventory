@@ -470,28 +470,24 @@ export function StationDetailView({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-12 text-center">No.</TableHead>
                 <TableHead>Item</TableHead>
                 <TableHead>Category</TableHead>
                 <TableHead>Serial / Qty</TableHead>
                 <TableHead>Warranty</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+                <TableHead>Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredRows.map((row, idx) => {
+              {filteredRows.map((row) => {
                 if (row.kind === "SERIALIZED") {
                   const warranty = formatWarrantySummary(
                     row.warrantyEnd ? new Date(row.warrantyEnd) : null,
                   );
                   return (
                     <TableRow key={row.id}>
-                      <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                        {idx + 1}
-                      </TableCell>
                       <TableCell className="font-medium text-slate-900">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center justify-start gap-2">
                           <span className="text-slate-400">
                             <CategoryIcon category={row.category} />
                           </span>
@@ -502,7 +498,7 @@ export function StationDetailView({
                         {formatCategoryLabel(row.category)}
                       </TableCell>
                       <TableCell>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center justify-start gap-1.5">
                           <CodePill href={`/components/${row.id}`}>
                             {row.serialNumber}
                           </CodePill>
@@ -524,7 +520,7 @@ export function StationDetailView({
                       <TableCell>
                         <StatusBadge value={row.status} />
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell>
                         <Link
                           href={`/service/new?componentId=${row.id}`}
                           className={rowActionClassName}
@@ -539,11 +535,8 @@ export function StationDetailView({
 
                 return (
                   <TableRow key={row.id}>
-                    <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                      {idx + 1}
-                    </TableCell>
                     <TableCell className="font-medium text-slate-900">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center justify-start gap-2">
                         <span className="text-slate-400">
                           <CategoryIcon category={row.category} />
                         </span>
@@ -565,7 +558,7 @@ export function StationDetailView({
                     <TableCell>
                       <StatusBadge value="ACTIVE" label="In Lab" />
                     </TableCell>
-                    <TableCell className="text-right text-muted-foreground">
+                    <TableCell className="text-muted-foreground">
                       —
                     </TableCell>
                   </TableRow>
@@ -590,27 +583,23 @@ export function StationDetailView({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-12 text-center">No.</TableHead>
                 <TableHead>Ticket</TableHead>
                 <TableHead>Serial No.</TableHead>
                 <TableHead>Problem & Fix</TableHead>
                 <TableHead>Outcome</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Date</TableHead>
-                <TableHead className="text-right">Details</TableHead>
+                <TableHead>Details</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {station.tickets.map((t, idx) => {
+              {station.tickets.map((t) => {
                 const start = formatDate(t.collectedAt);
                 const end = t.closedAt ? formatDate(t.closedAt) : "";
                 const dateLabel =
                   end && end !== start ? `${start} → ${end}` : start;
                 return (
                   <TableRow key={t.id}>
-                    <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                      {idx + 1}
-                    </TableCell>
                     <TableCell>
                       <CodePill href={`/service/${t.id}`}>
                         {t.ticketNo}
@@ -645,7 +634,7 @@ export function StationDetailView({
                     <TableCell className="font-mono text-xs text-muted-foreground">
                       {dateLabel}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell>
                       <Link
                         href={`/service/${t.id}`}
                         className={rowActionClassName}

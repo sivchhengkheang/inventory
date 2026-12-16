@@ -1,11 +1,17 @@
 "use client";
 
-import { useMemo, useState, useTransition, type FormEvent } from "react";
-import { Plus, ShieldCheck, UserCog, Users } from "lucide-react";
+import { useMemo, useRef, useState, useTransition, type ChangeEvent, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { Camera, Loader2, Pencil, Plus, ShieldCheck, UserCog, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import { InitialAvatar } from "@/components/shared/initial-avatar";
-import { PageHeader, TableSection } from "@/components/shared/page-palette";
+import {
+  PageHeader,
+  TableSection,
+  rowActionClassName,
+} from "@/components/shared/page-palette";
+import { compressProofPhoto } from "@/components/shared/proof-photo-field";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { StyledSelect } from "@/components/shared/styled-select";
 import { Button } from "@/components/ui/button";
@@ -25,15 +31,19 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 import {
   createStaffUserAction,
+  updateStaffProfileAction,
   updateStaffUserAction,
 } from "@/modules/settings/settings.actions";
 
 interface StaffRow {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
+  kidNumber?: string | null;
+  avatarUrl?: string | null;
   role: string;
   active: boolean;
 }
@@ -45,13 +55,64 @@ const STAFF_ROLE_OPTIONS = [
   { value: "TECHNICIAN", label: "Technician" },
 ];
 
+const ASSIGNABLE_ROLE_OPTIONS = [
+  ...STAFF_ROLE_OPTIONS,
+  { value: "USER", label: "User (Unassigned)" },
+];
+
 export function TeamView({ staff }: { staff: StaffRow[] }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("WAREHOUSE");
+  const [editingMember, setEditingMember] = useState<StaffRow | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editAvatarUrl, setEditAvatarUrl] = useState<string | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  function openEditMember(member: StaffRow) {
+    setEditingMember(member);
+    setEditName(member.name);
+    setEditAvatarUrl(member.avatarUrl ?? null);
+  }
+
+  async function handleAvatarFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingAvatar(true);
+    try {
+      const encoded = await compressProofPhoto(file);
+      setEditAvatarUrl(encoded);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not process photo");
+    } finally {
+      setUploadingAvatar(false);
+    }
+  }
+
+  function handleSaveProfile(e: FormEvent) {
+    e.preventDefault();
+    if (!editingMember) return;
+    startTransition(async () => {
+      const res = await updateStaffProfileAction({
+        id: editingMember.id,
+        name: editName,
+        avatarUrl: editAvatarUrl,
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success("Profile updated");
+      setEditingMember(null);
+      router.refresh();
+    });
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -59,7 +120,7 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
     return staff.filter(
       (m) =>
         m.name.toLowerCase().includes(q) ||
-        m.email.toLowerCase().includes(q) ||
+        (m.email ?? "").toLowerCase().includes(q) ||
         m.role.toLowerCase().includes(q)
     );
   }, [staff, query]);
@@ -79,6 +140,24 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
       setName("");
       setEmail("");
       setOpen(false);
+      router.refresh();
+    });
+  }
+
+  function handleRoleChange(row: StaffRow, nextRole: string) {
+    if (nextRole === row.role) return;
+    startTransition(async () => {
+      const res = await updateStaffUserAction({
+        id: row.id,
+        role: nextRole,
+        active: row.active,
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(`Role updated for ${row.name}`);
+      router.refresh();
     });
   }
 
@@ -94,6 +173,7 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
         return;
       }
       toast.success(row.active ? "User deactivated" : "User activated");
+      router.refresh();
     });
   }
 
@@ -209,6 +289,105 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
         </DialogContent>
       </Dialog>
 
+      <Dialog
+        open={Boolean(editingMember)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setEditingMember(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-sm">Edit Staff Profile</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSaveProfile} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Profile Photo (Optional)</Label>
+              <div className="flex items-center gap-3">
+                <InitialAvatar
+                  name={editName || editingMember?.name || "?"}
+                  src={editAvatarUrl}
+                  className="h-12 w-12 text-sm"
+                />
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleAvatarFileChange}
+                  className="hidden"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={pending || uploadingAvatar}
+                    onClick={() => avatarInputRef.current?.click()}
+                    className="h-8 bg-white px-2.5 text-xs"
+                  >
+                    {uploadingAvatar ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Camera className="h-3.5 w-3.5 text-sky-600" />
+                    )}
+                    {editAvatarUrl ? "Change Photo" : "Upload Photo"}
+                  </Button>
+                  {editAvatarUrl ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={pending || uploadingAvatar}
+                      onClick={() => setEditAvatarUrl(null)}
+                      className="h-8 px-2 text-xs text-slate-500 hover:text-rose-600"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Remove
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="edit-staff-name" className="text-xs">
+                Name *
+              </Label>
+              <Input
+                id="edit-staff-name"
+                required
+                minLength={2}
+                maxLength={100}
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="Full name"
+                className="h-9 text-sm"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 px-3 text-xs"
+                disabled={pending}
+                onClick={() => setEditingMember(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                disabled={pending || uploadingAvatar || editName.trim().length < 2}
+              >
+                Save Changes
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       <TableSection
         filterBar={
           <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
@@ -235,31 +414,38 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
           <Table>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-12 text-center">No.</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead>Role</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((member, idx) => (
+              {filtered.map((member) => (
                 <TableRow key={member.id} className="h-10 text-xs">
-                  <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                    {idx + 1}
-                  </TableCell>
                   <TableCell className="font-medium">
-                    <div className="flex items-center gap-2.5">
-                      <InitialAvatar name={member.name} />
+                    <div className="flex items-center justify-start gap-2.5">
+                      <InitialAvatar
+                        name={member.name}
+                        src={member.avatarUrl}
+                      />
                       <span>{member.name}</span>
                     </div>
                   </TableCell>
                   <TableCell className="font-mono text-muted-foreground">
-                    {member.email}
+                    {member.email ?? (member.kidNumber ? `ID ${member.kidNumber}` : "—")}
                   </TableCell>
                   <TableCell>
-                    <StatusBadge value={member.role} />
+                    <StyledSelect
+                      value={member.role}
+                      disabled={pending}
+                      onValueChange={(nextRole) =>
+                        handleRoleChange(member, nextRole)
+                      }
+                      options={ASSIGNABLE_ROLE_OPTIONS}
+                      className="h-8 w-44 text-xs"
+                    />
                   </TableCell>
                   <TableCell>
                     <StatusBadge
@@ -268,15 +454,26 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                       tone={member.active ? "green" : "gray"}
                     />
                   </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      disabled={pending}
-                      onClick={() => toggleActive(member)}
-                    >
-                      {member.active ? "Deactivate" : "Activate"}
-                    </Button>
+                  <TableCell>
+                    <div className="flex items-center justify-start gap-1">
+                      <button
+                        type="button"
+                        className={cn(rowActionClassName, "h-7 px-2.5")}
+                        disabled={pending}
+                        onClick={() => openEditMember(member)}
+                      >
+                        <Pencil className="h-3 w-3" />
+                        Edit
+                      </button>
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        disabled={pending}
+                        onClick={() => toggleActive(member)}
+                      >
+                        {member.active ? "Deactivate" : "Activate"}
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

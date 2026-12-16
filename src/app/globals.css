@@ -1089,4 +1089,19 @@ html[data-layout-style="modern"] * {
     border-radius: 0 !important;
     box-shadow: none !important;
   }
+
+  body.print-delivery-note .delivery-note-table thead {
+    display: table-header-group;
+  }
+
+  body.print-delivery-note .delivery-note-table tr,
+  body.print-delivery-note .delivery-note-signature {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body.print-delivery-portrait .delivery-note-portrait-page {
+    break-after: page;
+    page-break-after: always;
+  }
 }

@@ -43,12 +43,15 @@ async function deploySelectedInventory(
     warrantyEnd: Date;
     uniqueSerials: string[];
     setSerialSet?: Set<string>;
+    serverSetSerialSet?: Set<string>;
     bulkItems: Array<{ itemId: string; quantity: number }>;
-    extraBulkQtyByItemId?: Map<string, number> | null;
+    setBulkQtyByItemId?: Map<string, number> | null;
+    serverSetBulkQtyByItemId?: Map<string, number> | null;
     saleCostByItemId: Map<string, string | null>;
     fallbackSaleCostStr: string | null;
     referenceType: string;
     setReferenceType?: string;
+    serverSetReferenceType?: string;
     movementNote: string;
     unitRemark: string | null;
     clearReturnedAt?: boolean;
@@ -104,7 +107,9 @@ async function deploySelectedInventory(
         );
       }
 
-      const isSetUnit = Boolean(params.setSerialSet?.has(sn));
+      const isMiniSetUnit = Boolean(params.setSerialSet?.has(sn));
+      const isServerSetUnit = Boolean(params.serverSetSerialSet?.has(sn));
+      const isSetUnit = isMiniSetUnit || isServerSetUnit;
       const explicitCost = params.saleCostByItemId.has(unit.item.id)
         ? params.saleCostByItemId.get(unit.item.id)!
         : undefined;
@@ -171,9 +176,11 @@ async function deploySelectedInventory(
         movementType: MovementType.DEPLOY_OUT,
         quantity: 1,
         referenceType:
-          isSetUnit && params.setReferenceType
-            ? params.setReferenceType
-            : params.referenceType,
+          isServerSetUnit && params.serverSetReferenceType
+            ? params.serverSetReferenceType
+            : isMiniSetUnit && params.setReferenceType
+              ? params.setReferenceType
+              : params.referenceType,
         referenceId: params.deploymentNo,
         note: params.movementNote,
         performedById: params.createdById,
@@ -191,9 +198,14 @@ async function deploySelectedInventory(
         throw new Error("Invalid bulk item in deployment");
       }
 
-      const pricedBulkQty = params.extraBulkQtyByItemId
-        ? (params.extraBulkQtyByItemId.get(item.id) ?? 0)
-        : bulk.quantity;
+      const miniSetBulkQty = params.setBulkQtyByItemId?.get(item.id) ?? 0;
+      const serverSetBulkQty =
+        params.serverSetBulkQtyByItemId?.get(item.id) ?? 0;
+      const extraBulkQty = Math.max(
+        0,
+        bulk.quantity - miniSetBulkQty - serverSetBulkQty,
+      );
+      const pricedBulkQty = extraBulkQty;
       const explicitCost = params.saleCostByItemId.has(item.id)
         ? params.saleCostByItemId.get(item.id)!
         : undefined;
@@ -270,21 +282,28 @@ async function deploySelectedInventory(
         delta: bulk.quantity,
       });
 
-      const extraBulkQty = params.extraBulkQtyByItemId
-        ? (params.extraBulkQtyByItemId.get(item.id) ?? 0)
-        : bulk.quantity;
-      const setBulkQty = params.extraBulkQtyByItemId
-        ? Math.max(0, bulk.quantity - extraBulkQty)
-        : 0;
-
-      if (setBulkQty > 0) {
+      if (miniSetBulkQty > 0) {
         await recordMovement(tx, {
           itemId: item.id,
           fromLocationId: primarySourceLocationId,
           toLocationId: params.targetLocationId,
           movementType: MovementType.DEPLOY_OUT,
-          quantity: setBulkQty,
+          quantity: miniSetBulkQty,
           referenceType: params.setReferenceType ?? params.referenceType,
+          referenceId: params.deploymentNo,
+          note: params.movementNote,
+          performedById: params.createdById,
+        });
+      }
+      if (serverSetBulkQty > 0) {
+        await recordMovement(tx, {
+          itemId: item.id,
+          fromLocationId: primarySourceLocationId,
+          toLocationId: params.targetLocationId,
+          movementType: MovementType.DEPLOY_OUT,
+          quantity: serverSetBulkQty,
+          referenceType:
+            params.serverSetReferenceType ?? params.referenceType,
           referenceId: params.deploymentNo,
           note: params.movementNote,
           performedById: params.createdById,
@@ -353,11 +372,15 @@ export async function createDeployment(
         saleCostByItemId.set(row.itemId, normalizeUnitPrice(row.saleCost));
       }
 
-      const isSetMode =
+      const hasMiniSet =
         input.pickMode !== "UNIQUE" &&
         Boolean(input.setCount && input.setCount > 0);
-      const setCountValue = isSetMode ? (input.setCount ?? 0) : null;
-      const resolvedSetUnitPriceStr = isSetMode
+      const hasServerSet =
+        input.pickMode !== "UNIQUE" &&
+        Boolean(input.serverSetCount && input.serverSetCount > 0);
+      const isSetMode = hasMiniSet || hasServerSet;
+      const setCountValue = hasMiniSet ? (input.setCount ?? 0) : null;
+      const resolvedSetUnitPriceStr = hasMiniSet
         ? (normalizeUnitPrice(input.setUnitPrice ?? DEFAULT_SET_UNIT_PRICE) ??
           DEFAULT_SET_UNIT_PRICE)
         : null;
@@ -365,30 +388,65 @@ export async function createDeployment(
         resolvedSetUnitPriceStr !== null
           ? Number(resolvedSetUnitPriceStr)
           : null;
+
+      const serverSetCountValue = hasServerSet
+        ? (input.serverSetCount ?? 0)
+        : null;
+      const resolvedServerSetUnitPriceStr = hasServerSet
+        ? normalizeUnitPrice(input.serverSetUnitPrice)
+        : null;
+      const resolvedServerSetUnitPriceNum =
+        resolvedServerSetUnitPriceStr !== null
+          ? Number(resolvedServerSetUnitPriceStr)
+          : null;
+
       const rawDiscountStr = normalizeUnitPrice(input.discountAmount);
       const requestedDiscountNum =
         rawDiscountStr !== null ? Number(rawDiscountStr) : 0;
 
-      const setSerialList = isSetMode
+      const miniSetSerialList = hasMiniSet
         ? [...input.setMiniPcSerials, ...input.setMonitorSerials]
         : [];
-      const setSerialSet = new Set(setSerialList);
+      const setSerialSet = new Set(miniSetSerialList);
+      const serverSetSerialList = hasServerSet
+        ? [...input.serverSetMiniPcSerials, ...input.serverSetRouterSerials]
+        : [];
+      const serverSetSerialSet = new Set(serverSetSerialList);
       const extraSerialList = [
         ...input.miniPcSerials,
         ...input.monitorSerials,
         ...input.extraSerials,
       ];
       const uniqueSerials = Array.from(
-        new Set([...setSerialList, ...extraSerialList]),
+        new Set([...miniSetSerialList, ...serverSetSerialList, ...extraSerialList]),
       );
 
       const mergedBulkMap = new Map<string, number>();
-      const extraBulkQtyByItemId = isSetMode ? new Map<string, number>() : null;
-      if (isSetMode) {
+      const setBulkQtyByItemId = hasMiniSet ? new Map<string, number>() : null;
+      const serverSetBulkQtyByItemId = hasServerSet
+        ? new Map<string, number>()
+        : null;
+      if (hasMiniSet) {
         for (const b of input.setBulkItems) {
           mergedBulkMap.set(
             b.itemId,
             (mergedBulkMap.get(b.itemId) ?? 0) + b.quantity,
+          );
+          setBulkQtyByItemId?.set(
+            b.itemId,
+            (setBulkQtyByItemId.get(b.itemId) ?? 0) + b.quantity,
+          );
+        }
+      }
+      if (hasServerSet) {
+        for (const b of input.serverSetBulkItems) {
+          mergedBulkMap.set(
+            b.itemId,
+            (mergedBulkMap.get(b.itemId) ?? 0) + b.quantity,
+          );
+          serverSetBulkQtyByItemId?.set(
+            b.itemId,
+            (serverSetBulkQtyByItemId.get(b.itemId) ?? 0) + b.quantity,
           );
         }
       }
@@ -397,12 +455,6 @@ export async function createDeployment(
           b.itemId,
           (mergedBulkMap.get(b.itemId) ?? 0) + b.quantity,
         );
-        if (extraBulkQtyByItemId) {
-          extraBulkQtyByItemId.set(
-            b.itemId,
-            (extraBulkQtyByItemId.get(b.itemId) ?? 0) + b.quantity,
-          );
-        }
       }
       const mergedBulkItems = Array.from(mergedBulkMap.entries()).map(
         ([itemId, quantity]) => ({ itemId, quantity }),
@@ -488,6 +540,8 @@ export async function createDeployment(
           stationCount: totalUnitCount,
           setCount: setCountValue,
           setUnitPrice: resolvedSetUnitPriceStr,
+          serverSetCount: serverSetCountValue,
+          serverSetUnitPrice: resolvedServerSetUnitPriceStr,
           discountAmount:
             requestedDiscountNum > 0 ? requestedDiscountNum.toFixed(2) : null,
           unitPrice: fallbackSaleCostStr,
@@ -512,13 +566,18 @@ export async function createDeployment(
         handoverDate,
         warrantyEnd,
         uniqueSerials,
-        setSerialSet: isSetMode ? setSerialSet : undefined,
+        setSerialSet: hasMiniSet ? setSerialSet : undefined,
+        serverSetSerialSet: hasServerSet ? serverSetSerialSet : undefined,
         bulkItems: mergedBulkItems,
-        extraBulkQtyByItemId,
+        setBulkQtyByItemId,
+        serverSetBulkQtyByItemId,
         saleCostByItemId,
         fallbackSaleCostStr: isSetMode ? null : fallbackSaleCostStr,
         referenceType: isSchool ? "DEPLOYMENT" : "ALLOCATION",
         setReferenceType: isSchool ? "DEPLOYMENT_SET" : "ALLOCATION_SET",
+        serverSetReferenceType: isSchool
+          ? "DEPLOYMENT_SERVER_SET"
+          : "ALLOCATION_SERVER_SET",
         movementNote: isSchool
           ? `Sent to ${targetLabName}`
           : `${input.allocationType} → ${resolvedRecipient}`,
@@ -534,17 +593,24 @@ export async function createDeployment(
       let finalUnitPriceStr: string | null = fallbackSaleCostStr;
       let finalDiscountStr: string | null = null;
 
-      if (isSetMode && setCountValue !== null) {
+      if (isSetMode) {
         const totals = computeDeploymentTotals({
-          setCount: setCountValue,
+          setCount: setCountValue ?? 0,
           setUnitPrice: resolvedSetUnitPriceNum,
+          serverSetCount: serverSetCountValue ?? 0,
+          serverSetUnitPrice: resolvedServerSetUnitPriceNum,
           extraSaleSubtotal: deployedTotals.totalSaleAmount ?? 0,
           discountAmount: requestedDiscountNum,
         });
-        finalTotalStr = totals.netTotal.toFixed(2);
+        const hasSetPrice =
+          (hasMiniSet && resolvedSetUnitPriceNum !== null) ||
+          (hasServerSet && resolvedServerSetUnitPriceNum !== null) ||
+          deployedTotals.totalSaleAmount !== null;
+        finalTotalStr = hasSetPrice ? totals.netTotal.toFixed(2) : null;
         finalDiscountStr =
           totals.appliedDiscount > 0 ? totals.appliedDiscount.toFixed(2) : null;
-        finalUnitPriceStr = resolvedSetUnitPriceStr;
+        finalUnitPriceStr =
+          resolvedSetUnitPriceStr ?? resolvedServerSetUnitPriceStr;
       } else {
         const baseTotal =
           deployedTotals.totalSaleAmount !== null
@@ -597,6 +663,8 @@ export async function createDeployment(
           pickMode: input.pickMode,
           setCount: setCountValue,
           setUnitPrice: resolvedSetUnitPriceStr,
+          serverSetCount: serverSetCountValue,
+          serverSetUnitPrice: resolvedServerSetUnitPriceStr,
           discountAmount: finalDiscountStr,
           totalAmount: finalTotalStr,
           recipient: resolvedRecipient,
@@ -1105,7 +1173,12 @@ export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
 
   const deploymentNos = rows.map((d) => d.deploymentNo);
   const setDepNos = rows
-    .filter((d) => d.setCount && d.setCount > 0 && !d.cancelledAt)
+    .filter(
+      (d) =>
+        !d.cancelledAt &&
+        ((d.setCount && d.setCount > 0) ||
+          (d.serverSetCount && d.serverSetCount > 0)),
+    )
     .map((d) => d.deploymentNo);
   const [bulkMoves, unitSetMoves] = await Promise.all([
     deploymentNos.length > 0
@@ -1138,9 +1211,20 @@ export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
             movementType: MovementType.DEPLOY_OUT,
             componentUnitId: { not: null },
             referenceId: { in: setDepNos },
-            referenceType: { in: ["DEPLOYMENT_SET", "ALLOCATION_SET"] },
+            referenceType: {
+              in: [
+                "DEPLOYMENT_SET",
+                "ALLOCATION_SET",
+                "DEPLOYMENT_SERVER_SET",
+                "ALLOCATION_SERVER_SET",
+              ],
+            },
           },
-          select: { referenceId: true, componentUnitId: true },
+          select: {
+            referenceId: true,
+            referenceType: true,
+            componentUnitId: true,
+          },
         })
       : Promise.resolve([]),
   ]);
@@ -1153,12 +1237,16 @@ export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
     bulkByDepNo.set(m.referenceId, list);
   }
 
-  const unitSetIdsByDepNo = new Map<string, Set<string>>();
+  const unitMiniSetIdsByDepNo = new Map<string, Set<string>>();
+  const unitServerSetIdsByDepNo = new Map<string, Set<string>>();
   for (const m of unitSetMoves) {
     if (!m.referenceId || !m.componentUnitId) continue;
-    const set = unitSetIdsByDepNo.get(m.referenceId) ?? new Set<string>();
+    const targetMap = m.referenceType?.endsWith("_SERVER_SET")
+      ? unitServerSetIdsByDepNo
+      : unitMiniSetIdsByDepNo;
+    const set = targetMap.get(m.referenceId) ?? new Set<string>();
     set.add(m.componentUnitId);
-    unitSetIdsByDepNo.set(m.referenceId, set);
+    targetMap.set(m.referenceId, set);
   }
 
   return rows.map((d) => {
@@ -1188,6 +1276,7 @@ export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
       serials: string[];
     };
     const setNoteMap = new Map<string, NoteEntry>();
+    const serverSetNoteMap = new Map<string, NoteEntry>();
     const extraNoteMap = new Map<string, NoteEntry>();
 
     const appendUnit = (
@@ -1238,21 +1327,37 @@ export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
 
     if (!d.cancelledAt) {
       const depBulkMoves = bulkByDepNo.get(d.deploymentNo) ?? [];
-      const depSetUnitIds = unitSetIdsByDepNo.get(d.deploymentNo);
+      const depMiniSetUnitIds = unitMiniSetIdsByDepNo.get(d.deploymentNo);
+      const depServerSetUnitIds = unitServerSetIdsByDepNo.get(d.deploymentNo);
       const hasTaggedSet =
-        Boolean(depSetUnitIds && depSetUnitIds.size > 0) ||
-        depBulkMoves.some((bm) => bm.referenceType?.endsWith("_SET"));
+        Boolean(depMiniSetUnitIds && depMiniSetUnitIds.size > 0) ||
+        Boolean(depServerSetUnitIds && depServerSetUnitIds.size > 0) ||
+        depBulkMoves.some(
+          (bm) =>
+            bm.referenceType?.endsWith("_SERVER_SET") ||
+            bm.referenceType?.endsWith("_SET"),
+        );
 
-      if (d.setCount && d.setCount > 0 && hasTaggedSet) {
+      if (
+        ((d.setCount && d.setCount > 0) ||
+          (d.serverSetCount && d.serverSetCount > 0)) &&
+        hasTaggedSet
+      ) {
         for (const c of d.components) {
-          appendUnit(depSetUnitIds?.has(c.id) ? setNoteMap : extraNoteMap, c);
+          const targetMap = depServerSetUnitIds?.has(c.id)
+            ? serverSetNoteMap
+            : depMiniSetUnitIds?.has(c.id)
+              ? setNoteMap
+              : extraNoteMap;
+          appendUnit(targetMap, c);
         }
         for (const bm of depBulkMoves) {
-          appendBulk(
-            bm.referenceType?.endsWith("_SET") ? setNoteMap : extraNoteMap,
-            bm,
-            bm.quantity,
-          );
+          const targetMap = bm.referenceType?.endsWith("_SERVER_SET")
+            ? serverSetNoteMap
+            : bm.referenceType?.endsWith("_SET")
+              ? setNoteMap
+              : extraNoteMap;
+          appendBulk(targetMap, bm, bm.quantity);
         }
       } else if (d.setCount && d.setCount > 0) {
         const remainingByCat = new Map<string, number>([
@@ -1298,6 +1403,12 @@ export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
         category: row.category,
         remarkLines: Array.from(row.specsSet),
       })),
+      serverSetCount: d.serverSetCount,
+      serverSetComponents: Array.from(serverSetNoteMap.values()).map((row) => ({
+        name: row.name,
+        category: row.category,
+        remarkLines: Array.from(row.specsSet),
+      })),
       extraItems: Array.from(extraNoteMap.values()).map((row) => ({
         name: row.name,
         qty: row.qty,
@@ -1308,6 +1419,9 @@ export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
     return {
       ...d,
       setUnitPrice: d.setUnitPrice ? d.setUnitPrice.toString() : null,
+      serverSetUnitPrice: d.serverSetUnitPrice
+        ? d.serverSetUnitPrice.toString()
+        : null,
       discountAmount: d.discountAmount ? d.discountAmount.toString() : null,
       unitPrice: d.unitPrice ? d.unitPrice.toString() : null,
       totalAmount: d.totalAmount ? d.totalAmount.toString() : null,
@@ -1375,6 +1489,7 @@ export async function getNewDeploymentFormData() {
               name: true,
               model: true,
               category: true,
+              categoryLabel: true,
               unitPrice: true,
               saleCost: true,
               cpu: true,
@@ -1444,6 +1559,7 @@ export async function getNewDeploymentFormData() {
       name: i.name,
       model: i.model,
       category: i.category,
+      categoryLabel: i.categoryLabel,
       uom: i.uom,
       unitPrice: i.unitPrice ? i.unitPrice.toString() : null,
       saleCost: i.saleCost ? i.saleCost.toString() : null,

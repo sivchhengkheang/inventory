@@ -1,9 +1,9 @@
 "use client";
 
+import { useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   ChevronDown,
   ChevronRight,
   LogOut,
@@ -12,6 +12,7 @@ import {
   Plus,
   Search,
 } from "lucide-react";
+import { signOutAction } from "@/app/auth/actions";
 import { resolveHeaderContext } from "@/components/layout/nav-config";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -24,36 +25,33 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { SessionStaff } from "@/lib/auth";
-import {
-  createSupabaseBrowserClient,
-  isSupabaseConfigured,
-} from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 interface TopHeaderProps {
   staff: SessionStaff;
-  backHref?: string;
   onOpenSearch: () => void;
   onOpenMobileMenu: () => void;
 }
 
 export function TopHeader({
-  backHref,
   staff,
   onOpenSearch,
   onOpenMobileMenu,
 }: TopHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const [, startTransition] = useTransition();
   const ctx = resolveHeaderContext(pathname);
 
-  async function handleSignOut() {
-    if (isSupabaseConfigured() && !staff.isDevBypass) {
-      const supabase = createSupabaseBrowserClient();
-      await supabase.auth.signOut();
+  function handleSignOut() {
+    if (staff.isDevBypass) {
+      router.push("/login");
+      router.refresh();
+      return;
     }
-    router.push("/login");
-    router.refresh();
+    startTransition(() => {
+      void signOutAction();
+    });
   }
 
   const crumbs = ctx.title.split(" / ");
@@ -138,9 +136,18 @@ export function TopHeader({
               />
             }
           >
-            <span className="ui-avatar-circle flex h-7 w-7 items-center justify-center rounded-full text-[11.5px] font-semibold text-white">
-              {staff.name.slice(0, 1).toUpperCase()}
-            </span>
+            {staff.avatarUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={staff.avatarUrl}
+                alt={staff.name}
+                className="h-7 w-7 rounded-full border border-white/80 object-cover"
+              />
+            ) : (
+              <span className="ui-avatar-circle flex h-7 w-7 items-center justify-center rounded-full text-[11.5px] font-semibold text-white">
+                {staff.name.slice(0, 1).toUpperCase()}
+              </span>
+            )}
             <span className="hidden max-w-32 flex-col items-start leading-tight lg:flex">
               <span className="max-w-32 truncate font-medium text-slate-800">
                 {staff.name}
@@ -158,7 +165,7 @@ export function TopHeader({
                   {staff.name}
                 </p>
                 <p className="truncate text-[11px] font-normal text-muted-foreground">
-                  {staff.email}
+                  {staff.email ?? (staff.kidNumber ? `ID ${staff.kidNumber}` : "Staff")}
                 </p>
               </DropdownMenuLabel>
             </DropdownMenuGroup>

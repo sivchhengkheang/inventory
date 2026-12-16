@@ -647,25 +647,21 @@ export function PurchasingView({
           <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-12 text-center">No.</TableHead>
                 <TableHead>Order #</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Date / ETA</TableHead>
                 <TableHead>Items</TableHead>
-                <TableHead className="text-right">Cost</TableHead>
+                <TableHead>Cost</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredOrders.map((po, idx) => {
+              {filteredOrders.map((po) => {
                 const poTotal = po.items.reduce(
                   (s, l) => s + l.orderedQty * Number(l.unitCost),
                   0
                 );
                 return (
                   <TableRow key={po.id} className="align-top text-xs">
-                    <TableCell className="py-3 text-center font-mono text-slate-400">
-                      {idx + 1}
-                    </TableCell>
                     <TableCell className="py-3">
                       <CodePill>{po.poNumber}</CodePill>
                       <div className="mt-1 text-[11px] text-slate-400">
@@ -721,7 +717,7 @@ export function PurchasingView({
                         })}
                       </div>
                     </TableCell>
-                    <TableCell className="py-3 text-right font-semibold tabular-nums">
+                    <TableCell className="py-3 font-semibold tabular-nums">
                       {formatCurrency(poTotal)}
                     </TableCell>
                   </TableRow>

@@ -44,7 +44,7 @@ describe("set-pricing and Set/Set+Unique schema validation", () => {
     ).toEqual({ valid: true, discountAmount: 500 });
   });
 
-  it("computes net deployment totals for Set and Set + Unique", () => {
+  it("computes net deployment totals for Set, Content Server Set, and Set + Unique", () => {
     expect(
       computeDeploymentTotals({
         setCount: 10,
@@ -54,9 +54,27 @@ describe("set-pricing and Set/Set+Unique schema validation", () => {
       }),
     ).toEqual({
       setSubtotal: 4500,
+      serverSetSubtotal: 0,
       grossSubtotal: 4740,
       appliedDiscount: 100,
       netTotal: 4640,
+    });
+
+    expect(
+      computeDeploymentTotals({
+        setCount: 10,
+        setUnitPrice: 450,
+        serverSetCount: 1,
+        serverSetUnitPrice: 435,
+        extraSaleSubtotal: 120,
+        discountAmount: 55,
+      }),
+    ).toEqual({
+      setSubtotal: 4500,
+      serverSetSubtotal: 435,
+      grossSubtotal: 5055,
+      appliedDiscount: 55,
+      netTotal: 5000,
     });
   });
 
@@ -209,6 +227,113 @@ describe("set-pricing and Set/Set+Unique schema validation", () => {
         qty: 3,
         remarkLines: [],
       },
+    ]);
+  });
+
+  it("validates combined Mini Station + KOOMPI Content Server sets and rejects cross-set duplicates", () => {
+    const validCombined = createDeploymentSchema.safeParse({
+      allocationType: "SCHOOL",
+      pickMode: "SET_AND_UNIQUE",
+      setCount: 2,
+      setUnitPrice: "450.00",
+      serverSetCount: 1,
+      serverSetUnitPrice: "435.00",
+      funderId: "f_1",
+      schoolId: "s_1",
+      labLocationId: "lab_1",
+      handoverDate: "2026-12-16",
+      setMiniPcSerials: ["PC-1", "PC-2"],
+      setMonitorSerials: ["MON-1", "MON-2"],
+      setBulkItems: [
+        { itemId: "kb_1", quantity: 2 },
+        { itemId: "pad_1", quantity: 2 },
+      ],
+      serverSetMiniPcSerials: ["PC-SERVER-1"],
+      serverSetBulkItems: [{ itemId: "router_1", quantity: 1 }],
+      extraSerials: [],
+      bulkItems: [{ itemId: "cable_1", quantity: 2 }],
+    });
+    expect(validCombined.success).toBe(true);
+
+    const validServerOnly = createDeploymentSchema.safeParse({
+      allocationType: "SCHOOL",
+      pickMode: "SET",
+      serverSetCount: 1,
+      serverSetUnitPrice: "435.00",
+      funderId: "f_1",
+      schoolId: "s_1",
+      labLocationId: "lab_1",
+      handoverDate: "2026-12-16",
+      serverSetMiniPcSerials: ["PC-SERVER-1"],
+      serverSetRouterSerials: ["RTR-1"],
+    });
+    expect(validServerOnly.success).toBe(true);
+
+    const crossSetDuplicate = createDeploymentSchema.safeParse({
+      allocationType: "SCHOOL",
+      pickMode: "SET",
+      setCount: 1,
+      setUnitPrice: "450.00",
+      serverSetCount: 1,
+      serverSetUnitPrice: "435.00",
+      funderId: "f_1",
+      schoolId: "s_1",
+      labLocationId: "lab_1",
+      handoverDate: "2026-12-16",
+      setMiniPcSerials: ["PC-1"],
+      setMonitorSerials: ["MON-1"],
+      setBulkItems: [
+        { itemId: "kb_1", quantity: 1 },
+        { itemId: "pad_1", quantity: 1 },
+      ],
+      serverSetMiniPcSerials: ["PC-1"],
+      serverSetBulkItems: [{ itemId: "router_1", quantity: 1 }],
+    });
+    expect(crossSetDuplicate.success).toBe(false);
+  });
+
+  it("outputs KOOMPI Content Server as its own row on the delivery note", () => {
+    const rows = buildDeliveryNoteItems({
+      setCount: 10,
+      setComponents: [
+        {
+          name: "KOOMPI Mini",
+          category: "MINI_PC",
+          remarkLines: ["Model: V2"],
+        },
+        {
+          name: "KOOMPI Monitor",
+          category: "MONITOR",
+          remarkLines: ["24 inch FHD LED"],
+        },
+      ],
+      serverSetCount: 1,
+      serverSetComponents: [
+        {
+          name: "KOOMPI Mini",
+          category: "MINI_PC",
+          remarkLines: ["Model: V2", "CPU: Intel Processor Alder Lake-N150"],
+        },
+        {
+          name: "Router",
+          category: "OTHER",
+          remarkLines: ["Dual-band Wi-Fi Router"],
+        },
+      ],
+    });
+
+    expect(rows.map((r) => ({ name: r.name, qty: r.qty }))).toEqual([
+      { name: "KOOMPI MiniStation (24inch)", qty: 10 },
+      { name: "KOOMPI Content Server", qty: 1 },
+    ]);
+    expect(rows[1]?.remarkLines).toEqual([
+      "Specifications:",
+      "- KOOMPI Mini",
+      "- Model: V2",
+      "- CPU: Intel Processor Alder Lake-N150",
+      "",
+      "Router",
+      "- Dual-band Wi-Fi Router",
     ]);
   });
 });

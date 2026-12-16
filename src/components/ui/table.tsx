@@ -16,7 +16,7 @@ function Table({
       <table
         data-slot="table"
         data-compact={compact ? "true" : undefined}
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn("w-full table-auto caption-bottom text-sm", className)}
         {...props}
       />
     </div>
@@ -77,7 +77,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-11 px-4 [[data-compact=true]_&:not(:first-child):not(:last-child)]:px-2 first:pl-5 last:pr-5 text-left align-middle text-xs font-semibold uppercase tracking-wider whitespace-nowrap text-slate-500 [&:has([role=checkbox])]:pr-2",
+        "h-11 px-4 [[data-compact=true]_&:not(:first-child):not(:last-child)]:px-3.5 first:pl-5 last:pr-5 text-left align-middle text-xs font-semibold uppercase tracking-wider whitespace-nowrap text-slate-500 [&:has([role=checkbox])]:pr-3",
         className
       )}
       {...props}
@@ -90,7 +90,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "px-4 py-3.5 [[data-compact=true]_&:not(:first-child):not(:last-child)]:px-2 first:pl-5 last:pr-5 text-[13px] tabular-nums align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-2",
+        "px-4 py-3.5 [[data-compact=true]_&:not(:first-child):not(:last-child)]:px-3.5 [[data-compact=true]_&]:py-3 first:pl-5 last:pr-5 text-left text-[13px] tabular-nums align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-3",
         className
       )}
       {...props}

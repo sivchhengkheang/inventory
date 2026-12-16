@@ -13,6 +13,8 @@ export const createDeploymentSchema = z
     pickMode: z.enum(["UNIQUE", "SET", "SET_AND_UNIQUE"]).default("UNIQUE"),
     setCount: z.coerce.number().int().min(1).max(200).optional().nullable(),
     setUnitPrice: unitPriceFieldSchema.optional().nullable(),
+    serverSetCount: z.coerce.number().int().min(1).max(200).optional().nullable(),
+    serverSetUnitPrice: unitPriceFieldSchema.optional().nullable(),
     discountAmount: unitPriceFieldSchema.optional().nullable(),
     deploymentNo: z.string().trim().max(40).optional(),
     funderId: z.string().optional().nullable(),
@@ -29,6 +31,9 @@ export const createDeploymentSchema = z
     setMiniPcSerials: z.array(z.string().trim().min(1)).default([]),
     setMonitorSerials: z.array(z.string().trim().min(1)).default([]),
     setBulkItems: z.array(bulkLineSchema).default([]),
+    serverSetMiniPcSerials: z.array(z.string().trim().min(1)).default([]),
+    serverSetRouterSerials: z.array(z.string().trim().min(1)).default([]),
+    serverSetBulkItems: z.array(bulkLineSchema).default([]),
     miniPcSerials: z.array(z.string().trim().min(1)).default([]),
     monitorSerials: z.array(z.string().trim().min(1)).default([]),
     extraSerials: z.array(z.string().trim().min(1)).default([]),
@@ -47,27 +52,32 @@ export const createDeploymentSchema = z
   })
   .superRefine((val, ctx) => {
     if (val.pickMode !== "UNIQUE") {
-      const targetSets = val.setCount ?? 0;
-      if (targetSets < 1) {
+      const targetMiniSets = val.setCount ?? 0;
+      const targetServerSets = val.serverSetCount ?? 0;
+
+      if (targetMiniSets < 1 && targetServerSets < 1) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Enter at least 1 KOOMPI Mini Station set",
+          message: "Enter at least 1 Mini Station set or Content Server set",
           path: ["setCount"],
         });
-      } else {
+      }
+
+      const miniStationSerials: string[] = [];
+      if (targetMiniSets > 0) {
         const setMiniSet = new Set(val.setMiniPcSerials);
         const setMonSet = new Set(val.setMonitorSerials);
-        if (setMiniSet.size !== targetSets) {
+        if (setMiniSet.size !== targetMiniSets) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: `Select ${targetSets} unique Mini PC S/N for the station sets`,
+            message: `Select ${targetMiniSets} unique Mini PC S/N for the station sets`,
             path: ["setMiniPcSerials"],
           });
         }
-        if (setMonSet.size !== targetSets) {
+        if (setMonSet.size !== targetMiniSets) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: `Select ${targetSets} unique Monitor S/N for the station sets`,
+            message: `Select ${targetMiniSets} unique Monitor S/N for the station sets`,
             path: ["setMonitorSerials"],
           });
         }
@@ -75,29 +85,76 @@ export const createDeploymentSchema = z
         if (
           val.setBulkItems.length !== 2 ||
           distinctBulkIds.size !== 2 ||
-          val.setBulkItems.some((b) => b.quantity !== targetSets)
+          val.setBulkItems.some((b) => b.quantity !== targetMiniSets)
         ) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: `Select Keyboard & Mouse Set and Mouse Pad (${targetSets} each) for the station sets`,
+            message: `Select Keyboard & Mouse Set and Mouse Pad (${targetMiniSets} each) for the station sets`,
             path: ["setBulkItems"],
           });
         }
+        miniStationSerials.push(...setMiniSet, ...setMonSet);
+      }
 
-        const extraSerialSet = new Set([
-          ...val.miniPcSerials,
-          ...val.monitorSerials,
-          ...val.extraSerials,
-        ]);
-        for (const sn of [...setMiniSet, ...setMonSet]) {
-          if (extraSerialSet.has(sn)) {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              message: `Serial ${sn} cannot be picked in both Set and Extra Unique items`,
-              path: ["extraSerials"],
-            });
-            break;
-          }
+      const serverSerials: string[] = [];
+      if (targetServerSets > 0) {
+        const serverMiniSet = new Set(val.serverSetMiniPcSerials);
+        const serverRouterSerialSet = new Set(val.serverSetRouterSerials);
+        const serverBulkTotal = val.serverSetBulkItems.reduce(
+          (sum, b) => sum + b.quantity,
+          0,
+        );
+
+        if (serverMiniSet.size !== targetServerSets) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Select ${targetServerSets} unique Mini unit S/N for KOOMPI Content Server sets`,
+            path: ["serverSetMiniPcSerials"],
+          });
+        }
+
+        const validSerializedRouters =
+          serverRouterSerialSet.size === targetServerSets && serverBulkTotal === 0;
+        const validBulkRouters =
+          val.serverSetBulkItems.length === 1 &&
+          serverBulkTotal === targetServerSets &&
+          serverRouterSerialSet.size === 0;
+        if (!validSerializedRouters && !validBulkRouters) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Select ${targetServerSets} Router(s) for KOOMPI Content Server sets`,
+            path: ["serverSetRouterSerials"],
+          });
+        }
+
+        serverSerials.push(...serverMiniSet, ...serverRouterSerialSet);
+      }
+
+      const miniStationSerialSet = new Set(miniStationSerials);
+      for (const sn of serverSerials) {
+        if (miniStationSerialSet.has(sn)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Serial ${sn} cannot be picked in both Mini Station Set and KOOMPI Content Server Set`,
+            path: ["serverSetMiniPcSerials"],
+          });
+          break;
+        }
+      }
+
+      const extraSerialSet = new Set([
+        ...val.miniPcSerials,
+        ...val.monitorSerials,
+        ...val.extraSerials,
+      ]);
+      for (const sn of [...miniStationSerials, ...serverSerials]) {
+        if (extraSerialSet.has(sn)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Serial ${sn} cannot be picked in both Set and Extra Unique items`,
+            path: ["extraSerials"],
+          });
+          break;
         }
       }
     }
@@ -139,6 +196,9 @@ export const createDeploymentSchema = z
       val.setMiniPcSerials.length +
       val.setMonitorSerials.length +
       val.setBulkItems.reduce((sum, b) => sum + b.quantity, 0) +
+      val.serverSetMiniPcSerials.length +
+      val.serverSetRouterSerials.length +
+      val.serverSetBulkItems.reduce((sum, b) => sum + b.quantity, 0) +
       val.miniPcSerials.length +
       val.monitorSerials.length +
       val.extraSerials.length +

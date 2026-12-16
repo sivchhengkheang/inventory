@@ -400,15 +400,14 @@ export function StocktakeView({
           <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-12 text-center">No.</TableHead>
                 <TableHead>Item Name</TableHead>
-                <TableHead className="text-right">System</TableHead>
-                <TableHead className="w-36 text-right">Real Count</TableHead>
-                <TableHead className="text-right">Diff</TableHead>
+                <TableHead>System</TableHead>
+                <TableHead className="w-36">Real Count</TableHead>
+                <TableHead>Diff</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {bulkItems.map((item, idx) => {
+              {bulkItems.map((item) => {
                 const expected = expectedQtyFor(item);
                 const rawVal = countedMap[item.id];
                 const counted =
@@ -416,16 +415,13 @@ export function StocktakeView({
                 const variance = counted - expected;
                 return (
                   <TableRow key={item.id} className="h-9 text-xs">
-                    <TableCell className="text-center font-mono text-slate-400">
-                      {idx + 1}
-                    </TableCell>
                     <TableCell className="font-medium text-slate-900">
                       {item.name}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="font-mono tabular-nums">
                       {expected}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell>
                       <Input
                         type="number"
                         min={0}
@@ -436,12 +432,12 @@ export function StocktakeView({
                             [item.id]: e.target.value,
                           }))
                         }
-                        className="ml-auto h-7 w-24 text-right font-mono text-xs"
+                        className="h-7 w-24 text-left font-mono text-xs"
                       />
                     </TableCell>
                     <TableCell
                       className={cn(
-                        "text-right font-mono font-semibold tabular-nums",
+                        "font-mono font-semibold tabular-nums",
                         variance === 0
                           ? "text-slate-400"
                           : variance > 0
@@ -463,12 +459,11 @@ export function StocktakeView({
         <Table compact>
           <TableHeader>
             <TableRow className="h-9 text-xs">
-              <TableHead className="w-12 text-center">No.</TableHead>
               <TableHead>Session</TableHead>
               <TableHead>Completed</TableHead>
               <TableHead>Location</TableHead>
               <TableHead>Conducted By</TableHead>
-              <TableHead className="text-right">Items Checked</TableHead>
+              <TableHead>Items Checked</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Notes</TableHead>
             </TableRow>
@@ -477,20 +472,17 @@ export function StocktakeView({
             {recentSessions.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={8}
+                  colSpan={7}
                   className="py-8 text-center text-xs text-muted-foreground"
                 >
                   No physical stocktake sessions recorded yet
                 </TableCell>
               </TableRow>
             ) : (
-              recentSessions.map((s, idx) => {
+              recentSessions.map((s) => {
                 const variances = s.entries.filter((e) => e.variance !== 0).length;
                 return (
                   <TableRow key={s.id} className="h-9 text-xs">
-                    <TableCell className="text-center font-mono text-slate-400">
-                      {idx + 1}
-                    </TableCell>
                     <TableCell className="font-mono font-semibold text-slate-900">
                       {s.sessionNo}
                     </TableCell>
@@ -499,7 +491,7 @@ export function StocktakeView({
                     </TableCell>
                     <TableCell>{s.location.name}</TableCell>
                     <TableCell>{s.createdBy.name}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="font-mono tabular-nums">
                       {s.entries.length}
                     </TableCell>
                     <TableCell>

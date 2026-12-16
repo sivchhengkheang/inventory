@@ -11,6 +11,7 @@ import {
   deleteLookupSchema,
   updateLocationSchema,
   updateLookupSchema,
+  updateStaffProfileSchema,
   updateStaffRoleSchema,
 } from "@/modules/settings/settings.schema";
 import * as settingsService from "@/modules/settings/settings.service";
@@ -139,6 +140,24 @@ export async function updateStaffUserAction(
     }
     await settingsService.updateStaffUser(parsed.data);
     revalidatePath("/settings/team");
+    return actionOk(undefined);
+  } catch (err) {
+    return actionErr(err);
+  }
+}
+
+export async function updateStaffProfileAction(
+  raw: unknown
+): Promise<ActionResult<void>> {
+  try {
+    await requireStaffAction([StaffRole.ADMIN]);
+    const parsed = updateStaffProfileSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
+    }
+    await settingsService.updateStaffProfile(parsed.data);
+    revalidatePath("/settings/team");
+    revalidatePath("/", "layout");
     return actionOk(undefined);
   } catch (err) {
     return actionErr(err);

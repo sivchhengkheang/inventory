@@ -340,7 +340,6 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
           <Table compact>
             <TableHeader>
               <TableRow className="h-9 text-xs">
-                <TableHead className="w-10 text-center">No.</TableHead>
                 <SortableTableHead
                   label="Funder / Org"
                   active={sortField === "name"}
@@ -350,35 +349,30 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
                 <TableHead>Contact</TableHead>
                 <SortableTableHead
                   label="Orders"
-                  align="right"
                   active={sortField === "orders"}
                   direction={sortDirection}
                   onSort={() => toggleSort("orders")}
                 />
                 <SortableTableHead
                   label="Items"
-                  align="right"
                   active={sortField === "items"}
                   direction={sortDirection}
                   onSort={() => toggleSort("items")}
                 />
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((f, idx) => {
+              {filtered.map((f) => {
                 const contact =
                   [f.phone, f.email].filter(Boolean).join(" · ") || "—";
 
                 return (
                   <TableRow key={f.id} className="h-11 text-xs">
-                    <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                      {idx + 1}
-                    </TableCell>
                     <TableCell className="max-w-[240px]">
                       <Link
                         href={`/funders/${f.id}`}
-                        className="flex items-center gap-2.5 text-slate-900 hover:text-sky-700"
+                        className="inline-flex items-center justify-start gap-2.5 text-slate-900 hover:text-sky-700"
                       >
                         <InitialAvatar name={f.name} />
                         <div className="min-w-0">
@@ -397,14 +391,14 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
                     >
                       {contact}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums text-slate-700">
+                    <TableCell className="tabular-nums text-slate-700">
                       {f._count.deployments}
                     </TableCell>
-                    <TableCell className="text-right font-medium tabular-nums text-slate-900">
+                    <TableCell className="font-medium tabular-nums text-slate-900">
                       {f._count.components}
                     </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
+                    <TableCell>
+                      <div className="flex items-center justify-start gap-1">
                         <Link
                           href={`/funders/${f.id}`}
                           className={rowActionClassName}

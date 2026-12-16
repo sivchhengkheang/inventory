@@ -7,6 +7,7 @@ export const stockInSchema = z.object({
   locationId: z.string().min(1, "Select target location"),
   unitCost: z.string().trim().optional().nullable(),
   unitPrice: z.string().trim().optional().nullable(),
+  saleCost: unitPriceFieldSchema.optional(),
   referenceId: z.string().trim().max(80).optional(),
   note: z.string().trim().max(300).optional(),
   quantity: z.coerce.number().int().min(1).max(10000).optional(),

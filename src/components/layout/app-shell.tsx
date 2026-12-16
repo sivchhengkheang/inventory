@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { CommandSearch } from "@/components/layout/command-search";
+import { SessionKeepAlive } from "@/components/layout/session-keep-alive";
 import { TopHeader } from "@/components/layout/top-header";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import type { SessionStaff } from "@/lib/auth";
@@ -57,6 +58,7 @@ export function AppShell({
       </div>
 
       <CommandSearch open={searchOpen} onOpenChange={setSearchOpen} />
+      <SessionKeepAlive enabled={!staff.isDevBypass} />
     </div>
   );
 }

@@ -453,7 +453,7 @@ export function StockListsView({
 
     if (isEditing) {
       return (
-        <div className="inline-flex items-center justify-end gap-1">
+        <div className="inline-flex items-center justify-start gap-1">
           <div className="relative">
             <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">
               $
@@ -475,7 +475,7 @@ export function StockListsView({
                   cancelInlineEdit();
                 }
               }}
-              className="h-7 w-22 pl-5 pr-1.5 text-right font-mono text-xs"
+              className="h-7 w-22 pl-5 pr-1.5 text-left font-mono text-xs"
             />
           </div>
           <button
@@ -509,7 +509,7 @@ export function StockListsView({
         type="button"
         onClick={() => startInlineEdit(item, field)}
         title={`Click to edit ${label}`}
-        className="group/price inline-flex items-center justify-end gap-1 rounded-md px-1.5 py-1 text-right transition-colors hover:bg-slate-100"
+        className="group/price inline-flex items-center justify-start gap-1 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-slate-100"
       >
         <span>{displayValue ? formatCurrency(displayValue) : "—"}</span>
         <Pencil className="h-3 w-3 text-slate-400 opacity-0 transition-opacity group-hover/price:opacity-100 group-hover/row:opacity-75" />
@@ -690,7 +690,6 @@ export function StockListsView({
                           className="h-3.5 w-3.5 cursor-pointer rounded border-slate-300 accent-sky-600"
                         />
                       </TableHead>
-                      <TableHead className="w-8 text-center">No.</TableHead>
                       <SortableTableHead
                         label="Item / Model"
                         active={itemSortField === "name"}
@@ -701,36 +700,33 @@ export function StockListsView({
                       <TableHead>Specs</TableHead>
                       <SortableTableHead
                         label="Price"
-                        align="right"
                         active={itemSortField === "price"}
                         direction={itemSortDir}
                         onSort={() => toggleItemSort("price")}
                       />
                       <SortableTableHead
                         label="Cost"
-                        align="right"
                         active={itemSortField === "cost"}
                         direction={itemSortDir}
                         onSort={() => toggleItemSort("cost")}
                       />
                       <TableHead
-                        className="text-right whitespace-nowrap"
+                        className="whitespace-nowrap"
                         title="Profit / Loss (Cost - Price)"
                       >
                         P/L
                       </TableHead>
                       <SortableTableHead
                         label="Stock"
-                        align="right"
                         active={itemSortField === "stock"}
                         direction={itemSortDir}
                         onSort={() => toggleItemSort("stock")}
                       />
-                      <TableHead className="w-20 text-right">Action</TableHead>
+                      <TableHead className="w-24">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredItems.map((item, idx) => {
+                    {filteredItems.map((item) => {
                       const specTags = getItemSpecTags(item);
                       const modelBrand =
                         [item.model, item.brand].filter(Boolean).join(" · ") ||
@@ -757,10 +753,7 @@ export function StockListsView({
                               className="h-3.5 w-3.5 cursor-pointer rounded border-slate-300 accent-sky-600"
                             />
                           </TableCell>
-                          <TableCell className="text-center font-mono text-slate-400 tabular-nums">
-                            {idx + 1}
-                          </TableCell>
-                          <TableCell className="min-w-0 max-w-[140px]">
+                          <TableCell className="min-w-0 max-w-[180px]">
                             <div
                               className="truncate font-semibold text-slate-900"
                               title={item.name}
@@ -783,10 +776,10 @@ export function StockListsView({
                               }
                             />
                           </TableCell>
-                          <TableCell className="max-w-[140px] whitespace-normal">
+                          <TableCell className="max-w-[180px] whitespace-normal">
                             <SpecTags tags={specTags} />
                           </TableCell>
-                          <TableCell className="text-right font-mono font-medium tabular-nums text-slate-900">
+                          <TableCell className="font-mono font-medium tabular-nums text-slate-900">
                             {renderMoneyCell(
                               item,
                               "unitPrice",
@@ -795,7 +788,7 @@ export function StockListsView({
                             )}
                           </TableCell>
                           <TableCell
-                            className="text-right font-mono font-medium tabular-nums text-slate-900"
+                            className="font-mono font-medium tabular-nums text-slate-900"
                             title="Click to edit Cost (Sale)"
                           >
                             {renderMoneyCell(
@@ -805,14 +798,14 @@ export function StockListsView({
                               true,
                             )}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell>
                             <ProfitLossPill diff={unitProfitLoss} />
                           </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums text-slate-700">
+                          <TableCell className="font-mono tabular-nums text-slate-700">
                             {item.hqQuantity}
                           </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-1">
+                          <TableCell>
+                            <div className="flex items-center justify-start gap-1">
                               <button
                                 type="button"
                                 className={cn(rowActionClassName, "h-7 px-2.5")}
