@@ -115,6 +115,7 @@ export function HandoverConfirmFields({
             value={proofImage}
             onChange={onProofImageChange}
             disabled={disabled}
+            folder="service-return"
             testId={testId}
           />
         </div>

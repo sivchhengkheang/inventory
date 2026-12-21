@@ -95,6 +95,57 @@ export async function compressProofPhoto(file: File): Promise<string> {
   }
 }
 
+export type ProofPhotoFolder =
+  | "deliveries"
+  | "service-intake"
+  | "service-return"
+  | "avatars"
+  | "general";
+
+/**
+ * Compresses the photo client-side, uploads it to KOOMPI Cloud Object Storage
+ * when configured, and falls back to the compressed data URL otherwise.
+ */
+export async function uploadOrCompressImage(
+  file: File,
+  folder: ProofPhotoFolder = "general",
+): Promise<string> {
+  const compressed = await compressProofPhoto(file);
+  if (typeof fetch === "undefined") {
+    return compressed;
+  }
+
+  const blob = await (await fetch(compressed)).blob();
+  const baseName = file.name.replace(/\.[^.]+$/, "") || "photo";
+  const formData = new FormData();
+  formData.append(
+    "file",
+    new File([blob], `${baseName}.jpg`, { type: blob.type || "image/jpeg" }),
+  );
+  formData.append("folder", folder);
+
+  const res = await fetch("/api/storage/upload", {
+    method: "POST",
+    body: formData,
+  });
+
+  const payload = (await res.json().catch(() => null)) as {
+    configured?: boolean;
+    url?: string;
+    error?: string;
+  } | null;
+
+  if (!res.ok) {
+    throw new Error(payload?.error || `Photo upload failed (${res.status})`);
+  }
+
+  if (payload?.configured && payload.url) {
+    return payload.url;
+  }
+
+  return compressed;
+}
+
 function ProofPhotoLightbox({
   open,
   onOpenChange,
@@ -110,6 +161,10 @@ function ProofPhotoLightbox({
   subtitle?: string | null;
   downloadName: string;
 }) {
+  const downloadHref = src.startsWith("/api/storage/file/")
+    ? `${src}${src.includes("?") ? "&" : "?"}download=1`
+    : src;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
@@ -117,7 +172,7 @@ function ProofPhotoLightbox({
           <DialogTitle className="flex flex-wrap items-center justify-between gap-2 pr-8 text-sm">
             <span>{title}</span>
             <a
-              href={src}
+              href={downloadHref}
               download={downloadName}
               className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
@@ -147,11 +202,13 @@ export function ProofPhotoUploadField({
   onChange,
   disabled,
   testId,
+  folder = "general",
 }: {
   value: string | null;
   onChange: (next: string | null) => void;
   disabled?: boolean;
   testId?: string;
+  folder?: ProofPhotoFolder;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [processing, setProcessing] = useState(false);
@@ -164,8 +221,8 @@ export function ProofPhotoUploadField({
 
     setProcessing(true);
     try {
-      const compressed = await compressProofPhoto(file);
-      onChange(compressed);
+      const storedUrl = await uploadOrCompressImage(file, folder);
+      onChange(storedUrl);
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Could not process selected photo",

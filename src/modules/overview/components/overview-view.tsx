@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { buildExportHref } from "@/lib/export-url";
 import { cn, formatDateTime, formatRelativeTime } from "@/lib/utils";
 
 interface OverviewProps {
@@ -92,17 +93,10 @@ export function OverviewView({
   schoolHealth,
 }: OverviewProps) {
   const searchParams = useSearchParams();
-  const exportQuery = new URLSearchParams();
-  const r = searchParams.get("range");
-  const from = searchParams.get("from");
-  const to = searchParams.get("to");
-  if (r) exportQuery.set("range", r);
-  if (from) exportQuery.set("from", from);
-  if (to) exportQuery.set("to", to);
-  const qs = exportQuery.toString();
-  const movementsExportHref = qs
-    ? `/api/export?type=movements&${qs}`
-    : "/api/export?type=movements";
+  const movementsExportHref = buildExportHref("movements", searchParams);
+  const allocationsExportHref = buildExportHref("allocations", searchParams);
+  const serviceExportHref = buildExportHref("service", searchParams);
+  const unitsExportHref = buildExportHref("units", searchParams);
 
   const tiles = [
     {
@@ -178,10 +172,28 @@ export function OverviewView({
                   Stock CSV
                 </DropdownMenuItem>
                 <DropdownMenuItem
+                  render={<a href={unitsExportHref} />}
+                  className="text-xs"
+                >
+                  Units CSV
+                </DropdownMenuItem>
+                <DropdownMenuItem
                   render={<a href="/api/export?type=labs" />}
                   className="text-xs"
                 >
                   Labs CSV
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  render={<a href={allocationsExportHref} />}
+                  className="text-xs"
+                >
+                  Deployments CSV
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  render={<a href={serviceExportHref} />}
+                  className="text-xs"
+                >
+                  Service CSV
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   render={<a href={movementsExportHref} />}

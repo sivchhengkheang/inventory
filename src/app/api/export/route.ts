@@ -1,21 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { ComponentStatus } from "@/generated/prisma/client";
 import { getCurrentStaff } from "@/lib/auth";
+import {
+  formatAllocationsCsv,
+  formatComponentUnitsCsv,
+  formatLabsCsv,
+  formatMovementsCsv,
+  formatServiceTicketsCsv,
+  formatStockBalancesCsv,
+} from "@/lib/csv-export";
 import { resolveDateRange, toPrismaDateFilter } from "@/lib/date-range";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
-function csvEscape(val: unknown): string {
-  const s = String(val ?? "");
-  if (s.includes(",") || s.includes('"') || s.includes("\n")) {
-    return `"${s.replaceAll('"', '""')}"`;
-  }
-  return s;
-}
-
-function toCsv(headers: string[], rows: Array<Array<unknown>>): string {
-  return [
-    headers.map(csvEscape).join(","),
-    ...rows.map((r) => r.map(csvEscape).join(",")),
-  ].join("\n");
+function csvResponse(csv: string, filename: string) {
+  return new NextResponse(csv, {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+    },
+  });
 }
 
 export async function GET(request: NextRequest) {
@@ -43,79 +46,36 @@ export async function GET(request: NextRequest) {
     const movements = await prisma.stockMovement.findMany({
       where: dateFilter ? { createdAt: dateFilter } : undefined,
       include: {
-        item: true,
-        componentUnit: true,
-        fromLocation: true,
-        toLocation: true,
-        performedBy: true,
+        item: { select: { sku: true } },
+        componentUnit: { select: { serialNumber: true } },
+        fromLocation: { select: { name: true } },
+        toLocation: { select: { name: true } },
+        performedBy: { select: { name: true } },
       },
       orderBy: { createdAt: "desc" },
-      take: 1000,
     });
 
-    const csv = toCsv(
-      [
-        "Time",
-        "Type",
-        "SKU",
-        "Serial",
-        "From",
-        "To",
-        "Qty",
-        "Ref",
-        "Note",
-        "By",
-      ],
-      movements.map((m) => [
-        m.createdAt.toISOString(),
-        m.movementType,
-        m.item.sku,
-        m.componentUnit?.serialNumber ?? "",
-        m.fromLocation?.name ?? "Office",
-        m.toLocation?.name ?? "Consumed",
-        m.quantity,
-        m.referenceId ?? "",
-        m.note ?? "",
-        m.performedBy.name,
-      ]),
+    return csvResponse(
+      formatMovementsCsv(movements),
+      "koompi-stock-ledger.csv",
     );
-
-    return new NextResponse(csv, {
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": 'attachment; filename="koompi-stock-ledger.csv"',
-      },
-    });
   }
 
   if (type === "labs") {
     const stations = await prisma.labStation.findMany({
       include: {
-        location: { include: { school: true } },
-        funder: true,
-        components: { include: { item: true } },
+        location: {
+          select: { name: true, school: { select: { name: true } } },
+        },
+        funder: { select: { name: true } },
+        components: {
+          select: { serialNumber: true, item: { select: { sku: true } } },
+        },
       },
       orderBy: [{ location: { name: "asc" } }, { stationCode: "asc" }],
     });
 
-    const csv = toCsv(
-      ["School", "Lab", "Station", "Status", "Funder", "Serials"],
-      stations.map((s) => [
-        s.location.school?.name ?? "",
-        s.location.name,
-        s.stationCode,
-        s.status,
-        s.funder?.name ?? "",
-        s.components.map((c) => `${c.item.sku}:${c.serialNumber}`).join("; "),
-      ]),
-    );
-
-    return new NextResponse(csv, {
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": 'attachment; filename="koompi-school-labs.csv"',
-      },
-    });
+    return csvResponse(formatLabsCsv(stations), "koompi-school-labs.csv");
   }
 
   if (type === "allocations") {
@@ -131,121 +91,115 @@ export async function GET(request: NextRequest) {
         _count: { select: { components: true, stations: true } },
       },
       orderBy: { handoverDate: "desc" },
-      take: 1000,
     });
 
-    const csv = toCsv(
-      [
-        "No.",
-        "Batch #",
-        "Date",
-        "Type",
-        "Recipient",
-        "Phone",
-        "Destination",
-        "Units",
-        "Unit Price",
-        "Total",
-        "Status",
-        "Remark",
-      ],
-      deployments.map((d, idx) => {
-        const setParts: string[] = [];
-        if (d.setCount && d.setCount > 0) {
-          setParts.push(
-            `${d.setCount} mini set(s)${d.setUnitPrice ? ` @ $${d.setUnitPrice.toString()}` : ""}`,
-          );
-        }
-        if (d.serverSetCount && d.serverSetCount > 0) {
-          setParts.push(
-            `${d.serverSetCount} server set(s)${d.serverSetUnitPrice ? ` @ $${d.serverSetUnitPrice.toString()}` : ""}`,
-          );
-        }
-        for (const cs of d.customSegments) {
-          setParts.push(
-            `${cs.setCount} ${cs.title}${cs.unitPrice ? ` @ $${cs.unitPrice.toString()}` : ""}`,
-          );
-        }
-        if (d.discountAmount && Number(d.discountAmount) > 0) {
-          setParts.push(`discount -$${d.discountAmount.toString()}`);
-        }
-        const baseRemark =
-          d.cancelledAt && d.cancelReason ? d.cancelReason : (d.notes ?? "");
-        const remark = [setParts.join(", "), baseRemark]
-          .filter(Boolean)
-          .join(" | ");
-
-        return [
-          idx + 1,
-          d.deploymentNo,
-          d.handoverDate.toISOString().slice(0, 10),
-          d.allocationType,
-          d.recipientName ?? d.funder?.name ?? "",
-          d.recipientPhone ?? d.funder?.phone ?? "",
-          d.school
-            ? `${d.school.name}${d.labLocation ? ` · ${d.labLocation.name}` : ""}`
-            : "External",
-          d._count.components || d.stationCount,
-          d.unitPrice ? d.unitPrice.toString() : "0.00",
-          d.totalAmount ? d.totalAmount.toString() : "0.00",
-          d.cancelledAt ? "Cancelled" : d.returnedAt ? "Returned" : "Active",
-          remark,
-        ];
-      }),
+    return csvResponse(
+      formatAllocationsCsv(deployments),
+      "koompi-allocations.csv",
     );
+  }
 
-    return new NextResponse(csv, {
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": 'attachment; filename="koompi-allocations.csv"',
+  if (type === "service") {
+    const tickets = await prisma.serviceTicket.findMany({
+      where: dateFilter ? { collectedAt: dateFilter } : undefined,
+      include: {
+        school: { select: { name: true } },
+        station: { select: { stationCode: true } },
+        originLocation: { select: { name: true } },
+        componentUnit: {
+          select: {
+            serialNumber: true,
+            warrantyEnd: true,
+            item: { select: { sku: true, name: true } },
+          },
+        },
+        technician: { select: { name: true } },
+        createdBy: { select: { name: true } },
+        partUsages: { select: { quantity: true, unitCost: true } },
+        replacement: {
+          select: {
+            newComponent: { select: { serialNumber: true } },
+          },
+        },
       },
+      orderBy: { collectedAt: "desc" },
     });
+
+    return csvResponse(
+      formatServiceTicketsCsv(tickets),
+      "koompi-service-tickets.csv",
+    );
+  }
+
+  if (type === "units") {
+    const statusParam = sp.get("status");
+    const validStatus =
+      statusParam &&
+      Object.values(ComponentStatus).includes(statusParam as ComponentStatus)
+        ? (statusParam as ComponentStatus)
+        : undefined;
+
+    const units = await prisma.componentUnit.findMany({
+      where: {
+        ...(validStatus ? { status: validStatus } : {}),
+        ...(dateFilter ? { receivedAt: dateFilter } : {}),
+      },
+      include: {
+        item: {
+          select: {
+            sku: true,
+            name: true,
+            category: true,
+            model: true,
+            unitPrice: true,
+            saleCost: true,
+          },
+        },
+        location: {
+          select: { name: true, school: { select: { name: true } } },
+        },
+        station: { select: { stationCode: true } },
+        funder: { select: { name: true } },
+        deployment: {
+          select: {
+            deploymentNo: true,
+            allocationType: true,
+            recipientName: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return csvResponse(
+      formatComponentUnitsCsv(units),
+      "koompi-serialized-units.csv",
+    );
   }
 
   const balances = await prisma.stockBalance.findMany({
     where: { quantity: { gt: 0 } },
-    include: { item: true, location: { include: { school: true } } },
+    include: {
+      item: {
+        select: {
+          sku: true,
+          name: true,
+          model: true,
+          category: true,
+          trackingMode: true,
+          uom: true,
+          unitPrice: true,
+        },
+      },
+      location: {
+        select: { name: true, school: { select: { name: true } } },
+      },
+    },
     orderBy: [{ item: { sku: "asc" } }, { location: { name: "asc" } }],
   });
 
-  const csv = toCsv(
-    [
-      "No.",
-      "SKU",
-      "Name",
-      "Model",
-      "Category",
-      "Mode",
-      "UOM",
-      "Unit Price",
-      "Total Value",
-      "Location",
-      "School",
-      "Quantity",
-    ],
-    balances.map((b, idx) => {
-      const price = b.item.unitPrice ? Number(b.item.unitPrice) : 0;
-      return [
-        idx + 1,
-        b.item.sku,
-        b.item.name,
-        b.item.model ?? "",
-        b.item.category,
-        b.item.trackingMode,
-        b.item.uom,
-        price.toFixed(2),
-        (price * b.quantity).toFixed(2),
-        b.location.name,
-        b.location.school?.name ?? "",
-        b.quantity,
-      ];
-    }),
+  return csvResponse(
+    formatStockBalancesCsv(balances),
+    "koompi-stock-balances.csv",
   );
-
-  return new NextResponse(csv, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="koompi-stock-balances.csv"',
-    },
-  });
 }

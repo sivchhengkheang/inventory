@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowUpRight,
   ChevronRight,
   Columns3,
+  Download,
   List,
   Plus,
   Wrench,
@@ -34,6 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { buildExportHref } from "@/lib/export-url";
 import { cn, formatDate } from "@/lib/utils";
 import { formatWarrantySummary } from "@/lib/warranty";
 import {
@@ -119,6 +121,7 @@ export function ServiceBoard({
   stepCounts?: ServiceStepCounts;
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [stageFilter, setStageFilter] = useState<StageFilterKey>("ALL");
   const [viewMode, setViewMode] = useState<"kanban" | "list">("kanban");
@@ -248,6 +251,16 @@ export function ServiceBoard({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <DateRangeFilter />
+            <a
+              href={buildExportHref("service", searchParams)}
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "h-8 gap-1.5 px-3 text-xs",
+              )}
+            >
+              <Download className="h-3.5 w-3.5 text-sky-600" />
+              Export
+            </a>
             <Link
               href="/service/new"
               className={cn(

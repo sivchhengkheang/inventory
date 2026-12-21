@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  ChevronDown,
   ChevronRight,
   Cpu,
   DollarSign,
@@ -17,6 +18,12 @@ import {
   TableSection,
 } from "@/components/shared/page-palette";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Table,
   TableBody,
@@ -70,16 +77,50 @@ export function ReportsView({
         subtitle="Stock valuation and funder summary"
         actions={
           <div className="flex flex-wrap items-center gap-2 print:hidden">
-            <a
-              href="/api/export?type=inventory"
-              className={cn(
-                buttonVariants({ variant: "outline", size: "sm" }),
-                "h-9 gap-1.5 px-3 text-xs",
-              )}
-            >
-              <Download className="h-3.5 w-3.5 text-sky-600" />
-              Export CSV
-            </a>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "h-9 gap-1.5 px-3 text-xs",
+                )}
+              >
+                <Download className="h-3.5 w-3.5 text-sky-600" />
+                Export CSV
+                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem
+                  render={<a href="/api/export?type=inventory" />}
+                  className="text-xs"
+                >
+                  Stock Balances CSV
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  render={<a href="/api/export?type=units" />}
+                  className="text-xs"
+                >
+                  Serialized Units CSV
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  render={<a href="/api/export?type=allocations" />}
+                  className="text-xs"
+                >
+                  Deployments CSV
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  render={<a href="/api/export?type=service" />}
+                  className="text-xs"
+                >
+                  Service Tickets CSV
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  render={<a href="/api/export?type=movements" />}
+                  className="text-xs"
+                >
+                  Stock Ledger CSV
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button
               type="button"
               variant="outline"

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AllocationType } from "@/generated/prisma/client";
+import { isValidStoredImageValue } from "@/lib/image-value";
 import { unitPriceFieldSchema } from "@/modules/catalog/catalog.schema";
 
 const bulkLineSchema = z.object({
@@ -287,7 +288,7 @@ export const confirmDeliverySchema = z.object({
     .min(1, "Reference photo is required")
     .max(900_000, "Reference photo must be under 900 KB")
     .refine(
-      (v) => v.startsWith("data:image/"),
+      (v) => isValidStoredImageValue(v),
       "Upload a valid reference photo",
     ),
 });

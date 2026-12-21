@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { ReplacementType, ServiceDecision } from "@/generated/prisma/client";
+import { isValidStoredImageValue } from "@/lib/image-value";
 import { ISSUE_CATEGORIES } from "@/modules/service/service-workflow";
 
 const optionalPhotoSchema = z
   .string()
   .trim()
   .max(900_000, "Photo must be under 900 KB")
-  .refine((v) => v.startsWith("data:image/"), "Upload a valid image file")
+  .refine((v) => isValidStoredImageValue(v), "Upload a valid image file")
   .optional()
   .nullable();
 
@@ -112,7 +113,7 @@ export const returnComponentSchema = z
       .trim()
       .max(900_000, "Reference photo must be under 900 KB")
       .refine(
-        (v) => !v || v.startsWith("data:image/"),
+        (v) => !v || isValidStoredImageValue(v),
         "Upload a valid reference photo",
       )
       .optional()
@@ -137,7 +138,10 @@ export const returnComponentSchema = z
         path: ["returnContactPhone"],
       });
     }
-    if (!val.returnProofImage || !val.returnProofImage.startsWith("data:image/")) {
+    if (
+      !val.returnProofImage ||
+      !isValidStoredImageValue(val.returnProofImage)
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: "Reference photo is required",
@@ -166,7 +170,7 @@ export const replaceWithNewSchema = z.object({
     .min(1, "Reference photo is required")
     .max(900_000, "Reference photo must be under 900 KB")
     .refine(
-      (v) => v.startsWith("data:image/"),
+      (v) => isValidStoredImageValue(v),
       "Upload a valid reference photo",
     ),
   repairFee: optionalFeeSchema,

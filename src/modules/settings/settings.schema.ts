@@ -4,6 +4,7 @@ import {
   SegmentSlotMatchType,
   StaffRole,
 } from "@/generated/prisma/client";
+import { isValidStoredImageValue } from "@/lib/image-value";
 import { unitPriceFieldSchema } from "@/modules/catalog/catalog.schema";
 
 const mapUrlSchema = z
@@ -84,16 +85,7 @@ const avatarUrlSchema = z
   .optional()
   .nullable()
   .refine(
-    (val) => {
-      if (!val) return true;
-      if (val.startsWith("data:image/")) return true;
-      try {
-        const parsed = new URL(val);
-        return parsed.protocol === "http:" || parsed.protocol === "https:";
-      } catch {
-        return false;
-      }
-    },
+    (val) => !val || isValidStoredImageValue(val),
     { message: "Upload an image or enter a valid image URL" }
   );
 

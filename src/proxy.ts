@@ -12,7 +12,13 @@ import {
   writeSession,
 } from "@/lib/kid";
 
-const PUBLIC_PATHS = ["/login", "/auth/", "/api/auth/", "/api/health"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/auth/",
+  "/api/auth/",
+  "/api/health",
+  "/api/alerts/digest",
+];
 
 function isPublicPath(pathname: string): boolean {
   return (

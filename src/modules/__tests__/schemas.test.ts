@@ -112,6 +112,22 @@ describe("domain validation schemas", () => {
       confirmDeliverySchema.safeParse({
         deploymentId: "dep_1",
         handoverSignedBy: "Teacher Sok",
+        recipientPhone: "012 345 678",
+        handoverProofImage: "/api/storage/file/65d8f9e2a1b2c3d4",
+      }).success,
+    ).toBe(true);
+    expect(
+      confirmDeliverySchema.safeParse({
+        deploymentId: "dep_1",
+        handoverSignedBy: "Teacher Sok",
+        recipientPhone: "012 345 678",
+        handoverProofImage: "/api/storage/file/../../etc/passwd",
+      }).success,
+    ).toBe(false);
+    expect(
+      confirmDeliverySchema.safeParse({
+        deploymentId: "dep_1",
+        handoverSignedBy: "Teacher Sok",
         handoverProofImage: "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
       }).success,
     ).toBe(false);

@@ -11,7 +11,7 @@ import {
   TableSection,
   rowActionClassName,
 } from "@/components/shared/page-palette";
-import { compressProofPhoto } from "@/components/shared/proof-photo-field";
+import { uploadOrCompressImage } from "@/components/shared/proof-photo-field";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { StyledSelect } from "@/components/shared/styled-select";
 import { Button } from "@/components/ui/button";
@@ -86,8 +86,8 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
     if (!file) return;
     setUploadingAvatar(true);
     try {
-      const encoded = await compressProofPhoto(file);
-      setEditAvatarUrl(encoded);
+      const storedUrl = await uploadOrCompressImage(file, "avatars");
+      setEditAvatarUrl(storedUrl);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not process photo");
     } finally {

@@ -447,13 +447,47 @@ This project uses a local **Prisma Postgres** server named **`koompi-stock`** (p
 
 ### 2. Schema & Seed Commands (First-Time or After Schema Changes)
 
+This project uses **Prisma 7** configured via `prisma7.config.ts` (reads `DIRECT_URL`, or falls back to `DATABASE_URL` from `.env`).
+
 ```bash
 npm run db:generate   # Generate Prisma Client
-npm run db:migrate    # Apply migrations (or npm run db:push)
-npm run db:seed       # Seed initial KOOMPI HQ locations, admin & sample items
+npm run db:migrate    # Apply committed migrations (production/CI)
+npm run db:push       # Push prisma/schema.prisma directly without migrations
+npm run db:seed       # Seed initial KOOMPI HQ locations, admin user & default lookups
 ```
 
-### 3. Run the Application
+> **Important (Prisma 7 & migration history):**
+> - Neither `migrate reset` nor `db push` runs `generate` or `seed` automatically in Prisma 7—always run `npm run db:generate` (and `npm run db:seed` if you want default records) explicitly.
+> - `prisma/schema.prisma` may be ahead of `prisma/migrations/0001_init/migration.sql`. The `migrator` stage in `Dockerfile` uses `npm run db:push`.
+
+### 3. Clean Up Data & Migrate / Reset Schema
+
+> **Warning:** Reset commands permanently delete all data and tables. Double-check which database `DIRECT_URL` / `DATABASE_URL` points to before running them.
+
+- **Wipe all data & push the latest `schema.prisma` (recommended for clean start):**
+  ```bash
+  npx prisma db push --config prisma7.config.ts --force-reset && npm run db:generate && npm run db:seed
+  ```
+  *(Omit `&& npm run db:seed` if you want a completely empty database without the default location, admin user, and lookups.)*
+
+- **Reset DB using Prisma migration history and catch up with `schema.prisma`:**
+  ```bash
+  npx prisma migrate reset --config prisma7.config.ts --force && npx prisma migrate dev --config prisma7.config.ts --name sync_schema && npm run db:generate && npm run db:seed
+  ```
+
+- **Sync/migrate schema without deleting existing data:**
+  ```bash
+  # Direct push (matches Dockerfile migrator stage)
+  npm run db:push && npm run db:generate
+
+  # Create & apply a new migration (local dev with migration history)
+  npx prisma migrate dev --config prisma7.config.ts --name <migration_name> && npm run db:generate
+
+  # Deploy committed migrations (production/CI, once prisma/migrations/ is up to date)
+  npm run db:migrate && npm run db:generate
+  ```
+
+### 4. Run the Application
 
 Make sure `koompi-stock` is running first, then start Next.js:
 

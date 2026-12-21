@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Boxes,
   ChevronRight,
@@ -43,6 +43,7 @@ import {
   type SortDirection,
 } from "@/components/shared/sortable-head";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { buildExportHref } from "@/lib/export-url";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -145,6 +146,7 @@ export function DeploymentsView({
   deployments: DeploymentRow[];
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [pending, startTransition] = useTransition();
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [query, setQuery] = useState("");
@@ -414,7 +416,7 @@ export function DeploymentsView({
           <div className="flex flex-wrap items-center gap-2">
             <DateRangeFilter />
             <a
-              href="/api/export?type=allocations"
+              href={buildExportHref("allocations", searchParams)}
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
                 "h-9 gap-1.5 px-3 text-xs",
@@ -931,6 +933,7 @@ export function DeploymentsView({
                       value={signProofImage}
                       onChange={setSignProofImage}
                       disabled={pending}
+                      folder="deliveries"
                     />
                   </div>
                   <Button

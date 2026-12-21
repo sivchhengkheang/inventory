@@ -3129,6 +3129,7 @@ export function NewDeploymentForm({
                       value={handoverProofImage}
                       onChange={setHandoverProofImage}
                       disabled={pending}
+                      folder="deliveries"
                     />
                   </div>
                   <Button

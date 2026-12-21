@@ -712,6 +712,7 @@ export function CollectFaultyForm({
                       value={intakePhoto}
                       onChange={setIntakePhoto}
                       disabled={pending}
+                      folder="service-intake"
                       testId="service-intake-photo-input"
                     />
                   </div>

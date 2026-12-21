@@ -1,5 +1,5 @@
 // KOOMPI Hardware Stock, Deployment, Inspection & Repair System
-// Prisma 7 schema for Supabase PostgreSQL
+// Prisma 7 schema for PostgreSQL
 
 generator client {
   provider = "prisma-client"
@@ -135,11 +135,10 @@ enum PurchaseOrderStatus {
 }
 
 model StaffUser {
-  id             String    @id @default(cuid())
-  kidSub         String?   @unique
-  kidNumber      String?
-  supabaseAuthId String?   @unique
-  email          String?   @unique
+  id        String    @id @default(cuid())
+  kidSub    String?   @unique
+  kidNumber String?
+  email     String?   @unique
   name           String
   avatarUrl      String?
   role           StaffRole @default(WAREHOUSE)
