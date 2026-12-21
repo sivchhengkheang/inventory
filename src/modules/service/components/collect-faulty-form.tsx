@@ -16,9 +16,11 @@ import {
   ChevronDown,
   Printer,
   Search,
+  Wrench,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { EmptyState } from "@/components/shared/empty-state";
 import { CodePill, PageHeader } from "@/components/shared/page-palette";
 import { ProofPhotoUploadField } from "@/components/shared/proof-photo-field";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -361,6 +363,38 @@ export function CollectFaultyForm({
       toast.success(`Ticket ${res.data.ticketNo} created · queued for Inspect`);
       router.refresh();
     });
+  }
+
+  if (components.length === 0 && !createdBanner) {
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title="Receive"
+          subtitle="Scan or look up a deployed serial number to open a service ticket"
+        />
+        <EmptyState
+          icon={Wrench}
+          title="No deployed units in service range"
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Link
+                href="/service"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Service Overview
+              </Link>
+              <Link
+                href="/deployments"
+                className={buttonVariants({ size: "sm" })}
+              >
+                Go to Deployments
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          }
+        />
+      </div>
+    );
   }
 
   return (

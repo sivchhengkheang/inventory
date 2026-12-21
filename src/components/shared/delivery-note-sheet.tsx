@@ -3,32 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { getAllocationTypeMeta } from "@/modules/deployments/allocation-types";
+import {
+  buildDeliveryNoteFilename,
+  type DeliveryNoteData,
+  type DeliveryNoteItemRow,
+} from "@/modules/deployments/delivery-note-items";
 import koompiLogo from "../../../public/koompi-logo-charcoal.png";
 
-export interface DeliveryNoteItemRow {
-  name: string;
-  qty: number;
-  remarkLines: string[];
-}
-
-export interface DeliveryNoteData {
-  deploymentNo: string;
-  allocationType?: string | null;
-  date: string;
-  toName: string;
-  contactPerson: string;
-  phoneNumber: string;
-  province: string;
-  address: string;
-  items: DeliveryNoteItemRow[];
-  koompiRepName?: string | null;
-  schoolRepName?: string | null;
-  signedAtLabel?: string | null;
-  note?: string | null;
-  cancelledAt?: string | null;
-  cancelReason?: string | null;
-  originalItemCount?: number | null;
-}
+export type { DeliveryNoteData, DeliveryNoteItemRow };
 
 const PRINT_ROOT_ID = "koompi-print-root";
 const PRINT_PAGE_STYLE_ID = "koompi-print-page-style";
@@ -53,6 +35,11 @@ export function triggerDeliveryNotePrint(inModal = false) {
 
   const isPortrait =
     sourcePrintable?.dataset.printOrientation === "portrait";
+  const printFilename = sourcePrintable?.dataset.printFilename;
+  const previousTitle = document.title;
+  if (printFilename) {
+    document.title = printFilename.replace(/\.pdf$/i, "");
+  }
 
   if (sourcePrintable) {
     const printRoot = document.createElement("div");
@@ -78,6 +65,7 @@ export function triggerDeliveryNotePrint(inModal = false) {
   }
 
   const cleanup = () => {
+    document.title = previousTitle;
     document.body.classList.remove("print-delivery-note");
     document.body.classList.remove("print-delivery-note-modal");
     document.body.classList.remove("print-delivery-portrait");
@@ -412,6 +400,11 @@ function TwoCopyLandscapeSheet({
       {resolvedLayout === "portrait" ? (
         <div
           data-print-orientation="portrait"
+          data-print-filename={buildDeliveryNoteFilename(
+            data.toName,
+            data.deploymentNo,
+            variant === "cancellation",
+          )}
           className="delivery-note-printable mx-auto max-w-[210mm] space-y-5 bg-slate-100/70 p-3 print:m-0 print:w-full print:max-w-none print:space-y-0 print:bg-white print:p-0"
         >
           <div className="delivery-note-portrait-page rounded-lg border border-slate-200 bg-white p-[12mm] shadow-sm print:rounded-none print:border-0 print:px-[14mm] print:py-[12mm] print:shadow-none">
@@ -432,6 +425,11 @@ function TwoCopyLandscapeSheet({
       ) : (
         <div
           data-print-orientation="landscape"
+          data-print-filename={buildDeliveryNoteFilename(
+            data.toName,
+            data.deploymentNo,
+            variant === "cancellation",
+          )}
           className="delivery-note-printable mx-auto bg-white p-4 pb-6 print:m-0 print:w-full print:rounded-none print:border-0 print:px-[10mm] print:py-[6mm] print:shadow-none"
         >
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-0 print:grid-cols-2 print:gap-0 print:border-none">

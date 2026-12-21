@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { StaffRole } from "@/generated/prisma/client";
 import { actionErr, actionOk, type ActionResult } from "@/lib/action-result";
 import { requireStaffAction } from "@/lib/auth";
+import { notifyTelegramEvent } from "@/lib/telegram-events";
 import {
   createPurchaseOrderSchema,
   receivePurchaseOrderSchema,
@@ -28,6 +29,13 @@ export async function createPurchaseOrderAction(
     );
     revalidatePath("/purchasing");
     revalidatePath("/settings/audit");
+    notifyTelegramEvent({
+      category: "Purchasing",
+      action: "Purchase Order Created",
+      summary: `Created order ${created.poNumber} for ${parsed.data.items.length} ${parsed.data.items.length === 1 ? "item" : "items"}`,
+      actor: staff,
+      path: "/purchasing",
+    });
     return actionOk({ poNumber: created.poNumber });
   } catch (err) {
     return actionErr(err);
@@ -57,6 +65,20 @@ export async function receivePurchaseOrderItemAction(
     revalidatePath("/reports");
     revalidatePath("/settings/audit");
     revalidatePath("/");
+    const statusText =
+      res.status === "RECEIVED"
+        ? "All items arrived"
+        : res.status === "PARTIAL"
+          ? "More items still coming"
+          : res.status;
+    notifyTelegramEvent({
+      category: "Purchasing",
+      action: "PO Items Received",
+      summary: `Received ${res.received} ${res.received === 1 ? "item" : "items"} for ${res.poNumber}`,
+      details: [`Order status: ${statusText}`],
+      actor: staff,
+      path: "/purchasing",
+    });
     return actionOk(res);
   } catch (err) {
     return actionErr(err);

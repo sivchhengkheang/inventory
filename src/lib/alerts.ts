@@ -310,9 +310,86 @@ export function formatAlertDigestMessage(
   return lines.join("\n");
 }
 
+function escapeDigestHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export function formatTelegramDigestMessage(
+  digest: OperationsAlertDigest,
+  appUrl?: string,
+): string {
+  const cleanUrl = appUrl?.trim().replace(/\/+$/, "");
+
+  if (!digestHasAlerts(digest)) {
+    const lines = [
+      "✅  <b>Daily Stock Check</b>",
+      "",
+      "Everything looks good — no low stock, pending signatures, or overdue repairs.",
+    ];
+    if (cleanUrl) {
+      lines.push(
+        "",
+        `<a href="${escapeDigestHtml(cleanUrl)}">Open Dashboard ↗</a>`,
+      );
+    }
+    return lines.join("\n");
+  }
+
+  const lines: string[] = ["🔔  <b>Daily Stock Check</b>"];
+
+  if (digest.lowStock.length > 0) {
+    lines.push("", "⚠️  <b>Running Low on Stock</b>");
+    for (const item of digest.lowStock.slice(0, 8)) {
+      lines.push(
+        `• ${escapeDigestHtml(item.name)} — only <b>${item.hqQuantity}</b> left`,
+      );
+    }
+    if (digest.lowStock.length > 8) {
+      lines.push(`• ...and ${digest.lowStock.length - 8} more`);
+    }
+  }
+
+  if (digest.unconfirmedDeliveries.length > 0) {
+    lines.push("", "🚚  <b>Waiting for Delivery Sign-Off</b>");
+    for (const d of digest.unconfirmedDeliveries.slice(0, 8)) {
+      lines.push(
+        `• <code>${escapeDigestHtml(d.deploymentNo)}</code> · ${escapeDigestHtml(d.recipient)} (${d.daysPending} ${d.daysPending === 1 ? "day" : "days"})`,
+      );
+    }
+    if (digest.unconfirmedDeliveries.length > 8) {
+      lines.push(`• ...and ${digest.unconfirmedDeliveries.length - 8} more`);
+    }
+  }
+
+  if (digest.overdueTickets.length > 0) {
+    lines.push("", "🛠️  <b>Repairs Open a Long Time</b>");
+    for (const t of digest.overdueTickets.slice(0, 8)) {
+      lines.push(
+        `• <code>${escapeDigestHtml(t.ticketNo)}</code> · ${escapeDigestHtml(t.holder)} (${t.daysOpen} ${t.daysOpen === 1 ? "day" : "days"} open)`,
+      );
+    }
+    if (digest.overdueTickets.length > 8) {
+      lines.push(`• ...and ${digest.overdueTickets.length - 8} more`);
+    }
+  }
+
+  if (cleanUrl) {
+    lines.push(
+      "",
+      `<a href="${escapeDigestHtml(cleanUrl)}">Open Dashboard ↗</a>`,
+    );
+  }
+
+  return lines.join("\n");
+}
+
 export async function sendTelegramAlertMessage(
   text: string,
-  config?: { botToken?: string; chatId?: string },
+  config?: { botToken?: string; chatId?: string; parseMode?: "HTML" },
 ): Promise<void> {
   const botToken =
     config?.botToken?.trim() || process.env.TELEGRAM_BOT_TOKEN?.trim() || "";
@@ -325,17 +402,28 @@ export async function sendTelegramAlertMessage(
     );
   }
 
+  const body: {
+    chat_id: string;
+    text: string;
+    disable_web_page_preview: boolean;
+    parse_mode?: "HTML";
+  } = {
+    chat_id: chatId,
+    text,
+    disable_web_page_preview: true,
+  };
+  if (config?.parseMode) {
+    body.parse_mode = config.parseMode;
+  }
+
   const res = await fetch(
     `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text,
-        disable_web_page_preview: true,
-      }),
+      body: JSON.stringify(body),
       cache: "no-store",
+      signal: AbortSignal.timeout(5000),
     },
   );
 
@@ -347,6 +435,62 @@ export async function sendTelegramAlertMessage(
   if (!res.ok || !payload?.ok) {
     throw new Error(
       payload?.description || `Telegram sendMessage failed (${res.status})`,
+    );
+  }
+}
+
+export async function sendTelegramDocument(
+  params: {
+    document: Uint8Array;
+    filename: string;
+    caption?: string;
+    parseMode?: "HTML";
+  },
+  config?: { botToken?: string; chatId?: string },
+): Promise<void> {
+  const botToken =
+    config?.botToken?.trim() || process.env.TELEGRAM_BOT_TOKEN?.trim() || "";
+  const chatId =
+    config?.chatId?.trim() || process.env.TELEGRAM_CHAT_ID?.trim() || "";
+
+  if (!botToken || !chatId) {
+    throw new Error(
+      "TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are required to send Telegram documents",
+    );
+  }
+
+  const form = new FormData();
+  form.append("chat_id", chatId);
+  form.append(
+    "document",
+    new Blob([Buffer.from(params.document)], { type: "application/pdf" }),
+    params.filename,
+  );
+  if (params.caption) {
+    form.append("caption", params.caption);
+  }
+  if (params.parseMode) {
+    form.append("parse_mode", params.parseMode);
+  }
+
+  const res = await fetch(
+    `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendDocument`,
+    {
+      method: "POST",
+      body: form,
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    },
+  );
+
+  const payload = (await res.json().catch(() => null)) as {
+    ok?: boolean;
+    description?: string;
+  } | null;
+
+  if (!res.ok || !payload?.ok) {
+    throw new Error(
+      payload?.description || `Telegram sendDocument failed (${res.status})`,
     );
   }
 }
@@ -428,7 +572,8 @@ export async function dispatchOperationsAlerts(options?: {
 
   const sentChannels: Array<"telegram" | "webhook"> = [];
   if (config.telegramConfigured) {
-    await sendTelegramAlertMessage(message);
+    const telegramMessage = formatTelegramDigestMessage(digest, process.env.APP_URL);
+    await sendTelegramAlertMessage(telegramMessage, { parseMode: "HTML" });
     sentChannels.push("telegram");
   }
   if (config.webhookConfigured) {

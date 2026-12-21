@@ -40,6 +40,7 @@ export default defineConfig({
           KID_CLIENT_ID: "",
           KID_CLIENT_SECRET: "",
           NEXT_PUBLIC_KID_CLIENT_ID: "",
+          TELEGRAM_LIVE_EVENTS: "false",
         },
       },
 });

@@ -9,6 +9,7 @@ import {
 import { StaffRole } from "@/generated/prisma/client";
 import { CLIENT_ID, KID_URL, REDIRECT_URI } from "@/lib/kid-config";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
+import { notifyTelegramEvent } from "@/lib/telegram-events";
 
 const SECURE = REDIRECT_URI.startsWith("https:");
 const PREFIX = SECURE ? "__Host-" : "";
@@ -222,8 +223,9 @@ export async function syncStaffFromKidClaims(
   const displayName = resolveDisplayName(claims);
   const email = claims.email?.trim().toLowerCase() || null;
   const kidNumber = claims.kid ?? null;
+  let newPendingUser: { name: string; role: StaffRole } | null = null;
 
-  return prisma.$transaction(async (tx) => {
+  const synced = await prisma.$transaction(async (tx) => {
     for (const merged of claims.merged_from ?? []) {
       if (!merged?.sub || merged.sub === claims.sub) continue;
 
@@ -354,6 +356,26 @@ export async function syncStaffFromKidClaims(
         active: true,
       },
     });
+    newPendingUser = { name: displayName, role: createdRole };
     return { role: createdRole, active: true };
   });
+
+  if (newPendingUser) {
+    const info = newPendingUser as { name: string; role: StaffRole };
+    notifyTelegramEvent({
+      category: "Auth",
+      action:
+        info.role === StaffRole.USER
+          ? "New User Pending Approval"
+          : "Initial Admin Registered",
+      summary:
+        info.role === StaffRole.USER
+          ? `${info.name} signed in and needs a role to enter`
+          : `${info.name} joined as the first Admin`,
+      details: [email ? `Email: ${email}` : null],
+      path: "/settings/team",
+    });
+  }
+
+  return synced;
 }

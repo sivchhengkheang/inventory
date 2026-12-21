@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { StaffRole } from "@/generated/prisma/client";
 import { actionErr, actionOk, type ActionResult } from "@/lib/action-result";
 import { requireStaffAction } from "@/lib/auth";
+import { notifyAuditEvent } from "@/lib/telegram-events";
 import * as inspectionService from "@/modules/service/inspection.service";
 import * as repairService from "@/modules/service/repair.service";
 import * as replacementService from "@/modules/service/replacement.service";
@@ -46,6 +47,16 @@ export async function collectFaultyAction(
       staff.id,
     );
     revalidateServicePaths(ticket.id);
+    notifyAuditEvent({
+      category: "Service",
+      action: "Ticket Received",
+      entityType: "ServiceTicket",
+      entityId: ticket.id,
+      fallbackSummary: `Received ${ticket.ticketNo}`,
+      details: [`Fault Type: ${parsed.data.issueCategory}`],
+      actor: staff,
+      path: `/service/${ticket.id}`,
+    });
     return actionOk({ id: ticket.id, ticketNo: ticket.ticketNo });
   } catch (err) {
     return actionErr(err);
@@ -67,6 +78,15 @@ export async function assignTicketTechnicianAction(
     }
     await ticketService.assignTicketTechnician(parsed.data, staff.id);
     revalidateServicePaths(parsed.data.ticketId);
+    notifyAuditEvent({
+      category: "Service",
+      action: "Technician Assigned",
+      entityType: "ServiceTicket",
+      entityId: parsed.data.ticketId,
+      fallbackSummary: `Updated technician assignment on ticket (${parsed.data.ticketId})`,
+      actor: staff,
+      path: `/service/${parsed.data.ticketId}`,
+    });
     return actionOk(undefined);
   } catch (err) {
     return actionErr(err);
@@ -87,6 +107,16 @@ export async function inspectTicketAction(
     }
     await inspectionService.inspectTicket(parsed.data, staff.id);
     revalidateServicePaths(parsed.data.ticketId);
+    notifyAuditEvent({
+      category: "Service",
+      action: "Inspected",
+      entityType: "ServiceTicket",
+      entityId: parsed.data.ticketId,
+      fallbackSummary: `Inspected ticket (${parsed.data.decision})`,
+      details: [parsed.data.inspectionNotes],
+      actor: staff,
+      path: `/service/${parsed.data.ticketId}`,
+    });
     return actionOk(undefined);
   } catch (err) {
     return actionErr(err);
@@ -108,6 +138,18 @@ export async function notifySchoolAction(
     }
     await inspectionService.notifySchool(parsed.data, staff.id);
     revalidateServicePaths(parsed.data.ticketId);
+    notifyAuditEvent({
+      category: "Service",
+      action: "Owner Notified",
+      entityType: "ServiceTicket",
+      entityId: parsed.data.ticketId,
+      fallbackSummary: `Notified owner: ${parsed.data.schoolNotificationNote}`,
+      details: [
+        parsed.data.repairFee ? `Fee: $${parsed.data.repairFee}` : null,
+      ],
+      actor: staff,
+      path: `/service/${parsed.data.ticketId}`,
+    });
     return actionOk(undefined);
   } catch (err) {
     return actionErr(err);
@@ -129,6 +171,18 @@ export async function startOutOfWarrantyRepairAction(
     }
     await inspectionService.startOutOfWarrantyRepair(parsed.data, staff.id);
     revalidateServicePaths(parsed.data.ticketId);
+    notifyAuditEvent({
+      category: "Service",
+      action: "Paid Repair Started",
+      entityType: "ServiceTicket",
+      entityId: parsed.data.ticketId,
+      fallbackSummary: "Started out-of-warranty repair",
+      details: [
+        parsed.data.repairFee ? `Fee: $${parsed.data.repairFee}` : null,
+      ],
+      actor: staff,
+      path: `/service/${parsed.data.ticketId}`,
+    });
     return actionOk(undefined);
   } catch (err) {
     return actionErr(err);
@@ -150,6 +204,16 @@ export async function consumeRepairPartAction(
     }
     await repairService.consumeRepairPart(parsed.data, staff.id);
     revalidateServicePaths(parsed.data.ticketId);
+    notifyAuditEvent({
+      category: "Service",
+      action: "Spare Part Used",
+      entityType: "ServiceTicket",
+      entityId: parsed.data.ticketId,
+      fallbackSummary: `Consumed spare part (qty ${parsed.data.quantity})`,
+      actor: staff,
+      path: `/service/${parsed.data.ticketId}`,
+      includeLowStockCheck: true,
+    });
     return actionOk(undefined);
   } catch (err) {
     return actionErr(err);
@@ -171,6 +235,15 @@ export async function removeRepairPartAction(
     }
     await repairService.removeRepairPart(parsed.data, staff.id);
     revalidateServicePaths(parsed.data.ticketId);
+    notifyAuditEvent({
+      category: "Service",
+      action: "Spare Part Returned",
+      entityType: "ServiceTicket",
+      entityId: parsed.data.ticketId,
+      fallbackSummary: "Restored spare part back to stock",
+      actor: staff,
+      path: `/service/${parsed.data.ticketId}`,
+    });
     return actionOk(undefined);
   } catch (err) {
     return actionErr(err);
@@ -191,6 +264,21 @@ export async function passRepairQcAction(
     }
     await repairService.passRepairQc(parsed.data, staff.id);
     revalidateServicePaths(parsed.data.ticketId);
+    notifyAuditEvent({
+      category: "Service",
+      action: parsed.data.outcome === "FAIL" ? "QC Failed" : "QC Passed",
+      entityType: "ServiceTicket",
+      entityId: parsed.data.ticketId,
+      fallbackSummary:
+        parsed.data.outcome === "FAIL"
+          ? "QC failed — sent back to repair"
+          : "QC passed — ready to return",
+      details: [
+        parsed.data.repairFee ? `Fee: $${parsed.data.repairFee}` : null,
+      ],
+      actor: staff,
+      path: `/service/${parsed.data.ticketId}`,
+    });
     return actionOk(undefined);
   } catch (err) {
     return actionErr(err);
@@ -213,6 +301,18 @@ export async function returnRepairedComponentAction(
     }
     await repairService.returnRepairedComponent(parsed.data, staff.id);
     revalidateServicePaths(parsed.data.ticketId);
+    notifyAuditEvent({
+      category: "Service",
+      action: "Ticket Closed / Returned",
+      entityType: "ServiceTicket",
+      entityId: parsed.data.ticketId,
+      fallbackSummary: `Closed service ticket (${parsed.data.destination})`,
+      details: [
+        parsed.data.repairFee ? `Fee: $${parsed.data.repairFee}` : null,
+      ],
+      actor: staff,
+      path: `/service/${parsed.data.ticketId}`,
+    });
     return actionOk(undefined);
   } catch (err) {
     return actionErr(err);
@@ -235,6 +335,19 @@ export async function replaceWithNewAction(
     }
     await replacementService.replaceWithNewComponent(parsed.data, staff.id);
     revalidateServicePaths(parsed.data.ticketId);
+    notifyAuditEvent({
+      category: "Service",
+      action: "Replaced With New Unit",
+      entityType: "ServiceTicket",
+      entityId: parsed.data.ticketId,
+      fallbackSummary: `Issued replacement (${parsed.data.replacementType})`,
+      details: [
+        parsed.data.repairFee ? `Fee: $${parsed.data.repairFee}` : null,
+      ],
+      actor: staff,
+      path: `/service/${parsed.data.ticketId}`,
+      includeLowStockCheck: true,
+    });
     return actionOk(undefined);
   } catch (err) {
     return actionErr(err);
@@ -256,6 +369,15 @@ export async function cancelServiceTicketAction(
     }
     await ticketService.cancelServiceTicket(parsed.data, staff.id);
     revalidateServicePaths(parsed.data.ticketId);
+    notifyAuditEvent({
+      category: "Service",
+      action: "Ticket Cancelled",
+      entityType: "ServiceTicket",
+      entityId: parsed.data.ticketId,
+      fallbackSummary: "Cancelled service ticket",
+      actor: staff,
+      path: `/service/${parsed.data.ticketId}`,
+    });
     return actionOk(undefined);
   } catch (err) {
     return actionErr(err);

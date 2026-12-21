@@ -1,5 +1,124 @@
-import type { DeliveryNoteItemRow } from "@/components/shared/delivery-note-sheet";
 import { parseSpecLines } from "@/lib/spec-lines";
+import { formatDate } from "@/lib/utils";
+
+export interface DeliveryNoteItemRow {
+  name: string;
+  qty: number;
+  remarkLines: string[];
+}
+
+export interface DeliveryNoteData {
+  deploymentNo: string;
+  allocationType?: string | null;
+  date: string;
+  toName: string;
+  contactPerson: string;
+  phoneNumber: string;
+  province: string;
+  address: string;
+  items: DeliveryNoteItemRow[];
+  koompiRepName?: string | null;
+  schoolRepName?: string | null;
+  signedAtLabel?: string | null;
+  note?: string | null;
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
+  originalItemCount?: number | null;
+}
+
+export interface DeliveryNoteSourceRow {
+  deploymentNo: string;
+  allocationType?: string | null;
+  handoverDate: string | Date;
+  recipientName?: string | null;
+  recipientPhone?: string | null;
+  handoverSignedBy?: string | null;
+  handoverSignedAt?: string | Date | null;
+  notes?: string | null;
+  cancelledAt?: string | Date | null;
+  cancelReason?: string | null;
+  stationCount: number;
+  school?: {
+    name: string;
+    province?: string | null;
+    address?: string | null;
+    focalPerson?: string | null;
+    phone?: string | null;
+  } | null;
+  funder?: { name: string; phone?: string | null } | null;
+  components?: Array<{ item: { name: string } }>;
+  deliveryItems?: DeliveryNoteItemRow[];
+}
+
+export function buildDeliveryNoteFilename(
+  recipientName: string | null | undefined,
+  deploymentNo: string,
+  isCancellation = false,
+): string {
+  const prefix = isCancellation ? "cancellation-note" : "deliver-note";
+  const raw = (recipientName ?? "").trim();
+  const sanitized =
+    raw && raw !== "—" && raw !== "-"
+      ? raw
+          .replace(/[/\\:*?"<>|#]+/g, "-")
+          .replace(/\s+/g, "-")
+          .replace(/-+/g, "-")
+          .replace(/^-+|-+$/g, "")
+      : "";
+
+  const base = sanitized || deploymentNo.trim() || "document";
+  const clipped = base.length > 60 ? base.slice(0, 60).replace(/-+$/g, "") : base;
+  return `${prefix}-${clipped || "document"}.pdf`;
+}
+
+export function buildDeliveryNoteDataFromDeployment(
+  d: DeliveryNoteSourceRow,
+): DeliveryNoteData {
+  const items: DeliveryNoteItemRow[] =
+    d.deliveryItems && d.deliveryItems.length > 0
+      ? d.deliveryItems
+      : d.components && d.components.length > 0
+        ? [
+            {
+              name: d.components[0]?.item.name || "Hardware Package",
+              qty: d.components.length,
+              remarkLines: [],
+            },
+          ]
+        : [
+            {
+              name: d.school ? `${d.school.name} Package` : "Deployment Items",
+              qty: d.stationCount,
+              remarkLines: [],
+            },
+          ];
+
+  const toName = d.school?.name ?? d.recipientName ?? d.funder?.name ?? "—";
+  const contactPerson = d.school
+    ? d.recipientName || d.handoverSignedBy || d.school.focalPerson || ""
+    : d.handoverSignedBy && d.handoverSignedBy !== toName
+      ? d.handoverSignedBy
+      : "";
+
+  return {
+    deploymentNo: d.deploymentNo,
+    allocationType: d.allocationType,
+    date: formatDate(d.handoverDate),
+    toName,
+    contactPerson,
+    phoneNumber: d.recipientPhone || d.school?.phone || d.funder?.phone || "",
+    province: d.school?.province || "",
+    address: d.school?.address || "",
+    items,
+    koompiRepName: null,
+    schoolRepName: d.handoverSignedBy || null,
+    signedAtLabel: d.handoverSignedAt ? formatDate(d.handoverSignedAt) : null,
+    note: d.notes || null,
+    cancelledAt: d.cancelledAt ? formatDate(d.cancelledAt) : null,
+    cancelReason: d.cancelReason ?? null,
+    originalItemCount: d.stationCount,
+  };
+}
 
 export interface SetComponentSpec {
   name: string;

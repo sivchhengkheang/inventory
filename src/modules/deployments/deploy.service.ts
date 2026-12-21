@@ -5,6 +5,7 @@ import {
   LookupKind,
   MovementType,
   TrackingMode,
+  type Prisma,
 } from "@/generated/prisma/client";
 import { listDeploymentSegments } from "@/modules/settings/settings.service";
 import { prisma } from "@/lib/prisma";
@@ -20,7 +21,11 @@ import {
   recordMovement,
 } from "@/modules/inventory/ledger.service";
 import { formatModelSpec } from "@/lib/spec-lines";
-import { buildDeliveryNoteItems } from "@/modules/deployments/delivery-note-items";
+import {
+  buildDeliveryNoteDataFromDeployment,
+  buildDeliveryNoteItems,
+  type DeliveryNoteData,
+} from "@/modules/deployments/delivery-note-items";
 import {
   computeDeploymentTotals,
   DEFAULT_SET_UNIT_PRICE,
@@ -1226,8 +1231,23 @@ export async function markDeploymentReturned(
 }
 
 export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
+  return queryDeploymentRows(dateFilter ? { handoverDate: dateFilter } : undefined, 150);
+}
+
+export async function getDeploymentDeliveryNoteData(
+  deploymentId: string,
+): Promise<DeliveryNoteData | null> {
+  const rows = await queryDeploymentRows({ id: deploymentId }, 1);
+  if (!rows[0]) return null;
+  return buildDeliveryNoteDataFromDeployment(rows[0]);
+}
+
+async function queryDeploymentRows(
+  where?: Prisma.DeploymentWhereInput,
+  take = 150,
+) {
   const rows = await prisma.deployment.findMany({
-    where: dateFilter ? { handoverDate: dateFilter } : undefined,
+    where,
     include: {
       funder: { select: { id: true, name: true, phone: true } },
       school: {
@@ -1279,7 +1299,7 @@ export async function listDeployments(dateFilter?: { gte?: Date; lte?: Date }) {
       _count: { select: { stations: true, components: true } },
     },
     orderBy: { handoverDate: "desc" },
-    take: 150,
+    take,
   });
 
   const deploymentNos = rows.map((d) => d.deploymentNo);

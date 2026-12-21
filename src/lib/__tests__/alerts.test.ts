@@ -20,8 +20,10 @@ import {
   digestHasAlerts,
   dispatchOperationsAlerts,
   formatAlertDigestMessage,
+  formatTelegramDigestMessage,
   getAlertConfigurationStatus,
   sendTelegramAlertMessage,
+  sendTelegramDocument,
   sendWebhookAlertMessage,
   type OperationsAlertDigest,
 } from "@/lib/alerts";
@@ -136,6 +138,25 @@ describe("proactive alerts", () => {
     expect(formatted).toContain("Open Service Tickets >= 7d (1):");
     expect(formatted).toContain("SRV-2026-0003 (KMPMINI26000011)");
     expect(formatted).toContain("Open dashboard: https://inventory.koompi.cloud");
+
+    const tgFriendly = formatTelegramDigestMessage(
+      activeDigest,
+      "https://inventory.koompi.cloud",
+    );
+    expect(tgFriendly).toContain("🔔  <b>Daily Stock Check</b>");
+    expect(tgFriendly).toContain("⚠️  <b>Running Low on Stock</b>");
+    expect(tgFriendly).toContain("• KOOMPI Mini PC — only <b>2</b> left");
+    expect(tgFriendly).toContain("🚚  <b>Waiting for Delivery Sign-Off</b>");
+    expect(tgFriendly).toContain(
+      "• <code>DEP-2026-0007</code> · Kandal High School (6 days)",
+    );
+    expect(tgFriendly).toContain("🛠️  <b>Repairs Open a Long Time</b>");
+    expect(tgFriendly).toContain(
+      "• <code>SRV-2026-0003</code> · Kandal High School (11 days open)",
+    );
+    expect(tgFriendly).toContain(
+      '<a href="https://inventory.koompi.cloud">Open Dashboard ↗</a>',
+    );
   });
 
   it("builds digest from serialized/bulk low stock, unconfirmed deliveries, and overdue tickets", async () => {
@@ -322,5 +343,32 @@ describe("proactive alerts", () => {
         chatId: "999",
       }),
     ).rejects.toThrow("Bad Request: chat not found");
+  });
+
+  it("sends Telegram PDF documents via multipart sendDocument", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+    globalThis.fetch = fetchMock as typeof fetch;
+
+    await sendTelegramDocument(
+      {
+        document: new Uint8Array([37, 80, 68, 70]),
+        filename: "Delivery-Note-DEP-1.pdf",
+        caption: "🚚 <b>Sent Items Out</b>",
+        parseMode: "HTML",
+      },
+      { botToken: "123:abc", chatId: "-100123" },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.telegram.org/bot123%3Aabc/sendDocument");
+    expect(init?.body).toBeInstanceOf(FormData);
+    const form = init?.body as FormData;
+    expect(form.get("chat_id")).toBe("-100123");
+    expect(form.get("caption")).toBe("🚚 <b>Sent Items Out</b>");
+    expect(form.get("parse_mode")).toBe("HTML");
+    expect(form.get("document")).toBeTruthy();
   });
 });
