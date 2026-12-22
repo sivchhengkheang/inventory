@@ -163,5 +163,32 @@ test.describe("Mobile & desktop responsive layout", () => {
       path: path.join(SCREENSHOT_DIR, "desktop-inventory.png"),
       fullPage: false,
     });
+
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto("/inventory/stock-in", { waitUntil: "networkidle" });
+    await expect(
+      page.getByRole("main").getByRole("heading", { name: "Stock In" }),
+    ).toBeVisible();
+    await expect(page.getByText("Stock Summary")).toHaveCount(0);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "desktop-stock-in.png"),
+      fullPage: false,
+    });
+
+    await page.goto("/schools", { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: /^View$/i }).first().click();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText("Lab Rooms")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Back/i })).toBeVisible();
+    await expect(
+      page.getByRole("columnheader", { name: "Item / Model" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("columnheader", { name: "Action" }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "desktop-school-detail.png"),
+      fullPage: false,
+    });
   });
 });

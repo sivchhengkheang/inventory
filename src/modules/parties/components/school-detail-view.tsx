@@ -4,8 +4,7 @@ import { useMemo, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Boxes,
-  Building2,
+  ArrowLeft,
   ChevronRight,
   ExternalLink,
   List,
@@ -15,8 +14,6 @@ import {
   Plus,
   Search,
   Send,
-  ShieldCheck,
-  Wrench,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -24,7 +21,6 @@ import { EmptyState } from "@/components/shared/empty-state";
 import {
   CodePill,
   gridTableClassName,
-  OverviewStrip,
   PageHeader,
   rowActionClassName,
   TableSection,
@@ -191,28 +187,6 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
     school.locations.find((l) => l.mapUrl)?.mapUrl ??
     (school.address?.startsWith("http") ? school.address : null);
 
-  const totalSchoolItems = useMemo(() => {
-    return school.locations.reduce((sum, loc) => {
-      const bulk = loc.balances.reduce((bSum, b) => bSum + b.quantity, 0);
-      return sum + loc.components.length + bulk;
-    }, 0);
-  }, [school.locations]);
-
-  const schoolRepairCount = useMemo(() => {
-    return school.locations.reduce((sum, loc) => {
-      return (
-        sum +
-        loc.components.filter(
-          (c) =>
-            c.status === "IN_REPAIR" ||
-            c.status === "INSPECTING" ||
-            c.status === "QC_TESTING" ||
-            c.status === "IN_TRANSIT_IN",
-        ).length
-      );
-    }, 0);
-  }, [school.locations]);
-
   const allLabRows = useMemo<UnifiedLabItemRow[]>(() => {
     if (!activeLab) return [];
     const serialized: UnifiedLabItemRow[] = activeLab.components.map((c) => ({
@@ -318,84 +292,68 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={school.name}
-        backHref="/schools"
-        badge={
-          school.province ? (
-            <StatusBadge value="INFO" label={school.province} tone="gray" />
-          ) : undefined
-        }
-        subtitle={
-          [school.focalPerson, school.phone].filter(Boolean).join(" · ") ||
-          "No teacher contact added yet"
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {schoolMapUrl ? (
-              <a
-                href={schoolMapUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "sm" }),
-                  "h-9 gap-1.5 text-xs text-emerald-700",
-                )}
-              >
-                <MapPin className="h-3.5 w-3.5" />
-                Open Map
-                <ExternalLink className="h-3 w-3 opacity-70" />
-              </a>
-            ) : null}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-9 text-xs"
-              onClick={() => setContactOpen(true)}
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              Edit Contacts
-            </Button>
-          </div>
-        }
-      />
+      <div className="grid grid-cols-1 items-start gap-2 min-[1740px]:grid-cols-[1fr_minmax(0,80rem)_1fr] min-[1740px]:gap-4">
+        <div className="min-[1740px]:flex min-[1740px]:justify-start">
+          <Link
+            href="/schools"
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "sm" }),
+              "-ml-2 h-7 gap-1.5 text-slate-600 sm:h-7 min-[1740px]:ml-0",
+            )}
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </Link>
+        </div>
 
-      <OverviewStrip
-        columns={3}
-        items={[
-          {
-            label: "Lab Rooms",
-            value: school.locations.length,
-            sublabel: "active",
-            icon: <Building2 className="h-3.5 w-3.5" />,
-            tone: "sky",
-          },
-          {
-            label: "Items in School",
-            value: totalSchoolItems,
-            sublabel: "deployed",
-            icon: <Boxes className="h-3.5 w-3.5" />,
-            tone: "emerald",
-          },
-          {
-            label: "Hardware Status",
-            value:
-              schoolRepairCount > 0
-                ? `${schoolRepairCount} Issue${schoolRepairCount === 1 ? "" : "s"}`
-                : "Healthy",
-            sublabel: schoolRepairCount > 0 ? "in repair" : "all active",
-            icon:
-              schoolRepairCount > 0 ? (
-                <Wrench className="h-3.5 w-3.5" />
-              ) : (
-                <ShieldCheck className="h-3.5 w-3.5" />
-              ),
-            tone: schoolRepairCount > 0 ? "rose" : "slate",
-            alert: schoolRepairCount > 0,
-          },
-        ]}
-      />
+        <div className="mx-auto w-full max-w-7xl">
+          <PageHeader
+            title={school.name}
+            badge={
+              school.province ? (
+                <StatusBadge value="INFO" label={school.province} tone="gray" />
+              ) : undefined
+            }
+            subtitle={
+              [school.focalPerson, school.phone].filter(Boolean).join(" · ") ||
+              "No teacher contact added yet"
+            }
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                {schoolMapUrl ? (
+                  <a
+                    href={schoolMapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" }),
+                      "h-9 gap-1.5 text-xs text-emerald-700",
+                    )}
+                  >
+                    <MapPin className="h-3.5 w-3.5" />
+                    Open Map
+                    <ExternalLink className="h-3 w-3 opacity-70" />
+                  </a>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 text-xs"
+                  onClick={() => setContactOpen(true)}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edit Contacts
+                </Button>
+              </div>
+            }
+          />
+        </div>
+
+        <div className="hidden min-[1740px]:block" aria-hidden="true" />
+      </div>
+
+      <div className="mx-auto w-full max-w-7xl space-y-4">
 
       <Dialog open={contactOpen} onOpenChange={setContactOpen}>
         <DialogContent>
@@ -608,13 +566,13 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
           <Table compact className={gridTableClassName}>
             <TableHeader>
               <TableRow className="h-8.5 bg-transparent">
-                <TableHead className="w-[12%]">Category</TableHead>
-                <TableHead className="w-[21%]">Item / Model</TableHead>
+                <TableHead className="w-[22%]">Item / Model</TableHead>
                 <TableHead className="w-[17%]">S/N / Qty</TableHead>
+                <TableHead className="w-[12%]">Category</TableHead>
                 <TableHead className="w-[14%]">Sponsor</TableHead>
-                <TableHead className="w-[12%]">Status</TableHead>
+                <TableHead className="w-[11%]">Status</TableHead>
                 <TableHead className="w-[16%]">Warranty / Service</TableHead>
-                <TableHead className="w-[8%] text-right">Details</TableHead>
+                <TableHead className="w-[8%] text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -628,11 +586,6 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                     key={`${row.kind}-${row.id}`}
                     className="text-xs"
                   >
-                    <TableCell>
-                      <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 whitespace-nowrap">
-                        {formatCategoryLabel(row.category)}
-                      </span>
-                    </TableCell>
                     <TableCell>
                       <div
                         className="truncate font-medium text-slate-900"
@@ -661,6 +614,11 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                           {row.qtyLabel}
                         </span>
                       )}
+                    </TableCell>
+                    <TableCell>
+                      <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 whitespace-nowrap">
+                        {formatCategoryLabel(row.category)}
+                      </span>
                     </TableCell>
                     <TableCell
                       className="truncate text-slate-600"
@@ -710,6 +668,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
           </Table>
         )}
       </TableSection>
+      </div>
     </div>
   );
 }

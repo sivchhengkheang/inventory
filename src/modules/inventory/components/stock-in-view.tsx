@@ -24,7 +24,7 @@ import {
   CatalogCombobox,
   type ComboboxOption,
 } from "@/components/shared/catalog-combobox";
-import { PageHeader, SurfaceSection } from "@/components/shared/page-palette";
+import { PageHeader } from "@/components/shared/page-palette";
 import { SpecificationsEditor } from "@/components/shared/specifications-editor";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -33,9 +33,8 @@ import { Label } from "@/components/ui/label";
 import {
   buildItemSpecsValue,
   extractSpecMetaFields,
-  parseSpecLines,
 } from "@/lib/spec-lines";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import {
   createInlineCatalogItemAction,
   createInlineLocationAction,
@@ -72,14 +71,13 @@ interface LookupRecord {
 }
 
 export function StockInView({
-  balances,
   items: initialItems,
   locations: initialLocations,
   existingSerials: initialExistingSerials = [],
   lookups: initialLookups,
   initialCategory,
 }: {
-  balances: Array<{ itemId: string; locationId: string; quantity: number }>;
+  balances?: Array<{ itemId: string; locationId: string; quantity: number }>;
   items: CatalogOption[];
   locations: Array<{ id: string; code: string; name: string }>;
   existingSerials?: string[];
@@ -151,10 +149,6 @@ export function StockInView({
   const selectedLocation = locations.find((l) => l.id === locationId);
   const hasPresetPrice = Boolean(selectedItem?.unitPrice?.trim());
   const hasPresetCost = Boolean(selectedItem?.saleCost?.trim());
-
-  const currentLocationStock = balances
-    .filter((b) => b.itemId === selectedItem?.id && b.locationId === locationId)
-    .reduce((sum, b) => sum + b.quantity, 0);
 
   const incomingCount = isSerialized
     ? serialList.length
@@ -500,16 +494,15 @@ export function StockInView({
   );
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto w-full max-w-7xl space-y-4">
       <PageHeader
         title="Stock In"
-        backHref="/inventory"
         actions={
           <Link
             href="/product"
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
-              "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50"
+              "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
             )}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -518,13 +511,12 @@ export function StockInView({
         }
       />
 
-      <div className="grid items-start gap-4 lg:grid-cols-5">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-          }}
-          className="space-y-5 rounded-xl border border-slate-200/85 bg-white p-5 lg:col-span-3"
-        >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+        }}
+        className="space-y-5 rounded-xl border border-slate-200/85 bg-white p-4 sm:p-5"
+      >
           {/* Section 1: Item, Model & Table Specs */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -941,128 +933,6 @@ export function StockInView({
             </div>
           </div>
         </form>
-
-        {/* Live Stock Summary Card */}
-        <SurfaceSection
-          title="Stock Summary"
-          className="lg:sticky lg:top-5 lg:col-span-2"
-        >
-          {selectedItem ? (
-            <div className="space-y-3 text-xs">
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">Item / Model</span>
-                  <span className="truncate text-right font-semibold text-slate-900">
-                    {selectedItem.name}
-                    {model ? ` · ${model}` : ""}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Category</span>
-                  <span className="font-medium">
-                    {categoryOptions.find((c) => c.value === categoryCode)
-                      ?.label ?? categoryCode}
-                  </span>
-                </div>
-                {parseSpecLines(specs).length > 0 ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="shrink-0 text-muted-foreground">
-                      Specifications
-                    </span>
-                    <span className="truncate text-right font-mono text-slate-700">
-                      {parseSpecLines(specs).join(" / ")}
-                    </span>
-                  </div>
-                ) : null}
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Price (Get In)</span>
-                  <span className="tabular-nums font-medium">
-                    {unitPrice ? formatCurrency(unitPrice) : "—"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Cost (Sale)</span>
-                  <span className="tabular-nums font-medium">
-                    {saleCost ? formatCurrency(saleCost) : "—"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Status</span>
-                  <StatusBadge value="IN_STOCK" />
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Location</span>
-                  <span className="font-medium">
-                    {selectedLocation?.name ?? "—"}
-                  </span>
-                </div>
-                {note ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="shrink-0 text-muted-foreground">Remark</span>
-                    <span className="truncate text-slate-600">{note}</span>
-                  </div>
-                ) : null}
-              </div>
-
-              {isSerialized && serialList.length > 0 ? (
-                <div className="space-y-1.5 border-t border-slate-100 pt-2.5">
-                  <span className="text-[11px] font-medium text-muted-foreground">
-                    Serials Ready ({serialList.length})
-                  </span>
-                  <div className="flex flex-wrap gap-1">
-                    {serialList.slice(0, 4).map((sn) => (
-                      <span
-                        key={sn}
-                        className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10.5px] text-slate-700"
-                      >
-                        {sn}
-                      </span>
-                    ))}
-                    {serialList.length > 4 ? (
-                      <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10.5px] text-slate-500">
-                        +{serialList.length - 4} more
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">In Stock Now</span>
-                  <span className="font-mono tabular-nums">
-                    {currentLocationStock}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Adding</span>
-                  <span className="font-semibold text-emerald-700 tabular-nums">
-                    +{incomingCount}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between border-t border-slate-200/80 pt-2">
-                  <span className="font-medium text-slate-700">New Total</span>
-                  <span className="text-sm font-bold tabular-nums text-slate-900">
-                    {currentLocationStock + incomingCount}
-                  </span>
-                </div>
-                {unitPrice && incomingCount > 0 ? (
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Batch Value</span>
-                    <span className="font-semibold text-emerald-700 tabular-nums">
-                      {formatCurrency(Number(unitPrice) * incomingCount)}
-                    </span>
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              Pick an item to preview stock details before saving.
-            </p>
-          )}
-        </SurfaceSection>
-      </div>
     </div>
   );
 }
