@@ -366,87 +366,75 @@ export function DeploymentsView({
     });
   }
 
-  function renderStatusContent(
+  function renderWarrantyCell(
     d: DeploymentRow,
     summary: ReturnType<typeof formatWarrantySummary>,
   ) {
+    if (d.cancelledAt || d.returnedAt) {
+      return <span className="text-slate-400">—</span>;
+    }
+    return (
+      <span
+        className={cn(
+          "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ring-1 ring-inset",
+          summary.valid
+            ? "bg-emerald-50 text-emerald-700 ring-emerald-600/15"
+            : "bg-rose-50 text-rose-700 ring-rose-600/15",
+        )}
+      >
+        <span
+          className={cn(
+            "h-1.5 w-1.5 shrink-0 rounded-full",
+            summary.valid ? "bg-emerald-500" : "bg-rose-500",
+          )}
+        />
+        <span>
+          {summary.daysLeft === null
+            ? summary.label
+            : summary.valid
+              ? `Valid · ${summary.daysLeft}d`
+              : `Expired · ${Math.abs(summary.daysLeft)}d`}
+        </span>
+      </span>
+    );
+  }
+
+  function renderDeliveryStatusCell(d: DeploymentRow) {
     if (d.cancelledAt) {
       return (
-        <>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 ring-1 ring-inset ring-rose-600/15">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />
-            <span>Cancelled</span>
-          </span>
-          {d.cancelReason ? (
-            <span
-              className="mt-0.5 w-full truncate text-[11px] text-slate-400"
-              title={d.cancelReason}
-            >
-              {d.cancelReason}
-            </span>
-          ) : null}
-        </>
+        <span
+          title={d.cancelReason ?? undefined}
+          className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-rose-700 ring-1 ring-inset ring-rose-600/15"
+        >
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />
+          <span>Cancelled</span>
+        </span>
       );
     }
     if (d.returnedAt) {
       return (
-        <>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-inset ring-slate-500/15">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />
-            <span>Returned</span>
-          </span>
-          {d.handoverSignedBy ? (
-            <span className="mt-0.5 w-full truncate text-[11px] text-slate-400">
-              Signed · {d.handoverSignedBy}
-            </span>
-          ) : null}
-        </>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-slate-600 ring-1 ring-inset ring-slate-500/15">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />
+          <span>Returned</span>
+        </span>
+      );
+    }
+    if (d.handoverSignedBy) {
+      return (
+        <span
+          title={`Signed by ${d.handoverSignedBy}`}
+          className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-emerald-700 ring-1 ring-inset ring-emerald-600/15"
+        >
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+          <span>Delivered</span>
+        </span>
       );
     }
     return (
-      <>
-        <span
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset",
-            summary.valid
-              ? "bg-emerald-50 text-emerald-700 ring-emerald-600/15"
-              : "bg-rose-50 text-rose-700 ring-rose-600/15",
-          )}
-        >
-          <span
-            className={cn(
-              "h-1.5 w-1.5 shrink-0 rounded-full",
-              summary.valid ? "bg-emerald-500" : "bg-rose-500",
-            )}
-          />
-          <span>
-            {summary.daysLeft === null
-              ? summary.label
-              : summary.valid
-                ? `Valid · ${summary.daysLeft}d`
-                : `Expired · ${Math.abs(summary.daysLeft)}d`}
-          </span>
-        </span>
-        {d.handoverSignedBy ? (
-          <div className="mt-0.5 flex w-full items-center gap-1">
-            <span className="truncate text-[11px] text-slate-400">
-              Signed · {d.handoverSignedBy}
-            </span>
-            {d.handoverProofImage ? (
-              <ProofPhotoViewerButton
-                src={d.handoverProofImage}
-                deploymentNo={d.deploymentNo}
-                signedBy={d.handoverSignedBy}
-                compact
-              />
-            ) : null}
-          </div>
-        ) : (
-          <span className="mt-0.5 text-[11px] font-medium text-amber-600/90">
-            Unsigned
-          </span>
-        )}
-      </>
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-amber-700 ring-1 ring-inset ring-amber-600/20">
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+        <span>Unsigned</span>
+      </span>
     );
   }
 
@@ -718,7 +706,7 @@ export function DeploymentsView({
           </div>
         ) : (
           <>
-            <Table className="w-full min-w-[920px] xl:min-w-0 xl:table-fixed [&_td]:px-2 xl:[&_td]:px-3.5 [&_td:first-child]:pl-4 xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 xl:[&_td:last-child]:pr-5 [&_th]:px-2 xl:[&_th]:px-3.5 [&_th:first-child]:pl-4 xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 xl:[&_th:last-child]:pr-5">
+            <Table className="w-full min-w-[1020px] xl:min-w-0 xl:table-fixed [&_td]:px-2 xl:[&_td]:px-3 [&_td:first-child]:pl-4 xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 xl:[&_td:last-child]:pr-5 [&_th]:px-2 xl:[&_th]:px-3 [&_th:first-child]:pl-4 xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 xl:[&_th:last-child]:pr-5">
                 <TableHeader className="bg-slate-50/90 [&_tr]:border-b [&_tr]:border-slate-200/75">
                   <TableRow className="h-8.5 bg-transparent">
                     <SortableTableHead
@@ -726,16 +714,16 @@ export function DeploymentsView({
                       active={sortField === "order"}
                       direction={sortDirection}
                       onSort={() => toggleSort("order")}
-                      className="h-8.5 w-[16.5%] py-1.5"
+                      className="h-8.5 w-[13%] py-1.5"
                       buttonClassName="px-0.5 text-[11px] font-medium normal-case tracking-normal text-slate-500"
                     />
-                    <TableHead className="h-8.5 w-[13.5%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                    <TableHead className="h-8.5 w-[12%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
                       Recipient
                     </TableHead>
-                    <TableHead className="h-8.5 w-[22.5%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                    <TableHead className="h-8.5 w-[17%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
                       Destination
                     </TableHead>
-                    <TableHead className="h-8.5 w-[9%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                    <TableHead className="h-8.5 w-[8%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
                       Type
                     </TableHead>
                     <SortableTableHead
@@ -743,7 +731,7 @@ export function DeploymentsView({
                       active={sortField === "items"}
                       direction={sortDirection}
                       onSort={() => toggleSort("items")}
-                      className="h-8.5 w-[8%] py-1.5"
+                      className="h-8.5 w-[7.5%] py-1.5"
                       buttonClassName="px-0.5 text-[11px] font-medium normal-case tracking-normal text-slate-500"
                     />
                     <SortableTableHead
@@ -751,13 +739,19 @@ export function DeploymentsView({
                       active={sortField === "total"}
                       direction={sortDirection}
                       onSort={() => toggleSort("total")}
-                      className="h-8.5 w-[9%] py-1.5"
+                      className="h-8.5 w-[8%] py-1.5"
                       buttonClassName="px-0.5 text-[11px] font-medium normal-case tracking-normal text-slate-500"
                     />
-                    <TableHead className="h-8.5 w-[12.5%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                    <TableHead className="h-8.5 w-[10.5%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                      Warranty
+                    </TableHead>
+                    <TableHead className="h-8.5 w-[9%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
                       Status
                     </TableHead>
-                    <TableHead className="h-8.5 w-[9%] py-1.5 text-right text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                    <TableHead className="h-8.5 w-[7%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                      Proof
+                    </TableHead>
+                    <TableHead className="h-8.5 w-[8%] py-1.5 text-right text-[11px] font-medium normal-case tracking-normal text-slate-500">
                       Actions
                     </TableHead>
                   </TableRow>
@@ -907,9 +901,29 @@ export function DeploymentsView({
                           ) : null}
                         </TableCell>
                         <TableCell className="py-3.5">
-                          <div className="flex flex-col items-start gap-0.5">
-                            {renderStatusContent(d, summary)}
-                          </div>
+                          {renderWarrantyCell(d, summary)}
+                        </TableCell>
+                        <TableCell className="py-3.5">
+                          {renderDeliveryStatusCell(d)}
+                        </TableCell>
+                        <TableCell className="py-3.5">
+                          {d.handoverProofImage ? (
+                            <ProofPhotoViewerButton
+                              src={d.handoverProofImage}
+                              deploymentNo={d.deploymentNo}
+                              signedBy={d.handoverSignedBy}
+                              compact
+                            />
+                          ) : d.handoverSignedBy ? (
+                            <span
+                              className="truncate text-[11px] text-slate-500"
+                              title={`Signed · ${d.handoverSignedBy}`}
+                            >
+                              {d.handoverSignedBy}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
                         </TableCell>
                         <TableCell className="py-3.5 text-right">
                           {renderRowActions(d, canReturn, canCancel)}

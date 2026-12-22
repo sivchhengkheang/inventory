@@ -190,5 +190,20 @@ test.describe("Mobile & desktop responsive layout", () => {
       path: path.join(SCREENSHOT_DIR, "desktop-school-detail.png"),
       fullPage: false,
     });
+
+    await page.goto("/deployments", { waitUntil: "networkidle" });
+    await expect(
+      page.getByRole("columnheader", { name: "Warranty" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("columnheader", { name: "Status" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("columnheader", { name: "Proof" }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "desktop-deployments.png"),
+      fullPage: false,
+    });
   });
 });
