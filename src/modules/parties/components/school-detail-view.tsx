@@ -23,14 +23,13 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   CodePill,
-  filterTabClassName,
-  filterTabTrackClassName,
   gridTableClassName,
   OverviewStrip,
   PageHeader,
   rowActionClassName,
   TableSection,
 } from "@/components/shared/page-palette";
+import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -481,28 +480,23 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
         </DialogContent>
       </Dialog>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/85 bg-white px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className={filterTabTrackClassName}>
-            {school.locations.map((lab) => {
-              const active = lab.id === activeLab?.id;
-              return (
-                <button
-                  key={lab.id}
-                  type="button"
-                  onClick={() => handleSelectLab(lab.id)}
-                  className={cn(filterTabClassName(active), "gap-1.5")}
-                >
-                  <Monitor className="h-3.5 w-3.5 opacity-80" />
-                  <span>{lab.name}</span>
-                </button>
-              );
-            })}
-          </div>
+      <div className="flex flex-col gap-2.5 rounded-xl border border-slate-200/85 bg-white p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4 sm:py-2.5">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+          <ResponsiveFilterTabs
+            value={activeLab?.id ?? ""}
+            onValueChange={handleSelectLab}
+            mobilePrefix="Lab"
+            ariaLabel="Select lab"
+            options={school.locations.map((lab) => ({
+              value: lab.id,
+              label: lab.name,
+              icon: <Monitor className="h-3.5 w-3.5 opacity-80" />,
+            }))}
+          />
           <button
             type="button"
             onClick={() => setLabOpen(true)}
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white px-3 text-xs font-medium text-slate-600 transition-colors hover:border-sky-300 hover:bg-sky-50/60 hover:text-sky-700"
+            className="inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white px-3 text-xs font-medium text-slate-600 transition-colors hover:border-sky-300 hover:bg-sky-50/60 hover:text-sky-700 sm:w-auto"
           >
             <Plus className="h-3.5 w-3.5 text-sky-600" />
             <span>Add Lab</span>
@@ -515,7 +509,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
           }`}
           className={cn(
             buttonVariants({ size: "sm" }),
-            "h-8.5 gap-1.5 rounded-lg px-3.5 text-xs font-medium shadow-xs",
+            "h-8.5 w-full justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium shadow-xs sm:w-auto",
           )}
         >
           <Send className="h-3.5 w-3.5" />
@@ -526,25 +520,19 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
       <TableSection
         commandBar={
           <>
-            <div className={filterTabTrackClassName}>
-              <button
-                type="button"
-                onClick={() => setSelectedCategory("ALL")}
-                className={filterTabClassName(selectedCategory === "ALL")}
-              >
-                All
-              </button>
-              {categoryFilters.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={filterTabClassName(selectedCategory === cat)}
-                >
-                  {formatCategoryLabel(cat)}
-                </button>
-              ))}
-            </div>
+            <ResponsiveFilterTabs
+              value={selectedCategory}
+              onValueChange={setSelectedCategory}
+              mobilePrefix="Category"
+              ariaLabel="Filter lab items by category"
+              options={[
+                { value: "ALL", label: "All" },
+                ...categoryFilters.map((cat) => ({
+                  value: cat,
+                  label: formatCategoryLabel(cat),
+                })),
+              ]}
+            />
 
             <div className="relative w-full sm:w-64">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />

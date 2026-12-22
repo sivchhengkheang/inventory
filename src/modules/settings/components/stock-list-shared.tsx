@@ -277,22 +277,18 @@ export function LookupTabPanel({
             />
           </div>
         ) : (
-          <Table compact className={gridTableClassName}>
-            <TableHeader>
-              <TableRow className="h-8.5 bg-transparent">
-                <TableHead className="w-[55%]">Name</TableHead>
-                <TableHead className="w-[25%]">{usageColumnLabel}</TableHead>
-                <TableHead className="w-[20%] text-right">Action</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+          <>
+            <div className="divide-y divide-slate-100 md:hidden">
               {filteredRows.map((row) => {
                 const isEditing = editingId === row.id;
                 return (
-                  <TableRow key={row.id} className="h-11 text-xs">
-                    <TableCell className="font-medium text-slate-900">
+                  <div
+                    key={row.id}
+                    className="flex items-center justify-between gap-2.5 p-3.5 text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
                       {isEditing ? (
-                        <div className="flex items-center justify-start gap-1.5">
+                        <div className="flex items-center gap-1.5">
                           <Input
                             autoFocus
                             value={editingLabel}
@@ -305,7 +301,7 @@ export function LookupTabPanel({
                                 setEditingId(null);
                               }
                             }}
-                            className="h-8 max-w-[220px] text-left text-xs"
+                            className="h-8 w-full text-xs"
                           />
                           <Button
                             type="button"
@@ -328,21 +324,25 @@ export function LookupTabPanel({
                           </Button>
                         </div>
                       ) : (
-                        <div className="flex items-center justify-start gap-2">
-                          <span>{row.label}</span>
-                          {row.isCore ? (
-                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
-                              Core
+                        <>
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate font-semibold text-slate-900">
+                              {row.label}
                             </span>
-                          ) : null}
-                        </div>
+                            {row.isCore ? (
+                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+                                Core
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
+                            {usageColumnLabel}: {row.usedCount}
+                          </p>
+                        </>
                       )}
-                    </TableCell>
-                    <TableCell className="tabular-nums text-slate-600">
-                      {row.usedCount}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-2">
+                    </div>
+                    {!isEditing ? (
+                      <div className="flex shrink-0 items-center gap-1">
                         <button
                           type="button"
                           className={rowActionClassName}
@@ -360,31 +360,135 @@ export function LookupTabPanel({
                           size="icon-xs"
                           variant="ghost"
                           className={cn(
-                            "h-8 w-8 rounded-full",
+                            "h-7 w-7 rounded-full",
                             row.canDelete
                               ? "text-slate-400 hover:bg-red-50 hover:text-red-600"
-                              : "text-slate-300 hover:bg-slate-100 hover:text-slate-500"
+                              : "text-slate-300 hover:bg-slate-100 hover:text-slate-500",
                           )}
                           disabled={pending}
                           onClick={() => handleDelete(row)}
                           aria-label={`Delete ${row.label}`}
-                          title={
-                            row.isCore
-                              ? "Core category"
-                              : row.usedCount > 0
-                                ? `Used by ${row.usedCount} item(s)`
-                                : `Delete ${row.label}`
-                          }
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>
-                    </TableCell>
-                  </TableRow>
+                    ) : null}
+                  </div>
                 );
               })}
-            </TableBody>
-          </Table>
+            </div>
+
+            <div className="hidden md:block">
+              <Table compact className={gridTableClassName}>
+                <TableHeader>
+                  <TableRow className="h-8.5 bg-transparent">
+                    <TableHead className="w-[55%]">Name</TableHead>
+                    <TableHead className="w-[25%]">{usageColumnLabel}</TableHead>
+                    <TableHead className="w-[20%] text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredRows.map((row) => {
+                    const isEditing = editingId === row.id;
+                    return (
+                      <TableRow key={row.id} className="h-11 text-xs">
+                        <TableCell className="font-medium text-slate-900">
+                          {isEditing ? (
+                            <div className="flex items-center justify-start gap-1.5">
+                              <Input
+                                autoFocus
+                                value={editingLabel}
+                                onChange={(e) => setEditingLabel(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    handleSaveEdit(row.id);
+                                  } else if (e.key === "Escape") {
+                                    setEditingId(null);
+                                  }
+                                }}
+                                className="h-8 max-w-[220px] text-left text-xs"
+                              />
+                              <Button
+                                type="button"
+                                size="icon-xs"
+                                variant="outline"
+                                disabled={pending || !editingLabel.trim()}
+                                onClick={() => handleSaveEdit(row.id)}
+                                aria-label="Save name"
+                              >
+                                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                              </Button>
+                              <Button
+                                type="button"
+                                size="icon-xs"
+                                variant="ghost"
+                                onClick={() => setEditingId(null)}
+                                aria-label="Cancel edit"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-start gap-2">
+                              <span>{row.label}</span>
+                              {row.isCore ? (
+                                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+                                  Core
+                                </span>
+                              ) : null}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className="tabular-nums text-slate-600">
+                          {row.usedCount}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              className={rowActionClassName}
+                              disabled={pending}
+                              onClick={() => {
+                                setEditingId(row.id);
+                                setEditingLabel(row.label);
+                              }}
+                            >
+                              <Pencil className="h-3 w-3" />
+                              Edit
+                            </button>
+                            <Button
+                              type="button"
+                              size="icon-xs"
+                              variant="ghost"
+                              className={cn(
+                                "h-8 w-8 rounded-full",
+                                row.canDelete
+                                  ? "text-slate-400 hover:bg-red-50 hover:text-red-600"
+                                  : "text-slate-300 hover:bg-slate-100 hover:text-slate-500",
+                              )}
+                              disabled={pending}
+                              onClick={() => handleDelete(row)}
+                              aria-label={`Delete ${row.label}`}
+                              title={
+                                row.isCore
+                                  ? "Core category"
+                                  : row.usedCount > 0
+                                    ? `Used by ${row.usedCount} item(s)`
+                                    : `Delete ${row.label}`
+                              }
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          </>
         )}
       </TableSection>
 

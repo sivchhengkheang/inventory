@@ -9,10 +9,9 @@ import {
   PageHeader,
   SurfaceSection,
   TableSection,
-  filterTabClassName,
-  filterTabTrackClassName,
   rowActionClassName,
 } from "@/components/shared/page-palette";
+import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -257,17 +256,17 @@ export function AppearanceView() {
           </>
         }
         filterBar={
-          <div className={filterTabTrackClassName}>
-            <button type="button" className={filterTabClassName(true)}>
-              All Items
-            </button>
-            <button type="button" className={filterTabClassName(false)}>
-              In Stock
-            </button>
-            <button type="button" className={filterTabClassName(false)}>
-              Deployed
-            </button>
-          </div>
+          <ResponsiveFilterTabs
+            value="ALL"
+            onValueChange={() => {}}
+            mobilePrefix="Filter"
+            ariaLabel="Sample filter"
+            options={[
+              { value: "ALL", label: "All Items" },
+              { value: "STOCK", label: "In Stock" },
+              { value: "DEPLOYED", label: "Deployed" },
+            ]}
+          />
         }
       >
         <Table className={gridTableClassName}>

@@ -8,12 +8,11 @@ import { DateRangeFilter } from "@/components/shared/date-range-filter";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   CodePill,
-  filterTabClassName,
-  filterTabTrackClassName,
   gridTableClassName,
   PageHeader,
   TableSection,
 } from "@/components/shared/page-palette";
+import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import { StatusBadge } from "@/components/shared/status-badge";
 import {
   DEFAULT_PAGE_SIZE,
@@ -159,31 +158,22 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
       <TableSection
         commandBar={
           <>
-            <div className={filterTabTrackClassName}>
-              <button
-                type="button"
-                onClick={() => {
-                  setTypeFilter("ALL");
-                  setPage(1);
-                }}
-                className={filterTabClassName(typeFilter === "ALL")}
-              >
-                All
-              </button>
-              {presentTypes.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => {
-                    setTypeFilter(opt.value);
-                    setPage(1);
-                  }}
-                  className={filterTabClassName(typeFilter === opt.value)}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            <ResponsiveFilterTabs
+              value={typeFilter}
+              onValueChange={(next) => {
+                setTypeFilter(next);
+                setPage(1);
+              }}
+              mobilePrefix="Type"
+              ariaLabel="Filter ledger by movement type"
+              options={[
+                { value: "ALL", label: "All" },
+                ...presentTypes.map((opt) => ({
+                  value: opt.value,
+                  label: opt.label,
+                })),
+              ]}
+            />
 
             <div className="relative w-full sm:w-64">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />

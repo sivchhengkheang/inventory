@@ -5,14 +5,13 @@ import Link from "next/link";
 import { Boxes, Building2, DollarSign, Printer, School, Search, X } from "lucide-react";
 import {
   CodePill,
-  filterTabClassName,
-  filterTabTrackClassName,
   gridTableClassName,
   OverviewStrip,
   PageHeader,
   SurfaceSection,
   TableSection,
 } from "@/components/shared/page-palette";
+import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -293,26 +292,20 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
         title="Items List by Category"
         count={filteredComponents.length}
         filterBar={
-          <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
-            <div className={filterTabTrackClassName}>
-              <button
-                type="button"
-                onClick={() => setSelectedCategory("ALL")}
-                className={filterTabClassName(selectedCategory === "ALL")}
-              >
-                All
-              </button>
-              {categoryFilters.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={filterTabClassName(selectedCategory === cat)}
-                >
-                  {formatCategoryLabel(cat)}
-                </button>
-              ))}
-            </div>
+          <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <ResponsiveFilterTabs
+              value={selectedCategory}
+              onValueChange={setSelectedCategory}
+              mobilePrefix="Category"
+              ariaLabel="Filter items by category"
+              options={[
+                { value: "ALL", label: "All" },
+                ...categoryFilters.map((cat) => ({
+                  value: cat,
+                  label: formatCategoryLabel(cat),
+                })),
+              ]}
+            />
             <div className="relative w-full sm:w-64">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <Input

@@ -27,11 +27,8 @@ import {
   triggerDeliveryNotePrint,
 } from "@/components/shared/delivery-note-sheet";
 import { EmptyState } from "@/components/shared/empty-state";
-import {
-  filterTabClassName,
-  filterTabTrackClassName,
-  PageHeader,
-} from "@/components/shared/page-palette";
+import { PageHeader } from "@/components/shared/page-palette";
+import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import {
   ProofPhotoUploadField,
   ProofPhotoViewerButton,
@@ -659,30 +656,19 @@ export function DeploymentsView({
 
       {/* Unified Table Workspace */}
       <section className="overflow-hidden rounded-xl border border-slate-200/85 bg-white">
-        <div className="flex flex-col gap-2.5 border-b border-slate-100 px-4 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <div className={filterTabTrackClassName}>
-            {ALLOCATION_FILTERS.map((opt) => {
+        <div className="flex flex-col gap-2 border-b border-slate-100 px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5 sm:px-4">
+          <ResponsiveFilterTabs
+            value={typeFilter}
+            onValueChange={setTypeFilter}
+            mobilePrefix="Type"
+            ariaLabel="Filter deployment type"
+            options={ALLOCATION_FILTERS.filter((opt) => {
               const count = filterCounts[opt.value] ?? 0;
-              if (
-                opt.value !== "ALL" &&
-                count === 0 &&
-                typeFilter !== opt.value
-              ) {
-                return null;
-              }
-              const active = typeFilter === opt.value;
               return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setTypeFilter(opt.value)}
-                  className={filterTabClassName(active)}
-                >
-                  {opt.label}
-                </button>
+                opt.value === "ALL" || count > 0 || typeFilter === opt.value
               );
             })}
-          </div>
+          />
 
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />

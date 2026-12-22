@@ -24,7 +24,7 @@ export function AppShell({
   const [searchOpen, setSearchOpen] = useState(false);
 
   return (
-    <div className="ui-canvas flex h-screen overflow-hidden print:h-auto print:overflow-visible print:bg-white">
+    <div className="ui-canvas flex h-dvh overflow-hidden print:h-auto print:overflow-visible print:bg-white">
       <div className="hidden h-full md:block print:hidden">
         <AppSidebar
           collapsed={collapsed}
@@ -34,7 +34,11 @@ export function AppShell({
       </div>
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="ui-sidebar w-60 border-none p-0 print:hidden" showCloseButton={false}>
+        <SheetContent
+          side="left"
+          className="ui-sidebar w-[264px] max-w-[85vw] border-none p-0 print:hidden"
+          showCloseButton={false}
+        >
           <AppSidebar
             collapsed={false}
             onToggleCollapse={() => {}}
@@ -52,7 +56,7 @@ export function AppShell({
             onOpenMobileMenu={() => setMobileOpen(true)}
           />
         </div>
-        <main className="flex-1 overflow-y-auto px-4 py-5 md:px-6 md:py-6 print:overflow-visible print:p-0">
+        <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-4 sm:py-5 md:px-6 md:py-6 print:overflow-visible print:p-0">
           <div className="mx-auto w-full max-w-[1600px] space-y-5 print:max-w-none print:space-y-0">{children}</div>
         </main>
       </div>

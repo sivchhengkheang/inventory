@@ -15,14 +15,13 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
-  filterTabClassName,
-  filterTabTrackClassName,
   gridTableClassName,
   OverviewStrip,
   PageHeader,
   rowActionClassName,
   TableSection,
 } from "@/components/shared/page-palette";
+import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import {
   SortableTableHead,
   type SortDirection,
@@ -140,25 +139,18 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
       <TableSection
         commandBar={
           <>
-            <div className={filterTabTrackClassName}>
-              {(
-                [
-                  { value: "ALL", label: "All" },
-                  { value: "GOOD", label: "All Good" },
-                  { value: "REPAIR", label: "In Repair" },
-                  { value: "EMPTY", label: "No Items" },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setStatusFilter(opt.value)}
-                  className={filterTabClassName(statusFilter === opt.value)}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            <ResponsiveFilterTabs
+              value={statusFilter}
+              onValueChange={setStatusFilter}
+              mobilePrefix="Status"
+              ariaLabel="Filter schools by status"
+              options={[
+                { value: "ALL", label: "All" },
+                { value: "GOOD", label: "All Good" },
+                { value: "REPAIR", label: "In Repair" },
+                { value: "EMPTY", label: "No Items" },
+              ]}
+            />
 
             <div className="relative w-full sm:w-64">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -226,63 +218,62 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
             />
           </div>
         ) : (
-          <Table compact className={gridTableClassName}>
-            <TableHeader>
-              <TableRow className="h-8.5 bg-transparent">
-                <SortableTableHead
-                  label="School"
-                  active={sortField === "name"}
-                  direction={sortDirection}
-                  onSort={() => toggleSort("name")}
-                  className="w-[26%]"
-                />
-                <TableHead className="w-[16%]">Province &amp; Map</TableHead>
-                <TableHead className="w-[19%]">Focal Contact</TableHead>
-                <SortableTableHead
-                  label="Labs"
-                  active={sortField === "labs"}
-                  direction={sortDirection}
-                  onSort={() => toggleSort("labs")}
-                  className="w-[7%]"
-                />
-                <SortableTableHead
-                  label="Items"
-                  active={sortField === "items"}
-                  direction={sortDirection}
-                  onSort={() => toggleSort("items")}
-                  className="w-[7%]"
-                />
-                <TableHead className="w-[15%]">Status</TableHead>
-                <TableHead className="w-[10%] text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+          <>
+            <div className="divide-y divide-slate-100 md:hidden">
               {filtered.map((s) => (
-                <TableRow
+                <div
                   key={s.id}
-                  className="cursor-pointer text-xs"
                   onClick={(e) => {
                     if ((e.target as HTMLElement).closest("a, button")) return;
                     router.push(`/schools/${s.id}`);
                   }}
+                  className="cursor-pointer space-y-2 p-3.5 text-xs transition-colors active:bg-slate-50"
                 >
-                  <TableCell className="font-medium">
-                    <Link
-                      href={`/schools/${s.id}`}
-                      className="block truncate text-slate-800 hover:text-sky-700"
-                    >
-                      {s.name}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="text-slate-600">
-                    <div className="flex flex-wrap items-center justify-start gap-1.5">
-                      <span>{s.province ?? "—"}</span>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <Link
+                        href={`/schools/${s.id}`}
+                        className="block truncate text-[13px] font-semibold text-slate-900 hover:text-sky-700"
+                      >
+                        {s.name}
+                      </Link>
+                      <p className="truncate text-[11px] text-slate-500">
+                        {[s.province, s.focalPerson, s.phone]
+                          .filter(Boolean)
+                          .join(" · ") || "—"}
+                      </p>
+                    </div>
+                    {s.totalItems === 0 ? (
+                      <StatusBadge value="NONE" label="No Items" tone="gray" />
+                    ) : s.inRepairCount > 0 ? (
+                      <StatusBadge
+                        value="IN_REPAIR"
+                        label={`${s.inRepairCount} Repair`}
+                        tone="red"
+                      />
+                    ) : (
+                      <StatusBadge value="ACTIVE" label="All Good" tone="green" />
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                      <span>
+                        <strong className="font-mono text-slate-800">
+                          {s.labCount}
+                        </strong>{" "}
+                        {s.labCount === 1 ? "lab" : "labs"} ·{" "}
+                        <strong className="font-mono text-slate-800">
+                          {s.totalItems}
+                        </strong>{" "}
+                        items
+                      </span>
                       {s.mapUrl ? (
                         <a
                           href={s.mapUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200/75 hover:bg-emerald-100/80"
+                          className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200/75"
                         >
                           <MapPin className="h-3 w-3" />
                           Map
@@ -290,39 +281,128 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
                         </a>
                       ) : null}
                     </div>
-                  </TableCell>
-                  <TableCell className="truncate text-slate-500" title={[s.focalPerson, s.phone].filter(Boolean).join(" · ")}>
-                    {[s.focalPerson, s.phone].filter(Boolean).join(" · ") || "—"}
-                  </TableCell>
-                  <TableCell className="tabular-nums">
-                    {s.labCount}
-                  </TableCell>
-                  <TableCell className="font-mono tabular-nums">
-                    {s.totalItems}
-                  </TableCell>
-                  <TableCell>
-                    {s.totalItems === 0 ? (
-                      <StatusBadge value="NONE" label="No Items" tone="gray" />
-                    ) : s.inRepairCount > 0 ? (
-                      <StatusBadge
-                        value="IN_REPAIR"
-                        label={`${s.inRepairCount} In Repair`}
-                        tone="red"
-                      />
-                    ) : (
-                      <StatusBadge value="ACTIVE" label="All Good" tone="green" />
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
                     <Link href={`/schools/${s.id}`} className={rowActionClassName}>
                       View
                       <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
                     </Link>
-                  </TableCell>
-                </TableRow>
+                  </div>
+                </div>
               ))}
-            </TableBody>
-          </Table>
+            </div>
+
+            <div className="hidden md:block">
+              <Table compact className={gridTableClassName}>
+                <TableHeader>
+                  <TableRow className="h-8.5 bg-transparent">
+                    <SortableTableHead
+                      label="School"
+                      active={sortField === "name"}
+                      direction={sortDirection}
+                      onSort={() => toggleSort("name")}
+                      className="w-[26%]"
+                    />
+                    <TableHead className="w-[16%]">Province &amp; Map</TableHead>
+                    <TableHead className="w-[19%]">Focal Contact</TableHead>
+                    <SortableTableHead
+                      label="Labs"
+                      active={sortField === "labs"}
+                      direction={sortDirection}
+                      onSort={() => toggleSort("labs")}
+                      className="w-[7%]"
+                    />
+                    <SortableTableHead
+                      label="Items"
+                      active={sortField === "items"}
+                      direction={sortDirection}
+                      onSort={() => toggleSort("items")}
+                      className="w-[7%]"
+                    />
+                    <TableHead className="w-[15%]">Status</TableHead>
+                    <TableHead className="w-[10%] text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((s) => (
+                    <TableRow
+                      key={s.id}
+                      className="cursor-pointer text-xs"
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest("a, button")) return;
+                        router.push(`/schools/${s.id}`);
+                      }}
+                    >
+                      <TableCell className="font-medium">
+                        <Link
+                          href={`/schools/${s.id}`}
+                          className="block truncate text-slate-800 hover:text-sky-700"
+                        >
+                          {s.name}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="text-slate-600">
+                        <div className="flex flex-wrap items-center justify-start gap-1.5">
+                          <span>{s.province ?? "—"}</span>
+                          {s.mapUrl ? (
+                            <a
+                              href={s.mapUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200/75 hover:bg-emerald-100/80"
+                            >
+                              <MapPin className="h-3 w-3" />
+                              Map
+                              <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                            </a>
+                          ) : null}
+                        </div>
+                      </TableCell>
+                      <TableCell
+                        className="truncate text-slate-500"
+                        title={[s.focalPerson, s.phone]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      >
+                        {[s.focalPerson, s.phone].filter(Boolean).join(" · ") ||
+                          "—"}
+                      </TableCell>
+                      <TableCell className="tabular-nums">
+                        {s.labCount}
+                      </TableCell>
+                      <TableCell className="font-mono tabular-nums">
+                        {s.totalItems}
+                      </TableCell>
+                      <TableCell>
+                        {s.totalItems === 0 ? (
+                          <StatusBadge value="NONE" label="No Items" tone="gray" />
+                        ) : s.inRepairCount > 0 ? (
+                          <StatusBadge
+                            value="IN_REPAIR"
+                            label={`${s.inRepairCount} In Repair`}
+                            tone="red"
+                          />
+                        ) : (
+                          <StatusBadge
+                            value="ACTIVE"
+                            label="All Good"
+                            tone="green"
+                          />
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Link
+                          href={`/schools/${s.id}`}
+                          className={rowActionClassName}
+                        >
+                          View
+                          <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                        </Link>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </>
         )}
       </TableSection>
     </div>

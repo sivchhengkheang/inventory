@@ -17,14 +17,13 @@ import { CopyButton } from "@/components/shared/copy-button";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   CodePill,
-  filterTabClassName,
-  filterTabTrackClassName,
   gridTableClassName,
   PageHeader,
   rowActionClassName,
   SurfaceSection,
   TableSection,
 } from "@/components/shared/page-palette";
+import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { StyledSelect } from "@/components/shared/styled-select";
 import { Button } from "@/components/ui/button";
@@ -417,26 +416,20 @@ export function StationDetailView({
         }
         filterBar={
           equipmentRows.length > 0 ? (
-            <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
-              <div className={filterTabTrackClassName}>
-                <button
-                  type="button"
-                  onClick={() => setActiveCategory("ALL")}
-                  className={filterTabClassName(activeCategory === "ALL")}
-                >
-                  All
-                </button>
-                {stripCategories.map((cat) => (
-                  <button
-                    key={cat.value}
-                    type="button"
-                    onClick={() => setActiveCategory(cat.value)}
-                    className={filterTabClassName(activeCategory === cat.value)}
-                  >
-                    {cat.label}
-                  </button>
-                ))}
-              </div>
+            <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <ResponsiveFilterTabs
+                value={activeCategory}
+                onValueChange={setActiveCategory}
+                mobilePrefix="Category"
+                ariaLabel="Filter items by category"
+                options={[
+                  { value: "ALL", label: "All" },
+                  ...stripCategories.map((cat) => ({
+                    value: cat.value,
+                    label: cat.label,
+                  })),
+                ]}
+              />
               <Input
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}

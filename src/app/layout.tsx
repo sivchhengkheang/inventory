@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
 import { cookies } from "next/headers";
 import { LayoutStyleProvider } from "@/components/layout/layout-style-provider";
@@ -24,6 +24,12 @@ export const metadata: Metadata = {
   ),
   title: "KOOMPI Stock & Service",
   description: "Hardware stock, school lab deployment, inspection and repair tracking",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

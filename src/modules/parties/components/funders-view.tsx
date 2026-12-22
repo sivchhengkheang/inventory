@@ -243,7 +243,7 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
                 className="h-9 text-sm"
               />
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label className="text-xs">Phone</Label>
                 <Input
@@ -343,68 +343,44 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
             />
           </div>
         ) : (
-          <Table compact className={gridTableClassName}>
-            <TableHeader>
-              <TableRow className="h-8.5 bg-transparent">
-                <SortableTableHead
-                  label="Funder / Org"
-                  active={sortField === "name"}
-                  direction={sortDirection}
-                  onSort={() => toggleSort("name")}
-                  className="w-[32%]"
-                />
-                <TableHead className="w-[32%]">Contact</TableHead>
-                <SortableTableHead
-                  label="Orders"
-                  active={sortField === "orders"}
-                  direction={sortDirection}
-                  onSort={() => toggleSort("orders")}
-                  className="w-[11%]"
-                />
-                <SortableTableHead
-                  label="Items"
-                  active={sortField === "items"}
-                  direction={sortDirection}
-                  onSort={() => toggleSort("items")}
-                  className="w-[11%]"
-                />
-                <TableHead className="w-[14%] text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+          <>
+            <div className="divide-y divide-slate-100 md:hidden">
               {filtered.map((f) => {
                 const contact =
                   [f.phone, f.email].filter(Boolean).join(" · ") || "—";
-
                 return (
-                  <TableRow key={f.id} className="text-xs">
-                    <TableCell>
+                  <div key={f.id} className="space-y-2 p-3.5 text-xs">
+                    <div className="flex items-start justify-between gap-2">
                       <Link
                         href={`/funders/${f.id}`}
-                        className="block min-w-0 text-slate-800 hover:text-sky-700"
+                        className="min-w-0 flex-1 text-slate-800 hover:text-sky-700"
                       >
-                        <div className="truncate font-semibold">{f.name}</div>
+                        <p className="truncate text-[13px] font-semibold">
+                          {f.name}
+                        </p>
                         {f.organization ? (
-                          <div className="truncate text-[11px] text-slate-400">
+                          <p className="truncate text-[11px] text-slate-400">
                             {f.organization}
-                          </div>
+                          </p>
                         ) : null}
                       </Link>
-                    </TableCell>
-                    <TableCell
-                      className="truncate text-slate-600"
-                      title={contact}
-                    >
+                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700">
+                        {f._count.components} items
+                      </span>
+                    </div>
+
+                    <p className="truncate text-[11px] text-slate-500">
                       {contact}
-                    </TableCell>
-                    <TableCell className="tabular-nums text-slate-700">
-                      {f._count.deployments}
-                    </TableCell>
-                    <TableCell className="font-medium tabular-nums text-slate-900">
-                      {f._count.components}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
+                    </p>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-slate-500">
+                        <strong className="font-mono text-slate-800">
+                          {f._count.deployments}
+                        </strong>{" "}
+                        {f._count.deployments === 1 ? "order" : "orders"}
+                      </span>
+                      <div className="flex items-center gap-1">
                         <Link
                           href={`/funders/${f.id}`}
                           className={rowActionClassName}
@@ -412,30 +388,119 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
                           View
                           <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
                         </Link>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            aria-label={`More actions for ${f.name}`}
-                            className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-full text-slate-400 opacity-75 transition-all hover:bg-slate-100 hover:text-slate-700 group-hover/row:opacity-100 data-popup-open:bg-slate-100 data-popup-open:opacity-100"
-                          >
-                            <MoreHorizontal className="h-4 w-4" />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-40">
-                            <DropdownMenuItem
-                              onClick={() => openEditFunder(f)}
-                              className="text-xs"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                              Edit Contacts
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        <button
+                          type="button"
+                          onClick={() => openEditFunder(f)}
+                          aria-label={`Edit contacts for ${f.name}`}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
                       </div>
-                    </TableCell>
-                  </TableRow>
+                    </div>
+                  </div>
                 );
               })}
-            </TableBody>
-          </Table>
+            </div>
+
+            <div className="hidden md:block">
+              <Table compact className={gridTableClassName}>
+                <TableHeader>
+                  <TableRow className="h-8.5 bg-transparent">
+                    <SortableTableHead
+                      label="Funder / Org"
+                      active={sortField === "name"}
+                      direction={sortDirection}
+                      onSort={() => toggleSort("name")}
+                      className="w-[32%]"
+                    />
+                    <TableHead className="w-[32%]">Contact</TableHead>
+                    <SortableTableHead
+                      label="Orders"
+                      active={sortField === "orders"}
+                      direction={sortDirection}
+                      onSort={() => toggleSort("orders")}
+                      className="w-[11%]"
+                    />
+                    <SortableTableHead
+                      label="Items"
+                      active={sortField === "items"}
+                      direction={sortDirection}
+                      onSort={() => toggleSort("items")}
+                      className="w-[11%]"
+                    />
+                    <TableHead className="w-[14%] text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((f) => {
+                    const contact =
+                      [f.phone, f.email].filter(Boolean).join(" · ") || "—";
+
+                    return (
+                      <TableRow key={f.id} className="text-xs">
+                        <TableCell>
+                          <Link
+                            href={`/funders/${f.id}`}
+                            className="block min-w-0 text-slate-800 hover:text-sky-700"
+                          >
+                            <div className="truncate font-semibold">
+                              {f.name}
+                            </div>
+                            {f.organization ? (
+                              <div className="truncate text-[11px] text-slate-400">
+                                {f.organization}
+                              </div>
+                            ) : null}
+                          </Link>
+                        </TableCell>
+                        <TableCell
+                          className="truncate text-slate-600"
+                          title={contact}
+                        >
+                          {contact}
+                        </TableCell>
+                        <TableCell className="tabular-nums text-slate-700">
+                          {f._count.deployments}
+                        </TableCell>
+                        <TableCell className="font-medium tabular-nums text-slate-900">
+                          {f._count.components}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <Link
+                              href={`/funders/${f.id}`}
+                              className={rowActionClassName}
+                            >
+                              View
+                              <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                            </Link>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
+                                aria-label={`More actions for ${f.name}`}
+                                className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-full text-slate-400 opacity-75 transition-all hover:bg-slate-100 hover:text-slate-700 group-hover/row:opacity-100 data-popup-open:bg-slate-100 data-popup-open:opacity-100"
+                              >
+                                <MoreHorizontal className="h-4 w-4" />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-40">
+                                <DropdownMenuItem
+                                  onClick={() => openEditFunder(f)}
+                                  className="text-xs"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                  Edit Contacts
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          </>
         )}
       </TableSection>
 
@@ -460,7 +525,7 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
                 className="h-9 text-xs"
               />
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label className="text-xs">Phone</Label>
                 <Input

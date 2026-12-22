@@ -21,8 +21,6 @@ import { EditProductPricesDialog } from "@/components/shared/edit-product-prices
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   buildSpecTags,
-  filterTabClassName,
-  filterTabTrackClassName,
   gridTableClassName,
   gridTableDenseClassName,
   PageHeader,
@@ -31,6 +29,7 @@ import {
   TableSection,
   rowActionClassName,
 } from "@/components/shared/page-palette";
+import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import {
   SortableTableHead,
   type SortDirection,
@@ -443,7 +442,32 @@ export function StockListsView({
         onValueChange={(next) => setActiveTab(next as TabKey)}
         className="space-y-3"
       >
-        <TabsList className="flex-wrap">
+        <ResponsiveFilterTabs
+          value={activeTab}
+          onValueChange={(next) => setActiveTab(next as TabKey)}
+          mobilePrefix="Section"
+          ariaLabel="Product section"
+          className="sm:hidden"
+          options={[
+            {
+              value: "items",
+              label: "Items",
+              icon: <Package className="h-3.5 w-3.5" />,
+            },
+            {
+              value: "categories",
+              label: "Categories",
+              icon: <Tag className="h-3.5 w-3.5" />,
+            },
+            { value: "brands", label: "Brands" },
+            {
+              value: "segments",
+              label: "Segments",
+              icon: <Layers className="h-3.5 w-3.5" />,
+            },
+          ]}
+        />
+        <TabsList className="hidden flex-wrap sm:inline-flex">
           <TabsTrigger value="items">
             <Package className="h-3.5 w-3.5" />
             Items
@@ -464,40 +488,30 @@ export function StockListsView({
           <TableSection
             commandBar={
               <>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
                   <Button
                     type="button"
                     size="sm"
-                    className="h-8 rounded-lg px-3 text-xs font-medium shadow-xs"
+                    className="h-8 w-full rounded-lg px-3 text-xs font-medium shadow-xs sm:w-auto"
                     onClick={openNewItemDialog}
                   >
                     <Plus className="h-3.5 w-3.5" />
                     New Item
                   </Button>
 
-                  <div className={filterTabTrackClassName}>
-                    <button
-                      type="button"
-                      className={filterTabClassName(
-                        itemCategoryFilter === "ALL",
-                      )}
-                      onClick={() => setItemCategoryFilter("ALL")}
-                    >
-                      All
-                    </button>
-                    {categories.map((cat) => (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        className={filterTabClassName(
-                          itemCategoryFilter === cat.code,
-                        )}
-                        onClick={() => setItemCategoryFilter(cat.code)}
-                      >
-                        {cat.label}
-                      </button>
-                    ))}
-                  </div>
+                  <ResponsiveFilterTabs
+                    value={itemCategoryFilter}
+                    onValueChange={setItemCategoryFilter}
+                    mobilePrefix="Category"
+                    ariaLabel="Filter items by category"
+                    options={[
+                      { value: "ALL", label: "All" },
+                      ...categories.map((cat) => ({
+                        value: cat.code,
+                        label: cat.label,
+                      })),
+                    ]}
+                  />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -591,158 +605,279 @@ export function StockListsView({
               <EmptyState icon={Package} title="No matching items" />
             ) : (
               <>
-                <Table compact className={gridTableDenseClassName}>
-                  <TableHeader>
-                    <TableRow className="h-8.5 bg-transparent">
-                      <SortableTableHead
-                        label="Item / Model"
-                        active={itemSortField === "name"}
-                        direction={itemSortDir}
-                        onSort={() => toggleItemSort("name")}
-                        className="w-[22%]"
-                      />
-                      <TableHead className="w-[16%]">Category</TableHead>
-                      <TableHead className="w-[9%]">Specs</TableHead>
-                      <SortableTableHead
-                        label="Price"
-                        active={itemSortField === "price"}
-                        direction={itemSortDir}
-                        onSort={() => toggleItemSort("price")}
-                        className="w-[10%]"
-                      />
-                      <SortableTableHead
-                        label="Cost"
-                        active={itemSortField === "cost"}
-                        direction={itemSortDir}
-                        onSort={() => toggleItemSort("cost")}
-                        className="w-[10%]"
-                      />
-                      <TableHead
-                        className="w-[10%] whitespace-nowrap"
-                        title="Profit / Loss (Cost - Price)"
+                <div className="divide-y divide-slate-100 md:hidden">
+                  {filteredItems.map((item) => {
+                    const specTags = getItemSpecTags(item);
+                    const modelBrand =
+                      [item.model, item.brand].filter(Boolean).join(" · ") ||
+                      "—";
+                    const selected = selectedItemSet.has(item.id);
+                    const hasDeployed = item.deployedQuantity > 0;
+                    const displayedCost = item.saleCost;
+                    const unitProfitLoss =
+                      hasDeployed && item.deployedProfitLoss !== null
+                        ? item.deployedProfitLoss
+                        : computeProfitLoss(item.unitPrice, displayedCost);
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={(e) => {
+                          if (!selectionMode) return;
+                          if (
+                            (e.target as HTMLElement).closest(
+                              "button, [role='menuitem']",
+                            )
+                          ) {
+                            return;
+                          }
+                          toggleItemSelection(item.id);
+                        }}
+                        className={cn(
+                          "space-y-2.5 p-3.5 text-xs transition-colors",
+                          selectionMode && "cursor-pointer select-none",
+                          selected &&
+                            "bg-sky-50/70 shadow-[inset_3px_0_0_var(--color-sky-600)]",
+                        )}
                       >
-                        P/L
-                      </TableHead>
-                      <SortableTableHead
-                        label="Stock"
-                        active={itemSortField === "stock"}
-                        direction={itemSortDir}
-                        onSort={() => toggleItemSort("stock")}
-                        className="w-[9%]"
-                      />
-                      <TableHead className="w-[14%] text-right">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredItems.map((item) => {
-                      const specTags = getItemSpecTags(item);
-                      const modelBrand =
-                        [item.model, item.brand].filter(Boolean).join(" · ") ||
-                        "—";
-                      const selected = selectedItemSet.has(item.id);
-                      const hasDeployed = item.deployedQuantity > 0;
-                      const displayedCost = item.saleCost;
-                      const unitProfitLoss =
-                        hasDeployed && item.deployedProfitLoss !== null
-                          ? item.deployedProfitLoss
-                          : computeProfitLoss(item.unitPrice, displayedCost);
-                      return (
-                        <TableRow
-                          key={item.id}
-                          data-state={selected ? "selected" : undefined}
-                          onClick={(e) => {
-                            if (!selectionMode) return;
-                            if (
-                              (e.target as HTMLElement).closest(
-                                "button, [role='menuitem']",
-                              )
-                            ) {
-                              return;
-                            }
-                            toggleItemSelection(item.id);
-                          }}
-                          className={cn(
-                            "text-xs",
-                            selectionMode &&
-                              "cursor-pointer select-none hover:bg-sky-50/70",
-                            selected &&
-                              "[&>td:first-child]:shadow-[inset_3px_0_0_var(--color-sky-600)]",
-                          )}
-                        >
-                          <TableCell>
-                            <div
-                              className="truncate font-semibold text-slate-900"
-                              title={item.name}
-                            >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-[13px] font-semibold text-slate-900">
                               {item.name}
-                            </div>
-                            <div
-                              className="truncate text-[11px] text-slate-400"
-                              title={modelBrand}
-                            >
+                            </p>
+                            <p className="truncate text-[11px] text-slate-500">
                               {modelBrand}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <StatusBadge
-                              value={item.category}
-                              label={
-                                item.categoryLabel ||
-                                formatCategoryLabel(item.category)
-                              }
-                            />
-                          </TableCell>
-                          <TableCell className="whitespace-normal">
+                            </p>
+                          </div>
+                          <StatusBadge
+                            value={item.category}
+                            label={
+                              item.categoryLabel ||
+                              formatCategoryLabel(item.category)
+                            }
+                          />
+                        </div>
+
+                        {specTags.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
                             <SpecTags tags={specTags} />
-                          </TableCell>
-                          <TableCell className="font-mono font-medium tabular-nums text-slate-900">
-                            {item.unitPrice ? (
-                              formatCurrency(item.unitPrice)
-                            ) : (
-                              <span className="text-slate-400">—</span>
+                          </div>
+                        ) : null}
+
+                        <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50/85 px-2.5 py-2 text-[11px]">
+                          <div>
+                            <span className="block text-[10px] text-slate-400">
+                              Price
+                            </span>
+                            <span className="font-mono font-medium tabular-nums text-slate-800">
+                              {item.unitPrice
+                                ? formatCurrency(item.unitPrice)
+                                : "—"}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] text-slate-400">
+                              Cost
+                            </span>
+                            <span className="font-mono font-medium tabular-nums text-slate-800">
+                              {displayedCost
+                                ? formatCurrency(displayedCost)
+                                : "—"}
+                            </span>
+                          </div>
+                          <div className="text-right">
+                            <span className="block text-[10px] text-slate-400">
+                              In Stock
+                            </span>
+                            <span className="font-mono font-semibold tabular-nums text-slate-900">
+                              {item.hqQuantity}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2">
+                          <ProfitLossPill diff={unitProfitLoss} />
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              className={rowActionClassName}
+                              disabled={pending}
+                              onClick={() => openEditItemDialog(item)}
+                            >
+                              <Pencil className="h-3 w-3" />
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Delete ${item.name}`}
+                              disabled={pending}
+                              onClick={() => setDeletingItem(item)}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden md:block">
+                  <Table compact className={gridTableDenseClassName}>
+                    <TableHeader>
+                      <TableRow className="h-8.5 bg-transparent">
+                        <SortableTableHead
+                          label="Item / Model"
+                          active={itemSortField === "name"}
+                          direction={itemSortDir}
+                          onSort={() => toggleItemSort("name")}
+                          className="w-[22%]"
+                        />
+                        <TableHead className="w-[16%]">Category</TableHead>
+                        <TableHead className="w-[9%]">Specs</TableHead>
+                        <SortableTableHead
+                          label="Price"
+                          active={itemSortField === "price"}
+                          direction={itemSortDir}
+                          onSort={() => toggleItemSort("price")}
+                          className="w-[10%]"
+                        />
+                        <SortableTableHead
+                          label="Cost"
+                          active={itemSortField === "cost"}
+                          direction={itemSortDir}
+                          onSort={() => toggleItemSort("cost")}
+                          className="w-[10%]"
+                        />
+                        <TableHead
+                          className="w-[10%] whitespace-nowrap"
+                          title="Profit / Loss (Cost - Price)"
+                        >
+                          P/L
+                        </TableHead>
+                        <SortableTableHead
+                          label="Stock"
+                          active={itemSortField === "stock"}
+                          direction={itemSortDir}
+                          onSort={() => toggleItemSort("stock")}
+                          className="w-[9%]"
+                        />
+                        <TableHead className="w-[14%] text-right">
+                          Action
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredItems.map((item) => {
+                        const specTags = getItemSpecTags(item);
+                        const modelBrand =
+                          [item.model, item.brand].filter(Boolean).join(" · ") ||
+                          "—";
+                        const selected = selectedItemSet.has(item.id);
+                        const hasDeployed = item.deployedQuantity > 0;
+                        const displayedCost = item.saleCost;
+                        const unitProfitLoss =
+                          hasDeployed && item.deployedProfitLoss !== null
+                            ? item.deployedProfitLoss
+                            : computeProfitLoss(item.unitPrice, displayedCost);
+                        return (
+                          <TableRow
+                            key={item.id}
+                            data-state={selected ? "selected" : undefined}
+                            onClick={(e) => {
+                              if (!selectionMode) return;
+                              if (
+                                (e.target as HTMLElement).closest(
+                                  "button, [role='menuitem']",
+                                )
+                              ) {
+                                return;
+                              }
+                              toggleItemSelection(item.id);
+                            }}
+                            className={cn(
+                              "text-xs",
+                              selectionMode &&
+                                "cursor-pointer select-none hover:bg-sky-50/70",
+                              selected &&
+                                "[&>td:first-child]:shadow-[inset_3px_0_0_var(--color-sky-600)]",
                             )}
-                          </TableCell>
-                          <TableCell className="font-mono font-medium tabular-nums text-slate-900">
-                            {displayedCost ? (
-                              formatCurrency(displayedCost)
-                            ) : (
-                              <span className="text-slate-400">—</span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <ProfitLossPill diff={unitProfitLoss} />
-                          </TableCell>
-                          <TableCell className="font-mono tabular-nums text-slate-700">
-                            {item.hqQuantity}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                className={rowActionClassName}
-                                disabled={pending}
-                                onClick={() => openEditItemDialog(item)}
+                          >
+                            <TableCell>
+                              <div
+                                className="truncate font-semibold text-slate-900"
+                                title={item.name}
                               >
-                                <Pencil className="h-3 w-3" />
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={`Delete ${item.name}`}
-                                title={`Delete ${item.name}`}
-                                disabled={pending}
-                                onClick={() => setDeletingItem(item)}
-                                className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                                {item.name}
+                              </div>
+                              <div
+                                className="truncate text-[11px] text-slate-400"
+                                title={modelBrand}
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+                                {modelBrand}
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <StatusBadge
+                                value={item.category}
+                                label={
+                                  item.categoryLabel ||
+                                  formatCategoryLabel(item.category)
+                                }
+                              />
+                            </TableCell>
+                            <TableCell className="whitespace-normal">
+                              <SpecTags tags={specTags} />
+                            </TableCell>
+                            <TableCell className="font-mono font-medium tabular-nums text-slate-900">
+                              {item.unitPrice ? (
+                                formatCurrency(item.unitPrice)
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
+                            </TableCell>
+                            <TableCell className="font-mono font-medium tabular-nums text-slate-900">
+                              {displayedCost ? (
+                                formatCurrency(displayedCost)
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <ProfitLossPill diff={unitProfitLoss} />
+                            </TableCell>
+                            <TableCell className="font-mono tabular-nums text-slate-700">
+                              {item.hqQuantity}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  className={rowActionClassName}
+                                  disabled={pending}
+                                  onClick={() => openEditItemDialog(item)}
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Delete ${item.name}`}
+                                  title={`Delete ${item.name}`}
+                                  disabled={pending}
+                                  onClick={() => setDeletingItem(item)}
+                                  className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
               </>
             )}
           </TableSection>
@@ -801,33 +936,26 @@ export function StockListsView({
                 />
               </div>
             ) : (
-              <Table className={gridTableClassName}>
-                <TableHeader>
-                  <TableRow className="h-8.5 bg-transparent">
-                    <TableHead className="w-[17%]">Segment</TableHead>
-                    <TableHead className="w-[11%]">Type</TableHead>
-                    <TableHead className="w-[20%]">Delivery Note Title</TableHead>
-                    <TableHead className="w-[22%]">Components</TableHead>
-                    <TableHead className="w-[11%]">Price</TableHead>
-                    <TableHead className="w-[9%]">Status</TableHead>
-                    <TableHead className="w-[10%] text-right">Action</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+              <>
+                <div className="divide-y divide-slate-100 md:hidden">
                   {segments.map((seg) => (
-                    <TableRow key={seg.id}>
-                      <TableCell className="truncate font-semibold text-slate-900">
-                        {seg.name}
-                      </TableCell>
-                      <TableCell>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                          {seg.segmentType === "SET" ? "Bundled Set" : "Item"}
-                        </span>
-                      </TableCell>
-                      <TableCell className="truncate text-xs text-slate-600">
-                        {seg.deliveryTitle}
-                      </TableCell>
-                      <TableCell className="truncate text-xs text-slate-600">
+                    <div key={seg.id} className="space-y-2 p-3.5 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-semibold text-slate-900">
+                            {seg.name}
+                          </p>
+                          <p className="truncate text-[11px] text-slate-500">
+                            {seg.deliveryTitle}
+                          </p>
+                        </div>
+                        <StatusBadge
+                          value={seg.active ? "ACTIVE" : "INACTIVE"}
+                          label={seg.active ? "Active" : "Hidden"}
+                        />
+                      </div>
+
+                      <p className="text-[11px] leading-relaxed text-slate-600">
                         {seg.slots
                           .map((slot) =>
                             seg.segmentType === "SET"
@@ -835,20 +963,20 @@ export function StockListsView({
                               : slot.label,
                           )
                           .join(" · ")}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs tabular-nums">
-                        {seg.defaultSetPrice
-                          ? formatCurrency(seg.defaultSetPrice)
-                          : "From item(s)"}
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge
-                          value={seg.active ? "ACTIVE" : "INACTIVE"}
-                          label={seg.active ? "Active" : "Hidden"}
-                        />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-2">
+                      </p>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-medium text-slate-700">
+                            {seg.segmentType === "SET" ? "Bundled Set" : "Item"}
+                          </span>
+                          <span className="font-mono text-[11px] font-medium tabular-nums text-slate-800">
+                            {seg.defaultSetPrice
+                              ? formatCurrency(seg.defaultSetPrice)
+                              : "From item(s)"}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => {
@@ -863,17 +991,97 @@ export function StockListsView({
                           <button
                             type="button"
                             onClick={() => setDeletingSegment(seg)}
-                            className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-full text-rose-500 transition-colors hover:bg-rose-50 hover:text-rose-700"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-rose-500 transition-colors hover:bg-rose-50 hover:text-rose-700"
                             aria-label={`Delete ${seg.name}`}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
-                      </TableCell>
-                    </TableRow>
+                      </div>
+                    </div>
                   ))}
-                </TableBody>
-              </Table>
+                </div>
+
+                <div className="hidden md:block">
+                  <Table className={gridTableClassName}>
+                    <TableHeader>
+                      <TableRow className="h-8.5 bg-transparent">
+                        <TableHead className="w-[17%]">Segment</TableHead>
+                        <TableHead className="w-[11%]">Type</TableHead>
+                        <TableHead className="w-[20%]">
+                          Delivery Note Title
+                        </TableHead>
+                        <TableHead className="w-[22%]">Components</TableHead>
+                        <TableHead className="w-[11%]">Price</TableHead>
+                        <TableHead className="w-[9%]">Status</TableHead>
+                        <TableHead className="w-[10%] text-right">
+                          Action
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {segments.map((seg) => (
+                        <TableRow key={seg.id}>
+                          <TableCell className="truncate font-semibold text-slate-900">
+                            {seg.name}
+                          </TableCell>
+                          <TableCell>
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                              {seg.segmentType === "SET" ? "Bundled Set" : "Item"}
+                            </span>
+                          </TableCell>
+                          <TableCell className="truncate text-xs text-slate-600">
+                            {seg.deliveryTitle}
+                          </TableCell>
+                          <TableCell className="truncate text-xs text-slate-600">
+                            {seg.slots
+                              .map((slot) =>
+                                seg.segmentType === "SET"
+                                  ? `${slot.quantityPerSet}× ${slot.label}`
+                                  : slot.label,
+                              )
+                              .join(" · ")}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs tabular-nums">
+                            {seg.defaultSetPrice
+                              ? formatCurrency(seg.defaultSetPrice)
+                              : "From item(s)"}
+                          </TableCell>
+                          <TableCell>
+                            <StatusBadge
+                              value={seg.active ? "ACTIVE" : "INACTIVE"}
+                              label={seg.active ? "Active" : "Hidden"}
+                            />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingSegment(seg);
+                                  setSegmentDialogOpen(true);
+                                }}
+                                className={rowActionClassName}
+                              >
+                                <Pencil className="h-3 w-3" />
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeletingSegment(seg)}
+                                className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-full text-rose-500 transition-colors hover:bg-rose-50 hover:text-rose-700"
+                                aria-label={`Delete ${seg.name}`}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </>
             )}
           </TableSection>
         </TabsContent>

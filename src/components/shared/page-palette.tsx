@@ -215,7 +215,7 @@ export function PageHeader({
           <div className="flex flex-wrap items-center gap-2">
             <h2
               className={cn(
-                "truncate text-xl font-semibold tracking-tight text-slate-900",
+                "truncate text-lg font-semibold tracking-tight text-slate-900 sm:text-xl",
                 monoTitle && "font-mono",
               )}
             >
@@ -316,14 +316,14 @@ export function OverviewStrip({
               <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5">
                 <span
                   className={cn(
-                    "text-lg font-semibold tracking-tight tabular-nums",
+                    "text-base font-semibold tracking-tight tabular-nums sm:text-lg",
                     item.alert ? "text-rose-600" : "text-slate-900",
                   )}
                 >
                   {item.value}
                 </span>
                 {item.sublabel ? (
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[10.5px] text-slate-400 sm:text-[11px]">
                     {item.sublabel}
                   </span>
                 ) : null}
@@ -331,7 +331,7 @@ export function OverviewStrip({
             </div>
             <span
               className={cn(
-                "flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg",
+                "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg sm:h-7.5 sm:w-7.5",
                 iconTone,
               )}
             >
@@ -341,7 +341,7 @@ export function OverviewStrip({
         );
 
         const cellClass = cn(
-          "flex items-center justify-between gap-3 px-4 py-3",
+          "flex items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3",
           idx % 2 === 1 && "border-l border-slate-200/75 lg:border-l-0",
           item.href && "transition-colors hover:bg-slate-50/70",
         );
@@ -396,19 +396,19 @@ export function TableSection({
       )}
     >
       {commandBar ? (
-        <div className="flex flex-col gap-2.5 border-b border-slate-100 px-4 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 border-b border-slate-100 px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5 sm:px-4">
           {commandBar}
         </div>
       ) : null}
 
       {filterBar ? (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 bg-slate-50/45 px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/45 px-3 py-2.5 sm:gap-2.5 sm:px-4">
           {filterBar}
         </div>
       ) : null}
 
       {showHeader ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-3 py-2.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
             {icon ? <span className="text-slate-400">{icon}</span> : null}
             {title ? (

@@ -36,8 +36,6 @@ import { EmptyState } from "@/components/shared/empty-state";
 import {
   buildSpecTags,
   CodePill,
-  filterTabClassName,
-  filterTabTrackClassName,
   gridTableDenseClassName,
   OverviewStrip,
   PageHeader,
@@ -46,6 +44,7 @@ import {
   SpecTags,
   TableSection,
 } from "@/components/shared/page-palette";
+import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import {
   SortableTableHead,
   type SortDirection,
@@ -845,25 +844,19 @@ export function StockLevelsView({
       <TableSection
         commandBar={
           <>
-            <div className={filterTabTrackClassName}>
-              <button
-                type="button"
-                onClick={() => selectCategory("ALL")}
-                className={filterTabClassName(activeCategory === "ALL")}
-              >
-                All
-              </button>
-              {presentCategories.map((cat) => (
-                <button
-                  key={cat.value}
-                  type="button"
-                  onClick={() => selectCategory(cat.value)}
-                  className={filterTabClassName(activeCategory === cat.value)}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
+            <ResponsiveFilterTabs
+              value={activeCategory}
+              onValueChange={selectCategory}
+              mobilePrefix="Category"
+              ariaLabel="Filter by category"
+              options={[
+                { value: "ALL", label: "All Categories" },
+                ...presentCategories.map((cat) => ({
+                  value: cat.value,
+                  label: cat.label,
+                })),
+              ]}
+            />
 
             <div className="relative w-full sm:w-72">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -1020,36 +1013,29 @@ export function StockLevelsView({
               </div>
             </div>
           ) : (
-            <div className="flex w-full flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-medium text-slate-500">
+            <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <div className="flex w-full items-center gap-2 sm:w-auto">
+                <span className="hidden text-[11px] font-medium text-slate-500 sm:inline">
                   Status
                 </span>
-                <div className={filterTabTrackClassName}>
-                  {(
-                    [
-                      { value: "ALL", label: "All" },
-                      { value: "IN_STOCK", label: "In Stock" },
-                      { value: "DEPLOYED", label: "Deployed" },
-                      { value: "IN_REPAIR", label: "In Repair" },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => {
-                        setStatusFilter(opt.value);
-                        setPage(1);
-                      }}
-                      className={filterTabClassName(statusFilter === opt.value)}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+                <ResponsiveFilterTabs
+                  value={statusFilter}
+                  onValueChange={(next) => {
+                    setStatusFilter(next);
+                    setPage(1);
+                  }}
+                  mobilePrefix="Status"
+                  ariaLabel="Filter by status"
+                  options={[
+                    { value: "ALL", label: "All" },
+                    { value: "IN_STOCK", label: "In Stock" },
+                    { value: "DEPLOYED", label: "Deployed" },
+                    { value: "IN_REPAIR", label: "In Repair" },
+                  ]}
+                />
               </div>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center justify-between gap-2.5 sm:justify-end">
                 <span className="text-[11px] whitespace-nowrap text-slate-500">
                   <strong className="font-medium text-slate-700">
                     {filteredUnits.length + bulkItems.length}
@@ -1108,6 +1094,145 @@ export function StockLevelsView({
 
                   return (
                     <>
+                      {/* Mobile cards (< md) */}
+                      <div className="divide-y divide-slate-100 md:hidden">
+                        {pagedUnits.map(({ item, unit }) => {
+                          const locationText = formatUnitLocation(unit);
+                          const selected = selectedSet.has(unit.id);
+                          const unitSaleCost = unit.saleCost ?? item.saleCost;
+                          const unitProfitLoss = computeProfitLoss(
+                            unit.unitPrice,
+                            unitSaleCost,
+                          );
+                          return (
+                            <div
+                              key={unit.id}
+                              data-state={selected ? "selected" : undefined}
+                              onClick={(e) => {
+                                if (!selectionMode) return;
+                                if (
+                                  (e.target as HTMLElement).closest(
+                                    "button, [role='menuitem']",
+                                  )
+                                ) {
+                                  return;
+                                }
+                                toggleUnitSelection(unit.id);
+                              }}
+                              className={cn(
+                                "space-y-2 p-3 text-xs transition-colors",
+                                selectionMode && "cursor-pointer select-none",
+                                selected &&
+                                  "bg-sky-50/90 shadow-[inset_3px_0_0_var(--color-sky-600)]",
+                              )}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="shrink-0 text-slate-400">
+                                      <CategoryIcon category={item.category} />
+                                    </span>
+                                    <span className="truncate font-semibold text-slate-900">
+                                      {item.name}
+                                    </span>
+                                  </div>
+                                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                    <CodePill className="text-[11px]">
+                                      {unit.serialNumber}
+                                    </CodePill>
+                                    {unit.model ? (
+                                      <span className="truncate text-[10.5px] text-slate-400">
+                                        {unit.model}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                </div>
+                                <div className="flex shrink-0 flex-col items-end gap-1">
+                                  <StatusBadge value={unit.status} />
+                                  {unit.returnedAt ? (
+                                    <StatusBadge value="RETURNED" />
+                                  ) : null}
+                                </div>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                                <span className="truncate">{locationText}</span>
+                                <div className="flex shrink-0 items-center gap-1.5 tabular-nums">
+                                  {unit.unitPrice ? (
+                                    <span>{formatCurrency(unit.unitPrice)}</span>
+                                  ) : null}
+                                  {unitSaleCost ? (
+                                    <span className="text-slate-700">
+                                      → {formatCurrency(unitSaleCost)}
+                                    </span>
+                                  ) : null}
+                                  <ProfitLossPill diff={unitProfitLoss} />
+                                </div>
+                              </div>
+
+                              <div className="flex items-center justify-end gap-1 pt-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setDetailEntry({ item, unit })}
+                                  className={rowActionClassName}
+                                >
+                                  View
+                                  <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                                </button>
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger
+                                    aria-label={`More actions for ${unit.serialNumber}`}
+                                    className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                                  >
+                                    <MoreHorizontal className="h-3.5 w-3.5" />
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent
+                                    align="end"
+                                    className="w-40"
+                                  >
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        openEditUnitDialog(item, unit)
+                                      }
+                                      className="text-xs"
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" />
+                                      Edit Unit
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() => {
+                                        setMoveEntry({ item, unit });
+                                        setMoveLocationId(unit.locationId);
+                                      }}
+                                      className="text-xs"
+                                    >
+                                      <MapPin className="h-3.5 w-3.5" />
+                                      Move Location
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                      variant="destructive"
+                                      onClick={() =>
+                                        setDeleteTarget({
+                                          kind: "units",
+                                          ids: [unit.id],
+                                          label: unit.serialNumber,
+                                        })
+                                      }
+                                      className="text-xs"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                      Delete
+                                    </DropdownMenuItem>
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="hidden md:block">
                       <Table compact className={gridTableDenseClassName}>
                         <TableHeader>
                           <TableRow className="h-8.5 bg-transparent">
@@ -1306,6 +1431,7 @@ export function StockLevelsView({
                           })}
                         </TableBody>
                       </Table>
+                      </div>
 
                       <TablePagination
                         start={startIndex + 1}
@@ -1331,7 +1457,7 @@ export function StockLevelsView({
 
             {bulkItems.length > 0 ? (
               <div className="border-t border-border/80 bg-slate-50/40">
-                <div className="flex items-center justify-between border-b border-border/60 px-5 py-2.5">
+                <div className="flex items-center justify-between border-b border-border/60 px-3 py-2.5 sm:px-5">
                   <div className="flex items-center gap-2">
                     <Boxes className="h-4 w-4 text-sky-600" />
                     <span className="text-xs font-semibold uppercase tracking-wide text-slate-700">
@@ -1342,6 +1468,118 @@ export function StockLevelsView({
                     Counted by qty
                   </span>
                 </div>
+
+                {/* Mobile bulk item cards (< md) */}
+                <div className="divide-y divide-slate-100 bg-white md:hidden">
+                  {bulkItems.map((row) => {
+                    const low = row.hqQuantity <= row.minStockLevel;
+                    const bulkSaleCost = row.saleCost;
+                    const bulkProfitLoss = computeProfitLoss(
+                      row.unitPrice,
+                      bulkSaleCost,
+                    );
+                    return (
+                      <div key={row.id} className="space-y-2 p-3 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="shrink-0 text-slate-400">
+                                <CategoryIcon category={row.category} />
+                              </span>
+                              <span className="truncate font-semibold text-slate-900">
+                                {row.name}
+                              </span>
+                            </div>
+                            {row.model ? (
+                              <div className="truncate pl-5 text-[10.5px] text-slate-400">
+                                {row.model}
+                              </div>
+                            ) : null}
+                          </div>
+                          {low ? (
+                            <StatusBadge
+                              value="LOW"
+                              label={`Low (min ${row.minStockLevel})`}
+                              tone="red"
+                            />
+                          ) : (
+                            <StatusBadge value="OK" label="OK" tone="green" />
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 tabular-nums">
+                          <span>
+                            In Stock:{" "}
+                            <strong className="font-mono text-slate-900">
+                              {row.hqQuantity}
+                            </strong>{" "}
+                            · Out:{" "}
+                            <span className="font-mono">{row.schoolQuantity}</span>
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {row.unitPrice ? (
+                              <span>{formatCurrency(row.unitPrice)}</span>
+                            ) : null}
+                            <ProfitLossPill diff={bulkProfitLoss} />
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setAdjustItem(row)}
+                            className={rowActionClassName}
+                          >
+                            <SlidersHorizontal className="h-3 w-3" />
+                            Adjust
+                          </button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              aria-label={`More actions for ${row.name}`}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-40">
+                              <DropdownMenuItem
+                                onClick={() =>
+                                  setPriceEditProducts([
+                                    {
+                                      id: row.id,
+                                      name: row.name,
+                                      subtitle: row.model ?? undefined,
+                                      unitPrice: row.unitPrice,
+                                      saleCost: row.saleCost,
+                                      isDeployed: row.schoolQuantity > 0,
+                                    },
+                                  ])
+                                }
+                                className="text-xs"
+                              >
+                                <DollarSign className="h-3.5 w-3.5" />
+                                Edit Price & Cost
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                variant="destructive"
+                                onClick={() =>
+                                  setDeleteTarget({
+                                    kind: "bulk",
+                                    item: row,
+                                  })
+                                }
+                                className="text-xs"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Clear Stock
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden md:block">
                 <Table compact className={gridTableDenseClassName}>
                   <TableHeader>
                     <TableRow className="h-8.5 bg-transparent">
@@ -1486,6 +1724,7 @@ export function StockLevelsView({
                     })}
                   </TableBody>
                 </Table>
+                </div>
               </div>
             ) : null}
           </div>
@@ -1858,11 +2097,11 @@ export function StockLevelsView({
               </div>
             </div>
             <p className="text-[10px] text-slate-400">
-              Cost is shown in the Stock Lists column only when deployed.
-              Changes record in Manage → Log.
+              Cost is shown in Product & Stock Lists only when deployed.
+              Changes record in Manage → Audit Log.
             </p>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label className="text-xs">Status</Label>
                 <StyledSelect

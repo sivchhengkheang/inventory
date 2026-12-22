@@ -17,14 +17,13 @@ import { CatalogCombobox } from "@/components/shared/catalog-combobox";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   CodePill,
-  filterTabClassName,
-  filterTabTrackClassName,
   gridTableClassName,
   OverviewStrip,
   PageHeader,
   rowActionClassName,
   TableSection,
 } from "@/components/shared/page-palette";
+import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import {
   SortableTableHead,
   type SortDirection,
@@ -476,7 +475,7 @@ export function PurchasingView({
                   Add Line
                 </Button>
               </div>
-              <div className="grid grid-cols-12 items-center gap-2 px-0.5 text-[10.5px] font-medium text-slate-500">
+              <div className="hidden grid-cols-12 items-center gap-2 px-0.5 text-[10.5px] font-medium text-slate-500 sm:grid">
                 <span className="col-span-5">Item</span>
                 <span className="col-span-2">Qty</span>
                 <span className="col-span-2">Unit Price ($)</span>
@@ -489,9 +488,12 @@ export function PurchasingView({
                 return (
                 <div
                   key={index}
-                  className="grid grid-cols-12 items-center gap-2"
+                  className="grid grid-cols-2 items-center gap-2 rounded-lg border border-slate-200/70 bg-white p-2.5 sm:grid-cols-12 sm:border-0 sm:bg-transparent sm:p-0"
                 >
-                  <div className="col-span-5">
+                  <div className="col-span-2 sm:col-span-5">
+                    <span className="mb-1 block text-[10.5px] font-medium text-slate-500 sm:hidden">
+                      Item
+                    </span>
                     <Select
                       value={line.itemId}
                       onValueChange={(v) => {
@@ -537,7 +539,10 @@ export function PurchasingView({
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="col-span-2">
+                  <div className="col-span-1 sm:col-span-2">
+                    <span className="mb-1 block text-[10.5px] font-medium text-slate-500 sm:hidden">
+                      Qty
+                    </span>
                     <Input
                       type="number"
                       min={0}
@@ -555,7 +560,10 @@ export function PurchasingView({
                       className="h-8 font-mono text-xs"
                     />
                   </div>
-                  <div className="col-span-2">
+                  <div className="col-span-1 sm:col-span-2">
+                    <span className="mb-1 block text-[10.5px] font-medium text-slate-500 sm:hidden">
+                      Unit Price ($)
+                    </span>
                     <Input
                       type="number"
                       step="0.01"
@@ -574,7 +582,10 @@ export function PurchasingView({
                       className="h-8 font-mono text-xs"
                     />
                   </div>
-                  <div className="col-span-2 text-right font-mono text-[11px] font-medium tabular-nums text-slate-700">
+                  <div className="col-span-1 font-mono text-[11px] font-medium tabular-nums text-slate-700 sm:col-span-2 sm:text-right">
+                    <span className="mr-1 font-sans text-slate-400 sm:hidden">
+                      Subtotal:
+                    </span>
                     {formatCurrency(lineSubtotal)}
                   </div>
                   <div className="col-span-1 text-right">
@@ -813,21 +824,16 @@ export function PurchasingView({
       <TableSection
         commandBar={
           <>
-            <div className={filterTabTrackClassName}>
-              {ORDER_STATUS_FILTERS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter(opt.value);
-                    setPage(1);
-                  }}
-                  className={filterTabClassName(statusFilter === opt.value)}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            <ResponsiveFilterTabs
+              value={statusFilter}
+              onValueChange={(next) => {
+                setStatusFilter(next);
+                setPage(1);
+              }}
+              mobilePrefix="Status"
+              ariaLabel="Filter purchase orders"
+              options={ORDER_STATUS_FILTERS}
+            />
 
             <div className="relative w-full sm:w-64">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />

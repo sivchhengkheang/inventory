@@ -71,7 +71,7 @@ export function TablePagination({
   const pageTokens = buildPageTokens(page, totalPages);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/75 bg-slate-50/40 px-4 py-2.5 text-xs text-slate-500 xl:px-5">
+    <div className="flex flex-col gap-2.5 border-t border-slate-200/75 bg-slate-50/40 px-3 py-2.5 text-xs text-slate-500 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4 xl:px-5">
       <span className="tabular-nums">
         Showing{" "}
         <strong className="font-semibold text-slate-800">
@@ -81,7 +81,7 @@ export function TablePagination({
         {unitLabel}
       </span>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end sm:gap-3">
         <div className="flex items-center gap-2">
           <span className="whitespace-nowrap text-slate-500">Rows</span>
           <Select
