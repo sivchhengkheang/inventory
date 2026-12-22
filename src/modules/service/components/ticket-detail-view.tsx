@@ -147,8 +147,8 @@ export function TicketDetailView({
             {holderName}
             {ticket.station ? ` · ${ticket.station.stationCode}` : ""} ·{" "}
             <Link
-              href={`/components/${ticket.componentUnit.id}`}
-              className="font-mono text-blue-600 hover:underline"
+              href={`/inventory/units/${encodeURIComponent(ticket.componentUnit.serialNumber)}`}
+              className="font-mono text-sky-700 hover:underline"
             >
               {ticket.componentUnit.serialNumber}
             </Link>
@@ -217,9 +217,8 @@ export function TicketDetailView({
               key={label}
               className={cn(
                 "flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all",
-                done &&
-                  "bg-gradient-to-br from-emerald-50 to-emerald-100/80 text-emerald-800 shadow-[0_2px_6px_-1px_rgba(16,185,129,0.14),inset_0_1.5px_2px_rgba(255,255,255,0.85)]",
-                current && "clay-btn-primary rounded-xl font-semibold",
+                done && "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200/80",
+                current && "rounded-xl bg-sky-600 font-semibold text-white",
                 !done && !current && "bg-slate-100/75 text-slate-400",
               )}
             >
@@ -240,7 +239,7 @@ export function TicketDetailView({
       </SurfaceSection>
 
       {/* Metadata strip */}
-      <div className="clay-surface grid gap-3 rounded-2xl border border-white/80 p-4 text-xs sm:grid-cols-4">
+      <div className="grid gap-3 rounded-xl border border-slate-200/85 bg-white p-4 text-xs sm:grid-cols-4">
         <div>
           <p className="text-muted-foreground">Product</p>
           <p className="mt-0.5 font-medium">
@@ -300,14 +299,14 @@ export function TicketDetailView({
       <div className="grid items-start gap-4 lg:grid-cols-5">
         <div className="space-y-3 lg:col-span-3">
           {activeStep === 1 ? (
-            <div className="clay-surface space-y-2.5 rounded-2xl border border-white/80 p-4">
+            <div className="space-y-2.5 rounded-xl border border-slate-200/85 bg-white p-4">
               <p className="text-xs font-semibold">Inspect</p>
               <InspectTicketActionPanel ticket={ticket} />
             </div>
           ) : null}
 
           {activeStep === 2 ? (
-            <div className="clay-surface space-y-2.5 rounded-2xl border border-white/80 p-4">
+            <div className="space-y-2.5 rounded-xl border border-slate-200/85 bg-white p-4">
               <p className="text-xs font-semibold">
                 Notify ({ticket.decision.replaceAll("_", " ")})
               </p>
@@ -316,7 +315,7 @@ export function TicketDetailView({
           ) : null}
 
           {activeStep === 3 && inRepairBench ? (
-            <div className="clay-surface space-y-2.5 rounded-2xl border border-white/80 p-4">
+            <div className="space-y-2.5 rounded-xl border border-slate-200/85 bg-white p-4">
               <p className="text-xs font-semibold">Repair &amp; Test</p>
               <RepairBenchActionPanel
                 ticket={ticket}
@@ -328,7 +327,7 @@ export function TicketDetailView({
           ) : null}
 
           {activeStep === 3 && !inRepairBench ? (
-            <div className="clay-surface space-y-2.5 rounded-2xl border border-white/80 p-4">
+            <div className="space-y-2.5 rounded-xl border border-slate-200/85 bg-white p-4">
               <p className="text-xs font-semibold">Repair &amp; Test</p>
               <ReplaceTicketActionPanel
                 ticket={ticket}
@@ -338,14 +337,14 @@ export function TicketDetailView({
           ) : null}
 
           {activeStep === 4 ? (
-            <div className="clay-surface space-y-2.5 rounded-2xl border border-white/80 p-4">
+            <div className="space-y-2.5 rounded-xl border border-slate-200/85 bg-white p-4">
               <p className="text-xs font-semibold">Return</p>
               <ReturnTicketActionPanel ticket={ticket} />
             </div>
           ) : null}
 
           {activeStep === 5 ? (
-            <div className="clay-surface space-y-2 rounded-2xl border border-white/80 p-4 text-xs">
+            <div className="space-y-2 rounded-xl border border-slate-200/85 bg-white p-4 text-xs">
               <p className="font-semibold text-zinc-900">
                 {ticket.cancelledAt
                   ? `Cancelled · ${formatDateTime(ticket.cancelledAt)}`
@@ -361,8 +360,8 @@ export function TicketDetailView({
                 <p className="text-muted-foreground">
                   Replaced with{" "}
                   <Link
-                    href={`/components/${ticket.replacement.newComponent.id}`}
-                    className="font-mono text-blue-600 hover:underline"
+                    href={`/inventory/units/${encodeURIComponent(ticket.replacement.newComponent.serialNumber)}`}
+                    className="font-mono text-sky-700 hover:underline"
                   >
                     {ticket.replacement.newComponent.serialNumber}
                   </Link>{" "}
@@ -398,9 +397,9 @@ export function TicketDetailView({
         </div>
 
         {/* Right column: Parts Cost & Activity History */}
-        <div className="clay-surface space-y-3 rounded-2xl border border-white/80 p-4 text-xs lg:col-span-2">
+        <div className="space-y-3 rounded-xl border border-slate-200/85 bg-white p-4 text-xs lg:col-span-2">
           <div className="flex items-center justify-between">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            <h3 className="text-xs font-semibold text-slate-900">
               History
             </h3>
             <Link

@@ -28,6 +28,7 @@ import {
 import { normalizePriceDraft } from "@/components/shared/edit-product-prices-dialog";
 import {
   filterPillClassName,
+  gridTableClassName,
   PageHeader,
   ProfitLossPill,
   SurfaceSection,
@@ -2629,16 +2630,16 @@ export function NewDeploymentForm({
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-border">
-              <Table compact>
+            <div className="overflow-hidden rounded-xl border border-slate-200/85">
+              <Table compact className={gridTableClassName}>
                 <TableHeader>
-                  <TableRow className="h-9 text-xs">
-                    <TableHead>Product</TableHead>
-                    <TableHead>Qty</TableHead>
-                    <TableHead>Get In</TableHead>
-                    <TableHead>Sale $</TableHead>
-                    <TableHead>P / L</TableHead>
-                    <TableHead>Total</TableHead>
+                  <TableRow className="h-8.5 bg-transparent">
+                    <TableHead className="w-[34%]">Product</TableHead>
+                    <TableHead className="w-[9%]">Qty</TableHead>
+                    <TableHead className="w-[13%]">Get In</TableHead>
+                    <TableHead className="w-[16%]">Sale $</TableHead>
+                    <TableHead className="w-[13%]">P / L</TableHead>
+                    <TableHead className="w-[15%] text-right">Total</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -2690,7 +2691,7 @@ export function NewDeploymentForm({
                           }
                         />
                       </TableCell>
-                      <TableCell className="font-semibold tabular-nums text-slate-900">
+                      <TableCell className="text-right font-semibold tabular-nums text-slate-900">
                         {resolvedSetUnitPrice !== null
                           ? formatCurrency(setSubtotal)
                           : "—"}
@@ -2750,7 +2751,7 @@ export function NewDeploymentForm({
                           }
                         />
                       </TableCell>
-                      <TableCell className="font-semibold tabular-nums text-slate-900">
+                      <TableCell className="text-right font-semibold tabular-nums text-slate-900">
                         {resolvedServerSetUnitPrice !== null
                           ? formatCurrency(serverSetSubtotal)
                           : "—"}
@@ -2812,7 +2813,7 @@ export function NewDeploymentForm({
                           }
                         />
                       </TableCell>
-                      <TableCell className="font-semibold tabular-nums text-slate-900">
+                      <TableCell className="text-right font-semibold tabular-nums text-slate-900">
                         {cs.resolvedUnitPrice !== null
                           ? formatCurrency(cs.subtotal)
                           : "—"}
@@ -2882,7 +2883,7 @@ export function NewDeploymentForm({
                         <TableCell>
                           <ProfitLossPill diff={linePl} />
                         </TableCell>
-                        <TableCell className="font-semibold tabular-nums text-slate-900">
+                        <TableCell className="text-right font-semibold tabular-nums text-slate-900">
                           {lineSaleTotal !== null
                             ? formatCurrency(lineSaleTotal)
                             : "—"}

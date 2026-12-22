@@ -24,6 +24,8 @@ import { formatModelSpec } from "@/lib/spec-lines";
 import {
   buildDeliveryNoteDataFromDeployment,
   buildDeliveryNoteItems,
+  computeNextYearlyDeploymentNo,
+  getDeploymentYearPrefix,
   type DeliveryNoteData,
 } from "@/modules/deployments/delivery-note-items";
 import {
@@ -384,6 +386,23 @@ async function deploySelectedInventory(
   };
 }
 
+async function generateNextDeploymentNo(
+  tx: Prisma.TransactionClient,
+  handoverDate: Date,
+): Promise<string> {
+  const prefix = getDeploymentYearPrefix(handoverDate);
+  // Serialize concurrent yearly sequence reads inside the transaction
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${prefix}))`;
+  const existing = await tx.deployment.findMany({
+    where: { deploymentNo: { startsWith: prefix } },
+    select: { deploymentNo: true },
+  });
+  return computeNextYearlyDeploymentNo(
+    prefix,
+    existing.map((row) => row.deploymentNo),
+  );
+}
+
 export async function createDeployment(
   input: z.infer<typeof createDeploymentSchema>,
   createdById: string,
@@ -526,16 +545,9 @@ export async function createDeployment(
       const bulkUnitCount = mergedBulkItems.reduce((s, b) => s + b.quantity, 0);
       const totalUnitCount = uniqueSerials.length + bulkUnitCount;
 
-      const prefix =
-        input.allocationType === AllocationType.SCHOOL
-          ? "DEP"
-          : input.allocationType.slice(0, 3).toUpperCase();
       const deploymentNo =
         input.deploymentNo?.trim() ||
-        `${prefix}-${handoverDate.toISOString().slice(0, 10).replaceAll("-", "")}-${Math.random()
-          .toString(36)
-          .slice(2, 6)
-          .toUpperCase()}`;
+        (await generateNextDeploymentNo(tx, handoverDate));
 
       const isSignedOnSave = Boolean(input.handoverSignedBy?.trim());
       const targetUnitStatus = isSignedOnSave
@@ -1298,7 +1310,7 @@ async function queryDeploymentRows(
       },
       _count: { select: { stations: true, components: true } },
     },
-    orderBy: { handoverDate: "desc" },
+    orderBy: [{ createdAt: "desc" }, { handoverDate: "desc" }],
     take,
   });
 

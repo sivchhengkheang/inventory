@@ -167,10 +167,9 @@ export function ServiceStepQueue({
     : [];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <PageHeader
         title={meta.title}
-        subtitle={meta.subtitle}
         badge={
           <StatusBadge
             value={tickets.length > 0 ? "INSPECTING" : "CLOSED"}
@@ -248,7 +247,7 @@ export function ServiceStepQueue({
       ) : null}
 
       {tickets.length === 0 ? (
-        <div className="clay-surface rounded-2xl border border-white/80 p-6">
+        <div className="rounded-xl border border-slate-200/85 bg-white p-6">
           <EmptyState
             icon={Wrench}
             title={meta.emptyTitle}
@@ -275,7 +274,7 @@ export function ServiceStepQueue({
       ) : (
         <div className="grid items-start gap-3.5 lg:grid-cols-[290px_1fr]">
           {/* Left rail: compact search + tiny 2-line queue rows */}
-          <div className="clay-surface overflow-hidden rounded-2xl border border-white/80">
+          <div className="overflow-hidden rounded-xl border border-slate-200/85 bg-white">
             <div className="border-b border-slate-100 p-2">
               <div className="relative">
                 <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -353,7 +352,7 @@ export function ServiceStepQueue({
 
           {/* Right workspace: unified 2-line header + concise note + inline action */}
           {activeTicket ? (
-            <div className="clay-surface overflow-hidden rounded-2xl border border-white/80">
+            <div className="overflow-hidden rounded-xl border border-slate-200/85 bg-white">
               <div className="space-y-2 border-b border-slate-100 bg-slate-50/75 px-4 py-3 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">

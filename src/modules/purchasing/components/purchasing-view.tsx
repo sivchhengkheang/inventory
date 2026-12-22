@@ -2,18 +2,24 @@
 
 import { useMemo, useState, useTransition, type FormEvent } from "react";
 import {
+  ChevronRight,
   Clock,
   DollarSign,
   PackageCheck,
   Plus,
+  Search,
   ShoppingCart,
   Trash2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   CodePill,
-  filterPillClassName,
+  filterTabClassName,
+  filterTabTrackClassName,
+  gridTableClassName,
+  OverviewStrip,
   PageHeader,
   rowActionClassName,
   TableSection,
@@ -248,72 +254,55 @@ export function PurchasingView({
     });
   }, [orders, statusFilter, q]);
 
+  const filteredTotalValue = filteredOrders.reduce(
+    (sum, po) =>
+      sum +
+      po.items.reduce((s, l) => s + l.orderedQty * Number(l.unitCost), 0),
+    0
+  );
+
   return (
     <div className="space-y-4">
       <PageHeader
         title="Purchasing"
-        subtitle="Track expected stock orders arriving at the office"
         actions={
           <Button
             type="button"
             size="sm"
-            className="h-9 px-4 text-[13px]"
+            className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
             onClick={() => setCreateOpen(true)}
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
             New Order
           </Button>
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">All Orders</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
-              {orders.length}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Purchase orders recorded
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
-            <ShoppingCart className="h-4 w-4" />
-          </span>
-        </div>
-
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">
-              Waiting Delivery
-            </p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-sky-700">
-              {openOrders}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Ordered or partial receipt
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
-            <Clock className="h-4 w-4" />
-          </span>
-        </div>
-
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Total Cost</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
-              {formatCurrency(totalValue)}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              All recorded orders
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-            <DollarSign className="h-4 w-4" />
-          </span>
-        </div>
-      </div>
+      <OverviewStrip
+        columns={3}
+        items={[
+          {
+            label: "Orders",
+            value: orders.length,
+            sublabel: "recorded",
+            icon: <ShoppingCart className="h-3.5 w-3.5" />,
+            tone: "slate",
+          },
+          {
+            label: "Waiting Delivery",
+            value: openOrders,
+            sublabel: "open or partial",
+            icon: <Clock className="h-3.5 w-3.5" />,
+            tone: "sky",
+          },
+          {
+            label: "Total Cost",
+            value: formatCurrency(totalValue),
+            icon: <DollarSign className="h-3.5 w-3.5" />,
+            tone: "emerald",
+          },
+        ]}
+      />
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="sm:max-w-2xl">
@@ -584,39 +573,58 @@ export function PurchasingView({
       </Dialog>
 
       <TableSection
-        filterBar={
-          <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2">
+        commandBar={
+          <>
+            <div className={filterTabTrackClassName}>
+              {ORDER_STATUS_FILTERS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setStatusFilter(opt.value)}
+                  className={filterTabClassName(statusFilter === opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search Order #, item, staff..."
-                className="h-9 w-64 text-[13px] sm:w-72"
+                placeholder="Search order #, item, staff..."
+                className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
               />
-              <div className="flex flex-wrap items-center gap-1.5">
-                {ORDER_STATUS_FILTERS.map((opt) => {
-                  const active = statusFilter === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setStatusFilter(opt.value)}
-                      className={filterPillClassName(active)}
-                    >
-                      <span>{opt.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              ) : null}
             </div>
-
-            <span className="text-[13px] text-slate-500">
-              <strong className="font-mono font-medium text-slate-700">
-                {filteredOrders.length}
-              </strong>{" "}
-              {filteredOrders.length === 1 ? "order" : "orders"}
-            </span>
-          </div>
+          </>
+        }
+        footer={
+          filteredOrders.length > 0 ? (
+            <>
+              <span>
+                Showing{" "}
+                <strong className="font-medium text-slate-700">
+                  {filteredOrders.length}
+                </strong>{" "}
+                {filteredOrders.length === 1 ? "order" : "orders"} ·{" "}
+                <strong className="font-medium text-slate-700">
+                  {formatCurrency(filteredTotalValue)}
+                </strong>
+              </span>
+              <span>Latest orders</span>
+            </>
+          ) : undefined
         }
       >
         {filteredOrders.length === 0 ? (
@@ -644,87 +652,160 @@ export function PurchasingView({
             />
           </div>
         ) : (
-          <Table compact>
-            <TableHeader>
-              <TableRow className="h-9 text-xs">
-                <TableHead>Order #</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Date / ETA</TableHead>
-                <TableHead>Items</TableHead>
-                <TableHead>Cost</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+          <>
+            <div className="divide-y divide-slate-100 md:hidden">
               {filteredOrders.map((po) => {
                 const poTotal = po.items.reduce(
                   (s, l) => s + l.orderedQty * Number(l.unitCost),
                   0
                 );
                 return (
-                  <TableRow key={po.id} className="align-top text-xs">
-                    <TableCell className="py-3">
-                      <CodePill>{po.poNumber}</CodePill>
-                      <div className="mt-1 text-[11px] text-slate-400">
-                        by {po.createdBy.name}
-                      </div>
-                    </TableCell>
-                    <TableCell className="py-3">
-                      <StatusBadge value={po.status} />
-                    </TableCell>
-                    <TableCell className="tabular-nums py-3 text-muted-foreground">
-                      <div>{formatDate(po.orderDate)}</div>
-                      {po.expectedDate ? (
-                        <div className="text-[11px]">
-                          ETA {formatDate(po.expectedDate)}
+                  <div key={po.id} className="space-y-2.5 p-3.5 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <CodePill>{po.poNumber}</CodePill>
+                        <div className="mt-0.5 text-[10.5px] text-slate-400">
+                          {formatDate(po.orderDate)} · {po.createdBy.name}
                         </div>
-                      ) : null}
-                    </TableCell>
-                    <TableCell className="py-2">
-                      <div className="space-y-1.5">
-                        {po.items.map((line) => {
-                          const remaining = line.orderedQty - line.receivedQty;
-                          return (
-                            <div
-                              key={line.id}
-                              className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-2.5 py-1.5"
-                            >
-                              <div>
-                                <span className="font-medium text-slate-800">
-                                  {line.item.name}
-                                </span>{" "}
-                                <span className="tabular-nums text-[11px] text-slate-600">
-                                  ({line.receivedQty}/{line.orderedQty}{" "}
-                                  {line.item.uom})
-                                </span>
-                              </div>
-                              {remaining > 0 ? (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    openReceiveModal(po.id, po.poNumber, line)
-                                  }
-                                  className={rowActionClassName}
-                                >
-                                  Receive ({remaining})
-                                </button>
-                              ) : (
-                                <span className="text-[11px] font-medium text-emerald-700">
-                                  Complete
-                                </span>
-                              )}
-                            </div>
-                          );
-                        })}
                       </div>
-                    </TableCell>
-                    <TableCell className="py-3 font-semibold tabular-nums">
-                      {formatCurrency(poTotal)}
-                    </TableCell>
-                  </TableRow>
+                      <div className="text-right">
+                        <StatusBadge value={po.status} />
+                        <div className="mt-1 font-semibold tabular-nums text-slate-900">
+                          {formatCurrency(poTotal)}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      {po.items.map((line) => {
+                        const remaining = line.orderedQty - line.receivedQty;
+                        return (
+                          <div
+                            key={line.id}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-1.5"
+                          >
+                            <div className="min-w-0 truncate">
+                              <span className="font-medium text-slate-800">
+                                {line.item.name}
+                              </span>{" "}
+                              <span className="text-[11px] tabular-nums text-slate-500">
+                                ({line.receivedQty}/{line.orderedQty})
+                              </span>
+                            </div>
+                            {remaining > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openReceiveModal(po.id, po.poNumber, line)
+                                }
+                                className={rowActionClassName}
+                              >
+                                <span>Receive</span>
+                                <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                              </button>
+                            ) : (
+                              <span className="shrink-0 text-[11px] font-medium text-emerald-600">
+                                Complete
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 );
               })}
-            </TableBody>
-          </Table>
+            </div>
+
+            <div className="hidden md:block">
+              <Table className={gridTableClassName}>
+                <TableHeader>
+                  <TableRow className="h-8.5 bg-transparent">
+                    <TableHead className="w-[16%]">Order</TableHead>
+                    <TableHead className="w-[12%]">Status</TableHead>
+                    <TableHead className="w-[14%]">Date / ETA</TableHead>
+                    <TableHead className="w-[44%]">Items</TableHead>
+                    <TableHead className="w-[14%] text-right">Cost</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredOrders.map((po) => {
+                    const poTotal = po.items.reduce(
+                      (s, l) => s + l.orderedQty * Number(l.unitCost),
+                      0
+                    );
+                    return (
+                      <TableRow key={po.id} className="align-top text-xs">
+                        <TableCell className="py-3.5">
+                          <CodePill>{po.poNumber}</CodePill>
+                          <div className="mt-0.5 text-[11px] text-slate-400">
+                            {po.createdBy.name}
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-3.5">
+                          <StatusBadge value={po.status} />
+                        </TableCell>
+                        <TableCell className="py-3.5 tabular-nums text-slate-600">
+                          <div>{formatDate(po.orderDate)}</div>
+                          {po.expectedDate ? (
+                            <div className="mt-0.5 text-[11px] text-slate-400">
+                              ETA {formatDate(po.expectedDate)}
+                            </div>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="py-2.5">
+                          <div className="space-y-1.5">
+                            {po.items.map((line) => {
+                              const remaining =
+                                line.orderedQty - line.receivedQty;
+                              return (
+                                <div
+                                  key={line.id}
+                                  className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-1.5"
+                                >
+                                  <div>
+                                    <span className="font-medium text-slate-800">
+                                      {line.item.name}
+                                    </span>{" "}
+                                    <span className="text-[11px] tabular-nums text-slate-500">
+                                      ({line.receivedQty}/{line.orderedQty}{" "}
+                                      {line.item.uom})
+                                    </span>
+                                  </div>
+                                  {remaining > 0 ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        openReceiveModal(
+                                          po.id,
+                                          po.poNumber,
+                                          line
+                                        )
+                                      }
+                                      className={rowActionClassName}
+                                    >
+                                      <span>Receive ({remaining})</span>
+                                      <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                                    </button>
+                                  ) : (
+                                    <span className="text-[11px] font-medium text-emerald-600">
+                                      Complete
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-3.5 text-right font-semibold tabular-nums text-slate-900">
+                          {formatCurrency(poTotal)}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          </>
         )}
       </TableSection>
     </div>

@@ -201,6 +201,16 @@ describe("telegram live activity events", () => {
     expect(partMsg).toContain("⚙️  <b>Spare Part Used</b>");
     expect(partMsg).toContain("Used 1x SSD 256GB for <code>SRV-261221-BX9F</code>");
 
+    const kmpDepMsg = formatTelegramEventMessage({
+      category: "Deployments",
+      action: "Created",
+      summary: "Sent 3 item(s) (KMP2026_0001) to Computer Lab 1",
+      actor: { name: "Chheng", role: "ADMIN" },
+    });
+    expect(kmpDepMsg).toContain(
+      "Sent 3 items (<code>KMP2026_0001</code>) to Computer Lab 1",
+    );
+
     const signedMsg = formatTelegramEventMessage({
       category: "Deployments",
       action: "Delivery Signed",

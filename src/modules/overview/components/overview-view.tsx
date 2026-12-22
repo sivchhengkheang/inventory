@@ -13,7 +13,11 @@ import {
   Wrench,
 } from "lucide-react";
 import { DateRangeFilter } from "@/components/shared/date-range-filter";
-import { PageHeader, SurfaceSection } from "@/components/shared/page-palette";
+import {
+  OverviewStrip,
+  PageHeader,
+  SurfaceSection,
+} from "@/components/shared/page-palette";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -98,57 +102,46 @@ export function OverviewView({
   const serviceExportHref = buildExportHref("service", searchParams);
   const unitsExportHref = buildExportHref("units", searchParams);
 
-  const tiles = [
+  const stripItems = [
     {
       label: "In Stock",
-      sublabel: `${stats.inStockBulk} bulk · Ready`,
-      value: stats.inStockUnits,
+      sublabel: `${stats.inStockBulk} bulk`,
+      value: stats.inStockUnits.toLocaleString(),
       href: "/inventory",
-      icon: Boxes,
+      icon: <Boxes className="h-3.5 w-3.5" />,
       tone: "slate" as const,
-      alert: false,
     },
     {
       label: "Items Out",
-      sublabel: `${stats.deployedSchoolsCount} school(s) · ${stats.deployedLabsCount} lab(s)`,
-      value: stats.allocatedUnits,
+      sublabel: `${stats.deployedSchoolsCount} school · ${stats.deployedLabsCount} lab`,
+      value: stats.allocatedUnits.toLocaleString(),
       href: "/schools",
-      icon: Send,
+      icon: <Send className="h-3.5 w-3.5" />,
       tone: "sky" as const,
-      alert: false,
     },
     {
       label: "Open Service",
-      sublabel: "Workshop queue",
-      value: stats.openTicketsCount,
+      sublabel: "workshop",
+      value: stats.openTicketsCount.toLocaleString(),
       href: "/service",
-      icon: Wrench,
+      icon: <Wrench className="h-3.5 w-3.5" />,
       tone: "amber" as const,
-      alert: false,
     },
     {
       label: "Low Stock",
-      sublabel: "Below minimum",
-      value: stats.lowStockCount,
+      sublabel: "below min",
+      value: stats.lowStockCount.toLocaleString(),
       href: "/inventory",
-      icon: AlertTriangle,
+      icon: <AlertTriangle className="h-3.5 w-3.5" />,
       tone: "emerald" as const,
       alert: stats.lowStockCount > 0,
     },
   ];
 
-  const iconToneMap = {
-    slate: "bg-slate-100 text-slate-700",
-    sky: "bg-sky-50 text-sky-600",
-    amber: "bg-amber-50 text-amber-600",
-    emerald: "bg-emerald-50 text-emerald-600",
-  };
-
   return (
     <div className="space-y-4">
       <PageHeader
         title="Overview"
-        subtitle="Main stock, school labs, workshop tickets, and recent activity"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <DateRangeFilter />
@@ -156,11 +149,11 @@ export function OverviewView({
               <DropdownMenuTrigger
                 className={cn(
                   buttonVariants({ variant: "outline", size: "sm" }),
-                  "h-9 gap-1.5 px-3 text-xs"
+                  "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50"
                 )}
                 data-testid="overview-export-menu"
               >
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-3.5 w-3.5 text-slate-500" />
                 Export CSV
                 <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
               </DropdownMenuTrigger>
@@ -207,7 +200,7 @@ export function OverviewView({
               href="/inventory/stock-in"
               className={cn(
                 buttonVariants({ size: "sm" }),
-                "h-9 px-3.5 text-xs"
+                "h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
               )}
             >
               <Plus className="h-3.5 w-3.5" />
@@ -217,54 +210,15 @@ export function OverviewView({
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {tiles.map((tile) => {
-          const Icon = tile.icon;
-          return (
-            <Link
-              key={tile.label}
-              href={tile.href}
-              className={cn(
-                "clay-surface group flex flex-col gap-3 rounded-2xl border border-white/85 p-4",
-                tile.alert && "border-rose-200/80"
-              )}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-[13px] font-medium text-slate-500">{tile.label}</p>
-                <span
-                  className={cn(
-                    "ui-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
-                    tile.alert ? "bg-rose-50 text-rose-600" : iconToneMap[tile.tone]
-                  )}
-                >
-                  <Icon className="h-4 w-4" />
-                </span>
-              </div>
-              <div className="flex items-end justify-between gap-2">
-                <div>
-                  <p
-                    className={cn(
-                      "text-[26px] leading-none font-semibold tracking-tight tabular-nums",
-                      tile.alert ? "text-rose-600" : "text-slate-900"
-                    )}
-                  >
-                    {tile.value.toLocaleString()}
-                  </p>
-                  <p className="mt-1.5 text-xs text-slate-500">{tile.sublabel}</p>
-                </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500" />
-              </div>
-            </Link>
-          );
-        })}
-      </div>
+      <OverviewStrip items={stripItems} />
 
-      <div className="grid items-start gap-5 lg:grid-cols-5">
-        <div className="space-y-5 lg:col-span-3">
+      <div className="grid items-start gap-4 lg:grid-cols-5">
+        <div className="min-w-0 space-y-4 lg:col-span-3">
           <SurfaceSection
             title="Needs Action"
+            bodyClassName="p-0"
             actions={
-              <span className="ui-count-chip rounded-full bg-slate-100/90 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+              <span className="text-[11px] font-medium text-slate-400">
                 {rangeLabel}
               </span>
             }
@@ -279,23 +233,33 @@ export function OverviewView({
                       ? "low"
                       : "inspect"
               }
-              className="space-y-3"
             >
-              <TabsList>
-                <TabsTrigger value="inspect">
-                  Inspect
-                </TabsTrigger>
-                <TabsTrigger value="notify">
-                  Notify School
-                </TabsTrigger>
-                <TabsTrigger value="low">
-                  Low Stock
-                </TabsTrigger>
-              </TabsList>
+              <div className="border-b border-slate-100 px-4 py-2.5">
+                <TabsList className="h-auto rounded-xl border border-slate-200/80 bg-slate-100/85 p-1">
+                  <TabsTrigger
+                    value="inspect"
+                    className="h-7 rounded-lg px-3 text-xs font-medium data-active:bg-white data-active:font-semibold data-active:text-sky-700 data-active:shadow-xs"
+                  >
+                    Inspect
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="notify"
+                    className="h-7 rounded-lg px-3 text-xs font-medium data-active:bg-white data-active:font-semibold data-active:text-sky-700 data-active:shadow-xs"
+                  >
+                    Notify School
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="low"
+                    className="h-7 rounded-lg px-3 text-xs font-medium data-active:bg-white data-active:font-semibold data-active:text-sky-700 data-active:shadow-xs"
+                  >
+                    Low Stock
+                  </TabsTrigger>
+                </TabsList>
+              </div>
 
-              <TabsContent value="inspect" className="space-y-2">
+              <TabsContent value="inspect" className="mt-0 divide-y divide-slate-100">
                 {pendingInspection.length === 0 ? (
-                  <p className="clay-inset rounded-xl py-5 text-center text-xs text-muted-foreground">
+                  <p className="py-8 text-center text-xs text-slate-400">
                     Nothing waiting to inspect
                   </p>
                 ) : (
@@ -303,20 +267,20 @@ export function OverviewView({
                     <Link
                       key={t.id}
                       href={`/service/${t.id}`}
-                      className="flex items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2.5 text-xs transition-colors hover:bg-sky-50/60"
+                      className="flex items-center justify-between gap-3 px-4 py-3 text-xs transition-colors hover:bg-slate-50/75"
                     >
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="font-mono font-semibold text-sky-600">
+                        <span className="font-mono font-semibold text-slate-800">
                           {t.ticketNo}
                         </span>
-                        <span className="font-mono text-slate-700">
+                        <span className="font-mono text-slate-500">
                           {t.componentUnit.serialNumber}
                         </span>
-                        <span className="truncate text-muted-foreground">
+                        <span className="truncate text-slate-400">
                           · {t.school?.name ?? t.recipientName ?? "External"}
                         </span>
                       </div>
-                      <span className="tabular-nums shrink-0 text-[11px] text-muted-foreground">
+                      <span className="shrink-0 tabular-nums text-[11px] text-slate-400">
                         {formatRelativeTime(t.collectedAt)}
                       </span>
                     </Link>
@@ -324,9 +288,9 @@ export function OverviewView({
                 )}
               </TabsContent>
 
-              <TabsContent value="notify" className="space-y-2">
+              <TabsContent value="notify" className="mt-0 divide-y divide-slate-100">
                 {needSchoolNotice.length === 0 ? (
-                  <p className="clay-inset rounded-xl py-5 text-center text-xs text-muted-foreground">
+                  <p className="py-8 text-center text-xs text-slate-400">
                     No schools waiting notice
                   </p>
                 ) : (
@@ -334,13 +298,13 @@ export function OverviewView({
                     <Link
                       key={t.id}
                       href={`/service/${t.id}`}
-                      className="flex items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2.5 text-xs transition-colors hover:bg-sky-50/60"
+                      className="flex items-center justify-between gap-3 px-4 py-3 text-xs transition-colors hover:bg-slate-50/75"
                     >
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="font-mono font-semibold text-sky-600">
+                        <span className="font-mono font-semibold text-slate-800">
                           {t.ticketNo}
                         </span>
-                        <span className="truncate text-muted-foreground">
+                        <span className="truncate text-slate-500">
                           {t.school?.name ?? t.recipientName ?? "External"} ·{" "}
                           {t.componentUnit.serialNumber}
                         </span>
@@ -351,9 +315,9 @@ export function OverviewView({
                 )}
               </TabsContent>
 
-              <TabsContent value="low" className="space-y-2">
+              <TabsContent value="low" className="mt-0 divide-y divide-slate-100">
                 {lowStockSkus.length === 0 ? (
-                  <p className="clay-inset rounded-xl py-5 text-center text-xs text-muted-foreground">
+                  <p className="py-8 text-center text-xs text-slate-400">
                     All stock levels look good
                   </p>
                 ) : (
@@ -361,14 +325,14 @@ export function OverviewView({
                     <Link
                       key={item.id}
                       href={`/inventory/stock-in?category=${item.category}`}
-                      className="flex items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2.5 text-xs transition-colors hover:bg-sky-50/60"
+                      className="flex items-center justify-between gap-3 px-4 py-3 text-xs transition-colors hover:bg-slate-50/75"
                     >
                       <div className="min-w-0">
-                        <span className="font-medium text-slate-900">
+                        <span className="font-medium text-slate-800">
                           {item.name}
                         </span>
                       </div>
-                      <span className="font-mono text-rose-600 tabular-nums">
+                      <span className="font-mono font-medium text-rose-600 tabular-nums">
                         {item.hqQuantity} / {item.minStockLevel} min
                       </span>
                     </Link>
@@ -380,42 +344,43 @@ export function OverviewView({
 
           <SurfaceSection
             title="School Labs"
-            count={schoolHealth.length}
+            bodyClassName="p-0"
             actions={
               <Link
                 href="/schools"
-                className="text-xs font-medium text-sky-700 hover:underline"
+                className="inline-flex items-center gap-0.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-sky-700"
               >
-                All schools
+                <span>All schools</span>
+                <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
               </Link>
             }
           >
             {schoolHealth.length === 0 ? (
-              <p className="clay-inset rounded-xl py-4 text-center text-xs text-muted-foreground">
+              <p className="py-8 text-center text-xs text-slate-400">
                 No schools added yet
               </p>
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y divide-slate-100">
                 {schoolHealth.map((s) => (
                   <Link
                     key={s.id}
                     href={`/schools/${s.id}`}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2.5 text-xs transition-colors hover:bg-sky-50/60"
+                    className="flex items-center justify-between gap-3 px-4 py-3 text-xs transition-colors hover:bg-slate-50/75"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate font-semibold text-slate-900">
+                        <span className="truncate font-medium text-slate-800">
                           {s.name}
                         </span>
                         {s.province ? (
-                          <span className="truncate text-[11px] text-muted-foreground">
+                          <span className="truncate text-[11px] text-slate-400">
                             · {s.province}
                           </span>
                         ) : null}
                       </div>
-                      <p className="mt-0.5 text-[11px] text-slate-500">
+                      <p className="mt-0.5 text-[11px] text-slate-400">
                         {s.labCount} {s.labCount === 1 ? "lab" : "labs"} ·{" "}
-                        <span className="tabular-nums font-medium text-slate-700">
+                        <span className="font-medium tabular-nums text-slate-600">
                           {s.itemCount}
                         </span>{" "}
                         {s.itemCount === 1 ? "item" : "items"}
@@ -433,11 +398,11 @@ export function OverviewView({
                       ) : (
                         <StatusBadge
                           value="ACTIVE"
-                          label="All Good"
+                          label="Healthy"
                           tone="green"
                         />
                       )}
-                      <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                      <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
                     </div>
                   </Link>
                 ))}
@@ -448,27 +413,28 @@ export function OverviewView({
 
         <SurfaceSection
           title="Recent Movements"
-          count={recentMovements.length}
-          className="lg:col-span-2"
+          bodyClassName="p-0"
+          className="min-w-0 lg:col-span-2"
           actions={
             <Link
               href="/settings/audit?tab=movements"
-              className="text-xs font-medium text-sky-700 hover:underline"
+              className="inline-flex items-center gap-0.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-sky-700"
             >
-              View all
+              <span>View all</span>
+              <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
             </Link>
           }
         >
           {recentMovements.length === 0 ? (
-            <p className="clay-inset rounded-xl py-8 text-center text-xs text-muted-foreground">
+            <p className="py-10 text-center text-xs text-slate-400">
               No movements in {rangeLabel.toLowerCase()}
             </p>
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-slate-100">
               {recentMovements.map((m) => (
                 <div
                   key={m.id}
-                  className="flex items-center justify-between gap-2 border-b border-zinc-100 pb-2 text-xs last:border-0 last:pb-0"
+                  className="flex items-center justify-between gap-2 px-4 py-3 text-xs"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
@@ -476,26 +442,26 @@ export function OverviewView({
                       {m.componentUnit ? (
                         <Link
                           href={`/inventory/units/${encodeURIComponent(m.componentUnit.serialNumber)}`}
-                          className="font-mono font-medium text-sky-700 hover:underline"
+                          className="font-mono font-semibold text-slate-800 hover:text-sky-700 hover:underline"
                         >
                           {m.componentUnit.serialNumber}
                         </Link>
                       ) : (
-                        <span className="font-medium text-zinc-900">
+                        <span className="truncate font-medium text-slate-800">
                           {m.item.name} ×{m.quantity}
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                    <p className="mt-1 truncate text-[11px] text-slate-400">
                       {m.fromLocation?.name ?? "Office"} →{" "}
                       {m.toLocation?.name ?? "Consumed"} ·{" "}
-                      <span className="font-medium text-slate-700">
+                      <span className="font-medium text-slate-600">
                         {m.performedBy.name}
                       </span>
                       {m.note ? ` · ${m.note}` : ""}
                     </p>
                   </div>
-                  <div className="tabular-nums shrink-0 text-right text-[11px] text-muted-foreground">
+                  <div className="shrink-0 text-right text-[11px] tabular-nums text-slate-400">
                     <p>{formatDateTime(m.createdAt)}</p>
                     <p className="text-[10px] text-slate-400">
                       {formatRelativeTime(m.createdAt)}

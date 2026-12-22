@@ -75,7 +75,7 @@ export async function GET(request: NextRequest) {
       id: c.id,
       label: c.serialNumber,
       sublabel: `${c.item.sku} · ${c.status}`,
-      href: `/components/${c.id}`,
+      href: `/inventory/units/${encodeURIComponent(c.serialNumber)}`,
     })),
     ...tickets.map((t) => ({
       type: "ticket" as const,

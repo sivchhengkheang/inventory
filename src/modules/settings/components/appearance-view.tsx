@@ -5,10 +5,12 @@ import { toast } from "sonner";
 import { useLayoutStyle } from "@/components/layout/layout-style-provider";
 import {
   CodePill,
+  gridTableClassName,
   PageHeader,
   SurfaceSection,
   TableSection,
-  filterPillClassName,
+  filterTabClassName,
+  filterTabTrackClassName,
   rowActionClassName,
 } from "@/components/shared/page-palette";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -133,7 +135,6 @@ export function AppearanceView() {
     <div className="space-y-5">
       <PageHeader
         title="Theme Style"
-        subtitle="Pick how the app looks"
         badge={<StatusBadge value={activeOption.name} tone="blue" />}
       />
 
@@ -160,9 +161,9 @@ export function AppearanceView() {
                 aria-pressed={active}
                 data-style-option={option.id}
                 className={cn(
-                  "clay-surface group flex cursor-pointer flex-col justify-between gap-4 border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "group flex cursor-pointer flex-col justify-between gap-4 rounded-xl border border-slate-200/85 bg-white p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active
-                    ? "ring-2 ring-sky-500 border-sky-400"
+                    ? "border-sky-400 ring-2 ring-sky-500"
                     : "hover:border-slate-300",
                 )}
               >
@@ -256,26 +257,26 @@ export function AppearanceView() {
           </>
         }
         filterBar={
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className={filterPillClassName(true)}>
+          <div className={filterTabTrackClassName}>
+            <button type="button" className={filterTabClassName(true)}>
               All Items
             </button>
-            <button type="button" className={filterPillClassName(false)}>
+            <button type="button" className={filterTabClassName(false)}>
               In Stock
             </button>
-            <button type="button" className={filterPillClassName(false)}>
+            <button type="button" className={filterTabClassName(false)}>
               Deployed
             </button>
           </div>
         }
       >
-        <Table>
+        <Table className={gridTableClassName}>
           <TableHeader>
-            <TableRow>
-              <TableHead>Code</TableHead>
-              <TableHead>Component</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Action</TableHead>
+            <TableRow className="h-8.5 bg-transparent">
+              <TableHead className="w-[24%]">Code</TableHead>
+              <TableHead className="w-[36%]">Component</TableHead>
+              <TableHead className="w-[22%]">Status</TableHead>
+              <TableHead className="w-[18%] text-right">Action</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -283,13 +284,13 @@ export function AppearanceView() {
               <TableCell>
                 <CodePill>MPC-101</CodePill>
               </TableCell>
-              <TableCell className="font-medium text-slate-900">
+              <TableCell className="truncate font-medium text-slate-900">
                 Mini_PC
               </TableCell>
               <TableCell>
                 <StatusBadge value="DEPLOYED" />
               </TableCell>
-              <TableCell>
+              <TableCell className="text-right">
                 <span className={rowActionClassName}>Inspect Unit</span>
               </TableCell>
             </TableRow>
@@ -297,13 +298,13 @@ export function AppearanceView() {
               <TableCell>
                 <CodePill>SRV-261204-YGGT</CodePill>
               </TableCell>
-              <TableCell className="font-medium text-slate-900">
+              <TableCell className="truncate font-medium text-slate-900">
                 22-inch IPS Monitor
               </TableCell>
               <TableCell>
                 <StatusBadge value="IN_REPAIR" />
               </TableCell>
-              <TableCell>
+              <TableCell className="text-right">
                 <span className={rowActionClassName}>View Ticket</span>
               </TableCell>
             </TableRow>

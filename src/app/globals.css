@@ -450,6 +450,14 @@ html[data-layout-style="flat"] [data-slot="table-row"]:hover {
   background-color: #f8fafc;
 }
 
+html[data-layout-style="flat"] [data-slot="table-row"][data-state="selected"] {
+  background-color: #e0f2fe;
+}
+
+html[data-layout-style="flat"] [data-slot="table-row"][data-state="selected"]:hover {
+  background-color: #bae6fd;
+}
+
 html[data-layout-style="flat"] [data-slot="tabs-trigger"][data-active] {
   background: #ffffff;
   background-image: none;
@@ -651,6 +659,14 @@ html[data-layout-style="classic"] [data-slot="table-row"] {
 
 html[data-layout-style="classic"] [data-slot="table-row"]:hover {
   background-color: #f8fafc;
+}
+
+html[data-layout-style="classic"] [data-slot="table-row"][data-state="selected"] {
+  background-color: #e0f2fe;
+}
+
+html[data-layout-style="classic"] [data-slot="table-row"][data-state="selected"]:hover {
+  background-color: #bae6fd;
 }
 
 html[data-layout-style="classic"] [data-slot="tabs-trigger"][data-active] {
@@ -963,7 +979,11 @@ html[data-layout-style="modern"] [data-slot="table-row"]:hover {
 }
 
 html[data-layout-style="modern"] [data-slot="table-row"][data-state="selected"] {
-  background-color: #f5f3ff;
+  background-color: var(--color-sky-100);
+}
+
+html[data-layout-style="modern"] [data-slot="table-row"][data-state="selected"]:hover {
+  background-color: var(--color-sky-200);
 }
 
 /* Tabs */

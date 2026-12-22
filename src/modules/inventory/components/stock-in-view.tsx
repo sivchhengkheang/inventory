@@ -504,14 +504,13 @@ export function StockInView({
     <div className="space-y-4">
       <PageHeader
         title="Stock In"
-        subtitle="Add new items to stock fast"
         backHref="/inventory"
         actions={
           <Link
             href="/settings/stock-lists"
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
-              "h-8.5 gap-1.5 text-xs text-slate-600"
+              "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50"
             )}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -525,7 +524,7 @@ export function StockInView({
           onSubmit={(e) => {
             e.preventDefault();
           }}
-          className="clay-surface space-y-5 rounded-2xl border border-white/80 p-5 lg:col-span-3"
+          className="space-y-5 rounded-xl border border-slate-200/85 bg-white p-5 lg:col-span-3"
         >
           {/* Section 1: Item, Model & Table Specs */}
           <div className="space-y-3">

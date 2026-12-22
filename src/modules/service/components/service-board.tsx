@@ -10,13 +10,17 @@ import {
   Download,
   List,
   Plus,
+  Search,
   Wrench,
+  X,
 } from "lucide-react";
 import { DateRangeFilter } from "@/components/shared/date-range-filter";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   CodePill,
-  filterPillClassName,
+  filterTabClassName,
+  filterTabTrackClassName,
+  gridTableClassName,
   PageHeader,
   TableSection,
 } from "@/components/shared/page-palette";
@@ -235,19 +239,17 @@ export function ServiceBoard({
   const stageLinks: Array<{
     key: Exclude<StageFilterKey, "ALL">;
     label: string;
-    count: number;
   }> = [
-    { key: "INSPECT", label: "Inspect", count: counts.INSPECT },
-    { key: "NOTIFY", label: "Notify", count: counts.NOTIFY },
-    { key: "REPAIR", label: "Repair & Test", count: counts.REPAIR },
-    { key: "RETURN", label: "Return", count: counts.RETURN },
+    { key: "INSPECT", label: "Inspect" },
+    { key: "NOTIFY", label: "Notify" },
+    { key: "REPAIR", label: "Repair & Test" },
+    { key: "RETURN", label: "Return" },
   ];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <PageHeader
         title="Service"
-        subtitle="Track broken units from receive to return"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <DateRangeFilter />
@@ -255,17 +257,17 @@ export function ServiceBoard({
               href={buildExportHref("service", searchParams)}
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
-                "h-8 gap-1.5 px-3 text-xs",
+                "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
               )}
             >
-              <Download className="h-3.5 w-3.5 text-sky-600" />
+              <Download className="h-3.5 w-3.5 text-slate-500" />
               Export
             </a>
             <Link
               href="/service/new"
               className={cn(
                 buttonVariants({ size: "sm" }),
-                "h-8 px-3 text-xs",
+                "h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs",
               )}
             >
               <Plus className="h-3.5 w-3.5" />
@@ -276,101 +278,110 @@ export function ServiceBoard({
       />
 
       <TableSection
-        filterBar={
-          <div className="flex w-full flex-col gap-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search serial, ticket, or owner..."
-                className="h-8 w-64 text-xs sm:w-72"
-              />
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1 rounded-lg border border-border/80 bg-slate-50 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setViewMode("kanban");
-                      setStageFilter("ALL");
-                    }}
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                      viewMode === "kanban"
-                        ? "bg-white text-slate-900 shadow-sm"
-                        : "text-slate-500 hover:text-slate-800",
-                    )}
-                  >
-                    <Columns3 className="h-3.5 w-3.5" />
-                    Board
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("list")}
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                      viewMode === "list"
-                        ? "bg-white text-slate-900 shadow-sm"
-                        : "text-slate-500 hover:text-slate-800",
-                    )}
-                  >
-                    <List className="h-3.5 w-3.5" />
-                    List
-                  </button>
-                </div>
-                <span className="text-xs text-slate-500">
-                  <strong className="font-mono font-medium text-slate-700">
-                    {filtered.length}
-                  </strong>{" "}
-                  {filtered.length === 1 ? "ticket" : "tickets"}
-                </span>
+        commandBar={
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className={filterTabTrackClassName}>
+                {STATUS_FILTERS.map((s) => {
+                  const active =
+                    stageFilter === "ALL" && statusFilter === s.value;
+                  return (
+                    <button
+                      key={s.value}
+                      type="button"
+                      onClick={() => {
+                        setStageFilter("ALL");
+                        setStatusFilter(s.value);
+                      }}
+                      className={filterTabClassName(active)}
+                    >
+                      {s.label}
+                    </button>
+                  );
+                })}
+                {viewMode === "list"
+                  ? stageLinks.map((st) => (
+                      <button
+                        key={st.key}
+                        type="button"
+                        onClick={() => toggleStageCard(st.key)}
+                        className={filterTabClassName(stageFilter === st.key)}
+                      >
+                        {st.label}
+                      </button>
+                    ))
+                  : null}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
-              {STATUS_FILTERS.map((s) => {
-                const count = counts[s.value as keyof typeof counts] ?? 0;
-                const active = stageFilter === "ALL" && statusFilter === s.value;
-                return (
-                  <button
-                    key={s.value}
-                    type="button"
-                    onClick={() => {
-                      setStageFilter("ALL");
-                      setStatusFilter(s.value);
-                    }}
-                    className={cn(
-                      filterPillClassName(active),
-                      "h-7 px-2.5 text-[11px]",
-                    )}
-                  >
-                    <span>{s.label}</span>
-                    <span className="ml-1 font-mono text-[10px] opacity-75">
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-100/85 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode("kanban");
+                    setStageFilter("ALL");
+                  }}
+                  className={cn(
+                    "inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-xs font-medium transition-all",
+                    viewMode === "kanban"
+                      ? "bg-white font-semibold text-sky-700 shadow-xs ring-1 ring-slate-200/70"
+                      : "text-slate-600 hover:bg-white/60 hover:text-slate-900",
+                  )}
+                >
+                  <Columns3 className="h-3.5 w-3.5" />
+                  Board
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("list")}
+                  className={cn(
+                    "inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-xs font-medium transition-all",
+                    viewMode === "list"
+                      ? "bg-white font-semibold text-sky-700 shadow-xs ring-1 ring-slate-200/70"
+                      : "text-slate-600 hover:bg-white/60 hover:text-slate-900",
+                  )}
+                >
+                  <List className="h-3.5 w-3.5" />
+                  List
+                </button>
+              </div>
 
-              {viewMode === "list"
-                ? stageLinks.map((st) => (
-                    <button
-                      key={st.key}
-                      type="button"
-                      onClick={() => toggleStageCard(st.key)}
-                      className={cn(
-                        filterPillClassName(stageFilter === st.key),
-                        "h-7 px-2.5 text-[11px]",
-                      )}
-                    >
-                      <span>{st.label}</span>
-                      <span className="ml-1 font-mono text-[10px] opacity-75">
-                        {st.count}
-                      </span>
-                    </button>
-                  ))
-                : null}
+              <div className="relative w-full sm:w-56">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <Input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search serial, ticket, owner..."
+                  className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
+                />
+                {query ? (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    aria-label="Clear search"
+                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                ) : null}
+              </div>
             </div>
-          </div>
+          </>
+        }
+        footer={
+          filtered.length > 0 ? (
+            <>
+              <span>
+                Showing{" "}
+                <strong className="font-medium text-slate-700">
+                  {filtered.length}
+                </strong>{" "}
+                {filtered.length === 1 ? "ticket" : "tickets"}
+              </span>
+              <span>{counts.OPEN} open in workshop</span>
+            </>
+          ) : undefined
         }
       >
         {viewMode === "kanban" ? (
@@ -472,37 +483,41 @@ export function ServiceBoard({
             />
           </div>
         ) : (
-          <Table compact>
+          <Table compact className={gridTableClassName}>
             <TableHeader>
-              <TableRow className="h-9 text-xs">
+              <TableRow className="h-8.5 bg-transparent">
                 <SortableTableHead
                   label="Ticket"
                   active={sortField === "ticket"}
                   direction={sortDirection}
                   onSort={() => toggleSort("ticket")}
+                  className="w-[15%]"
                 />
-                <TableHead>Unit</TableHead>
+                <TableHead className="w-[21%]">Unit</TableHead>
                 <SortableTableHead
                   label="Owner"
                   active={sortField === "school"}
                   direction={sortDirection}
                   onSort={() => toggleSort("school")}
+                  className="w-[18%]"
                 />
-                <TableHead>Warranty</TableHead>
+                <TableHead className="w-[14%]">Warranty</TableHead>
                 <SortableTableHead
                   label="Status"
                   active={sortField === "status"}
                   direction={sortDirection}
                   onSort={() => toggleSort("status")}
+                  className="w-[11%]"
                 />
-                <TableHead>Staff</TableHead>
+                <TableHead className="w-[9%]">Staff</TableHead>
                 <SortableTableHead
                   label="Date"
                   active={sortField === "collected"}
                   direction={sortDirection}
                   onSort={() => toggleSort("collected")}
+                  className="w-[9%]"
                 />
-                <TableHead className="w-8" />
+                <TableHead className="w-[3%] text-right" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -518,35 +533,35 @@ export function ServiceBoard({
                     key={t.id}
                     onClick={() => router.push(`/service/${t.id}`)}
                     className={cn(
-                      "h-10 cursor-pointer text-xs transition-colors hover:bg-sky-50/50",
+                      "cursor-pointer text-xs transition-colors hover:bg-slate-50/75",
                       t.cancelledAt ? "bg-slate-50/70 opacity-75" : undefined,
                     )}
                   >
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <CodePill
                         href={`/service/${t.id}`}
-                        className="px-1.5 py-0.5 text-[10.5px]"
+                        className="text-[11px]"
                       >
                         {t.ticketNo}
                       </CodePill>
                     </TableCell>
-                    <TableCell className="max-w-[165px]">
+                    <TableCell>
                       <div className="truncate font-medium text-slate-900">
                         {t.componentUnit.item.name}
                       </div>
                       <div
-                        className="mt-0.5"
+                        className="mt-0.5 truncate"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <CodePill
                           href={`/inventory/units/${encodeURIComponent(t.componentUnit.serialNumber)}`}
-                          className="px-1.5 py-0 text-[10px]"
+                          className="text-[10.5px]"
                         >
                           {t.componentUnit.serialNumber}
                         </CodePill>
                       </div>
                     </TableCell>
-                    <TableCell className="max-w-[145px]">
+                    <TableCell>
                       <div className="truncate text-slate-700" title={holder}>
                         {holder}
                       </div>
@@ -574,14 +589,14 @@ export function ServiceBoard({
                         value={t.cancelledAt ? "CANCELLED" : t.status}
                       />
                     </TableCell>
-                    <TableCell className="max-w-[90px] truncate text-muted-foreground">
+                    <TableCell className="truncate text-slate-500">
                       {t.technician?.name ?? "Unassigned"}
                     </TableCell>
-                    <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-muted-foreground">
+                    <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-slate-500">
                       {formatDate(t.collectedAt)}
                     </TableCell>
-                    <TableCell className="text-slate-400">
-                      <ChevronRight className="h-3.5 w-3.5" />
+                    <TableCell className="text-right text-slate-400">
+                      <ChevronRight className="inline-block h-3.5 w-3.5" />
                     </TableCell>
                   </TableRow>
                 );

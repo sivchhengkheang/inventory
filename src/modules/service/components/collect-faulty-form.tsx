@@ -368,10 +368,7 @@ export function CollectFaultyForm({
   if (components.length === 0 && !createdBanner) {
     return (
       <div className="space-y-4">
-        <PageHeader
-          title="Receive"
-          subtitle="Scan or look up a deployed serial number to open a service ticket"
-        />
+        <PageHeader title="Receive" />
         <EmptyState
           icon={Wrench}
           title="No deployed units in service range"
@@ -398,11 +395,8 @@ export function CollectFaultyForm({
   }
 
   return (
-    <div className="space-y-3">
-      <PageHeader
-        title="Receive"
-        subtitle="Step 1 of 5 · Pick the broken unit, set receive date, and describe the problem"
-      />
+    <div className="space-y-4">
+      <PageHeader title="Receive" />
 
       {createdBanner ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/75 px-3.5 py-2.5 text-xs text-emerald-950">
@@ -451,7 +445,7 @@ export function CollectFaultyForm({
         {/* Left panel: Search combobox + pinned current selection */}
         <div
           ref={lookupRef}
-          className="clay-surface relative rounded-2xl border border-white/80 p-2.5"
+          className="relative rounded-xl border border-slate-200/85 bg-white p-2.5"
         >
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -617,7 +611,7 @@ export function CollectFaultyForm({
         {/* Right workspace */}
         <form
           onSubmit={handleSubmit}
-          className="clay-surface overflow-hidden rounded-2xl border border-white/80"
+          className="overflow-hidden rounded-xl border border-slate-200/85 bg-white"
         >
           {selected ? (
             <>

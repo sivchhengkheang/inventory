@@ -3,8 +3,6 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  ChevronLeft,
-  ChevronRight,
   Download,
   History,
   Search,
@@ -14,7 +12,9 @@ import { DateRangeFilter } from "@/components/shared/date-range-filter";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   CodePill,
-  filterPillClassName,
+  filterTabClassName,
+  filterTabTrackClassName,
+  gridTableClassName,
   PageHeader,
   TableSection,
 } from "@/components/shared/page-palette";
@@ -23,7 +23,11 @@ import {
   type SortDirection,
 } from "@/components/shared/sortable-head";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DEFAULT_PAGE_SIZE,
+  TablePagination,
+} from "@/components/shared/table-pagination";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -148,7 +152,7 @@ export function UnifiedLogView({
   >(null);
   const [movSortDir, setMovSortDir] = useState<SortDirection>("desc");
   const [movPage, setMovPage] = useState(1);
-  const [movPageSize, setMovPageSize] = useState(50);
+  const [movPageSize, setMovPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
 
   // Activity Audit tab state
   const [auditQuery, setAuditQuery] = useState(initialQuery);
@@ -158,7 +162,7 @@ export function UnifiedLogView({
   >(null);
   const [auditSortDir, setAuditSortDir] = useState<SortDirection>("desc");
   const [auditPage, setAuditPage] = useState(1);
-  const [auditPageSize, setAuditPageSize] = useState(50);
+  const [auditPageSize, setAuditPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
 
   const exportQuery = new URLSearchParams();
   const r = searchParams.get("range");
@@ -301,7 +305,6 @@ export function UnifiedLogView({
     <div className="space-y-4">
       <PageHeader
         title="Log"
-        subtitle="Stock movements and system activity history"
         actions={
           activeTab === "movements" ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -310,10 +313,10 @@ export function UnifiedLogView({
                 href={exportHref}
                 className={cn(
                   buttonVariants({ variant: "outline", size: "sm" }),
-                  "h-9 gap-1.5 px-3 text-xs",
+                  "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
                 )}
               >
-                <Download className="h-3.5 w-3.5 text-sky-600" />
+                <Download className="h-3.5 w-3.5 text-slate-500" />
                 Export CSV
               </a>
             </div>
@@ -339,57 +342,47 @@ export function UnifiedLogView({
 
         <TabsContent value="movements">
           <TableSection
-            filterBar={
-              <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative min-w-[200px] sm:w-64">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                    <Input
-                      value={movQuery}
-                      onChange={(e) => {
-                        setMovQuery(e.target.value);
-                        setMovPage(1);
-                      }}
-                      placeholder="Search item, S/N, route, staff..."
-                      className="h-9 pl-8 text-[13px]"
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
+            commandBar={
+              <>
+                <div className={filterTabTrackClassName}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTypeFilter("ALL");
+                      setMovPage(1);
+                    }}
+                    className={filterTabClassName(typeFilter === "ALL")}
+                  >
+                    All
+                  </button>
+                  {presentTypes.map((opt) => (
                     <button
+                      key={opt.value}
                       type="button"
                       onClick={() => {
-                        setTypeFilter("ALL");
+                        setTypeFilter(opt.value);
                         setMovPage(1);
                       }}
-                      className={filterPillClassName(typeFilter === "ALL")}
+                      className={filterTabClassName(typeFilter === opt.value)}
                     >
-                      All
+                      {opt.label}
                     </button>
-                    {presentTypes.map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => {
-                          setTypeFilter(opt.value);
-                          setMovPage(1);
-                        }}
-                        className={filterPillClassName(
-                          typeFilter === opt.value,
-                        )}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
+                  ))}
                 </div>
 
-                <span className="text-[13px] text-slate-500">
-                  <strong className="font-mono font-medium text-slate-700">
-                    {filteredMovements.length}
-                  </strong>{" "}
-                  {filteredMovements.length === 1 ? "entry" : "entries"}
-                </span>
-              </div>
+                <div className="relative w-full sm:w-64">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <Input
+                    value={movQuery}
+                    onChange={(e) => {
+                      setMovQuery(e.target.value);
+                      setMovPage(1);
+                    }}
+                    placeholder="Search item, S/N, route, staff..."
+                    className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
+                  />
+                </div>
+              </>
             }
           >
             {filteredMovements.length === 0 ? (
@@ -405,34 +398,34 @@ export function UnifiedLogView({
               </div>
             ) : (
               <>
-                <Table compact>
+                <Table compact className={gridTableClassName}>
                   <TableHeader>
-                    <TableRow className="h-9 text-xs">
+                    <TableRow className="h-8.5 bg-transparent">
                       <SortableTableHead
                         label="Time"
                         active={movSortField === "time"}
                         direction={movSortDir}
                         onSort={() => toggleMovSort("time")}
-                        className="w-[122px]"
+                        className="w-[15%]"
                       />
                       <SortableTableHead
                         label="Type"
                         active={movSortField === "type"}
                         direction={movSortDir}
                         onSort={() => toggleMovSort("type")}
-                        className="w-[100px]"
+                        className="w-[12%]"
                       />
-                      <TableHead>Item / S/N</TableHead>
-                      <TableHead>Route</TableHead>
+                      <TableHead className="w-[20%]">Item / S/N</TableHead>
+                      <TableHead className="w-[21%]">Route</TableHead>
                       <SortableTableHead
                         label="Qty"
                         active={movSortField === "qty"}
                         direction={movSortDir}
                         onSort={() => toggleMovSort("qty")}
-                        className="w-14"
+                        className="w-[7%]"
                       />
-                      <TableHead>Ref / Note</TableHead>
-                      <TableHead className="w-[110px]">By</TableHead>
+                      <TableHead className="w-[14%]">Ref / Note</TableHead>
+                      <TableHead className="w-[11%]">By</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -443,22 +436,22 @@ export function UnifiedLogView({
                         "—";
 
                       return (
-                        <TableRow key={m.id} className="h-11 text-xs">
-                          <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-muted-foreground">
+                        <TableRow key={m.id} className="text-xs">
+                          <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-slate-500">
                             {formatDateTime(m.createdAt)}
                           </TableCell>
                           <TableCell>
                             <StatusBadge value={m.movementType} />
                           </TableCell>
-                          <TableCell className="min-w-0 max-w-[165px]">
+                          <TableCell>
                             <div className="truncate font-semibold text-slate-900">
                               {m.item.name}
                             </div>
                             {m.componentUnit ? (
-                              <div className="mt-0.5">
+                              <div className="mt-0.5 truncate">
                                 <CodePill
                                   href={`/inventory/units/${encodeURIComponent(m.componentUnit.serialNumber)}`}
-                                  className="px-1.5 py-0 text-[10.5px]"
+                                  className="text-[11px]"
                                 >
                                   {m.componentUnit.serialNumber}
                                 </CodePill>
@@ -466,7 +459,7 @@ export function UnifiedLogView({
                             ) : null}
                           </TableCell>
                           <TableCell
-                            className="max-w-[155px] truncate text-slate-600"
+                            className="truncate text-slate-600"
                             title={routeText}
                           >
                             {routeText}
@@ -475,12 +468,12 @@ export function UnifiedLogView({
                             {m.quantity}
                           </TableCell>
                           <TableCell
-                            className="max-w-[145px] truncate text-muted-foreground"
+                            className="truncate text-slate-500"
                             title={noteText === "—" ? undefined : noteText}
                           >
                             {noteText}
                           </TableCell>
-                          <TableCell className="max-w-[110px] truncate font-medium text-slate-700">
+                          <TableCell className="truncate font-medium text-slate-700">
                             {m.performedBy.name}
                           </TableCell>
                         </TableRow>
@@ -489,7 +482,7 @@ export function UnifiedLogView({
                   </TableBody>
                 </Table>
 
-                <PaginationFooter
+                <TablePagination
                   start={movStartIndex + 1}
                   end={Math.min(
                     movStartIndex + pagedMovements.length,
@@ -513,30 +506,9 @@ export function UnifiedLogView({
 
         <TabsContent value="audit">
           <TableSection
-            filterBar={
-              <div className="flex w-full flex-col gap-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="relative min-w-[200px] sm:w-72">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                    <Input
-                      value={auditQuery}
-                      onChange={(e) => {
-                        setAuditQuery(e.target.value);
-                        setAuditPage(1);
-                      }}
-                      placeholder="Search user, action, summary, reason..."
-                      className="h-9 pl-8 text-[13px]"
-                    />
-                  </div>
-                  <span className="text-[13px] text-slate-500">
-                    <strong className="font-mono font-medium text-slate-700">
-                      {filteredAuditLogs.length}
-                    </strong>{" "}
-                    {filteredAuditLogs.length === 1 ? "event" : "events"}
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
+            commandBar={
+              <>
+                <div className={filterTabTrackClassName}>
                   {ENTITY_OPTIONS.map((opt) => (
                     <button
                       key={opt.value}
@@ -545,15 +517,26 @@ export function UnifiedLogView({
                         setEntityFilter(opt.value);
                         setAuditPage(1);
                       }}
-                      className={filterPillClassName(
-                        entityFilter === opt.value,
-                      )}
+                      className={filterTabClassName(entityFilter === opt.value)}
                     >
                       {opt.label}
                     </button>
                   ))}
                 </div>
-              </div>
+
+                <div className="relative w-full sm:w-64">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <Input
+                    value={auditQuery}
+                    onChange={(e) => {
+                      setAuditQuery(e.target.value);
+                      setAuditPage(1);
+                    }}
+                    placeholder="Search user, action, summary..."
+                    className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
+                  />
+                </div>
+              </>
             }
           >
             {filteredAuditLogs.length === 0 ? (
@@ -565,70 +548,71 @@ export function UnifiedLogView({
               </div>
             ) : (
               <>
-                <Table compact>
+                <Table compact className={gridTableClassName}>
                   <TableHeader>
-                    <TableRow className="h-9 text-xs">
+                    <TableRow className="h-8.5 bg-transparent">
                       <SortableTableHead
                         label="Time"
                         active={auditSortField === "time"}
                         direction={auditSortDir}
                         onSort={() => toggleAuditSort("time")}
-                        className="w-[116px]"
+                        className="w-[14%]"
                       />
                       <SortableTableHead
                         label="User"
                         active={auditSortField === "user"}
                         direction={auditSortDir}
                         onSort={() => toggleAuditSort("user")}
-                        className="w-[95px]"
+                        className="w-[14%]"
                       />
-                      <TableHead>Entity</TableHead>
+                      <TableHead className="w-[12%]">Entity</TableHead>
                       <SortableTableHead
                         label="Action"
                         active={auditSortField === "action"}
                         direction={auditSortDir}
                         onSort={() => toggleAuditSort("action")}
+                        className="w-[14%]"
                       />
-                      <TableHead>Summary</TableHead>
-                      <TableHead>Changes</TableHead>
+                      <TableHead className="w-[24%]">Summary</TableHead>
+                      <TableHead className="w-[22%]">Changes</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {pagedAuditLogs.map((log) => (
-                      <TableRow key={log.id} className="h-11 text-xs">
-                        <TableCell className="tabular-nums whitespace-nowrap text-[10.5px] text-muted-foreground">
+                      <TableRow key={log.id} className="text-xs">
+                        <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-slate-500">
                           {formatDateTime(log.createdAt)}
                         </TableCell>
-                        <TableCell className="max-w-[95px]">
+                        <TableCell>
                           <div className="truncate font-semibold text-slate-900">
                             {log.performedBy.name}
                           </div>
-                          <div className="font-mono text-[10px] text-slate-500">
+                          <div className="font-mono text-[10px] text-slate-400">
                             {log.performedBy.role}
                           </div>
                         </TableCell>
                         <TableCell>
-                          <CodePill className="px-1.5 py-0.5 text-[10.5px]">
+                          <CodePill className="text-[11px]">
                             {log.entityType}
                           </CodePill>
                         </TableCell>
-                        <TableCell className="max-w-[125px] truncate">
+                        <TableCell className="truncate">
                           <StatusBadge value={log.action} tone="gray" />
                         </TableCell>
-                        <TableCell className="max-w-[165px] text-slate-800">
+                        <TableCell className="text-slate-800">
                           <div className="truncate" title={log.summary}>
                             {log.summary}
                           </div>
                           {log.reason ? (
                             <div
-                              className="truncate text-[10.5px] text-muted-foreground"
+                              className="truncate text-[10.5px] text-slate-400"
                               title={log.reason}
                             >
                               Reason: {log.reason}
                             </div>
                           ) : null}
                         </TableCell>
-                        <TableCell className="max-w-[155px] text-[10.5px] text-slate-500">
+                        <TableCell className="text-[10.5px] text-slate-500">
                           {log.beforeData ? (
                             <div
                               className="truncate"
@@ -659,7 +643,7 @@ export function UnifiedLogView({
                   </TableBody>
                 </Table>
 
-                <PaginationFooter
+                <TablePagination
                   start={auditStartIndex + 1}
                   end={Math.min(
                     auditStartIndex + pagedAuditLogs.length,
@@ -681,90 +665,6 @@ export function UnifiedLogView({
           </TableSection>
         </TabsContent>
       </Tabs>
-    </div>
-  );
-}
-
-function PaginationFooter({
-  start,
-  end,
-  total,
-  unitLabel,
-  page,
-  totalPages,
-  pageSize,
-  onPageSizeChange,
-  onPageChange,
-}: {
-  start: number;
-  end: number;
-  total: number;
-  unitLabel: string;
-  page: number;
-  totalPages: number;
-  pageSize: number;
-  onPageSizeChange: (size: number) => void;
-  onPageChange: (nextPage: number) => void;
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-5 py-3 text-xs text-slate-600">
-      <span>
-        Showing{" "}
-        <strong className="font-mono text-slate-900">
-          {start}–{end}
-        </strong>{" "}
-        of <strong className="font-mono text-slate-900">{total}</strong>{" "}
-        {unitLabel}
-      </span>
-
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-1.5">
-          <span className="text-slate-500">Rows:</span>
-          {[25, 50, 100, 0].map((size) => (
-            <button
-              key={size}
-              type="button"
-              onClick={() => onPageSizeChange(size)}
-              className={cn(
-                "rounded px-2 py-0.5 font-mono text-xs transition-colors",
-                pageSize === size
-                  ? "bg-sky-600 font-semibold text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200",
-              )}
-            >
-              {size === 0 ? "All" : size}
-            </button>
-          ))}
-        </div>
-
-        {totalPages > 1 ? (
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              disabled={page <= 1}
-              onClick={() => onPageChange(Math.max(1, page - 1))}
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-              Prev
-            </Button>
-            <span className="px-1 font-mono tabular-nums">
-              {page} / {totalPages}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              disabled={page >= totalPages}
-              onClick={() => onPageChange(Math.min(totalPages, page + 1))}
-            >
-              Next
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        ) : null}
-      </div>
     </div>
   );
 }

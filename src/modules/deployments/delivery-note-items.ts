@@ -1,6 +1,39 @@
 import { parseSpecLines } from "@/lib/spec-lines";
 import { formatDate } from "@/lib/utils";
 
+export function getDeploymentYearPrefix(handoverDate: Date): string {
+  try {
+    const year = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Phnom_Penh",
+      year: "numeric",
+    }).format(handoverDate);
+    if (/^\d{4}$/.test(year)) {
+      return `KMP${year}_`;
+    }
+  } catch {
+    // Fallback to UTC year below
+  }
+  return `KMP${handoverDate.toISOString().slice(0, 4)}_`;
+}
+
+export function computeNextYearlyDeploymentNo(
+  prefix: string,
+  existingNos: string[],
+): string {
+  let maxSeq = 0;
+  for (const code of existingNos) {
+    if (!code.startsWith(prefix)) continue;
+    const suffix = code.slice(prefix.length);
+    if (/^\d+$/.test(suffix)) {
+      const n = Number.parseInt(suffix, 10);
+      if (Number.isSafeInteger(n) && n > maxSeq) {
+        maxSeq = n;
+      }
+    }
+  }
+  return `${prefix}${String(maxSeq + 1).padStart(4, "0")}`;
+}
+
 export interface DeliveryNoteItemRow {
   name: string;
   qty: number;

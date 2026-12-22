@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CopyButton } from "@/components/shared/copy-button";
 import {
+  gridTableClassName,
   PageHeader,
   SurfaceSection,
   TableSection,
@@ -204,33 +205,33 @@ export function UnitDetailView({
       ) : null}
 
       <TableSection title="Movement Ledger" count={unit.movements.length}>
-        <Table>
+        <Table className={gridTableClassName}>
           <TableHeader>
-            <TableRow className="h-9 text-xs">
-              <TableHead>Time</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Route</TableHead>
-              <TableHead>Ref / Note</TableHead>
-              <TableHead>By</TableHead>
+            <TableRow className="h-8.5 bg-transparent">
+              <TableHead className="w-[17%]">Time</TableHead>
+              <TableHead className="w-[15%]">Type</TableHead>
+              <TableHead className="w-[27%]">Route</TableHead>
+              <TableHead className="w-[25%]">Ref / Note</TableHead>
+              <TableHead className="w-[16%] text-right">By</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {unit.movements.map((m) => (
-              <TableRow key={m.id} className="h-9 text-xs">
-                <TableCell className="tabular-nums whitespace-nowrap text-muted-foreground">
+              <TableRow key={m.id} className="text-xs">
+                <TableCell className="tabular-nums whitespace-nowrap text-slate-500">
                   {formatDateTime(m.createdAt)}
                 </TableCell>
                 <TableCell>
                   <StatusBadge value={m.movementType} />
                 </TableCell>
-                <TableCell>
+                <TableCell className="truncate">
                   {m.fromLocation?.name ?? "Office"} →{" "}
                   {m.toLocation?.name ?? "Consumed"}
                 </TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell className="truncate text-slate-500">
                   {[m.referenceId, m.note].filter(Boolean).join(" · ") || "—"}
                 </TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell className="truncate text-right text-slate-500">
                   {m.performedBy.name}
                 </TableCell>
               </TableRow>
@@ -241,19 +242,19 @@ export function UnitDetailView({
 
       {unit.tickets.length > 0 ? (
         <TableSection title="Service Tickets" count={unit.tickets.length}>
-          <Table>
+          <Table className={gridTableClassName}>
             <TableHeader>
-              <TableRow className="h-9 text-xs">
-                <TableHead>Ticket</TableHead>
-                <TableHead>School / Recipient</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Decision</TableHead>
-                <TableHead>Collected</TableHead>
+              <TableRow className="h-8.5 bg-transparent">
+                <TableHead className="w-[18%]">Ticket</TableHead>
+                <TableHead className="w-[30%]">School / Recipient</TableHead>
+                <TableHead className="w-[18%]">Status</TableHead>
+                <TableHead className="w-[18%]">Decision</TableHead>
+                <TableHead className="w-[16%] text-right">Collected</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {unit.tickets.map((t) => (
-                <TableRow key={t.id} className="h-9 text-xs">
+                <TableRow key={t.id} className="text-xs">
                   <TableCell className="font-mono font-medium">
                     <Link
                       href={`/service/${t.id}`}
@@ -262,7 +263,7 @@ export function UnitDetailView({
                       {t.ticketNo}
                     </Link>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="truncate">
                     {t.school?.name ?? t.recipientName ?? "External"}
                   </TableCell>
                   <TableCell>
@@ -271,7 +272,7 @@ export function UnitDetailView({
                   <TableCell>
                     <StatusBadge value={t.decision} />
                   </TableCell>
-                  <TableCell className="tabular-nums text-muted-foreground">
+                  <TableCell className="text-right tabular-nums text-slate-500">
                     {formatDate(t.collectedAt)}
                   </TableCell>
                 </TableRow>

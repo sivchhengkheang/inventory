@@ -118,7 +118,7 @@ export function StatusBadge({
     <span
       data-tone={resolvedTone}
       className={cn(
-        "ui-status-badge inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold leading-tight tracking-tight whitespace-nowrap",
+        "ui-status-badge inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold leading-tight tracking-tight whitespace-nowrap",
         TONE_CLASSES[resolvedTone],
         className
       )}
@@ -129,7 +129,7 @@ export function StatusBadge({
           className={cn("h-1.5 w-1.5 shrink-0 rounded-full", DOT_CLASSES[resolvedTone])}
         />
       ) : null}
-      {resolvedLabel}
+      <span className="truncate">{resolvedLabel}</span>
     </span>
   );
 }

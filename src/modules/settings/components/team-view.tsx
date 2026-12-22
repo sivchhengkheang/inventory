@@ -2,11 +2,13 @@
 
 import { useMemo, useRef, useState, useTransition, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Loader2, Pencil, Plus, ShieldCheck, UserCog, Users, X } from "lucide-react";
+import { Camera, Loader2, Pencil, Plus, Search, ShieldCheck, UserCog, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import { InitialAvatar } from "@/components/shared/initial-avatar";
 import {
+  gridTableClassName,
+  OverviewStrip,
   PageHeader,
   TableSection,
   rowActionClassName,
@@ -31,7 +33,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { cn } from "@/lib/utils";
 import {
   createStaffUserAction,
   updateStaffProfileAction,
@@ -181,66 +182,45 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
     <div className="space-y-4">
       <PageHeader
         title="Staff & Roles"
-        subtitle="Manage team accounts and access roles"
         actions={
           <Button
             type="button"
             size="sm"
-            className="h-9 px-4 text-[13px]"
+            className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
             onClick={() => setOpen(true)}
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
             Add Staff
           </Button>
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Total Staff</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
-              {staff.length}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Team accounts
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
-            <Users className="h-4 w-4" />
-          </span>
-        </div>
-
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Active</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
-              {activeCount}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Enabled logins
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-            <UserCog className="h-4 w-4" />
-          </span>
-        </div>
-
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Active Admins</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-sky-700">
-              {adminCount}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Full access roles
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
-            <ShieldCheck className="h-4 w-4" />
-          </span>
-        </div>
-      </div>
+      <OverviewStrip
+        columns={3}
+        items={[
+          {
+            label: "Total Staff",
+            value: staff.length,
+            sublabel: "accounts",
+            icon: <Users className="h-3.5 w-3.5" />,
+            tone: "slate",
+          },
+          {
+            label: "Active",
+            value: activeCount,
+            sublabel: "enabled",
+            icon: <UserCog className="h-3.5 w-3.5" />,
+            tone: "emerald",
+          },
+          {
+            label: "Active Admins",
+            value: adminCount,
+            sublabel: "full access",
+            icon: <ShieldCheck className="h-3.5 w-3.5" />,
+            tone: "sky",
+          },
+        ]}
+      />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
@@ -389,21 +369,45 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
       </Dialog>
 
       <TableSection
-        filterBar={
-          <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search staff name, email, role..."
-              className="h-9 w-64 text-[13px] sm:w-80"
-            />
-            <span className="text-[13px] text-slate-500">
-              <strong className="font-mono font-medium text-slate-700">
-                {filtered.length}
-              </strong>{" "}
-              {filtered.length === 1 ? "member" : "members"}
+        commandBar={
+          <>
+            <span className="text-xs font-medium text-slate-600">
+              Team Accounts
             </span>
-          </div>
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search name, email, role..."
+                className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              ) : null}
+            </div>
+          </>
+        }
+        footer={
+          filtered.length > 0 ? (
+            <>
+              <span>
+                Showing{" "}
+                <strong className="font-medium text-slate-700">
+                  {filtered.length}
+                </strong>{" "}
+                {filtered.length === 1 ? "member" : "members"}
+              </span>
+              <span>{activeCount} active</span>
+            </>
+          ) : undefined
         }
       >
         {filtered.length === 0 ? (
@@ -411,29 +415,29 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
             <EmptyState icon={Users} title="No staff match your search" />
           </div>
         ) : (
-          <Table>
+          <Table className={gridTableClassName}>
             <TableHeader>
-              <TableRow className="h-9 text-xs">
-                <TableHead>Name</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Actions</TableHead>
+              <TableRow className="h-8.5 bg-transparent">
+                <TableHead className="w-[24%]">Name</TableHead>
+                <TableHead className="w-[26%]">Email</TableHead>
+                <TableHead className="w-[20%]">Role</TableHead>
+                <TableHead className="w-[12%]">Status</TableHead>
+                <TableHead className="w-[18%] text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.map((member) => (
-                <TableRow key={member.id} className="h-10 text-xs">
+                <TableRow key={member.id} className="text-xs">
                   <TableCell className="font-medium">
-                    <div className="flex items-center justify-start gap-2.5">
+                    <div className="flex min-w-0 items-center justify-start gap-2.5">
                       <InitialAvatar
                         name={member.name}
                         src={member.avatarUrl}
                       />
-                      <span>{member.name}</span>
+                      <span className="truncate">{member.name}</span>
                     </div>
                   </TableCell>
-                  <TableCell className="font-mono text-muted-foreground">
+                  <TableCell className="truncate font-mono text-slate-500">
                     {member.email ?? (member.kidNumber ? `ID ${member.kidNumber}` : "—")}
                   </TableCell>
                   <TableCell>
@@ -444,7 +448,7 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                         handleRoleChange(member, nextRole)
                       }
                       options={ASSIGNABLE_ROLE_OPTIONS}
-                      className="h-8 w-44 text-xs"
+                      className="h-8 w-full text-xs"
                     />
                   </TableCell>
                   <TableCell>
@@ -454,11 +458,11 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                       tone={member.active ? "green" : "gray"}
                     />
                   </TableCell>
-                  <TableCell>
-                    <div className="flex items-center justify-start gap-1">
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-2">
                       <button
                         type="button"
-                        className={cn(rowActionClassName, "h-7 px-2.5")}
+                        className={rowActionClassName}
                         disabled={pending}
                         onClick={() => openEditMember(member)}
                       >

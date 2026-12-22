@@ -13,6 +13,7 @@ export function SortableTableHead({
   onSort,
   align = "left",
   className,
+  buttonClassName,
 }: {
   label: string;
   active: boolean;
@@ -20,6 +21,7 @@ export function SortableTableHead({
   onSort: () => void;
   align?: "left" | "center" | "right";
   className?: string;
+  buttonClassName?: string;
 }) {
   return (
     <TableHead
@@ -35,8 +37,9 @@ export function SortableTableHead({
         type="button"
         onClick={onSort}
         className={cn(
-          "inline-flex items-center justify-start gap-1 rounded px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wider transition-colors hover:bg-slate-200/60 hover:text-slate-900",
-          active ? "text-sky-700" : "text-slate-500"
+          "inline-flex items-center justify-start gap-1 rounded px-0.5 py-0.5 text-[11px] font-medium normal-case tracking-normal transition-colors hover:bg-slate-200/50 hover:text-slate-900",
+          active ? "text-sky-700" : "text-slate-500",
+          buttonClassName
         )}
       >
         <span>{label}</span>

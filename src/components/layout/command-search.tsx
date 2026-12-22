@@ -25,7 +25,6 @@ const QUICK_ROUTES: Array<{ label: string; href: string }> = [
   { label: "Overview", href: "/" },
   { label: "Stock Lists", href: "/inventory" },
   { label: "Stock In", href: "/inventory/stock-in" },
-  { label: "Serial Lookup", href: "/components" },
   { label: "Funders", href: "/funders" },
   { label: "Schools & Labs", href: "/schools" },
   { label: "Deployments", href: "/deployments" },

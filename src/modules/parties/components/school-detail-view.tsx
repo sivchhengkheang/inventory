@@ -17,12 +17,16 @@ import {
   Send,
   ShieldCheck,
   Wrench,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   CodePill,
-  filterPillClassName,
+  filterTabClassName,
+  filterTabTrackClassName,
+  gridTableClassName,
+  OverviewStrip,
   PageHeader,
   rowActionClassName,
   TableSection,
@@ -362,76 +366,41 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Lab Rooms</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-sky-700">
-              {school.locations.length}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Active computer labs
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
-            <Building2 className="h-4 w-4" />
-          </span>
-        </div>
-
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">
-              Items in School
-            </p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
-              {totalSchoolItems}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Deployed across all labs
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-            <Boxes className="h-4 w-4" />
-          </span>
-        </div>
-
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">
-              Hardware Status
-            </p>
-            <p
-              className={cn(
-                "mt-1 text-2xl font-semibold tracking-tight tabular-nums",
-                schoolRepairCount > 0 ? "text-rose-600" : "text-slate-900",
-              )}
-            >
-              {schoolRepairCount > 0
-                ? `${schoolRepairCount} Issue${schoolRepairCount === 1 ? "" : "s"}`
-                : "All Good"}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              {schoolRepairCount > 0
-                ? "Units currently in repair"
-                : "No open repair items"}
-            </p>
-          </div>
-          <span
-            className={cn(
-              "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
+      <OverviewStrip
+        columns={3}
+        items={[
+          {
+            label: "Lab Rooms",
+            value: school.locations.length,
+            sublabel: "active",
+            icon: <Building2 className="h-3.5 w-3.5" />,
+            tone: "sky",
+          },
+          {
+            label: "Items in School",
+            value: totalSchoolItems,
+            sublabel: "deployed",
+            icon: <Boxes className="h-3.5 w-3.5" />,
+            tone: "emerald",
+          },
+          {
+            label: "Hardware Status",
+            value:
               schoolRepairCount > 0
-                ? "bg-rose-50 text-rose-600"
-                : "bg-slate-100 text-slate-600",
-            )}
-          >
-            {schoolRepairCount > 0 ? (
-              <Wrench className="h-4 w-4" />
-            ) : (
-              <ShieldCheck className="h-4 w-4" />
-            )}
-          </span>
-        </div>
-      </div>
+                ? `${schoolRepairCount} Issue${schoolRepairCount === 1 ? "" : "s"}`
+                : "Healthy",
+            sublabel: schoolRepairCount > 0 ? "in repair" : "all active",
+            icon:
+              schoolRepairCount > 0 ? (
+                <Wrench className="h-3.5 w-3.5" />
+              ) : (
+                <ShieldCheck className="h-3.5 w-3.5" />
+              ),
+            tone: schoolRepairCount > 0 ? "rose" : "slate",
+            alert: schoolRepairCount > 0,
+          },
+        ]}
+      />
 
       <Dialog open={contactOpen} onOpenChange={setContactOpen}>
         <DialogContent>
@@ -516,31 +485,28 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
         </DialogContent>
       </Dialog>
 
-      <div className="clay-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/80 p-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {school.locations.map((lab) => {
-            const active = lab.id === activeLab?.id;
-            return (
-              <button
-                key={lab.id}
-                type="button"
-                onClick={() => handleSelectLab(lab.id)}
-                className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-medium transition-all",
-                  active
-                    ? "clay-btn-primary ui-btn-primary text-white shadow-sm"
-                    : "text-slate-600 hover:bg-white/75 hover:text-slate-900",
-                )}
-              >
-                <Monitor className="h-3.5 w-3.5 opacity-85" />
-                <span>{lab.name}</span>
-              </button>
-            );
-          })}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/85 bg-white px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className={filterTabTrackClassName}>
+            {school.locations.map((lab) => {
+              const active = lab.id === activeLab?.id;
+              return (
+                <button
+                  key={lab.id}
+                  type="button"
+                  onClick={() => handleSelectLab(lab.id)}
+                  className={cn(filterTabClassName(active), "gap-1.5")}
+                >
+                  <Monitor className="h-3.5 w-3.5 opacity-80" />
+                  <span>{lab.name}</span>
+                </button>
+              );
+            })}
+          </div>
           <button
             type="button"
             onClick={() => setLabOpen(true)}
-            className="inline-flex h-9 items-center gap-1 rounded-xl border border-dashed border-slate-300 bg-white/60 px-3 text-[13px] font-medium text-slate-600 transition-colors hover:border-sky-300 hover:bg-sky-50/60 hover:text-sky-700"
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white px-3 text-xs font-medium text-slate-600 transition-colors hover:border-sky-300 hover:bg-sky-50/60 hover:text-sky-700"
           >
             <Plus className="h-3.5 w-3.5 text-sky-600" />
             <span>Add Lab</span>
@@ -553,7 +519,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
           }`}
           className={cn(
             buttonVariants({ size: "sm" }),
-            "h-9 gap-1.5 px-4 text-[13px]",
+            "h-8.5 gap-1.5 rounded-lg px-3.5 text-xs font-medium shadow-xs",
           )}
         >
           <Send className="h-3.5 w-3.5" />
@@ -562,53 +528,65 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
       </div>
 
       <TableSection
-        filterBar={
-          <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[200px] flex-1 sm:w-64 sm:flex-none">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                <Input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search S/N, item, model..."
-                  className="h-9 pl-8 text-[13px]"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
+        commandBar={
+          <>
+            <div className={filterTabTrackClassName}>
+              <button
+                type="button"
+                onClick={() => setSelectedCategory("ALL")}
+                className={filterTabClassName(selectedCategory === "ALL")}
+              >
+                All
+              </button>
+              {categoryFilters.map((cat) => (
                 <button
+                  key={cat}
                   type="button"
-                  onClick={() => setSelectedCategory("ALL")}
-                  className={filterPillClassName(selectedCategory === "ALL")}
+                  onClick={() => setSelectedCategory(cat)}
+                  className={filterTabClassName(selectedCategory === cat)}
                 >
-                  <span>All</span>
+                  {formatCategoryLabel(cat)}
                 </button>
-                {categoryFilters.map((cat) => {
-                  const active = selectedCategory === cat;
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setSelectedCategory(cat)}
-                      className={filterPillClassName(active)}
-                    >
-                      <span>{formatCategoryLabel(cat)}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              ))}
             </div>
 
-            <span className="text-[13px] text-slate-500">
-              <strong className="font-mono font-medium text-slate-700">
-                {filteredUnitTotal}
-              </strong>{" "}
-              {filteredUnitTotal === 1 ? "item" : "items"} in{" "}
-              <span className="font-medium text-slate-700">
-                {activeLab?.name ?? "Lab"}
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search S/N, item, model..."
+                className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              ) : null}
+            </div>
+          </>
+        }
+        footer={
+          filteredUnitTotal > 0 ? (
+            <>
+              <span>
+                Showing{" "}
+                <strong className="font-medium text-slate-700">
+                  {filteredUnitTotal}
+                </strong>{" "}
+                {filteredUnitTotal === 1 ? "item" : "items"} in{" "}
+                <strong className="font-medium text-slate-700">
+                  {activeLab?.name ?? "Lab"}
+                </strong>
               </span>
-            </span>
-          </div>
+              <span>Lab hardware list</span>
+            </>
+          ) : undefined
         }
       >
         {!activeLab || filteredRows.length === 0 ? (
@@ -643,16 +621,16 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
             />
           </div>
         ) : (
-          <Table compact>
+          <Table compact className={gridTableClassName}>
             <TableHeader>
-              <TableRow className="h-9 text-xs">
-                <TableHead>Category</TableHead>
-                <TableHead>Item / Model</TableHead>
-                <TableHead>S/N / Qty</TableHead>
-                <TableHead>Sponsor</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Warranty / Service</TableHead>
-                <TableHead>Details</TableHead>
+              <TableRow className="h-8.5 bg-transparent">
+                <TableHead className="w-[12%]">Category</TableHead>
+                <TableHead className="w-[21%]">Item / Model</TableHead>
+                <TableHead className="w-[17%]">S/N / Qty</TableHead>
+                <TableHead className="w-[14%]">Sponsor</TableHead>
+                <TableHead className="w-[12%]">Status</TableHead>
+                <TableHead className="w-[16%]">Warranty / Service</TableHead>
+                <TableHead className="w-[8%] text-right">Details</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -664,14 +642,14 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                 return (
                   <TableRow
                     key={`${row.kind}-${row.id}`}
-                    className="h-11 text-xs"
+                    className="text-xs"
                   >
                     <TableCell>
                       <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 whitespace-nowrap">
                         {formatCategoryLabel(row.category)}
                       </span>
                     </TableCell>
-                    <TableCell className="max-w-[210px]">
+                    <TableCell>
                       <div
                         className="truncate font-medium text-slate-900"
                         title={row.name}
@@ -680,7 +658,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                       </div>
                       {row.model ? (
                         <div
-                          className="truncate text-[11px] text-muted-foreground"
+                          className="truncate text-[11px] text-slate-400"
                           title={row.model}
                         >
                           {row.model}
@@ -701,7 +679,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                       )}
                     </TableCell>
                     <TableCell
-                      className="max-w-[120px] truncate text-slate-700"
+                      className="truncate text-slate-600"
                       title={row.sponsorName ?? ""}
                     >
                       {row.sponsorName ?? "—"}
@@ -728,14 +706,14 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-right">
                       {row.serialNumber ? (
                         <Link
                           href={`/inventory/units/${encodeURIComponent(row.serialNumber)}`}
                           className={rowActionClassName}
                         >
                           View
-                          <ChevronRight className="h-3.5 w-3.5" />
+                          <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
                         </Link>
                       ) : (
                         <span className="text-xs text-muted-foreground">—</span>

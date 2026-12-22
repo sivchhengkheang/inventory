@@ -7,15 +7,23 @@ import { buttonVariants } from "@/components/ui/button";
 import { parseSpecLines } from "@/lib/spec-lines";
 import { cn, formatSignedCurrency } from "@/lib/utils";
 
-/** Shared action pill styling for table row actions. */
+/** Shared action link styling for table row actions (clean text View >). */
 export const rowActionClassName =
-  "clay-pill ui-row-action inline-flex h-8 items-center gap-1.5 rounded-full border border-sky-200/75 bg-gradient-to-br from-white to-sky-50/85 px-3.5 text-xs font-semibold text-sky-700 hover:from-sky-50 hover:to-sky-100/85 hover:text-sky-800 active:scale-[0.98] whitespace-nowrap";
+  "inline-flex items-center gap-0.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-sky-700 whitespace-nowrap";
 
-/** Shared category/tab filter pill class matching the active layout style. */
+/** Full-width proportional CSS-table grid for 3-8 column tables (md+ fits 100% without overflow). */
+export const gridTableClassName =
+  "w-full min-w-[680px] md:min-w-0 md:table-fixed [&_td]:min-w-0 [&_td]:px-2 xl:[&_td]:px-3.5 [&_td:first-child]:pl-4 xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 xl:[&_td:last-child]:pr-5 [&_th]:px-2 xl:[&_th]:px-3.5 [&_th:first-child]:pl-4 xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 xl:[&_th:last-child]:pr-5";
+
+/** Full-width proportional CSS-table grid for dense 9-10 column tables (lg+ fits 100% without overflow). */
+export const gridTableDenseClassName =
+  "w-full min-w-[920px] lg:min-w-0 lg:table-fixed [&_td]:min-w-0 [&_td]:px-2 xl:[&_td]:px-3 [&_td:first-child]:pl-4 xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 xl:[&_td:last-child]:pr-5 [&_th]:px-2 xl:[&_th]:px-3 [&_th:first-child]:pl-4 xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 xl:[&_th:last-child]:pr-5";
+
+/** Shared category/tab filter pill class matching the clean hairline aesthetic. */
 export function filterPillClassName(active: boolean): string {
   return active
-    ? "clay-btn-primary ui-btn-primary inline-flex h-8 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap transition-all"
-    : "inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3.5 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98] whitespace-nowrap";
+    ? "inline-flex h-7.5 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-medium text-white whitespace-nowrap transition-all"
+    : "inline-flex h-7.5 items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-3 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap";
 }
 
 /** Clean segmented tab track container for plain-text filter tabs. */
@@ -29,7 +37,7 @@ export function filterTabClassName(active: boolean): string {
     : "inline-flex h-7 items-center justify-center rounded-lg px-3 text-xs font-medium text-slate-600 transition-colors hover:bg-white/60 hover:text-slate-900 whitespace-nowrap";
 }
 
-/** Shared compact monospace badge pill for serial numbers, SKUs, codes, and batch IDs. */
+/** Shared compact monospace text + inline copy icon for serials, SKUs, and order codes. */
 export function CodePill({
   children,
   href,
@@ -48,8 +56,8 @@ export function CodePill({
   const showCopy = copyable && Boolean(resolvedCopyText);
 
   const base = cn(
-    "clay-pill ui-code-pill inline-flex items-center gap-1 px-2.5 py-1 font-mono text-xs font-medium tabular-nums text-slate-700 whitespace-nowrap",
-    href && "border-sky-200/75 bg-sky-50/75 text-sky-700",
+    "inline-flex items-center gap-1 font-mono text-[12px] font-semibold tracking-tight tabular-nums text-slate-800 whitespace-nowrap",
+    href && "text-sky-700 hover:text-sky-800",
     className,
   );
   if (href) {
@@ -59,7 +67,10 @@ export function CodePill({
           {children}
         </Link>
         {showCopy && resolvedCopyText ? (
-          <InlineCopyIcon value={resolvedCopyText} />
+          <InlineCopyIcon
+            value={resolvedCopyText}
+            className="text-slate-400 opacity-50 transition-opacity group-hover/row:opacity-100 hover:bg-slate-100 hover:text-slate-700"
+          />
         ) : null}
       </span>
     );
@@ -68,7 +79,10 @@ export function CodePill({
     <span className={base}>
       <span>{children}</span>
       {showCopy && resolvedCopyText ? (
-        <InlineCopyIcon value={resolvedCopyText} />
+        <InlineCopyIcon
+          value={resolvedCopyText}
+          className="text-slate-400 opacity-50 transition-opacity group-hover/row:opacity-100 hover:bg-slate-100 hover:text-slate-700"
+        />
       ) : null}
     </span>
   );
@@ -235,7 +249,7 @@ export function PageToolbar({ left, right, className }: PageToolbarProps) {
   return (
     <div
       className={cn(
-        "clay-surface flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/80 px-4 py-3",
+        "flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200/85 bg-white px-4 py-2.5",
         className,
       )}
     >
@@ -251,6 +265,101 @@ export function PageToolbar({ left, right, className }: PageToolbarProps) {
   );
 }
 
+export interface OverviewStripItem {
+  label: string;
+  value: ReactNode;
+  sublabel?: ReactNode;
+  icon: ReactNode;
+  tone?: "slate" | "sky" | "emerald" | "amber" | "rose";
+  href?: string;
+  alert?: boolean;
+}
+
+const OVERVIEW_TONE_CLASSES = {
+  slate: "bg-slate-100/80 text-slate-500",
+  sky: "bg-sky-50 text-sky-600",
+  emerald: "bg-emerald-50 text-emerald-600",
+  amber: "bg-amber-50 text-amber-600",
+  rose: "bg-rose-50 text-rose-600",
+} as const;
+
+/** Unified hairline 4-metric overview strip matching the `/deployments` design system. */
+export function OverviewStrip({
+  items,
+  columns = 4,
+  className,
+}: {
+  items: OverviewStripItem[];
+  columns?: 2 | 3 | 4;
+  className?: string;
+}) {
+  return (
+    <section
+      className={cn(
+        "grid grid-cols-2 divide-y divide-slate-200/75 overflow-hidden rounded-xl border border-slate-200/85 bg-white lg:divide-x lg:divide-y-0",
+        columns === 4 && "lg:grid-cols-4",
+        columns === 3 && "lg:grid-cols-3",
+        columns === 2 && "lg:grid-cols-2",
+        className,
+      )}
+    >
+      {items.map((item, idx) => {
+        const iconTone = item.alert
+          ? OVERVIEW_TONE_CLASSES.rose
+          : OVERVIEW_TONE_CLASSES[item.tone ?? "slate"];
+        const inner = (
+          <>
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-medium text-slate-500">
+                {item.label}
+              </p>
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5">
+                <span
+                  className={cn(
+                    "text-lg font-semibold tracking-tight tabular-nums",
+                    item.alert ? "text-rose-600" : "text-slate-900",
+                  )}
+                >
+                  {item.value}
+                </span>
+                {item.sublabel ? (
+                  <span className="text-[11px] text-slate-400">
+                    {item.sublabel}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+            <span
+              className={cn(
+                "flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg",
+                iconTone,
+              )}
+            >
+              {item.icon}
+            </span>
+          </>
+        );
+
+        const cellClass = cn(
+          "flex items-center justify-between gap-3 px-4 py-3",
+          idx % 2 === 1 && "border-l border-slate-200/75 lg:border-l-0",
+          item.href && "transition-colors hover:bg-slate-50/70",
+        );
+
+        return item.href ? (
+          <Link key={item.label} href={item.href} className={cellClass}>
+            {inner}
+          </Link>
+        ) : (
+          <div key={item.label} className={cellClass}>
+            {inner}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 interface TableSectionProps {
   title?: string;
   icon?: ReactNode;
@@ -259,11 +368,12 @@ interface TableSectionProps {
   actions?: ReactNode;
   commandBar?: ReactNode;
   filterBar?: ReactNode;
+  footer?: ReactNode;
   children: ReactNode;
   className?: string;
 }
 
-/** Unified card container inspired by the reference table layout (command bar + filter bar + table). */
+/** Unified hairline card container for tables (toolbar + table + summary footer). */
 export function TableSection({
   title,
   icon,
@@ -272,6 +382,7 @@ export function TableSection({
   actions,
   commandBar,
   filterBar,
+  footer,
   children,
   className,
 }: TableSectionProps) {
@@ -280,36 +391,36 @@ export function TableSection({
   return (
     <section
       className={cn(
-        "clay-surface overflow-hidden rounded-2xl border border-white/80",
+        "overflow-hidden rounded-xl border border-slate-200/85 bg-white",
         className,
       )}
     >
       {commandBar ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
+        <div className="flex flex-col gap-2.5 border-b border-slate-100 px-4 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           {commandBar}
         </div>
       ) : null}
 
       {filterBar ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/40 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 bg-slate-50/45 px-4 py-2.5">
           {filterBar}
         </div>
       ) : null}
 
       {showHeader ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2">
             {icon ? <span className="text-slate-400">{icon}</span> : null}
             {title ? (
-              <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+              <h3 className="text-xs font-semibold text-slate-900">{title}</h3>
             ) : null}
             {count !== undefined ? (
-              <span className="ui-count-chip rounded-full bg-slate-100/90 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-600">
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-600">
                 {count}
               </span>
             ) : null}
             {description ? (
-              <span className="truncate text-[13px] text-slate-500">
+              <span className="truncate text-xs text-slate-500">
                 · {description}
               </span>
             ) : null}
@@ -320,6 +431,11 @@ export function TableSection({
         </div>
       ) : null}
       {children}
+      {footer ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/50 px-4 py-2 text-[11px] text-slate-500">
+          {footer}
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -334,7 +450,7 @@ interface SurfaceSectionProps {
   bodyClassName?: string;
 }
 
-/** Unified bordered card container for summaries, forms, notes, and panels. */
+/** Unified hairline bordered card container for summaries, forms, notes, and panels. */
 export function SurfaceSection({
   title,
   icon,
@@ -349,19 +465,19 @@ export function SurfaceSection({
   return (
     <section
       className={cn(
-        "clay-surface overflow-hidden rounded-2xl border border-white/80",
+        "overflow-hidden rounded-xl border border-slate-200/85 bg-white",
         className,
       )}
     >
       {showHeader ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
           <div className="flex items-center gap-2">
             {icon ? <span className="text-slate-400">{icon}</span> : null}
             {title ? (
-              <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+              <h3 className="text-xs font-semibold text-slate-900">{title}</h3>
             ) : null}
             {count !== undefined ? (
-              <span className="ui-count-chip rounded-full bg-slate-100/90 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-600">
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-600">
                 {count}
               </span>
             ) : null}
@@ -371,7 +487,7 @@ export function SurfaceSection({
           ) : null}
         </div>
       ) : null}
-      <div className={cn("p-5", bodyClassName)}>{children}</div>
+      <div className={cn("p-4", bodyClassName)}>{children}</div>
     </section>
   );
 }

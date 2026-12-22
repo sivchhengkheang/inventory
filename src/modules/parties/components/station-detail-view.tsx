@@ -17,7 +17,9 @@ import { CopyButton } from "@/components/shared/copy-button";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   CodePill,
-  filterPillClassName,
+  filterTabClassName,
+  filterTabTrackClassName,
+  gridTableClassName,
   PageHeader,
   rowActionClassName,
   SurfaceSection,
@@ -421,37 +423,33 @@ export function StationDetailView({
         }
         filterBar={
           equipmentRows.length > 0 ? (
-            <>
+            <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
+              <div className={filterTabTrackClassName}>
+                <button
+                  type="button"
+                  onClick={() => setActiveCategory("ALL")}
+                  className={filterTabClassName(activeCategory === "ALL")}
+                >
+                  All
+                </button>
+                {stripCategories.map((cat) => (
+                  <button
+                    key={cat.value}
+                    type="button"
+                    onClick={() => setActiveCategory(cat.value)}
+                    className={filterTabClassName(activeCategory === cat.value)}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
               <Input
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder="Search item, SKU, or serial..."
-                className="h-9 w-72 text-[13px]"
+                className="h-8 w-full rounded-lg border-slate-200/80 bg-white text-xs sm:w-64"
               />
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveCategory("ALL")}
-                  className={filterPillClassName(activeCategory === "ALL")}
-                >
-                  <span>All Items</span>
-                </button>
-
-                {stripCategories.map((cat) => {
-                  const active = activeCategory === cat.value;
-                  return (
-                    <button
-                      key={cat.value}
-                      type="button"
-                      onClick={() => setActiveCategory(cat.value)}
-                      className={filterPillClassName(active)}
-                    >
-                      <span>{cat.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </>
+            </div>
           ) : undefined
         }
       >
@@ -467,15 +465,15 @@ export function StationDetailView({
             />
           </div>
         ) : (
-          <Table>
+          <Table className={gridTableClassName}>
             <TableHeader>
-              <TableRow>
-                <TableHead>Item</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Serial / Qty</TableHead>
-                <TableHead>Warranty</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Action</TableHead>
+              <TableRow className="h-8.5 bg-transparent">
+                <TableHead className="w-[24%]">Item</TableHead>
+                <TableHead className="w-[14%]">Category</TableHead>
+                <TableHead className="w-[20%]">Serial / Qty</TableHead>
+                <TableHead className="w-[18%]">Warranty</TableHead>
+                <TableHead className="w-[14%]">Status</TableHead>
+                <TableHead className="w-[10%] text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -487,19 +485,19 @@ export function StationDetailView({
                   return (
                     <TableRow key={row.id}>
                       <TableCell className="font-medium text-slate-900">
-                        <div className="flex items-center justify-start gap-2">
+                        <div className="flex min-w-0 items-center justify-start gap-2">
                           <span className="text-slate-400">
                             <CategoryIcon category={row.category} />
                           </span>
-                          <span>{row.itemName}</span>
+                          <span className="truncate">{row.itemName}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-slate-600">
+                      <TableCell className="truncate text-slate-600">
                         {formatCategoryLabel(row.category)}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center justify-start gap-1.5">
-                          <CodePill href={`/components/${row.id}`}>
+                          <CodePill href={`/inventory/units/${encodeURIComponent(row.serialNumber)}`}>
                             {row.serialNumber}
                           </CodePill>
                           <CopyButton value={row.serialNumber} />
@@ -508,7 +506,7 @@ export function StationDetailView({
                       <TableCell>
                         <span
                           className={cn(
-                            "text-[13px] font-medium",
+                            "text-xs font-medium",
                             warranty.valid
                               ? "text-emerald-700"
                               : "text-rose-600",
@@ -520,13 +518,13 @@ export function StationDetailView({
                       <TableCell>
                         <StatusBadge value={row.status} />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="text-right">
                         <Link
                           href={`/service/new?componentId=${row.id}`}
                           className={rowActionClassName}
                         >
                           <Wrench className="h-3.5 w-3.5" />
-                          Collect Faulty
+                          Collect
                         </Link>
                       </TableCell>
                     </TableRow>
@@ -536,29 +534,29 @@ export function StationDetailView({
                 return (
                   <TableRow key={row.id}>
                     <TableCell className="font-medium text-slate-900">
-                      <div className="flex items-center justify-start gap-2">
+                      <div className="flex min-w-0 items-center justify-start gap-2">
                         <span className="text-slate-400">
                           <CategoryIcon category={row.category} />
                         </span>
-                        <span>{row.itemName}</span>
+                        <span className="truncate">{row.itemName}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="text-slate-600">
+                    <TableCell className="truncate text-slate-600">
                       {formatCategoryLabel(row.category)}
                     </TableCell>
-                    <TableCell className="text-slate-700">
+                    <TableCell className="truncate text-slate-700">
                       <span className="font-medium tabular-nums">
                         {row.quantity} pcs
                       </span>
-                      <span className="ml-1.5 text-muted-foreground">
-                        · Shared in {row.locationName}
+                      <span className="ml-1.5 text-slate-400">
+                        · {row.locationName}
                       </span>
                     </TableCell>
                     <TableCell className="text-muted-foreground">—</TableCell>
                     <TableCell>
                       <StatusBadge value="ACTIVE" label="In Lab" />
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="text-right text-muted-foreground">
                       —
                     </TableCell>
                   </TableRow>
@@ -580,16 +578,16 @@ export function StationDetailView({
             No repairs or replacements recorded on {station.stationCode}.
           </p>
         ) : (
-          <Table>
+          <Table className={gridTableClassName}>
             <TableHeader>
-              <TableRow>
-                <TableHead>Ticket</TableHead>
-                <TableHead>Serial No.</TableHead>
-                <TableHead>Problem & Fix</TableHead>
-                <TableHead>Outcome</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead>Details</TableHead>
+              <TableRow className="h-8.5 bg-transparent">
+                <TableHead className="w-[15%]">Ticket</TableHead>
+                <TableHead className="w-[16%]">Serial No.</TableHead>
+                <TableHead className="w-[24%]">Problem &amp; Fix</TableHead>
+                <TableHead className="w-[12%]">Outcome</TableHead>
+                <TableHead className="w-[12%]">Status</TableHead>
+                <TableHead className="w-[13%]">Date</TableHead>
+                <TableHead className="w-[8%] text-right">Details</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -634,7 +632,7 @@ export function StationDetailView({
                     <TableCell className="font-mono text-xs text-muted-foreground">
                       {dateLabel}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-right">
                       <Link
                         href={`/service/${t.id}`}
                         className={rowActionClassName}

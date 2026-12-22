@@ -13,11 +13,13 @@ import {
   Plus,
   Printer,
   RotateCcw,
-  School,
+  Search,
   Send,
+  X,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { InlineCopyIcon } from "@/components/shared/copy-button";
 import { DateRangeFilter } from "@/components/shared/date-range-filter";
 import {
   CancellationNoteSheet,
@@ -26,11 +28,9 @@ import {
 } from "@/components/shared/delivery-note-sheet";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
-  CodePill,
-  filterPillClassName,
+  filterTabClassName,
+  filterTabTrackClassName,
   PageHeader,
-  rowActionClassName,
-  TableSection,
 } from "@/components/shared/page-palette";
 import {
   ProofPhotoUploadField,
@@ -249,6 +249,9 @@ export function DeploymentsView({
           : 0),
     0,
   );
+  const unsignedCount = deployments.filter(
+    (d) => !d.handoverSignedBy && !d.returnedAt && !d.cancelledAt,
+  ).length;
   const activeTesting = deployments.filter(
     (d) => d.allocationType === "TESTING" && !d.returnedAt && !d.cancelledAt,
   ).length;
@@ -366,8 +369,175 @@ export function DeploymentsView({
     });
   }
 
+  function renderStatusContent(
+    d: DeploymentRow,
+    summary: ReturnType<typeof formatWarrantySummary>,
+  ) {
+    if (d.cancelledAt) {
+      return (
+        <>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 ring-1 ring-inset ring-rose-600/15">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />
+            <span>Cancelled</span>
+          </span>
+          {d.cancelReason ? (
+            <span
+              className="mt-0.5 w-full truncate text-[11px] text-slate-400"
+              title={d.cancelReason}
+            >
+              {d.cancelReason}
+            </span>
+          ) : null}
+        </>
+      );
+    }
+    if (d.returnedAt) {
+      return (
+        <>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-inset ring-slate-500/15">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />
+            <span>Returned</span>
+          </span>
+          {d.handoverSignedBy ? (
+            <span className="mt-0.5 w-full truncate text-[11px] text-slate-400">
+              Signed · {d.handoverSignedBy}
+            </span>
+          ) : null}
+        </>
+      );
+    }
+    return (
+      <>
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset",
+            summary.valid
+              ? "bg-emerald-50 text-emerald-700 ring-emerald-600/15"
+              : "bg-rose-50 text-rose-700 ring-rose-600/15",
+          )}
+        >
+          <span
+            className={cn(
+              "h-1.5 w-1.5 shrink-0 rounded-full",
+              summary.valid ? "bg-emerald-500" : "bg-rose-500",
+            )}
+          />
+          <span>
+            {summary.daysLeft === null
+              ? summary.label
+              : summary.valid
+                ? `Valid · ${summary.daysLeft}d`
+                : `Expired · ${Math.abs(summary.daysLeft)}d`}
+          </span>
+        </span>
+        {d.handoverSignedBy ? (
+          <div className="mt-0.5 flex w-full items-center gap-1">
+            <span className="truncate text-[11px] text-slate-400">
+              Signed · {d.handoverSignedBy}
+            </span>
+            {d.handoverProofImage ? (
+              <ProofPhotoViewerButton
+                src={d.handoverProofImage}
+                deploymentNo={d.deploymentNo}
+                signedBy={d.handoverSignedBy}
+                compact
+              />
+            ) : null}
+          </div>
+        ) : (
+          <span className="mt-0.5 text-[11px] font-medium text-amber-600/90">
+            Unsigned
+          </span>
+        )}
+      </>
+    );
+  }
+
+  function renderRowActions(
+    d: DeploymentRow,
+    canReturn: boolean,
+    canCancel: boolean,
+  ) {
+    return (
+      <div className="flex items-center justify-end gap-1">
+        {d.school ? (
+          <Link
+            href={`/schools/${d.school.id}`}
+            className="inline-flex items-center gap-0.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-sky-700"
+          >
+            <span>View</span>
+            <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => openPrintDialog(d)}
+            className="inline-flex items-center gap-0.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-sky-700"
+          >
+            <span>{d.cancelledAt ? "Cancel Note" : "Note"}</span>
+            <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+          </button>
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={`More actions for ${d.deploymentNo}`}
+            className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-full text-slate-400 opacity-75 transition-all hover:bg-slate-100 hover:text-slate-700 group-hover/row:opacity-100 data-popup-open:bg-slate-100 data-popup-open:opacity-100"
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuItem
+              onClick={() => openPrintDialog(d)}
+              className="text-xs"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              {d.cancelledAt ? "Print Cancellation Note" : "Delivery Note"}
+            </DropdownMenuItem>
+            {!d.handoverSignedBy && !d.returnedAt && !d.cancelledAt ? (
+              <DropdownMenuItem
+                onClick={() => openDeliveryNote(d)}
+                className="text-xs"
+              >
+                <FileCheck2 className="h-3.5 w-3.5" />
+                Confirm Deliver
+              </DropdownMenuItem>
+            ) : null}
+            {canReturn || canCancel ? (
+              <>
+                <DropdownMenuSeparator />
+                {canReturn ? (
+                  <DropdownMenuItem
+                    disabled={pending}
+                    onClick={() => handleMarkReturned(d.id, d.deploymentNo)}
+                    className="text-xs"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Mark Returned
+                  </DropdownMenuItem>
+                ) : null}
+                {canCancel ? (
+                  <DropdownMenuItem
+                    disabled={pending}
+                    onClick={() => {
+                      setCancelReason("");
+                      setCancelTarget(d);
+                    }}
+                    className="text-xs text-rose-600 focus:text-rose-600"
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    Cancel Deployment
+                  </DropdownMenuItem>
+                ) : null}
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-4">
       <PageHeader
         title="Deployments"
         actions={
@@ -377,127 +547,164 @@ export function DeploymentsView({
               href={buildExportHref("allocations", searchParams)}
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
-                "h-9 gap-1.5 px-3 text-xs",
+                "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
               )}
             >
-              <Download className="h-3.5 w-3.5 text-sky-600" />
+              <Download className="h-3.5 w-3.5 text-slate-500" />
               Export
             </a>
             <Link
               href="/deployments/new"
               className={cn(
                 buttonVariants({ size: "sm" }),
-                "h-9 px-3.5 text-xs",
+                "h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs",
               )}
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
               New Deployment
             </Link>
           </div>
         }
       />
 
-      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="clay-surface flex items-center justify-between gap-3 rounded-xl border border-white/80 px-3.5 py-2.5">
+      {/* Unified Overview Strip */}
+      <section className="grid grid-cols-2 divide-y divide-slate-200/75 overflow-hidden rounded-xl border border-slate-200/85 bg-white lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
           <div>
             <p className="text-[11px] font-medium text-slate-500">Orders</p>
-            <p className="mt-0.5 text-xl font-semibold tracking-tight tabular-nums text-slate-900">
-              {filtered.length}
+            <div className="mt-0.5 flex items-baseline gap-1.5">
+              <span className="text-lg font-semibold tracking-tight tabular-nums text-slate-900">
+                {filtered.length}
+              </span>
               {filtered.length !== deployments.length ? (
-                <span className="ml-1 text-xs font-normal text-slate-400">
-                  / {deployments.length}
+                <span className="text-[11px] text-slate-400">
+                  of {deployments.length}
                 </span>
               ) : null}
-            </p>
+            </div>
           </div>
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+          <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg bg-slate-100/80 text-slate-500">
             <Send className="h-3.5 w-3.5" />
           </span>
         </div>
 
-        <div className="clay-surface flex items-center justify-between gap-3 rounded-xl border border-white/80 px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-3 border-l border-slate-200/75 px-4 py-3 lg:border-l-0">
           <div>
             <p className="text-[11px] font-medium text-slate-500">Items Out</p>
-            <p className="mt-0.5 text-xl font-semibold tracking-tight tabular-nums text-sky-700">
-              {totalUnits}
+            <div className="mt-0.5 flex items-baseline gap-1.5">
+              <span className="text-lg font-semibold tracking-tight tabular-nums text-slate-900">
+                {totalUnits}
+              </span>
               {totalScrapped > 0 ? (
-                <span className="ml-1.5 text-[11px] font-normal text-slate-400">
-                  ({totalScrapped} RMA)
+                <span className="text-[11px] text-slate-400">
+                  +{totalScrapped} RMA
                 </span>
               ) : null}
-            </p>
+            </div>
           </div>
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+          <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
             <Boxes className="h-3.5 w-3.5" />
           </span>
         </div>
 
-        <div className="clay-surface flex items-center justify-between gap-3 rounded-xl border border-white/80 px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
           <div>
             <p className="text-[11px] font-medium text-slate-500">
               Total Value
             </p>
-            <p className="mt-0.5 text-xl font-semibold tracking-tight tabular-nums text-emerald-700">
+            <p className="mt-0.5 text-lg font-semibold tracking-tight tabular-nums text-slate-900">
               {formatCurrency(totalValue)}
             </p>
           </div>
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+          <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
             <DollarSign className="h-3.5 w-3.5" />
           </span>
         </div>
 
-        <div className="clay-surface flex items-center justify-between gap-3 rounded-xl border border-white/80 px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-3 border-l border-slate-200/75 px-4 py-3 lg:border-l-0">
           <div>
             <p className="text-[11px] font-medium text-slate-500">
-              Demo / Returned
+              Awaiting Sign
             </p>
-            <p className="mt-0.5 text-xl font-semibold tracking-tight tabular-nums text-slate-900">
-              <span className="text-amber-600">{activeTesting}</span>
-              <span className="mx-1 text-sm font-normal text-slate-400">/</span>
-              <span className="text-rose-600">{returnedCount}</span>
-            </p>
+            <div className="mt-0.5 flex items-baseline gap-1.5">
+              <span
+                className={cn(
+                  "text-lg font-semibold tracking-tight tabular-nums",
+                  unsignedCount > 0 ? "text-amber-600" : "text-emerald-600",
+                )}
+              >
+                {unsignedCount}
+              </span>
+              <span className="text-[11px] text-slate-400">
+                {returnedCount > 0
+                  ? `${returnedCount} returned`
+                  : activeTesting > 0
+                    ? `${activeTesting} demo`
+                    : "pending"}
+              </span>
+            </div>
           </div>
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-            <RotateCcw className="h-3.5 w-3.5" />
+          <span
+            className={cn(
+              "flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg",
+              unsignedCount > 0
+                ? "bg-amber-50 text-amber-600"
+                : "bg-emerald-50 text-emerald-600",
+            )}
+          >
+            <FileCheck2 className="h-3.5 w-3.5" />
           </span>
         </div>
-      </div>
+      </section>
 
-      <TableSection
-        filterBar={
-          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+      {/* Unified Table Workspace */}
+      <section className="overflow-hidden rounded-xl border border-slate-200/85 bg-white">
+        <div className="flex flex-col gap-2.5 border-b border-slate-100 px-4 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className={filterTabTrackClassName}>
+            {ALLOCATION_FILTERS.map((opt) => {
+              const count = filterCounts[opt.value] ?? 0;
+              if (
+                opt.value !== "ALL" &&
+                count === 0 &&
+                typeFilter !== opt.value
+              ) {
+                return null;
+              }
+              const active = typeFilter === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setTypeFilter(opt.value)}
+                  className={filterTabClassName(active)}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search order #, recipient, school..."
-              className="h-8 w-56 text-xs sm:w-64"
+              placeholder="Search order, recipient, school..."
+              className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
             />
-            <div className="flex flex-wrap items-center gap-1.5">
-              {ALLOCATION_FILTERS.map((opt) => {
-                const count = filterCounts[opt.value] ?? 0;
-                if (
-                  opt.value !== "ALL" &&
-                  count === 0 &&
-                  typeFilter !== opt.value
-                ) {
-                  return null;
-                }
-                const active = typeFilter === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setTypeFilter(opt.value)}
-                    className={filterPillClassName(active)}
-                  >
-                    <span>{opt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {query ? (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="Clear search"
+                className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            ) : null}
           </div>
-        }
-      >
+        </div>
+
         {filtered.length === 0 ? (
           <div className="p-4">
             <EmptyState
@@ -524,35 +731,9 @@ export function DeploymentsView({
             />
           </div>
         ) : (
-          <Table compact>
-            <TableHeader>
-              <TableRow className="h-9 text-xs">
-                <SortableTableHead
-                  label="Order"
-                  active={sortField === "order"}
-                  direction={sortDirection}
-                  onSort={() => toggleSort("order")}
-                />
-                <TableHead>Type</TableHead>
-                <TableHead>Recipient</TableHead>
-                <TableHead>Destination</TableHead>
-                <SortableTableHead
-                  label="Items"
-                  active={sortField === "items"}
-                  direction={sortDirection}
-                  onSort={() => toggleSort("items")}
-                />
-                <SortableTableHead
-                  label="Total"
-                  active={sortField === "total"}
-                  direction={sortDirection}
-                  onSort={() => toggleSort("total")}
-                />
-                <TableHead>Status</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+          <>
+            {/* Mobile responsive cards (< md) */}
+            <div className="divide-y divide-slate-100 md:hidden">
               {filtered.map((d) => {
                 const warrantyEnd = calculateWarrantyEnd(
                   new Date(d.handoverDate),
@@ -563,9 +744,11 @@ export function DeploymentsView({
                   d.activeUnitsOut ?? (d._count.components || d.stationCount);
                 const recipient = d.recipientName ?? d.funder?.name ?? "—";
                 const phone = d.recipientPhone ?? d.funder?.phone ?? null;
-                const destination = d.school
-                  ? `${d.school.name}${d.labLocation ? ` · ${d.labLocation.name}` : ""}`
+                const destinationPrimary = d.school
+                  ? d.school.name
                   : (d.labLocation?.name ?? "External");
+                const destinationSecondary =
+                  d.school && d.labLocation ? d.labLocation.name : null;
                 const canReturn =
                   !d.returnedAt &&
                   !d.cancelledAt &&
@@ -575,256 +758,308 @@ export function DeploymentsView({
                   !d.handoverSignedBy && !d.returnedAt && !d.cancelledAt;
 
                 return (
-                  <TableRow
+                  <div
                     key={d.id}
                     className={cn(
-                      "h-11 text-xs",
-                      d.cancelledAt ? "bg-slate-50/70 opacity-75" : undefined,
+                      "space-y-2.5 p-3.5 text-xs",
+                      d.cancelledAt ? "bg-slate-50/60 opacity-75" : undefined,
                     )}
                   >
-                    <TableCell>
-                      <CodePill className="px-1.5 py-0.5 text-[10.5px]">
-                        {d.deploymentNo}
-                      </CodePill>
-                      <div className="tabular-nums mt-0.5 text-[10.5px] text-muted-foreground">
-                        {formatDate(d.handoverDate)}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge value={d.allocationType} />
-                    </TableCell>
-                    <TableCell className="max-w-[160px]">
-                      <div className="truncate font-semibold text-slate-900">
-                        {recipient}
-                      </div>
-                      {phone ? (
-                        <div className="truncate font-mono text-[10.5px] text-muted-foreground">
-                          {phone}
-                        </div>
-                      ) : null}
-                    </TableCell>
-                    <TableCell
-                      className="max-w-[180px] truncate text-slate-700"
-                      title={destination}
-                    >
-                      {destination}
-                    </TableCell>
-                    <TableCell className="font-semibold tabular-nums">
+                    <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span>{qty}</span>
-                        {(d.scrappedUnits ?? 0) > 0 ? (
-                          <span className="ml-1 text-[10px] font-normal text-slate-400">
-                            (+{d.scrappedUnits} RMA)
+                        <div className="flex items-center gap-1">
+                          <span className="font-mono text-[12px] font-semibold text-slate-800">
+                            {d.deploymentNo}
                           </span>
+                          <InlineCopyIcon value={d.deploymentNo} />
+                        </div>
+                        <div className="mt-0.5 text-[10.5px] tabular-nums text-slate-400">
+                          {formatDate(d.handoverDate)}
+                        </div>
+                      </div>
+                      <StatusBadge value={d.allocationType} />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="truncate font-medium text-slate-800">
+                          {recipient}
+                        </div>
+                        {phone ? (
+                          <div className="truncate font-mono text-[10px] text-slate-400">
+                            {phone}
+                          </div>
                         ) : null}
                       </div>
-                      {d.setCount && d.setCount > 0 ? (
-                        <div className="text-[10px] font-normal text-sky-700">
-                          {d.setCount} mini set{d.setCount === 1 ? "" : "s"}
-                        </div>
-                      ) : null}
-                      {d.serverSetCount && d.serverSetCount > 0 ? (
-                        <div className="text-[10px] font-normal text-indigo-700">
-                          {d.serverSetCount} server set
-                          {d.serverSetCount === 1 ? "" : "s"}
-                        </div>
-                      ) : null}
-                      {(d.customSegments ?? []).map((cs) => (
+                      <div className="shrink-0 text-right tabular-nums">
                         <div
-                          key={cs.id}
-                          className="text-[10px] font-normal text-teal-700"
+                          className={cn(
+                            "font-semibold",
+                            d.cancelledAt
+                              ? "text-slate-400 line-through"
+                              : "text-slate-800",
+                          )}
                         >
-                          {cs.setCount} {cs.title}
+                          {d.totalAmount ? formatCurrency(d.totalAmount) : "—"}
                         </div>
-                      ))}
-                    </TableCell>
-                    <TableCell
-                      className={cn(
-                        "font-semibold tabular-nums",
-                        d.cancelledAt
-                          ? "text-slate-400 line-through"
-                          : "text-slate-900",
-                      )}
-                    >
-                      <div>
-                        {d.totalAmount ? formatCurrency(d.totalAmount) : "—"}
+                        <div className="text-[10.5px] text-slate-400">
+                          {qty} {qty === 1 ? "item" : "items"}
+                        </div>
                       </div>
-                      {!d.cancelledAt && d.setCount && d.setUnitPrice ? (
-                        <div className="text-[10px] font-normal text-slate-500">
-                          {formatCurrency(d.setUnitPrice)}/set
-                        </div>
+                    </div>
+
+                    <div className="truncate text-[11.5px] text-slate-600">
+                      {destinationPrimary}
+                      {destinationSecondary ? (
+                        <span className="text-slate-400">
+                          {" "}
+                          · {destinationSecondary}
+                        </span>
                       ) : null}
-                      {!d.cancelledAt &&
-                      d.serverSetCount &&
-                      d.serverSetUnitPrice ? (
-                        <div className="text-[10px] font-normal text-indigo-600">
-                          {formatCurrency(d.serverSetUnitPrice)}/srv
-                        </div>
-                      ) : null}
-                      {!d.cancelledAt &&
-                      d.discountAmount &&
-                      Number(d.discountAmount) > 0 ? (
-                        <div className="text-[10px] font-normal text-amber-700">
-                          -{formatCurrency(d.discountAmount)} off
-                        </div>
-                      ) : null}
-                    </TableCell>
-                    <TableCell className="max-w-[180px]">
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
                       <div className="flex flex-col items-start gap-0.5">
-                        {d.cancelledAt ? (
-                          <>
-                            <StatusBadge value="CANCELLED" />
-                            {d.cancelReason ? (
-                              <span
-                                className="max-w-[160px] truncate text-[10.5px] text-slate-500"
-                                title={d.cancelReason}
-                              >
-                                {d.cancelReason}
-                              </span>
-                            ) : null}
-                          </>
-                        ) : (
-                          <>
-                            {d.returnedAt ? (
-                              <StatusBadge value="RETURNED" />
-                            ) : (
-                              <span
-                                className={cn(
-                                  "text-xs font-medium",
-                                  summary.valid
-                                    ? "text-emerald-700"
-                                    : "text-rose-600",
-                                )}
-                              >
-                                {summary.label}
-                              </span>
-                            )}
-                            {d.handoverSignedBy ? (
-                              <div className="flex flex-wrap items-center justify-start gap-1">
-                                <span className="max-w-[125px] truncate text-[10.5px] font-medium text-emerald-700">
-                                  Signed · {d.handoverSignedBy}
-                                </span>
-                                {d.handoverProofImage ? (
-                                  <ProofPhotoViewerButton
-                                    src={d.handoverProofImage}
-                                    deploymentNo={d.deploymentNo}
-                                    signedBy={d.handoverSignedBy}
-                                    compact
-                                  />
-                                ) : null}
-                              </div>
-                            ) : !d.returnedAt ? (
-                              <span className="max-w-[140px] truncate text-[10.5px] font-medium text-amber-700">
-                                Pending Sign
-                                {(d.inTransitCount ?? 0) > 0
-                                  ? " (Transit)"
-                                  : ""}
-                              </span>
-                            ) : null}
-                          </>
-                        )}
+                        {renderStatusContent(d, summary)}
                       </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center justify-start gap-1">
-                        {d.school ? (
-                          <Link
-                            href={`/schools/${d.school.id}`}
-                            className={cn(rowActionClassName, "h-7 px-2.5")}
-                          >
-                            View
-                            <ChevronRight className="h-3.5 w-3.5" />
-                          </Link>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => openPrintDialog(d)}
-                            className={cn(rowActionClassName, "h-7 px-2.5")}
-                          >
-                            <FileCheck2 className="h-3 w-3" />
-                            {d.cancelledAt ? "Cancel Note" : "Note"}
-                          </button>
-                        )}
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            aria-label={`More actions for ${d.deploymentNo}`}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-400 opacity-75 transition-all hover:bg-slate-200/70 hover:text-slate-800 group-hover/row:opacity-100 data-popup-open:bg-slate-200/70 data-popup-open:opacity-100"
-                          >
-                            <MoreHorizontal className="h-4 w-4" />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-44">
-                            <DropdownMenuItem
-                              onClick={() => openPrintDialog(d)}
-                              className="text-xs"
-                            >
-                              <Printer className="h-3.5 w-3.5" />
-                              {d.cancelledAt
-                                ? "Print Cancellation Note"
-                                : "Delivery Note"}
-                            </DropdownMenuItem>
-                            {!d.handoverSignedBy &&
-                            !d.returnedAt &&
-                            !d.cancelledAt ? (
-                              <DropdownMenuItem
-                                onClick={() => openDeliveryNote(d)}
-                                className="text-xs"
-                              >
-                                <FileCheck2 className="h-3.5 w-3.5" />
-                                Confirm Delivery &amp; Sign
-                              </DropdownMenuItem>
-                            ) : null}
-                            {d.school ? (
-                              <DropdownMenuItem className="p-0 text-xs">
-                                <Link
-                                  href={`/schools/${d.school.id}`}
-                                  className="flex w-full items-center gap-1.5 px-2 py-1.5"
-                                >
-                                  <School className="h-3.5 w-3.5" />
-                                  Open School
-                                </Link>
-                              </DropdownMenuItem>
-                            ) : null}
-                            {canReturn || canCancel ? (
-                              <>
-                                <DropdownMenuSeparator />
-                                {canReturn ? (
-                                  <DropdownMenuItem
-                                    disabled={pending}
-                                    onClick={() =>
-                                      handleMarkReturned(d.id, d.deploymentNo)
-                                    }
-                                    className="text-xs"
-                                  >
-                                    <RotateCcw className="h-3.5 w-3.5" />
-                                    Mark Returned
-                                  </DropdownMenuItem>
-                                ) : null}
-                                {canCancel ? (
-                                  <DropdownMenuItem
-                                    disabled={pending}
-                                    onClick={() => {
-                                      setCancelReason("");
-                                      setCancelTarget(d);
-                                    }}
-                                    className="text-xs text-rose-600 focus:text-rose-600"
-                                  >
-                                    <XCircle className="h-3.5 w-3.5" />
-                                    Cancel Deployment
-                                  </DropdownMenuItem>
-                                ) : null}
-                              </>
-                            ) : null}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </TableCell>
-                  </TableRow>
+                      {renderRowActions(d, canReturn, canCancel)}
+                    </div>
+                  </div>
                 );
               })}
-            </TableBody>
-          </Table>
+            </div>
+
+            {/* Desktop responsive table (md+) with balanced column proportions */}
+            <div className="hidden md:block">
+              <Table className="table-fixed [&_td]:px-2 xl:[&_td]:px-3.5 [&_td:first-child]:pl-4 xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 xl:[&_td:last-child]:pr-5 [&_th]:px-2 xl:[&_th]:px-3.5 [&_th:first-child]:pl-4 xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 xl:[&_th:last-child]:pr-5">
+                <TableHeader className="bg-slate-50/90 [&_tr]:border-b [&_tr]:border-slate-200/75">
+                  <TableRow className="h-8.5 bg-transparent">
+                    <SortableTableHead
+                      label="Order"
+                      active={sortField === "order"}
+                      direction={sortDirection}
+                      onSort={() => toggleSort("order")}
+                      className="h-8.5 w-[16.5%] py-1.5"
+                      buttonClassName="px-0.5 text-[11px] font-medium normal-case tracking-normal text-slate-500"
+                    />
+                    <TableHead className="h-8.5 w-[13.5%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                      Recipient
+                    </TableHead>
+                    <TableHead className="h-8.5 w-[22.5%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                      Destination
+                    </TableHead>
+                    <TableHead className="h-8.5 w-[9%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                      Type
+                    </TableHead>
+                    <SortableTableHead
+                      label="Items"
+                      active={sortField === "items"}
+                      direction={sortDirection}
+                      onSort={() => toggleSort("items")}
+                      className="h-8.5 w-[8%] py-1.5"
+                      buttonClassName="px-0.5 text-[11px] font-medium normal-case tracking-normal text-slate-500"
+                    />
+                    <SortableTableHead
+                      label="Total"
+                      active={sortField === "total"}
+                      direction={sortDirection}
+                      onSort={() => toggleSort("total")}
+                      className="h-8.5 w-[9%] py-1.5"
+                      buttonClassName="px-0.5 text-[11px] font-medium normal-case tracking-normal text-slate-500"
+                    />
+                    <TableHead className="h-8.5 w-[12.5%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                      Status
+                    </TableHead>
+                    <TableHead className="h-8.5 w-[9%] py-1.5 text-right text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                      Actions
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="[&_tr:last-child]:border-b-0">
+                  {filtered.map((d) => {
+                    const warrantyEnd = calculateWarrantyEnd(
+                      new Date(d.handoverDate),
+                      d.warrantyMonths,
+                    );
+                    const summary = formatWarrantySummary(warrantyEnd);
+                    const qty =
+                      d.activeUnitsOut ?? (d._count.components || d.stationCount);
+                    const recipient = d.recipientName ?? d.funder?.name ?? "—";
+                    const phone = d.recipientPhone ?? d.funder?.phone ?? null;
+                    const destinationPrimary = d.school
+                      ? d.school.name
+                      : (d.labLocation?.name ?? "External");
+                    const destinationSecondary =
+                      d.school && d.labLocation ? d.labLocation.name : null;
+                    const destinationTitle = destinationSecondary
+                      ? `${destinationPrimary} · ${destinationSecondary}`
+                      : destinationPrimary;
+                    const canReturn =
+                      !d.returnedAt &&
+                      !d.cancelledAt &&
+                      d.allocationType !== "SCHOOL" &&
+                      qty > 0;
+                    const canCancel =
+                      !d.handoverSignedBy && !d.returnedAt && !d.cancelledAt;
+
+                    return (
+                      <TableRow
+                        key={d.id}
+                        className={cn(
+                          "border-b border-slate-100/90 bg-white text-xs transition-colors hover:bg-slate-50/75",
+                          d.cancelledAt ? "bg-slate-50/50 opacity-75" : undefined,
+                        )}
+                      >
+                        <TableCell className="py-3.5">
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openPrintDialog(d)}
+                              className="truncate text-left font-mono text-[12px] font-semibold tracking-tight text-slate-800 transition-colors hover:text-sky-700"
+                              title="Open delivery note"
+                            >
+                              {d.deploymentNo}
+                            </button>
+                            <InlineCopyIcon
+                              value={d.deploymentNo}
+                              className="text-slate-400 opacity-35 transition-opacity group-hover/row:opacity-100 focus:opacity-100 hover:bg-slate-100 hover:text-slate-700"
+                            />
+                          </div>
+                          <div className="mt-0.5 text-[11px] tabular-nums text-slate-400">
+                            {formatDate(d.handoverDate)}
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-3.5">
+                          <div
+                            className="truncate text-[12.5px] font-medium text-slate-800"
+                            title={recipient}
+                          >
+                            {recipient}
+                          </div>
+                          {phone ? (
+                            <div className="mt-0.5 truncate font-mono text-[11px] text-slate-400">
+                              {phone}
+                            </div>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="py-3.5" title={destinationTitle}>
+                          <div className="truncate text-[12.5px] font-medium text-slate-700">
+                            {destinationPrimary}
+                          </div>
+                          {destinationSecondary ? (
+                            <div className="mt-0.5 truncate text-[11px] text-slate-400">
+                              {destinationSecondary}
+                            </div>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="py-3.5">
+                          <StatusBadge value={d.allocationType} />
+                        </TableCell>
+                        <TableCell className="py-3.5 text-[12.5px] font-medium tabular-nums text-slate-700">
+                          <div>
+                            <span>
+                              {qty} {qty === 1 ? "item" : "items"}
+                            </span>
+                            {(d.scrappedUnits ?? 0) > 0 ? (
+                              <span className="ml-1 text-[11px] font-normal text-slate-400">
+                                (+{d.scrappedUnits} RMA)
+                              </span>
+                            ) : null}
+                          </div>
+                          {d.setCount && d.setCount > 0 ? (
+                            <div className="truncate text-[11px] font-normal text-slate-400">
+                              {d.setCount} mini set{d.setCount === 1 ? "" : "s"}
+                            </div>
+                          ) : null}
+                          {d.serverSetCount && d.serverSetCount > 0 ? (
+                            <div className="truncate text-[11px] font-normal text-slate-400">
+                              {d.serverSetCount} server set
+                              {d.serverSetCount === 1 ? "" : "s"}
+                            </div>
+                          ) : null}
+                          {(d.customSegments ?? []).map((cs) => (
+                            <div
+                              key={cs.id}
+                              className="truncate text-[11px] font-normal text-slate-400"
+                            >
+                              {cs.setCount} {cs.title}
+                            </div>
+                          ))}
+                        </TableCell>
+                        <TableCell
+                          className={cn(
+                            "py-3.5 text-[12.5px] font-semibold tabular-nums",
+                            d.cancelledAt
+                              ? "text-slate-400 line-through"
+                              : "text-slate-900",
+                          )}
+                        >
+                          <div>
+                            {d.totalAmount
+                              ? formatCurrency(d.totalAmount)
+                              : "—"}
+                          </div>
+                          {!d.cancelledAt && d.setCount && d.setUnitPrice ? (
+                            <div className="truncate text-[11px] font-normal text-slate-400">
+                              {formatCurrency(d.setUnitPrice)}/set
+                            </div>
+                          ) : null}
+                          {!d.cancelledAt &&
+                          d.serverSetCount &&
+                          d.serverSetUnitPrice ? (
+                            <div className="truncate text-[11px] font-normal text-slate-400">
+                              {formatCurrency(d.serverSetUnitPrice)}/srv
+                            </div>
+                          ) : null}
+                          {!d.cancelledAt &&
+                          d.discountAmount &&
+                          Number(d.discountAmount) > 0 ? (
+                            <div className="truncate text-[11px] font-normal text-amber-600">
+                              -{formatCurrency(d.discountAmount)} off
+                            </div>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="py-3.5">
+                          <div className="flex flex-col items-start gap-0.5">
+                            {renderStatusContent(d, summary)}
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-3.5 text-right">
+                          {renderRowActions(d, canReturn, canCancel)}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+
+            {/* Subtle Dribbble-style table summary footer */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/50 px-4 py-2 text-[11px] text-slate-500">
+              <span>
+                Showing <strong className="font-medium text-slate-700">{filtered.length}</strong>{" "}
+                {filtered.length === 1 ? "order" : "orders"} ·{" "}
+                <strong className="font-medium text-slate-700">{totalUnits}</strong>{" "}
+                {totalUnits === 1 ? "item" : "items"} ·{" "}
+                <strong className="font-medium text-slate-700">
+                  {formatCurrency(totalValue)}
+                </strong>
+              </span>
+              {sortField ? (
+                <button
+                  type="button"
+                  onClick={() => setSortField(null)}
+                  className="text-[11px] font-medium text-sky-700 hover:underline"
+                >
+                  Reset order
+                </button>
+              ) : (
+                <span>Latest first</span>
+              )}
+            </div>
+          </>
         )}
-      </TableSection>
+      </section>
 
       <Dialog
         open={Boolean(slipDeployment)}

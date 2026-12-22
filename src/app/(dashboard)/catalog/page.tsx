@@ -1,15 +1,5 @@
-import { DbSetupBanner } from "@/components/shared/db-setup-banner";
-import { isDatabaseConfigured } from "@/lib/prisma";
-import { listCatalogItems } from "@/modules/catalog/catalog.service";
-import { CatalogView } from "@/modules/catalog/components/catalog-view";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-export default async function CatalogPage() {
-  if (!isDatabaseConfigured()) {
-    return <DbSetupBanner />;
-  }
-
-  const data = await listCatalogItems();
-  return <CatalogView items={data.items} />;
+export default function CatalogPage() {
+  redirect("/settings/stock-lists");
 }

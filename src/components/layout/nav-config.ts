@@ -152,12 +152,6 @@ export function resolveHeaderContext(pathname: string): HeaderContext {
   if (pathname.startsWith("/purchasing")) {
     return { title: "Inventory / Purchasing" };
   }
-  if (pathname.startsWith("/catalog")) {
-    return { title: "Inventory / Item Catalog" };
-  }
-  if (pathname.startsWith("/components")) {
-    return { title: "Inventory / Serial Lookup" };
-  }
   if (pathname.startsWith("/funders")) {
     return { title: "One Lab / Funders" };
   }

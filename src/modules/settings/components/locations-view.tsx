@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  gridTableClassName,
   PageHeader,
   TableSection,
   rowActionClassName,
@@ -274,13 +275,12 @@ export function LocationsView({
     <div className="space-y-4">
       <PageHeader
         title="Locations"
-        subtitle="Manage stockrooms, school labs, Google Maps links, and location types"
         actions={
           <Link
             href="/schools"
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
-              "h-9 gap-1.5 text-xs"
+              "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50"
             )}
           >
             <School className="h-3.5 w-3.5" />
@@ -343,32 +343,33 @@ export function LocationsView({
                 <EmptyState icon={MapPin} title="No matching locations" />
               </div>
             ) : (
-              <Table compact>
+              <Table compact className={gridTableClassName}>
                 <TableHeader>
-                  <TableRow className="h-9 text-xs">
+                  <TableRow className="h-8.5 bg-transparent">
                     <SortableTableHead
                       label="Name"
                       active={sortField === "name"}
                       direction={sortDir}
                       onSort={() => toggleSort("name")}
+                      className="w-[28%]"
                     />
-                    <TableHead>Type</TableHead>
-                    <TableHead>Google Map</TableHead>
-                    <TableHead>Scope</TableHead>
+                    <TableHead className="w-[15%]">Type</TableHead>
+                    <TableHead className="w-[18%]">Google Map</TableHead>
+                    <TableHead className="w-[12%]">Scope</TableHead>
                     <SortableTableHead
                       label="Stock"
                       active={sortField === "stock"}
                       direction={sortDir}
                       onSort={() => toggleSort("stock")}
+                      className="w-[12%]"
                     />
-                    <TableHead className="w-24">Action</TableHead>
+                    <TableHead className="w-[15%] text-right">Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredLocations.map((loc) => (
-                    <TableRow key={loc.id} className="h-11 text-xs">
+                    <TableRow key={loc.id} className="text-xs">
                       <TableCell
-                        className="max-w-[240px]"
                         title={
                           loc.school ? `${loc.school.name} · ${loc.name}` : loc.name
                         }
@@ -409,7 +410,7 @@ export function LocationsView({
                             href={loc.mapUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="clay-pill inline-flex h-7 items-center gap-1 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-2.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100/80"
+                            className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200/75 hover:bg-emerald-100/80"
                           >
                             <MapPin className="h-3 w-3" />
                             Open Map
@@ -432,11 +433,11 @@ export function LocationsView({
                       <TableCell className="font-mono tabular-nums text-slate-700">
                         {loc.stockQuantity}
                       </TableCell>
-                      <TableCell>
-                        <div className="flex items-center justify-start gap-1">
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
                           <button
                             type="button"
-                            className={cn(rowActionClassName, "h-7 px-2.5")}
+                            className={rowActionClassName}
                             disabled={pending}
                             onClick={() => openEditLocationDialog(loc)}
                           >
@@ -446,30 +447,25 @@ export function LocationsView({
                           <DropdownMenu>
                             <DropdownMenuTrigger
                               aria-label={`More actions for ${loc.name}`}
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-400 opacity-75 transition-all hover:bg-slate-200/70 hover:text-slate-800 group-hover/row:opacity-100 data-popup-open:bg-slate-200/70 data-popup-open:opacity-100"
+                              className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-full text-slate-400 opacity-75 transition-all hover:bg-slate-100 hover:text-slate-700 group-hover/row:opacity-100 data-popup-open:bg-slate-100 data-popup-open:opacity-100"
                             >
                               <MoreHorizontal className="h-4 w-4" />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-40">
-                              <DropdownMenuItem
-                                onClick={() => openEditLocationDialog(loc)}
-                                className="text-xs"
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                                Edit Location
-                              </DropdownMenuItem>
                               {loc.school ? (
-                                <DropdownMenuItem className="p-0 text-xs">
-                                  <Link
-                                    href={`/schools/${loc.school.id}`}
-                                    className="flex w-full items-center gap-1.5 px-2 py-1.5"
-                                  >
-                                    <ExternalLink className="h-3.5 w-3.5" />
-                                    Open School Page
-                                  </Link>
-                                </DropdownMenuItem>
+                                <>
+                                  <DropdownMenuItem className="p-0 text-xs">
+                                    <Link
+                                      href={`/schools/${loc.school.id}`}
+                                      className="flex w-full items-center gap-1.5 px-2 py-1.5"
+                                    >
+                                      <ExternalLink className="h-3.5 w-3.5" />
+                                      Open School
+                                    </Link>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                </>
                               ) : null}
-                              <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 variant="destructive"
                                 onClick={() => setDeletingLocation(loc)}

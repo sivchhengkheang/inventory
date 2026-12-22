@@ -3,17 +3,23 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronRight, Download, ShieldCheck } from "lucide-react";
+import { Download, Search, ShieldCheck, X } from "lucide-react";
 import { DateRangeFilter } from "@/components/shared/date-range-filter";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   CodePill,
-  filterPillClassName,
+  filterTabClassName,
+  filterTabTrackClassName,
+  gridTableClassName,
   PageHeader,
   TableSection,
 } from "@/components/shared/page-palette";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DEFAULT_PAGE_SIZE,
+  TablePagination,
+} from "@/components/shared/table-pagination";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -69,7 +75,7 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(50);
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
 
   const exportQuery = new URLSearchParams();
   const r = searchParams.get("range");
@@ -124,7 +130,6 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
     <div className="space-y-4">
       <PageHeader
         title="Movement Log"
-        subtitle="All stock in, sent out, repair, and adjustment records"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <DateRangeFilter />
@@ -132,20 +137,20 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
               href={exportHref}
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
-                "h-9 gap-1.5 px-3 text-xs"
+                "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50"
               )}
             >
-              <Download className="h-3.5 w-3.5 text-sky-600" />
+              <Download className="h-3.5 w-3.5 text-slate-500" />
               Export CSV
             </a>
             <Link
               href="/settings/audit"
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
-                "h-9 gap-1.5 px-3 text-xs"
+                "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50"
               )}
             >
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+              <ShieldCheck className="h-3.5 w-3.5 text-slate-500" />
               Activity Log
             </Link>
           </div>
@@ -153,55 +158,60 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
       />
 
       <TableSection
-        filterBar={
-          <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2">
+        commandBar={
+          <>
+            <div className={filterTabTrackClassName}>
+              <button
+                type="button"
+                onClick={() => {
+                  setTypeFilter("ALL");
+                  setPage(1);
+                }}
+                className={filterTabClassName(typeFilter === "ALL")}
+              >
+                All
+              </button>
+              {presentTypes.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    setTypeFilter(opt.value);
+                    setPage(1);
+                  }}
+                  className={filterTabClassName(typeFilter === opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <Input
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Search item, S/N, route, staff, note..."
-                className="h-9 w-64 text-[13px] sm:w-72"
+                placeholder="Search item, S/N, route, staff..."
+                className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
               />
-              <div className="flex flex-wrap items-center gap-1.5">
+              {query ? (
                 <button
                   type="button"
                   onClick={() => {
-                    setTypeFilter("ALL");
+                    setQuery("");
                     setPage(1);
                   }}
-                  className={filterPillClassName(typeFilter === "ALL")}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
                 >
-                  <span>All</span>
+                  <X className="h-3 w-3" />
                 </button>
-                {presentTypes.map((opt) => {
-                  const active = typeFilter === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => {
-                        setTypeFilter(opt.value);
-                        setPage(1);
-                      }}
-                      className={filterPillClassName(active)}
-                    >
-                      <span>{opt.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              ) : null}
             </div>
-
-            <span className="text-[13px] text-slate-500">
-              <strong className="font-mono font-medium text-slate-700">
-                {filtered.length}
-              </strong>{" "}
-              {filtered.length === 1 ? "entry" : "entries"}
-            </span>
-          </div>
+          </>
         }
       >
         {filtered.length === 0 ? (
@@ -217,16 +227,16 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
           </div>
         ) : (
           <>
-            <Table compact>
+            <Table compact className={gridTableClassName}>
               <TableHeader>
-                <TableRow className="h-9 text-xs">
-                  <TableHead>Time</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Item / S/N</TableHead>
-                  <TableHead>Route</TableHead>
-                  <TableHead className="w-14">Qty</TableHead>
-                  <TableHead>Ref / Note</TableHead>
-                  <TableHead>By</TableHead>
+                <TableRow className="h-8.5 bg-transparent">
+                  <TableHead className="w-[15%]">Time</TableHead>
+                  <TableHead className="w-[12%]">Type</TableHead>
+                  <TableHead className="w-[20%]">Item / S/N</TableHead>
+                  <TableHead className="w-[21%]">Route</TableHead>
+                  <TableHead className="w-[7%]">Qty</TableHead>
+                  <TableHead className="w-[14%]">Ref / Note</TableHead>
+                  <TableHead className="w-[11%]">By</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -236,22 +246,22 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
                     [m.referenceId, m.note].filter(Boolean).join(" · ") || "—";
 
                   return (
-                    <TableRow key={m.id} className="h-10 text-xs">
-                      <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-muted-foreground">
+                    <TableRow key={m.id} className="text-xs">
+                      <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-slate-500">
                         {formatDateTime(m.createdAt)}
                       </TableCell>
                       <TableCell>
                         <StatusBadge value={m.movementType} />
                       </TableCell>
-                      <TableCell className="min-w-0 max-w-[160px]">
+                      <TableCell>
                         <div className="truncate font-medium text-slate-900">
                           {m.item.name}
                         </div>
                         {m.componentUnit ? (
-                          <div className="mt-0.5">
+                          <div className="mt-0.5 truncate">
                             <CodePill
                               href={`/inventory/units/${encodeURIComponent(m.componentUnit.serialNumber)}`}
-                              className="px-1.5 py-0 text-[10.5px]"
+                              className="text-[11px]"
                             >
                               {m.componentUnit.serialNumber}
                             </CodePill>
@@ -259,7 +269,7 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
                         ) : null}
                       </TableCell>
                       <TableCell
-                        className="max-w-[145px] truncate text-muted-foreground"
+                        className="truncate text-slate-500"
                         title={routeText}
                       >
                         {routeText}
@@ -268,12 +278,12 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
                         {m.quantity}
                       </TableCell>
                       <TableCell
-                        className="max-w-[145px] truncate text-muted-foreground"
+                        className="truncate text-slate-500"
                         title={noteText === "—" ? undefined : noteText}
                       >
                         {noteText}
                       </TableCell>
-                      <TableCell className="whitespace-nowrap font-medium text-slate-700">
+                      <TableCell className="truncate font-medium text-slate-700">
                         {m.performedBy.name}
                       </TableCell>
                     </TableRow>
@@ -282,74 +292,23 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
               </TableBody>
             </Table>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-5 py-3 text-xs text-slate-600">
-              <span>
-                Showing{" "}
-                <strong className="font-mono text-slate-900">
-                  {startIndex + 1}–
-                  {Math.min(startIndex + pagedMovements.length, filtered.length)}
-                </strong>{" "}
-                of{" "}
-                <strong className="font-mono text-slate-900">
-                  {filtered.length}
-                </strong>{" "}
-                entries
-              </span>
-
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-slate-500">Rows:</span>
-                  {[25, 50, 100, 0].map((size) => (
-                    <button
-                      key={size}
-                      type="button"
-                      onClick={() => {
-                        setPageSize(size);
-                        setPage(1);
-                      }}
-                      className={cn(
-                        "rounded px-2 py-0.5 font-mono text-xs transition-colors",
-                        pageSize === size
-                          ? "bg-sky-600 font-semibold text-white"
-                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                      )}
-                    >
-                      {size === 0 ? "All" : size}
-                    </button>
-                  ))}
-                </div>
-
-                {totalPages > 1 ? (
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      disabled={safePage <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    >
-                      <ChevronLeft className="h-3.5 w-3.5" />
-                      Prev
-                    </Button>
-                    <span className="px-1 font-mono tabular-nums">
-                      {safePage} / {totalPages}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      disabled={safePage >= totalPages}
-                      onClick={() =>
-                        setPage((p) => Math.min(totalPages, p + 1))
-                      }
-                    >
-                      Next
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-            </div>
+            <TablePagination
+              start={startIndex + 1}
+              end={Math.min(
+                startIndex + pagedMovements.length,
+                filtered.length,
+              )}
+              total={filtered.length}
+              unitLabel="entries"
+              page={safePage}
+              totalPages={totalPages}
+              pageSize={pageSize}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+              onPageChange={setPage}
+            />
           </>
         )}
       </TableSection>

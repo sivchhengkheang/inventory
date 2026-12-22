@@ -290,7 +290,7 @@ function escapeTelegramHtml(value: string): string {
 
 function highlightCodeTokens(escapedText: string): string {
   return escapedText.replace(
-    /\b((?:DEP|SCH|PAR|RES|SRV|PO|ST|PUR)-\d{4,8}-[A-Z0-9]+|KMP[A-Z0-9-]{4,})\b/g,
+    /\b((?:DEP|SCH|PAR|RES|SRV|PO|ST|PUR)-\d{4,8}-[A-Z0-9]+|KMP[A-Z0-9_-]{4,})\b/g,
     "<code>$1</code>",
   );
 }

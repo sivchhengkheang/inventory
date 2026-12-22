@@ -14,6 +14,8 @@ import {
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  gridTableClassName,
+  OverviewStrip,
   PageHeader,
   SurfaceSection,
   TableSection,
@@ -165,82 +167,53 @@ export function StocktakeView({
     <div className="space-y-4">
       <PageHeader
         title="Stock Count"
-        subtitle="Check physical stock against system counts"
         actions={
           <Button
             type="button"
             size="sm"
             onClick={handleSave}
             disabled={pending}
-            className="h-9 px-4 text-[13px]"
+            className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
           >
-            <ClipboardCheck className="h-4 w-4" />
+            <ClipboardCheck className="h-3.5 w-3.5" />
             {pending ? "Saving..." : "Save Count"}
           </Button>
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Should Have</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
-              {locationSerials.length}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Expected at location
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
-            <Boxes className="h-4 w-4" />
-          </span>
-        </div>
-
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Found</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
-              {matchedSerials.length}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Matched serials
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-            <CheckCircle2 className="h-4 w-4" />
-          </span>
-        </div>
-
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Missing</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-amber-700">
-              {missingSerials.length}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Not scanned yet
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-            <Clock className="h-4 w-4" />
-          </span>
-        </div>
-
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Extra</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-rose-700">
-              {unexpectedSerials.length}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Unlisted serials
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
-            <AlertTriangle className="h-4 w-4" />
-          </span>
-        </div>
-      </div>
+      <OverviewStrip
+        items={[
+          {
+            label: "Expected",
+            value: locationSerials.length,
+            sublabel: "at location",
+            icon: <Boxes className="h-3.5 w-3.5" />,
+            tone: "slate",
+          },
+          {
+            label: "Found",
+            value: matchedSerials.length,
+            sublabel: "matched",
+            icon: <CheckCircle2 className="h-3.5 w-3.5" />,
+            tone: "emerald",
+          },
+          {
+            label: "Missing",
+            value: missingSerials.length,
+            sublabel: "unscanned",
+            icon: <Clock className="h-3.5 w-3.5" />,
+            tone: "amber",
+          },
+          {
+            label: "Extra",
+            value: unexpectedSerials.length,
+            sublabel: "unlisted",
+            icon: <AlertTriangle className="h-3.5 w-3.5" />,
+            tone: "rose",
+            alert: unexpectedSerials.length > 0,
+          },
+        ]}
+      />
 
       <SurfaceSection title="Step 1: Scan S/N Items" bodyClassName="space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
@@ -397,13 +370,13 @@ export function StocktakeView({
             />
           </div>
         ) : (
-          <Table compact>
+          <Table compact className={gridTableClassName}>
             <TableHeader>
-              <TableRow className="h-9 text-xs">
-                <TableHead>Item Name</TableHead>
-                <TableHead>System</TableHead>
-                <TableHead className="w-36">Real Count</TableHead>
-                <TableHead>Diff</TableHead>
+              <TableRow className="h-8.5 bg-transparent">
+                <TableHead className="w-[42%]">Item Name</TableHead>
+                <TableHead className="w-[18%]">System</TableHead>
+                <TableHead className="w-[24%]">Real Count</TableHead>
+                <TableHead className="w-[16%] text-right">Diff</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -414,8 +387,8 @@ export function StocktakeView({
                   rawVal === undefined || rawVal === "" ? expected : Number(rawVal);
                 const variance = counted - expected;
                 return (
-                  <TableRow key={item.id} className="h-9 text-xs">
-                    <TableCell className="font-medium text-slate-900">
+                  <TableRow key={item.id} className="text-xs">
+                    <TableCell className="truncate font-medium text-slate-900">
                       {item.name}
                     </TableCell>
                     <TableCell className="font-mono tabular-nums">
@@ -437,7 +410,7 @@ export function StocktakeView({
                     </TableCell>
                     <TableCell
                       className={cn(
-                        "font-mono font-semibold tabular-nums",
+                        "text-right font-mono font-semibold tabular-nums",
                         variance === 0
                           ? "text-slate-400"
                           : variance > 0
@@ -456,16 +429,16 @@ export function StocktakeView({
       </TableSection>
 
       <TableSection title="Past Counts">
-        <Table compact>
+        <Table compact className={gridTableClassName}>
           <TableHeader>
-            <TableRow className="h-9 text-xs">
-              <TableHead>Session</TableHead>
-              <TableHead>Completed</TableHead>
-              <TableHead>Location</TableHead>
-              <TableHead>Conducted By</TableHead>
-              <TableHead>Items Checked</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Notes</TableHead>
+            <TableRow className="h-8.5 bg-transparent">
+              <TableHead className="w-[15%]">Session</TableHead>
+              <TableHead className="w-[17%]">Completed</TableHead>
+              <TableHead className="w-[15%]">Location</TableHead>
+              <TableHead className="w-[13%]">Conducted By</TableHead>
+              <TableHead className="w-[11%]">Items Checked</TableHead>
+              <TableHead className="w-[14%]">Status</TableHead>
+              <TableHead className="w-[15%]">Notes</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

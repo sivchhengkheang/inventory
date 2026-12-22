@@ -12,6 +12,9 @@ import {
   Send,
 } from "lucide-react";
 import {
+  gridTableClassName,
+  gridTableDenseClassName,
+  OverviewStrip,
   PageHeader,
   ProfitLossPill,
   rowActionClassName,
@@ -74,17 +77,16 @@ export function ReportsView({
     <div className="space-y-4">
       <PageHeader
         title="Reports"
-        subtitle="Stock valuation and funder summary"
         actions={
           <div className="flex flex-wrap items-center gap-2 print:hidden">
             <DropdownMenu>
               <DropdownMenuTrigger
                 className={cn(
                   buttonVariants({ variant: "outline", size: "sm" }),
-                  "h-9 gap-1.5 px-3 text-xs",
+                  "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
                 )}
               >
-                <Download className="h-3.5 w-3.5 text-sky-600" />
+                <Download className="h-3.5 w-3.5 text-slate-500" />
                 Export CSV
                 <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
               </DropdownMenuTrigger>
@@ -125,103 +127,75 @@ export function ReportsView({
               type="button"
               variant="outline"
               size="sm"
-              className="h-9 gap-1.5 px-3 text-xs"
+              className="h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50"
               onClick={() => window.print()}
             >
-              <Printer className="h-3.5 w-3.5" />
+              <Printer className="h-3.5 w-3.5 text-slate-500" />
               Print
             </Button>
           </div>
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">S/N Value</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
-              {formatCurrency(reconciled.serializedHqValue)}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              {reconciled.serializedHqCount} unit(s) in stock
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
-            <Cpu className="h-4 w-4" />
-          </span>
-        </div>
-
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Bulk Value</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-sky-700">
-              {formatCurrency(reconciled.bulkHqValue)}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              {reconciled.bulkHqCount} pcs in stock
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
-            <Package className="h-4 w-4" />
-          </span>
-        </div>
-
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Total Stock Value</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
-              {formatCurrency(reconciled.totalHqValue)}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              S/N + Bulk combined
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-            <DollarSign className="h-4 w-4" />
-          </span>
-        </div>
-
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Out / Logs</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
-              {reconciled.serializedOutCount + reconciled.bulkOutCount} out
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              {reconciled.deployedSaleValue > 0
-                ? `Sale P/L: ${formatSignedCurrency(reconciled.deployedProfitLoss)}`
-                : `${reconciled.scrappedCount} broken · ${auditCount} logs`}
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-            <Send className="h-4 w-4" />
-          </span>
-        </div>
-      </div>
+      <OverviewStrip
+        items={[
+          {
+            label: "S/N Value",
+            value: formatCurrency(reconciled.serializedHqValue),
+            sublabel: `${reconciled.serializedHqCount} in stock`,
+            icon: <Cpu className="h-3.5 w-3.5" />,
+            tone: "slate",
+          },
+          {
+            label: "Bulk Value",
+            value: formatCurrency(reconciled.bulkHqValue),
+            sublabel: `${reconciled.bulkHqCount} pcs`,
+            icon: <Package className="h-3.5 w-3.5" />,
+            tone: "sky",
+          },
+          {
+            label: "Total Stock Value",
+            value: formatCurrency(reconciled.totalHqValue),
+            sublabel: "S/N + bulk",
+            icon: <DollarSign className="h-3.5 w-3.5" />,
+            tone: "emerald",
+          },
+          {
+            label: "Out / Logs",
+            value: `${reconciled.serializedOutCount + reconciled.bulkOutCount} out`,
+            sublabel:
+              reconciled.deployedSaleValue > 0
+                ? `P/L ${formatSignedCurrency(reconciled.deployedProfitLoss)}`
+                : `${reconciled.scrappedCount} broken · ${auditCount} logs`,
+            icon: <Send className="h-3.5 w-3.5" />,
+            tone: "amber",
+          },
+        ]}
+      />
 
       <TableSection title="Items Valuation" count={skuMatrix.length}>
-        <Table compact>
+        <Table compact className={gridTableDenseClassName}>
           <TableHeader>
-            <TableRow className="h-9 text-xs">
-              <TableHead>Item</TableHead>
-              <TableHead>Category</TableHead>
-              <TableHead>In Stock</TableHead>
-              <TableHead>Out</TableHead>
-              <TableHead>Repair</TableHead>
-              <TableHead>Broken</TableHead>
-              <TableHead>Price</TableHead>
-              <TableHead>Cost</TableHead>
-              <TableHead>Profit / Loss</TableHead>
-              <TableHead>Stock Value</TableHead>
+            <TableRow className="h-8.5 bg-transparent">
+              <TableHead className="w-[20%]">Item</TableHead>
+              <TableHead className="w-[12%]">Category</TableHead>
+              <TableHead className="w-[8%]">In Stock</TableHead>
+              <TableHead className="w-[6%]">Out</TableHead>
+              <TableHead className="w-[7%]">Repair</TableHead>
+              <TableHead className="w-[7%]">Broken</TableHead>
+              <TableHead className="w-[9%]">Price</TableHead>
+              <TableHead className="w-[9%]">Cost</TableHead>
+              <TableHead className="w-[10%]">Profit / Loss</TableHead>
+              <TableHead className="w-[12%] text-right">Stock Value</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {skuMatrix.map((row) => (
-              <TableRow key={row.id} className="h-10 text-xs">
-                <TableCell className="font-medium text-slate-900">
+              <TableRow key={row.id} className="text-xs">
+                <TableCell className="truncate font-medium text-slate-900">
                   {row.name}
                 </TableCell>
-                <TableCell className="text-slate-600">
+                <TableCell className="truncate text-slate-600">
                   {formatCategoryLabel(row.category)}
                 </TableCell>
                 <TableCell className="font-mono font-semibold tabular-nums">
@@ -247,7 +221,7 @@ export function ReportsView({
                     diff={row.schoolQuantity > 0 ? row.profitLoss : null}
                   />
                 </TableCell>
-                <TableCell className="font-semibold tabular-nums text-emerald-700">
+                <TableCell className="text-right font-semibold tabular-nums text-emerald-700">
                   {row.hqValue > 0 ? formatCurrency(row.hqValue) : "—"}
                 </TableCell>
               </TableRow>
@@ -257,21 +231,21 @@ export function ReportsView({
       </TableSection>
 
       <TableSection title="Funder Summary" count={funderImpact.length}>
-        <Table>
+        <Table className={gridTableClassName}>
           <TableHeader>
-            <TableRow className="h-9 text-xs">
-              <TableHead>Funder</TableHead>
-              <TableHead>Organization</TableHead>
-              <TableHead>Orders</TableHead>
-              <TableHead>Active Items Out</TableHead>
-              <TableHead>Total Value</TableHead>
-              <TableHead>Actions</TableHead>
+            <TableRow className="h-8.5 bg-transparent">
+              <TableHead className="w-[22%]">Funder</TableHead>
+              <TableHead className="w-[30%]">Organization</TableHead>
+              <TableHead className="w-[11%]">Orders</TableHead>
+              <TableHead className="w-[14%]">Active Items Out</TableHead>
+              <TableHead className="w-[13%]">Total Value</TableHead>
+              <TableHead className="w-[10%] text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {funderImpact.map((f) => (
-              <TableRow key={f.id} className="h-10 text-xs">
-                <TableCell className="font-medium text-slate-900">
+              <TableRow key={f.id} className="text-xs">
+                <TableCell className="truncate font-medium text-slate-900">
                   <Link
                     href={`/funders/${f.id}`}
                     className="hover:text-sky-700 hover:underline"
@@ -279,7 +253,7 @@ export function ReportsView({
                     {f.name}
                   </Link>
                 </TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell className="truncate text-slate-500">
                   {f.organization ?? "—"}
                 </TableCell>
                 <TableCell className="font-mono tabular-nums">
@@ -291,13 +265,13 @@ export function ReportsView({
                 <TableCell className="font-semibold tabular-nums text-emerald-700">
                   {formatCurrency(f.totalValue)}
                 </TableCell>
-                <TableCell>
+                <TableCell className="text-right">
                   <Link
                     href={`/funders/${f.id}`}
                     className={rowActionClassName}
                   >
                     View
-                    <ChevronRight className="h-3.5 w-3.5" />
+                    <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
                   </Link>
                 </TableCell>
               </TableRow>

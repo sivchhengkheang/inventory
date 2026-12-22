@@ -26,11 +26,14 @@ import {
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   buildSpecTags,
+  filterTabClassName,
+  filterTabTrackClassName,
+  gridTableClassName,
+  gridTableDenseClassName,
   PageHeader,
   ProfitLossPill,
   SpecTags,
   TableSection,
-  filterPillClassName,
   rowActionClassName,
 } from "@/components/shared/page-palette";
 import {
@@ -570,13 +573,12 @@ export function StockListsView({
     <div className="space-y-4">
       <PageHeader
         title="Product"
-        subtitle="Manage items, prices, specs, categories, and brands"
         actions={
           <Link
             href="/inventory/stock-in"
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
-              "h-9 gap-1.5 text-xs",
+              "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
             )}
           >
             <PackagePlus className="h-3.5 w-3.5" />
@@ -611,48 +613,50 @@ export function StockListsView({
           <TableSection
             commandBar={
               <>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-9 px-4 text-[13px] rounded-full font-semibold"
-                  onClick={openNewItemDialog}
-                >
-                  <Plus className="h-4 w-4" />
-                  New Item
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-8 rounded-lg px-3 text-xs font-medium shadow-xs"
+                    onClick={openNewItemDialog}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    New Item
+                  </Button>
 
-                <div className="relative min-w-[200px] flex-1 max-w-xs">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <div className={filterTabTrackClassName}>
+                    <button
+                      type="button"
+                      className={filterTabClassName(
+                        itemCategoryFilter === "ALL",
+                      )}
+                      onClick={() => setItemCategoryFilter("ALL")}
+                    >
+                      All
+                    </button>
+                    {categories.map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        className={filterTabClassName(
+                          itemCategoryFilter === cat.code,
+                        )}
+                        onClick={() => setItemCategoryFilter(cat.code)}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="relative w-full sm:w-64">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                   <Input
                     value={itemQuery}
                     onChange={(e) => setItemQuery(e.target.value)}
                     placeholder="Search item, SKU, model..."
-                    className="h-9 pl-8 text-xs"
+                    className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
                   />
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    className={filterPillClassName(
-                      itemCategoryFilter === "ALL",
-                    )}
-                    onClick={() => setItemCategoryFilter("ALL")}
-                  >
-                    All
-                  </button>
-                  {categories.map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      className={filterPillClassName(
-                        itemCategoryFilter === cat.code,
-                      )}
-                      onClick={() => setItemCategoryFilter(cat.code)}
-                    >
-                      {cat.label}
-                    </button>
-                  ))}
                 </div>
               </>
             }
@@ -695,10 +699,10 @@ export function StockListsView({
                   </div>
                 ) : null}
 
-                <Table compact>
+                <Table compact className={gridTableDenseClassName}>
                   <TableHeader>
-                    <TableRow className="h-9 text-xs">
-                      <TableHead className="w-9 text-center">
+                    <TableRow className="h-8.5 bg-transparent">
+                      <TableHead className="w-[4%] text-center">
                         <input
                           type="checkbox"
                           aria-label="Select all visible products"
@@ -715,23 +719,26 @@ export function StockListsView({
                         active={itemSortField === "name"}
                         direction={itemSortDir}
                         onSort={() => toggleItemSort("name")}
+                        className="w-[19%]"
                       />
-                      <TableHead>Category</TableHead>
-                      <TableHead>Specs</TableHead>
+                      <TableHead className="w-[16%]">Category</TableHead>
+                      <TableHead className="w-[9%]">Specs</TableHead>
                       <SortableTableHead
                         label="Price"
                         active={itemSortField === "price"}
                         direction={itemSortDir}
                         onSort={() => toggleItemSort("price")}
+                        className="w-[10%]"
                       />
                       <SortableTableHead
                         label="Cost"
                         active={itemSortField === "cost"}
                         direction={itemSortDir}
                         onSort={() => toggleItemSort("cost")}
+                        className="w-[10%]"
                       />
                       <TableHead
-                        className="whitespace-nowrap"
+                        className="w-[10%] whitespace-nowrap"
                         title="Profit / Loss (Cost - Price)"
                       >
                         P/L
@@ -741,8 +748,9 @@ export function StockListsView({
                         active={itemSortField === "stock"}
                         direction={itemSortDir}
                         onSort={() => toggleItemSort("stock")}
+                        className="w-[8%]"
                       />
-                      <TableHead className="w-24">Action</TableHead>
+                      <TableHead className="w-[14%] text-right">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -762,7 +770,7 @@ export function StockListsView({
                         <TableRow
                           key={item.id}
                           data-state={checked ? "selected" : undefined}
-                          className="h-11 text-xs"
+                          className="text-xs"
                         >
                           <TableCell className="text-center">
                             <input
@@ -773,7 +781,7 @@ export function StockListsView({
                               className="h-3.5 w-3.5 cursor-pointer rounded border-slate-300 accent-sky-600"
                             />
                           </TableCell>
-                          <TableCell className="min-w-0 max-w-[180px]">
+                          <TableCell>
                             <div
                               className="truncate font-semibold text-slate-900"
                               title={item.name}
@@ -781,7 +789,7 @@ export function StockListsView({
                               {item.name}
                             </div>
                             <div
-                              className="truncate text-[11px] text-slate-500"
+                              className="truncate text-[11px] text-slate-400"
                               title={modelBrand}
                             >
                               {modelBrand}
@@ -796,7 +804,7 @@ export function StockListsView({
                               }
                             />
                           </TableCell>
-                          <TableCell className="max-w-[180px] whitespace-normal">
+                          <TableCell className="whitespace-normal">
                             <SpecTags tags={specTags} />
                           </TableCell>
                           <TableCell className="font-mono font-medium tabular-nums text-slate-900">
@@ -824,11 +832,11 @@ export function StockListsView({
                           <TableCell className="font-mono tabular-nums text-slate-700">
                             {item.hqQuantity}
                           </TableCell>
-                          <TableCell>
-                            <div className="flex items-center justify-start gap-1">
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
                               <button
                                 type="button"
-                                className={cn(rowActionClassName, "h-7 px-2.5")}
+                                className={rowActionClassName}
                                 disabled={pending}
                                 onClick={() => openEditItemDialog(item)}
                               >
@@ -838,7 +846,7 @@ export function StockListsView({
                               <DropdownMenu>
                                 <DropdownMenuTrigger
                                   aria-label={`More actions for ${item.name}`}
-                                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-400 opacity-75 transition-all hover:bg-slate-200/70 hover:text-slate-800 group-hover/row:opacity-100 data-popup-open:bg-slate-200/70 data-popup-open:opacity-100"
+                                  className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-full text-slate-400 opacity-75 transition-all hover:bg-slate-100 hover:text-slate-700 group-hover/row:opacity-100 data-popup-open:bg-slate-100 data-popup-open:opacity-100"
                                 >
                                   <MoreHorizontal className="h-4 w-4" />
                                 </DropdownMenuTrigger>
@@ -863,13 +871,6 @@ export function StockListsView({
                                   >
                                     <DollarSign className="h-3.5 w-3.5" />
                                     Edit Cost (Sale)
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    onClick={() => openEditItemDialog(item)}
-                                    className="text-xs"
-                                  >
-                                    <Pencil className="h-3.5 w-3.5" />
-                                    Edit Item
                                   </DropdownMenuItem>
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem
@@ -924,44 +925,45 @@ export function StockListsView({
                 <Button
                   type="button"
                   size="sm"
-                  className="h-9 rounded-full px-4 text-[13px] font-semibold"
+                  className="h-8 rounded-lg px-3 text-xs font-medium shadow-xs"
                   onClick={() => {
                     setEditingSegment(null);
                     setSegmentDialogOpen(true);
                   }}
                 >
-                  <Plus className="h-4 w-4" />
+                  <Plus className="h-3.5 w-3.5" />
                   New Segment
                 </Button>
                 <span className="text-xs text-slate-500">
-                  Optional segments shown beside Mini Station, Content Server,
-                  and Projector on Deployments.
+                  Optional deployment segments
                 </span>
               </>
             }
           >
             {segments.length === 0 ? (
-              <EmptyState
-                icon={Layers}
-                title="No custom segments yet — click New Segment to add one"
-              />
+              <div className="p-4">
+                <EmptyState
+                  icon={Layers}
+                  title="No custom segments yet — click New Segment to add one"
+                />
+              </div>
             ) : (
-              <Table>
+              <Table className={gridTableClassName}>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>Segment</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Delivery Note Title</TableHead>
-                    <TableHead>Components</TableHead>
-                    <TableHead>Price</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
+                  <TableRow className="h-8.5 bg-transparent">
+                    <TableHead className="w-[17%]">Segment</TableHead>
+                    <TableHead className="w-[11%]">Type</TableHead>
+                    <TableHead className="w-[20%]">Delivery Note Title</TableHead>
+                    <TableHead className="w-[22%]">Components</TableHead>
+                    <TableHead className="w-[11%]">Price</TableHead>
+                    <TableHead className="w-[9%]">Status</TableHead>
+                    <TableHead className="w-[10%] text-right">Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {segments.map((seg) => (
                     <TableRow key={seg.id}>
-                      <TableCell className="font-semibold text-slate-900">
+                      <TableCell className="truncate font-semibold text-slate-900">
                         {seg.name}
                       </TableCell>
                       <TableCell>
@@ -969,10 +971,10 @@ export function StockListsView({
                           {seg.segmentType === "SET" ? "Bundled Set" : "Item"}
                         </span>
                       </TableCell>
-                      <TableCell className="text-xs text-slate-600">
+                      <TableCell className="truncate text-xs text-slate-600">
                         {seg.deliveryTitle}
                       </TableCell>
-                      <TableCell className="text-xs text-slate-600">
+                      <TableCell className="truncate text-xs text-slate-600">
                         {seg.slots
                           .map((slot) =>
                             seg.segmentType === "SET"
@@ -993,11 +995,9 @@ export function StockListsView({
                         />
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
+                        <div className="flex items-center justify-end gap-2">
+                          <button
                             type="button"
-                            size="xs"
-                            variant="outline"
                             onClick={() => {
                               setEditingSegment(seg);
                               setSegmentDialogOpen(true);
@@ -1006,17 +1006,15 @@ export function StockListsView({
                           >
                             <Pencil className="h-3 w-3" />
                             Edit
-                          </Button>
-                          <Button
+                          </button>
+                          <button
                             type="button"
-                            size="xs"
-                            variant="ghost"
                             onClick={() => setDeletingSegment(seg)}
-                            className="h-7 px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                            className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-full text-rose-500 transition-colors hover:bg-rose-50 hover:text-rose-700"
                             aria-label={`Delete ${seg.name}`}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          </button>
                         </div>
                       </TableCell>
                     </TableRow>

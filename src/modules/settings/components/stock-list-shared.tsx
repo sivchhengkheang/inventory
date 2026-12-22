@@ -4,7 +4,11 @@ import { useState, useTransition, type FormEvent } from "react";
 import { Check, Pencil, Plus, Search, Tag, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
-import { TableSection, rowActionClassName } from "@/components/shared/page-palette";
+import {
+  gridTableClassName,
+  TableSection,
+  rowActionClassName,
+} from "@/components/shared/page-palette";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -230,47 +234,56 @@ export function LookupTabPanel({
             <Button
               type="button"
               size="sm"
-              className="h-9 px-4 text-[13px]"
+              className="h-8 rounded-lg px-3 text-xs font-medium shadow-xs"
               onClick={() => {
                 setNewLabel("");
                 setAddOpen(true);
               }}
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
               New {singularLabel}
             </Button>
 
-            <div className="relative min-w-[180px] flex-1 max-w-xs">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={`Search ${singularLabel.toLowerCase()}...`}
-                className="h-9 pl-8 text-xs"
+                className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
               />
             </div>
-
-            <span className="ml-auto text-[13px] text-slate-500">
-              <strong className="font-mono font-medium text-slate-700">
-                {filteredRows.length}
-              </strong>{" "}
-              total
-            </span>
           </>
+        }
+        footer={
+          filteredRows.length > 0 ? (
+            <>
+              <span>
+                Showing{" "}
+                <strong className="font-medium text-slate-700">
+                  {filteredRows.length}
+                </strong>{" "}
+                total
+              </span>
+              <span>{singularLabel} list</span>
+            </>
+          ) : undefined
         }
       >
         {filteredRows.length === 0 ? (
-          <EmptyState
-            icon={Tag}
-            title={`No ${singularLabel.toLowerCase()} options found`}
-          />
+          <div className="p-4">
+            <EmptyState
+              icon={Tag}
+              title={`No ${singularLabel.toLowerCase()} options found`}
+            />
+          </div>
         ) : (
-          <Table compact>
+          <Table compact className={gridTableClassName}>
             <TableHeader>
-              <TableRow className="h-9 text-xs">
-                <TableHead>Name</TableHead>
-                <TableHead>{usageColumnLabel}</TableHead>
-                <TableHead className="w-36">Action</TableHead>
+              <TableRow className="h-8.5 bg-transparent">
+                <TableHead className="w-[55%]">Name</TableHead>
+                <TableHead className="w-[25%]">{usageColumnLabel}</TableHead>
+                <TableHead className="w-[20%] text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -329,8 +342,8 @@ export function LookupTabPanel({
                     <TableCell className="tabular-nums text-slate-600">
                       {row.usedCount}
                     </TableCell>
-                    <TableCell>
-                      <div className="flex justify-start gap-1.5">
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-2">
                         <button
                           type="button"
                           className={rowActionClassName}

@@ -10,11 +10,15 @@ import {
   ExternalLink,
   MapPin,
   School,
+  Search,
+  X,
 } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
-import { InitialAvatar } from "@/components/shared/initial-avatar";
 import {
-  filterPillClassName,
+  filterTabClassName,
+  filterTabTrackClassName,
+  gridTableClassName,
+  OverviewStrip,
   PageHeader,
   rowActionClassName,
   TableSection,
@@ -106,99 +110,92 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Schools & Labs"
-        subtitle="Partner schools created from Locations, lab rooms, and deployed items"
+      <PageHeader title="Schools & Labs" />
+
+      <OverviewStrip
+        columns={3}
+        items={[
+          {
+            label: "Schools",
+            value: schools.length,
+            sublabel: "campuses",
+            icon: <School className="h-3.5 w-3.5" />,
+            tone: "slate",
+          },
+          {
+            label: "Labs",
+            value: totalLabs,
+            sublabel: "active rooms",
+            icon: <Building2 className="h-3.5 w-3.5" />,
+            tone: "sky",
+          },
+          {
+            label: "Items Out",
+            value: totalItemsInLabs,
+            sublabel: "across schools",
+            icon: <Boxes className="h-3.5 w-3.5" />,
+            tone: "emerald",
+          },
+        ]}
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Schools</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">
-              {schools.length}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Partner campuses
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
-            <School className="h-4 w-4" />
-          </span>
-        </div>
-
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Total Labs</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-sky-700">
-              {totalLabs}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Active lab rooms
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
-            <Building2 className="h-4 w-4" />
-          </span>
-        </div>
-
-        <div className="clay-surface flex items-start justify-between gap-3 rounded-2xl border border-white/80 px-4 py-3.5">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Items in Labs</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700">
-              {totalItemsInLabs}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Deployed across schools
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-            <Boxes className="h-4 w-4" />
-          </span>
-        </div>
-      </div>
-
       <TableSection
-        filterBar={
-          <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2">
+        commandBar={
+          <>
+            <div className={filterTabTrackClassName}>
+              {(
+                [
+                  { value: "ALL", label: "All" },
+                  { value: "GOOD", label: "All Good" },
+                  { value: "REPAIR", label: "In Repair" },
+                  { value: "EMPTY", label: "No Items" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setStatusFilter(opt.value)}
+                  className={filterTabClassName(statusFilter === opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search school, code, province, contact..."
-                className="h-9 w-64 text-[13px] sm:w-72"
+                placeholder="Search school, province, contact..."
+                className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
               />
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { value: "ALL", label: "All" },
-                    { value: "GOOD", label: "All Good" },
-                    { value: "REPAIR", label: "In Repair" },
-                    { value: "EMPTY", label: "No Items" },
-                  ] as const
-                ).map((opt) => {
-                  const active = statusFilter === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setStatusFilter(opt.value)}
-                      className={filterPillClassName(active)}
-                    >
-                      <span>{opt.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              ) : null}
             </div>
-
-            <span className="text-[13px] text-slate-500">
-              <strong className="font-mono font-medium text-slate-700">
-                {filtered.length}
-              </strong>{" "}
-              {filtered.length === 1 ? "school" : "schools"}
-            </span>
-          </div>
+          </>
+        }
+        footer={
+          filtered.length > 0 ? (
+            <>
+              <span>
+                Showing{" "}
+                <strong className="font-medium text-slate-700">
+                  {filtered.length}
+                </strong>{" "}
+                {filtered.length === 1 ? "school" : "schools"}
+              </span>
+              <span>{totalItemsInLabs} items deployed</span>
+            </>
+          ) : undefined
         }
       >
         {filtered.length === 0 ? (
@@ -231,53 +228,55 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
             />
           </div>
         ) : (
-          <Table compact>
+          <Table compact className={gridTableClassName}>
             <TableHeader>
-              <TableRow className="h-9 text-xs">
+              <TableRow className="h-8.5 bg-transparent">
                 <SortableTableHead
                   label="School"
                   active={sortField === "name"}
                   direction={sortDirection}
                   onSort={() => toggleSort("name")}
+                  className="w-[26%]"
                 />
-                <TableHead>Province &amp; Map</TableHead>
-                <TableHead>Focal Contact</TableHead>
+                <TableHead className="w-[16%]">Province &amp; Map</TableHead>
+                <TableHead className="w-[19%]">Focal Contact</TableHead>
                 <SortableTableHead
                   label="Labs"
                   active={sortField === "labs"}
                   direction={sortDirection}
                   onSort={() => toggleSort("labs")}
+                  className="w-[7%]"
                 />
                 <SortableTableHead
                   label="Items"
                   active={sortField === "items"}
                   direction={sortDirection}
                   onSort={() => toggleSort("items")}
+                  className="w-[7%]"
                 />
-                <TableHead>Status</TableHead>
-                <TableHead>Actions</TableHead>
+                <TableHead className="w-[15%]">Status</TableHead>
+                <TableHead className="w-[10%] text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.map((s) => (
                 <TableRow
                   key={s.id}
-                  className="h-11 cursor-pointer text-xs"
+                  className="cursor-pointer text-xs"
                   onClick={(e) => {
                     if ((e.target as HTMLElement).closest("a, button")) return;
                     router.push(`/schools/${s.id}`);
                   }}
                 >
-                  <TableCell className="max-w-[240px] font-medium">
+                  <TableCell className="font-medium">
                     <Link
                       href={`/schools/${s.id}`}
-                      className="inline-flex max-w-full items-center justify-start gap-2 text-slate-900 hover:text-sky-700"
+                      className="block truncate text-slate-800 hover:text-sky-700"
                     >
-                      <InitialAvatar name={s.name} />
-                      <span className="truncate">{s.name}</span>
+                      {s.name}
                     </Link>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="text-slate-600">
                     <div className="flex flex-wrap items-center justify-start gap-1.5">
                       <span>{s.province ?? "—"}</span>
                       {s.mapUrl ? (
@@ -285,7 +284,7 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
                           href={s.mapUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="clay-pill inline-flex h-6 items-center gap-1 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-2 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100/80"
+                          className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200/75 hover:bg-emerald-100/80"
                         >
                           <MapPin className="h-3 w-3" />
                           Map
@@ -294,7 +293,7 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
                       ) : null}
                     </div>
                   </TableCell>
-                  <TableCell className="max-w-[190px] truncate text-muted-foreground" title={[s.focalPerson, s.phone].filter(Boolean).join(" · ")}>
+                  <TableCell className="truncate text-slate-500" title={[s.focalPerson, s.phone].filter(Boolean).join(" · ")}>
                     {[s.focalPerson, s.phone].filter(Boolean).join(" · ") || "—"}
                   </TableCell>
                   <TableCell className="tabular-nums">
@@ -316,10 +315,10 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
                       <StatusBadge value="ACTIVE" label="All Good" tone="green" />
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="text-right">
                     <Link href={`/schools/${s.id}`} className={rowActionClassName}>
                       View
-                      <ChevronRight className="h-3.5 w-3.5" />
+                      <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
                     </Link>
                   </TableCell>
                 </TableRow>

@@ -52,14 +52,10 @@ export function AdjustBulkView({
   }
 
   return (
-    <div className="space-y-5">
-    <PageHeader
-      title="Adjust Quantity"
-      subtitle="Correct bulk stock counts with a reason"
-      backHref="/inventory"
-    />
-    <div className="grid items-start gap-5 lg:grid-cols-5">
-      <div className="clay-surface rounded-2xl border border-white/80 p-5 lg:col-span-3">
+    <div className="space-y-4">
+      <PageHeader title="Adjust Quantity" backHref="/inventory" />
+      <div className="grid items-start gap-4 lg:grid-cols-5">
+        <div className="rounded-xl border border-slate-200/85 bg-white p-5 lg:col-span-3">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -124,8 +120,8 @@ export function AdjustBulkView({
         </form>
       </div>
 
-      <div className="clay-surface space-y-2.5 rounded-2xl border border-white/80 p-5 text-xs lg:col-span-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+      <div className="space-y-2.5 rounded-xl border border-slate-200/85 bg-white p-5 text-xs lg:col-span-2">
+        <h3 className="text-xs font-semibold text-slate-900">
           Adjustment Preview
         </h3>
         <div className="flex items-center justify-between">

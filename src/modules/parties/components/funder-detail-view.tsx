@@ -2,10 +2,13 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Printer } from "lucide-react";
+import { Boxes, Building2, DollarSign, Printer, School, Search, X } from "lucide-react";
 import {
   CodePill,
-  filterPillClassName,
+  filterTabClassName,
+  filterTabTrackClassName,
+  gridTableClassName,
+  OverviewStrip,
   PageHeader,
   SurfaceSection,
   TableSection,
@@ -193,35 +196,35 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-4">
-        <div className="clay-surface rounded-2xl border border-white/80 px-4 py-3">
-          <p className="text-xs font-medium text-slate-500">Schools</p>
-          <p className="mt-1 text-xl font-semibold tracking-tight tabular-nums text-slate-900">
-            {uniqueSchools.size}
-          </p>
-        </div>
-        <div className="clay-surface rounded-2xl border border-white/80 px-4 py-3">
-          <p className="text-xs font-medium text-slate-500">Labs</p>
-          <p className="mt-1 text-xl font-semibold tracking-tight tabular-nums text-sky-700">
-            {uniqueLabIds.size}
-          </p>
-        </div>
-        <div className="clay-surface rounded-2xl border border-white/80 px-4 py-3">
-          <p className="text-xs font-medium text-slate-500">Items Out</p>
-          <p className="mt-1 text-xl font-semibold tracking-tight tabular-nums text-emerald-700">
-            {activeUnits.length}
-            <span className="ml-1.5 text-xs font-normal text-slate-400">
-              / {funder.components.length} total
-            </span>
-          </p>
-        </div>
-        <div className="clay-surface rounded-2xl border border-white/80 px-4 py-3">
-          <p className="text-xs font-medium text-slate-500">Total Value</p>
-          <p className="mt-1 text-xl font-semibold tracking-tight tabular-nums text-slate-900">
-            {formatCurrency(totalInvestment)}
-          </p>
-        </div>
-      </div>
+      <OverviewStrip
+        items={[
+          {
+            label: "Schools",
+            value: uniqueSchools.size,
+            icon: <School className="h-3.5 w-3.5" />,
+            tone: "slate",
+          },
+          {
+            label: "Labs",
+            value: uniqueLabIds.size,
+            icon: <Building2 className="h-3.5 w-3.5" />,
+            tone: "sky",
+          },
+          {
+            label: "Items Out",
+            value: activeUnits.length,
+            sublabel: `/ ${funder.components.length} total`,
+            icon: <Boxes className="h-3.5 w-3.5" />,
+            tone: "emerald",
+          },
+          {
+            label: "Total Value",
+            value: formatCurrency(totalInvestment),
+            icon: <DollarSign className="h-3.5 w-3.5" />,
+            tone: "emerald",
+          },
+        ]}
+      />
 
       {funder.notes ? (
         <SurfaceSection
@@ -233,14 +236,14 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
       ) : null}
 
       <TableSection title="Orders Sent" count={funder.deployments.length}>
-        <Table>
+        <Table className={gridTableClassName}>
           <TableHeader>
-            <TableRow className="h-9 text-xs">
-              <TableHead>Deployment</TableHead>
-              <TableHead>School · Lab</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Items Sent</TableHead>
-              <TableHead>Handover Date</TableHead>
+            <TableRow className="h-8.5 bg-transparent">
+              <TableHead className="w-[18%]">Deployment</TableHead>
+              <TableHead className="w-[34%]">School · Lab</TableHead>
+              <TableHead className="w-[14%]">Type</TableHead>
+              <TableHead className="w-[14%]">Items Sent</TableHead>
+              <TableHead className="w-[20%] text-right">Handover Date</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -255,11 +258,11 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
               </TableRow>
             ) : (
               funder.deployments.map((d) => (
-                <TableRow key={d.id} className="h-9 text-xs">
+                <TableRow key={d.id} className="text-xs">
                   <TableCell>
                     <CodePill>{d.deploymentNo}</CodePill>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="truncate">
                     {d.school ? (
                       <Link
                         href={`/schools/${d.school.id}`}
@@ -278,7 +281,7 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
                   <TableCell className="tabular-nums">
                     {d.components.length || d.stationCount} items
                   </TableCell>
-                  <TableCell className="tabular-nums text-muted-foreground">
+                  <TableCell className="text-right tabular-nums text-slate-500">
                     {formatDate(d.handoverDate)}
                   </TableCell>
                 </TableRow>
@@ -292,47 +295,57 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
         title="Items List by Category"
         count={filteredComponents.length}
         filterBar={
-          <div className="flex w-full flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
+            <div className={filterTabTrackClassName}>
               <button
                 type="button"
                 onClick={() => setSelectedCategory("ALL")}
-                className={filterPillClassName(selectedCategory === "ALL")}
+                className={filterTabClassName(selectedCategory === "ALL")}
               >
-                <span>All</span>
+                All
               </button>
-              {categoryFilters.map((cat) => {
-                const active = selectedCategory === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat)}
-                    className={filterPillClassName(active)}
-                  >
-                    <span>{formatCategoryLabel(cat)}</span>
-                  </button>
-                );
-              })}
+              {categoryFilters.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat)}
+                  className={filterTabClassName(selectedCategory === cat)}
+                >
+                  {formatCategoryLabel(cat)}
+                </button>
+              ))}
             </div>
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter S/N, item, school, lab..."
-              className="h-9 w-64 text-xs"
-            />
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Filter S/N, item, school, lab..."
+                className="h-8 w-full rounded-lg border-slate-200/80 bg-white pr-7 pl-8 text-xs placeholder:text-slate-400"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              ) : null}
+            </div>
           </div>
         }
       >
-        <Table>
+        <Table className={gridTableClassName}>
           <TableHeader>
-            <TableRow className="h-9 text-xs">
-              <TableHead>Category</TableHead>
-              <TableHead>Serial Number</TableHead>
-              <TableHead>Item / Model</TableHead>
-              <TableHead>School · Lab</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Warranty</TableHead>
+            <TableRow className="h-8.5 bg-transparent">
+              <TableHead className="w-[13%]">Category</TableHead>
+              <TableHead className="w-[18%]">Serial Number</TableHead>
+              <TableHead className="w-[21%]">Item / Model</TableHead>
+              <TableHead className="w-[22%]">School · Lab</TableHead>
+              <TableHead className="w-[12%]">Status</TableHead>
+              <TableHead className="w-[14%] text-right">Warranty</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -353,7 +366,7 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
                   c.warrantyEnd ? new Date(c.warrantyEnd) : null,
                 );
                 return (
-                  <TableRow key={c.id} className="h-9 text-xs">
+                  <TableRow key={c.id} className="text-xs">
                     <TableCell>
                       <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
                         {formatCategoryLabel(c.item.category)}
@@ -366,15 +379,15 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
                         {c.serialNumber}
                       </CodePill>
                     </TableCell>
-                    <TableCell className="font-medium">
+                    <TableCell className="truncate font-medium">
                       <span>{c.item.name}</span>
                       {c.item.model ? (
-                        <span className="ml-1.5 text-muted-foreground">
+                        <span className="ml-1.5 text-slate-400">
                           · {c.item.model}
                         </span>
                       ) : null}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="truncate text-slate-600">
                       {c.location.school ? (
                         <Link
                           href={`/schools/${c.location.school.id}`}
@@ -389,7 +402,7 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
                     <TableCell>
                       <StatusBadge value={c.status} />
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-right">
                       {c.warrantyEnd ? (
                         <StatusBadge
                           value={w.valid ? "VALID" : "EXPIRED"}
