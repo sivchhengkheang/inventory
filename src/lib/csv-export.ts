@@ -43,7 +43,7 @@ export interface MovementExportRecord {
   quantity: number;
   referenceId: string | null;
   note: string | null;
-  item: { sku: string };
+  item: { name: string };
   componentUnit: { serialNumber: string } | null;
   fromLocation: { name: string } | null;
   toLocation: { name: string } | null;
@@ -52,11 +52,11 @@ export interface MovementExportRecord {
 
 export function formatMovementsCsv(movements: MovementExportRecord[]): string {
   return toCsv(
-    ["Time", "Type", "SKU", "Serial", "From", "To", "Qty", "Ref", "Note", "By"],
+    ["Time", "Type", "Product", "Serial", "From", "To", "Qty", "Ref", "Note", "By"],
     movements.map((m) => [
       m.createdAt.toISOString(),
       m.movementType,
-      m.item.sku,
+      m.item.name,
       m.componentUnit?.serialNumber ?? "",
       m.fromLocation?.name ?? "Office",
       m.toLocation?.name ?? "Consumed",
@@ -73,7 +73,7 @@ export interface LabExportRecord {
   status: string;
   location: { name: string; school: { name: string } | null };
   funder: { name: string } | null;
-  components: Array<{ serialNumber: string; item: { sku: string } }>;
+  components: Array<{ serialNumber: string; item: { name: string } }>;
 }
 
 export function formatLabsCsv(stations: LabExportRecord[]): string {
@@ -85,7 +85,7 @@ export function formatLabsCsv(stations: LabExportRecord[]): string {
       s.stationCode,
       s.status,
       s.funder?.name ?? "",
-      s.components.map((c) => `${c.item.sku}:${c.serialNumber}`).join("; "),
+      s.components.map((c) => `${c.item.name}:${c.serialNumber}`).join("; "),
     ]),
   );
 }
@@ -186,7 +186,6 @@ export function formatAllocationsCsv(
 export interface StockBalanceExportRecord {
   quantity: number;
   item: {
-    sku: string;
     name: string;
     model: string | null;
     category: string;
@@ -206,7 +205,6 @@ export function formatStockBalancesCsv(
   return toCsv(
     [
       "No.",
-      "SKU",
       "Name",
       "Model",
       "Category",
@@ -222,7 +220,6 @@ export function formatStockBalancesCsv(
       const price = b.item.unitPrice ? Number(b.item.unitPrice) : 0;
       return [
         idx + 1,
-        b.item.sku,
         b.item.name,
         b.item.model ?? "",
         b.item.category,
@@ -258,7 +255,7 @@ export interface ServiceTicketExportRecord {
   componentUnit: {
     serialNumber: string;
     warrantyEnd: Date | null;
-    item: { sku: string; name: string };
+    item: { name: string };
   };
   technician: { name: string } | null;
   createdBy: { name: string };
@@ -282,7 +279,6 @@ export function formatServiceTicketsCsv(
       "Stage",
       "Decision",
       "Serial",
-      "SKU",
       "Item",
       "Holder",
       "Station",
@@ -320,7 +316,6 @@ export function formatServiceTicketsCsv(
         stage,
         t.decision,
         t.componentUnit.serialNumber,
-        t.componentUnit.item.sku,
         t.componentUnit.item.name,
         holder,
         t.station?.stationCode ?? "",
@@ -359,7 +354,6 @@ export interface ComponentUnitExportRecord {
   receivedAt: Date;
   remark: string | null;
   item: {
-    sku: string;
     name: string;
     category: string;
     model: string | null;
@@ -386,7 +380,6 @@ export function formatComponentUnitsCsv(
     [
       "No.",
       "Serial",
-      "SKU",
       "Item",
       "Category",
       "Model",
@@ -417,7 +410,6 @@ export function formatComponentUnitsCsv(
       return [
         idx + 1,
         u.serialNumber,
-        u.item.sku,
         u.item.name,
         u.item.category,
         u.model ?? u.item.model ?? "",

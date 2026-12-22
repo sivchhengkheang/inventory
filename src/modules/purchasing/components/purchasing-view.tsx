@@ -58,7 +58,6 @@ import {
 
 type CatalogRow = {
   id: string;
-  sku: string;
   name: string;
   trackingMode: string;
   uom: string;
@@ -73,7 +72,6 @@ type OrderLineRow = {
   unitCost: string;
   item: {
     id: string;
-    sku: string;
     name: string;
     uom: string;
     trackingMode: string;
@@ -245,11 +243,7 @@ export function PurchasingView({
         po.poNumber.toLowerCase().includes(q) ||
         po.createdBy.name.toLowerCase().includes(q) ||
         (po.notes ?? "").toLowerCase().includes(q) ||
-        po.items.some(
-          (l) =>
-            l.item.name.toLowerCase().includes(q) ||
-            l.item.sku.toLowerCase().includes(q)
-        )
+        po.items.some((l) => l.item.name.toLowerCase().includes(q))
       );
     });
   }, [orders, statusFilter, q]);
@@ -316,7 +310,7 @@ export function PurchasingView({
                 <Input
                   value={poNumber}
                   onChange={(e) => setPoNumber(e.target.value)}
-                  placeholder="Auto (PO-2026-XXXX)"
+                  placeholder="Auto (PO2026_0001)"
                   className="h-9 font-mono text-xs"
                 />
               </div>

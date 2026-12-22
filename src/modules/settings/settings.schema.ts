@@ -27,7 +27,6 @@ const mapUrlSchema = z
   );
 
 export const createLocationSchema = z.object({
-  code: z.string().trim().max(40).optional(),
   name: z.string().trim().min(2, "Name required").max(160),
   type: z.string().trim().min(1, "Type is required").max(60),
   typeLabel: z.string().trim().max(80).optional().nullable(),
@@ -41,7 +40,6 @@ export const createLocationSchema = z.object({
 
 export const updateLocationSchema = z.object({
   id: z.string().min(1, "Location ID required"),
-  code: z.string().trim().min(2, "Code required").max(40).optional(),
   name: z.string().trim().min(2, "Name required").max(160),
   type: z.string().trim().min(1).max(60).optional(),
   typeLabel: z.string().trim().max(80).optional().nullable(),

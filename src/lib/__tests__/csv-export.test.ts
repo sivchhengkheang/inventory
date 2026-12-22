@@ -54,7 +54,7 @@ describe("csv-export utilities", () => {
         componentUnit: {
           serialNumber: "KMPMINI26000001",
           warrantyEnd: new Date("2027-06-01T00:00:00.000Z"),
-          item: { sku: "KMP-MINI-V2", name: "KOOMPI Mini PC" },
+          item: { name: "KOOMPI Mini PC" },
         },
         technician: { name: "Sokha" },
         createdBy: { name: "Chheng" },
@@ -88,7 +88,6 @@ describe("csv-export utilities", () => {
         receivedAt: new Date("2026-10-01T00:00:00.000Z"),
         remark: "Clean unit",
         item: {
-          sku: "KMP-MON-24",
           name: 'Monitor 24"',
           category: "MONITOR",
           model: '24"',
@@ -111,9 +110,9 @@ describe("csv-export utilities", () => {
 
     const lines = csv.split("\n");
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toContain("Serial,SKU,Item,Category,Model,Status");
+    expect(lines[0]).toContain("Serial,Item,Category,Model,Status");
     expect(lines[1]).toContain(
-      'WCH20241013073,KMP-MON-24,"Monitor 24""",MONITOR,"24""",DEPLOYED',
+      'WCH20241013073,"Monitor 24""",MONITOR,"24""",DEPLOYED',
     );
     expect(lines[1]).toContain(
       "Lab 1,Kandal High School,ST-02,DEP-2026-0012,SCHOOL,Teacher Dara,Ministry Grant,110.00,145.50,35.50,2027-10-13,2026-10-01,Clean unit",

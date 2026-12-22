@@ -35,7 +35,7 @@ export interface ServiceNoteData {
   technician?: { name: string } | null;
   componentUnit: {
     serialNumber: string;
-    item: { sku: string; name: string };
+    item: { name: string };
     deployment?: {
       deploymentNo: string;
       allocationType: string;
@@ -45,14 +45,14 @@ export interface ServiceNoteData {
     id: string;
     quantity: number;
     unitCost: string | null;
-    item: { sku: string; name: string };
+    item: { name: string };
     componentUnit?: { serialNumber: string } | null;
   }>;
   replacement: {
     replacementType: string;
     newComponent: {
       serialNumber: string;
-      item: { sku: string; name: string };
+      item: { name: string };
     };
   } | null;
 }
@@ -277,8 +277,8 @@ function ServiceNoteCopy({ data }: { data: ServiceNoteData }) {
                     </p>
                     <p className="font-mono text-[9.5px] text-slate-500">
                       {part.componentUnit
-                        ? `S/N: ${part.componentUnit.serialNumber} · ${part.item.sku}`
-                        : `Spare part · ${part.item.sku}`}
+                        ? `S/N: ${part.componentUnit.serialNumber}`
+                        : "Spare part"}
                     </p>
                   </td>
                   <td className="border border-slate-300 px-2 py-1 text-[10px] text-slate-700">

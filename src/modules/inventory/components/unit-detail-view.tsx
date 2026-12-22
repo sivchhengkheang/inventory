@@ -47,7 +47,7 @@ export function UnitDetailView({
             {unit.returnedAt ? <StatusBadge value="RETURNED" /> : null}
           </>
         }
-        subtitle={`${unit.item.sku} · ${unit.item.name}`}
+        subtitle={unit.item.name}
         actions={
           unit.status === "DEPLOYED" ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -116,9 +116,9 @@ export function UnitDetailView({
             {[unit.brand ?? unit.item.brand, unit.model ?? unit.item.model]
               .filter(Boolean)
               .join(" ") || "—"}
-            {(unit.barcode ?? unit.assetTag) ? (
+            {unit.barcode ? (
               <span className="ml-1.5 font-mono text-slate-600">
-                · {unit.barcode ?? unit.assetTag}
+                · {unit.barcode}
               </span>
             ) : null}
           </p>

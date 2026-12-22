@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
     const movements = await prisma.stockMovement.findMany({
       where: dateFilter ? { createdAt: dateFilter } : undefined,
       include: {
-        item: { select: { sku: true } },
+        item: { select: { name: true } },
         componentUnit: { select: { serialNumber: true } },
         fromLocation: { select: { name: true } },
         toLocation: { select: { name: true } },
@@ -69,7 +69,7 @@ export async function GET(request: NextRequest) {
         },
         funder: { select: { name: true } },
         components: {
-          select: { serialNumber: true, item: { select: { sku: true } } },
+          select: { serialNumber: true, item: { select: { name: true } } },
         },
       },
       orderBy: [{ location: { name: "asc" } }, { stationCode: "asc" }],
@@ -110,7 +110,7 @@ export async function GET(request: NextRequest) {
           select: {
             serialNumber: true,
             warrantyEnd: true,
-            item: { select: { sku: true, name: true } },
+            item: { select: { name: true } },
           },
         },
         technician: { select: { name: true } },
@@ -147,7 +147,6 @@ export async function GET(request: NextRequest) {
       include: {
         item: {
           select: {
-            sku: true,
             name: true,
             category: true,
             model: true,
@@ -182,7 +181,6 @@ export async function GET(request: NextRequest) {
     include: {
       item: {
         select: {
-          sku: true,
           name: true,
           model: true,
           category: true,
@@ -195,7 +193,7 @@ export async function GET(request: NextRequest) {
         select: { name: true, school: { select: { name: true } } },
       },
     },
-    orderBy: [{ item: { sku: "asc" } }, { location: { name: "asc" } }],
+    orderBy: [{ item: { name: "asc" } }, { location: { name: "asc" } }],
   });
 
   return csvResponse(

@@ -243,7 +243,6 @@ export function TicketDetailView({
         <div>
           <p className="text-muted-foreground">Product</p>
           <p className="mt-0.5 font-medium">
-            <span className="font-mono">{ticket.componentUnit.item.sku}</span> ·{" "}
             {ticket.componentUnit.item.name}
           </p>
         </div>

@@ -65,7 +65,6 @@ interface LabComponentItem {
   warrantyEnd: Date | string | null;
   item: {
     id: string;
-    sku: string;
     name: string;
     model: string | null;
     category: string;
@@ -84,7 +83,6 @@ interface LabBulkBalance {
   quantity: number;
   item: {
     id: string;
-    sku: string;
     name: string;
     model: string | null;
     category: string;
@@ -95,7 +93,6 @@ interface LabBulkBalance {
 interface LabLocation {
   id: string;
   name: string;
-  code: string;
   mapUrl?: string | null;
   balances: LabBulkBalance[];
   components: LabComponentItem[];
@@ -105,7 +102,6 @@ interface SchoolDetailProps {
   school: {
     id: string;
     name: string;
-    code: string | null;
     province: string | null;
     address: string | null;
     focalPerson: string | null;

@@ -86,7 +86,7 @@ export async function createSchoolAction(
 
 export async function createSchoolLabAction(
   raw: unknown,
-): Promise<ActionResult<{ id: string; name: string; code: string }>> {
+): Promise<ActionResult<{ id: string; name: string }>> {
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
@@ -106,11 +106,11 @@ export async function createSchoolLabAction(
     notifyTelegramEvent({
       category: "Schools & Funders",
       action: "School Lab Created",
-      summary: `Added lab ${created.name} (${created.code})`,
+      summary: `Added lab ${created.name}`,
       actor: staff,
       path: `/schools/${parsed.data.schoolId}`,
     });
-    return actionOk({ id: created.id, name: created.name, code: created.code });
+    return actionOk({ id: created.id, name: created.name });
   } catch (err) {
     return actionErr(err);
   }

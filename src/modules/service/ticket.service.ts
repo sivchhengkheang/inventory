@@ -8,6 +8,7 @@ import {
 import { getCurrentStaff } from "@/lib/auth";
 import { DB_TX_OPTIONS, prisma } from "@/lib/prisma";
 import { isWarrantyActive } from "@/lib/warranty";
+import { computeNextYearlyCode, getFixYearPrefix } from "@/lib/yearly-code";
 import { recordAuditLog } from "@/modules/audit/audit.service";
 import {
   applyStockDelta,
@@ -102,13 +103,15 @@ export async function collectFaultyComponent(
 
     const collectedDate = resolveReceiveDate(input.collectedAt);
 
-    const ticketNo = `SRV-${collectedDate
-      .toISOString()
-      .slice(2, 10)
-      .replaceAll("-", "")}-${Math.random()
-      .toString(36)
-      .slice(2, 6)
-      .toUpperCase()}`;
+    const ticketPrefix = getFixYearPrefix(collectedDate);
+    const existingYearTickets = await tx.serviceTicket.findMany({
+      where: { ticketNo: { startsWith: ticketPrefix } },
+      select: { ticketNo: true },
+    });
+    const ticketNo = computeNextYearlyCode(
+      ticketPrefix,
+      existingYearTickets.map((t) => t.ticketNo),
+    );
 
     if (stationId) {
       await tx.labStation.update({
@@ -383,7 +386,7 @@ export async function listServiceTickets(dateFilter?: {
           itemId: true,
           serialNumber: true,
           warrantyEnd: true,
-          item: { select: { sku: true, name: true } },
+          item: { select: { name: true } },
           deployment: { select: { allocationType: true, deploymentNo: true } },
         },
       },
@@ -427,7 +430,7 @@ const TICKET_DETAIL_INCLUDE = {
       status: true,
       warrantyStart: true,
       warrantyEnd: true,
-      item: { select: { id: true, sku: true, name: true } },
+      item: { select: { id: true, name: true } },
       funder: { select: { name: true, phone: true } },
       deployment: {
         select: {
@@ -444,7 +447,7 @@ const TICKET_DETAIL_INCLUDE = {
   createdBy: { select: { id: true, name: true } },
   partUsages: {
     include: {
-      item: { select: { sku: true, name: true } },
+      item: { select: { name: true } },
       componentUnit: { select: { id: true, serialNumber: true } },
     },
     orderBy: { createdAt: "asc" as const },
@@ -455,7 +458,7 @@ const TICKET_DETAIL_INCLUDE = {
         select: {
           id: true,
           serialNumber: true,
-          item: { select: { sku: true, name: true } },
+          item: { select: { name: true } },
         },
       },
       oldComponent: {
@@ -496,7 +499,7 @@ async function getRepairSupplies(itemIds: string[]) {
             select: { quantity: true },
           },
         },
-        orderBy: [{ name: "asc" }, { sku: "asc" }],
+        orderBy: [{ name: "asc" }],
       }),
       prisma.componentUnit.findMany({
         where: {
@@ -512,7 +515,7 @@ async function getRepairSupplies(itemIds: string[]) {
           id: true,
           itemId: true,
           serialNumber: true,
-          item: { select: { sku: true, name: true, category: true } },
+          item: { select: { name: true, category: true } },
           location: { select: { name: true } },
         },
         orderBy: [{ item: { name: "asc" } }, { serialNumber: "asc" }],
@@ -546,7 +549,6 @@ async function getRepairSupplies(itemIds: string[]) {
   return {
     bulkSpareParts: sortedBulk.map((b) => ({
       id: b.id,
-      sku: b.sku,
       name: b.name,
       category: b.category,
       hqQuantity: b.balances[0]?.quantity ?? 0,
@@ -681,7 +683,6 @@ export async function getCollectFormData() {
           warrantyEnd: true,
           item: {
             select: {
-              sku: true,
               name: true,
               category: true,
               categoryLabel: true,
@@ -723,7 +724,6 @@ export async function getCollectFormData() {
           warrantyEnd: true,
           item: {
             select: {
-              sku: true,
               name: true,
               category: true,
               categoryLabel: true,

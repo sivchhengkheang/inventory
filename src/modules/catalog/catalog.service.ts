@@ -246,7 +246,6 @@ export async function listCatalogItems() {
 
       return {
         id: item.id,
-        sku: item.sku,
         name: item.name,
         category: item.category,
         categoryLabel: item.categoryLabel,
@@ -282,28 +281,13 @@ export async function createCatalogItem(
   input: z.infer<typeof createCatalogItemSchema>
 ) {
   const name = input.name.trim();
-  const requestedSku = input.sku?.trim().toUpperCase() || null;
 
   const existing = await prisma.itemCatalog.findFirst({
-    where: {
-      OR: [
-        { name: { equals: name, mode: "insensitive" } },
-        ...(requestedSku
-          ? [{ sku: { equals: requestedSku, mode: "insensitive" as const } }]
-          : []),
-      ],
-    },
+    where: { name: { equals: name, mode: "insensitive" } },
   });
   if (existing) {
-    throw new Error(`Item "${existing.name}" (${existing.sku}) already exists`);
+    throw new Error(`Item "${existing.name}" already exists`);
   }
-
-  const autoSku =
-    requestedSku ||
-    `KMP-${normalizeCategoryCode(name).slice(0, 10)}-${Math.random()
-      .toString(36)
-      .slice(2, 5)
-      .toUpperCase()}`;
 
   const resolvedCategory = resolveCatalogCategory(
     input.category,
@@ -312,7 +296,6 @@ export async function createCatalogItem(
 
   return prisma.itemCatalog.create({
     data: {
-      sku: autoSku,
       name,
       category: resolvedCategory.category,
       categoryLabel: resolvedCategory.categoryLabel,
@@ -347,19 +330,15 @@ export async function updateCatalogItem(
   }
 
   const name = input.name.trim();
-  const requestedSku = input.sku?.trim().toUpperCase() || existing.sku;
 
   const duplicate = await prisma.itemCatalog.findFirst({
     where: {
       id: { not: input.id },
-      OR: [
-        { name: { equals: name, mode: "insensitive" } },
-        { sku: { equals: requestedSku, mode: "insensitive" } },
-      ],
+      name: { equals: name, mode: "insensitive" },
     },
   });
   if (duplicate) {
-    throw new Error(`Item "${duplicate.name}" (${duplicate.sku}) already exists`);
+    throw new Error(`Item "${duplicate.name}" already exists`);
   }
 
   if (
@@ -385,7 +364,6 @@ export async function updateCatalogItem(
     const updated = await tx.itemCatalog.update({
       where: { id: input.id },
       data: {
-        sku: requestedSku,
         name,
         category: resolvedCategory.category,
         categoryLabel: resolvedCategory.categoryLabel,

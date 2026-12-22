@@ -23,7 +23,6 @@ import { upsertDeploymentSegmentAction } from "@/modules/settings/settings.actio
 
 export interface SegmentCatalogItemOption {
   id: string;
-  sku: string;
   name: string;
   category: string;
   categoryLabel: string | null;
@@ -108,7 +107,7 @@ function CustomSegmentDialogInner({
 
   const itemSelectOptions = catalogItems.map((item) => ({
     value: item.id,
-    label: `${item.name} (${item.sku})`,
+    label: item.name,
   }));
   const categorySelectOptions = categories.map((cat) => ({
     value: cat.code,

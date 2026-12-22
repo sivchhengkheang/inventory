@@ -7,6 +7,7 @@ import {
   TrackingMode,
 } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { computeNextYearlyCode, getPurchaseOrderYearPrefix } from "@/lib/yearly-code";
 import { recordAuditLog } from "@/modules/audit/audit.service";
 import { applyStockDelta, recordMovement } from "@/modules/inventory/ledger.service";
 import type {
@@ -25,7 +26,6 @@ export async function getPurchasingPageData() {
             item: {
               select: {
                 id: true,
-                sku: true,
                 name: true,
                 uom: true,
                 trackingMode: true,
@@ -38,14 +38,13 @@ export async function getPurchasingPageData() {
     prisma.itemCatalog.findMany({
       select: {
         id: true,
-        sku: true,
         name: true,
         category: true,
         trackingMode: true,
         uom: true,
         unitCost: true,
       },
-      orderBy: [{ category: "asc" }, { sku: "asc" }],
+      orderBy: [{ category: "asc" }, { name: "asc" }],
     }),
     prisma.location.findMany({
       where: { type: { in: ["HQ_STOCK", "STAGING"] } },
@@ -75,10 +74,19 @@ export async function createPurchaseOrder(
   performedById: string
 ) {
   return prisma.$transaction(async (tx) => {
-    const count = await tx.purchaseOrder.count();
-    const poNumber =
-      input.poNumber?.trim() ||
-      `PO-${new Date().getFullYear()}-${String(count + 1).padStart(4, "0")}`;
+    const requestedPoNo = input.poNumber?.trim();
+    let poNumber = requestedPoNo;
+    if (!poNumber) {
+      const prefix = getPurchaseOrderYearPrefix(new Date());
+      const existingYearPOs = await tx.purchaseOrder.findMany({
+        where: { poNumber: { startsWith: prefix } },
+        select: { poNumber: true },
+      });
+      poNumber = computeNextYearlyCode(
+        prefix,
+        existingYearPOs.map((po) => po.poNumber),
+      );
+    }
 
     const po = await tx.purchaseOrder.create({
       data: {
@@ -236,7 +244,7 @@ export async function receivePurchaseOrderItem(
       entityType: "PurchaseOrder",
       entityId: po.id,
       action: "PO_RECEIVED",
-      summary: `Received ${qtyToReceive} ${line.item.uom} of ${line.item.sku} on ${po.poNumber}`,
+      summary: `Received ${qtyToReceive} ${line.item.uom} of ${line.item.name} on ${po.poNumber}`,
       beforeData: { receivedQty: line.receivedQty, poStatus: po.status },
       afterData: {
         receivedQty: line.receivedQty + qtyToReceive,

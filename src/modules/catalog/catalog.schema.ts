@@ -12,7 +12,6 @@ export const unitPriceFieldSchema = z
   );
 
 export const createCatalogItemSchema = z.object({
-  sku: z.string().trim().max(50).optional().nullable(),
   name: z.string().trim().min(2, "Item name required").max(120),
   category: z.string().trim().min(1, "Category required").max(80).default("OTHER"),
   categoryLabel: z.string().trim().max(80).optional().nullable(),

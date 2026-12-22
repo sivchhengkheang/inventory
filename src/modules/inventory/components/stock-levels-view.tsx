@@ -105,7 +105,6 @@ import {
 interface SerialUnitSummary {
   id: string;
   serialNumber: string;
-  assetTag: string | null;
   barcode: string | null;
   brand: string | null;
   model: string | null;
@@ -132,7 +131,6 @@ interface SerialUnitSummary {
 
 interface StockItemRow {
   id: string;
-  sku: string;
   name: string;
   category: string;
   trackingMode: string;
@@ -314,7 +312,6 @@ export function StockLevelsView({
   const [editStorage, setEditStorage] = useState("");
   const [editOs, setEditOs] = useState("");
   const [editBarcode, setEditBarcode] = useState("");
-  const [editAssetTag, setEditAssetTag] = useState("");
   const [editStatus, setEditStatus] = useState("IN_STOCK");
   const [editLocationId, setEditLocationId] = useState("");
   const [editRemark, setEditRemark] = useState("");
@@ -414,7 +411,6 @@ export function StockLevelsView({
     }
     if (!query) return true;
     const itemMatch =
-      item.sku.toLowerCase().includes(query) ||
       item.name.toLowerCase().includes(query) ||
       (item.model ?? "").toLowerCase().includes(query) ||
       (item.cpu ?? "").toLowerCase().includes(query) ||
@@ -440,7 +436,6 @@ export function StockLevelsView({
           if (!query) return true;
           return (
             item.name.toLowerCase().includes(query) ||
-            item.sku.toLowerCase().includes(query) ||
             (unit.model ?? "").toLowerCase().includes(query) ||
             unit.serialNumber.toLowerCase().includes(query) ||
             (unit.barcode ?? "").toLowerCase().includes(query) ||
@@ -630,7 +625,6 @@ export function StockLevelsView({
     setEditStorage(unit.storage ?? "");
     setEditOs(unit.os ?? "");
     setEditBarcode(unit.barcode ?? "");
-    setEditAssetTag(unit.assetTag ?? "");
     setEditStatus(unit.status);
     setEditLocationId(unit.locationId);
     setEditRemark(unit.remark ?? "");
@@ -663,7 +657,6 @@ export function StockLevelsView({
         storage: editStorage || null,
         os: editOs || null,
         barcode: editBarcode || null,
-        assetTag: editAssetTag || null,
         status: editStatus,
         locationId: editLocationId,
         remark: editRemark || null,
@@ -706,7 +699,7 @@ export function StockLevelsView({
       Array.from(grouped.values()).map(({ item, count, hasDeployed }) => ({
         id: item.id,
         name: item.name,
-        subtitle: item.model || item.sku,
+        subtitle: item.model ?? undefined,
         unitPrice: item.unitPrice,
         saleCost: item.saleCost,
         isDeployed: hasDeployed,
@@ -1458,7 +1451,7 @@ export function StockLevelsView({
                                         {
                                           id: row.id,
                                           name: row.name,
-                                          subtitle: row.model || row.sku,
+                                          subtitle: row.model ?? undefined,
                                           unitPrice: row.unitPrice,
                                           saleCost: row.saleCost,
                                           isDeployed: row.schoolQuantity > 0,
@@ -1586,9 +1579,7 @@ export function StockLevelsView({
                 <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
                   <span className="shrink-0 text-slate-400">Barcode</span>
                   <span className="truncate font-mono text-slate-800">
-                    {detailEntry.unit.barcode ??
-                      detailEntry.unit.assetTag ??
-                      "—"}
+                    {detailEntry.unit.barcode ?? "—"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
@@ -1930,7 +1921,7 @@ export function StockLevelsView({
               </div>
             ) : null}
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">Brand</Label>
                 <Input
@@ -1944,14 +1935,6 @@ export function StockLevelsView({
                 <Input
                   value={editBarcode}
                   onChange={(e) => setEditBarcode(e.target.value)}
-                  className="h-9 font-mono text-xs"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Asset Tag</Label>
-                <Input
-                  value={editAssetTag}
-                  onChange={(e) => setEditAssetTag(e.target.value)}
                   className="h-9 font-mono text-xs"
                 />
               </div>

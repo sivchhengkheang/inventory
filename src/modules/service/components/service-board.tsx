@@ -64,7 +64,7 @@ interface TicketRow {
     id: string;
     serialNumber: string;
     warrantyEnd: Date | string | null;
-    item: { sku: string; name: string };
+    item: { name: string };
     deployment?: { allocationType: string; deploymentNo: string } | null;
   };
   technician: { id?: string; name: string } | null;

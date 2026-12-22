@@ -14,7 +14,7 @@ export function AdjustBulkView({
   locations,
   balances,
 }: {
-  items: Array<{ id: string; sku: string; name: string }>;
+  items: Array<{ id: string; name: string }>;
   locations: Array<{ id: string; code: string; name: string }>;
   balances: Array<{ itemId: string; locationId: string; quantity: number }>;
 }) {
@@ -70,7 +70,7 @@ export function AdjustBulkView({
               onValueChange={setAdjItemId}
               options={items.map((item) => ({
                 value: item.id,
-                label: `${item.sku} — ${item.name}`,
+                label: item.name,
               }))}
             />
           </div>

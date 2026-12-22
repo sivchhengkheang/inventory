@@ -48,7 +48,6 @@ export function ReportsView({
   reconciled: ReconciledSummary;
   skuMatrix: Array<{
     id: string;
-    sku: string;
     name: string;
     category: string;
     trackingMode: string;

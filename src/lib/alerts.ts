@@ -8,7 +8,6 @@ import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
 export interface LowStockAlertItem {
   id: string;
-  sku: string;
   name: string;
   hqQuantity: number;
   minStockLevel: number;
@@ -121,7 +120,6 @@ export async function buildOperationsAlertDigest(options?: {
       where: { minStockLevel: { gt: 0 } },
       select: {
         id: true,
-        sku: true,
         name: true,
         trackingMode: true,
         minStockLevel: true,
@@ -142,7 +140,7 @@ export async function buildOperationsAlertDigest(options?: {
           select: { id: true },
         },
       },
-      orderBy: { sku: "asc" },
+      orderBy: { name: "asc" },
     }),
     prisma.deployment.findMany({
       where: {
@@ -191,7 +189,6 @@ export async function buildOperationsAlertDigest(options?: {
           : item.balances.reduce((sum, b) => sum + b.quantity, 0);
       return {
         id: item.id,
-        sku: item.sku,
         name: item.name,
         hqQuantity,
         minStockLevel: item.minStockLevel,
@@ -262,7 +259,7 @@ export function formatAlertDigestMessage(
     lines.push("", `Low Stock (${digest.lowStock.length}):`);
     for (const item of digest.lowStock.slice(0, 8)) {
       lines.push(
-        `- ${item.name} (${item.sku}): ${item.hqQuantity} in stock (min ${item.minStockLevel})`,
+        `- ${item.name}: ${item.hqQuantity} in stock (min ${item.minStockLevel})`,
       );
     }
     if (digest.lowStock.length > 8) {

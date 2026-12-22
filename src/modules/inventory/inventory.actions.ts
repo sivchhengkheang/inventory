@@ -66,7 +66,7 @@ export async function createInlineLocationAction(
     notifyTelegramEvent({
       category: "Inventory",
       action: "Location Created",
-      summary: `Added location ${created.name} (${created.code})`,
+      summary: `Added location ${created.name}`,
       actor: staff,
       path: "/settings/locations",
     });
@@ -81,7 +81,6 @@ export async function createInlineCatalogItemAction(
 ): Promise<
   ActionResult<{
     id: string;
-    sku: string;
     name: string;
     category: string;
     categoryLabel: string | null;
@@ -115,7 +114,7 @@ export async function createInlineCatalogItemAction(
     notifyTelegramEvent({
       category: "Catalog",
       action: "Quick Product Created",
-      summary: `Added product ${created.name} (${created.sku})`,
+      summary: `Added product ${created.name}`,
       details: [
         `Type: ${(created.categoryLabel || created.category).replace(/_/g, " ")} · ${created.trackingMode === "SERIALIZED" ? "With Serial Numbers" : "Quantity Only"}`,
       ],
@@ -303,7 +302,7 @@ export async function adjustBulkStockAction(
 
 export async function saveStocktakeAction(
   raw: unknown
-): Promise<ActionResult<{ sessionNo: string; bulkAdjustmentsCount: number }>> {
+): Promise<ActionResult<{ locationName: string; bulkAdjustmentsCount: number }>> {
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
@@ -323,7 +322,7 @@ export async function saveStocktakeAction(
     notifyTelegramEvent({
       category: "Inventory",
       action: "Stocktake Completed",
-      summary: `Finished stock check ${res.sessionNo}`,
+      summary: `Finished stock check at ${res.locationName}`,
       details: [
         `Checked ${parsed.data.scannedSerials.length} serial items and ${parsed.data.bulkCounts.length} bulk items`,
         res.bulkAdjustmentsCount > 0

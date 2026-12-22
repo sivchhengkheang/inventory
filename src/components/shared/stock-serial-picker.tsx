@@ -15,7 +15,6 @@ export interface StockSerialOption {
   locationName?: string | null;
   item: {
     id?: string;
-    sku: string;
     name: string;
     model?: string | null;
     category: string;
@@ -306,7 +305,6 @@ export function StockSerialPicker({
 
 export interface StockBulkOption {
   id: string;
-  sku: string;
   name: string;
   model?: string | null;
   category: string;
@@ -354,8 +352,7 @@ export function StockBulkPicker({
       (item) =>
         item.name.toLowerCase().includes(q) ||
         (item.model ?? "").toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q) ||
-        item.sku.toLowerCase().includes(q)
+        item.category.toLowerCase().includes(q)
     );
   }, [items, search]);
 

@@ -1296,7 +1296,6 @@ async function queryDeploymentRows(
           item: {
             select: {
               id: true,
-              sku: true,
               name: true,
               category: true,
               model: true,
@@ -1684,7 +1683,6 @@ export async function getNewDeploymentFormData() {
         item: {
           select: {
             id: true,
-            sku: true,
             name: true,
             model: true,
             category: true,
@@ -1725,7 +1723,6 @@ export async function getNewDeploymentFormData() {
     prisma.itemCatalog.findMany({
       select: {
         id: true,
-        sku: true,
         name: true,
         category: true,
         categoryLabel: true,
@@ -1770,7 +1767,6 @@ export async function getNewDeploymentFormData() {
     })),
     bulkItems: bulkItems.map((i) => ({
       id: i.id,
-      sku: i.sku,
       name: i.name,
       model: i.model,
       category: i.category,

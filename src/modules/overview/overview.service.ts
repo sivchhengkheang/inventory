@@ -52,7 +52,7 @@ export async function getOverviewData(dateFilter?: { gte?: Date; lte?: Date }) {
           select: { quantity: true },
         },
       },
-      orderBy: { sku: "asc" },
+      orderBy: { name: "asc" },
     }),
     prisma.serviceTicket.findMany({
       where: {
@@ -63,7 +63,7 @@ export async function getOverviewData(dateFilter?: { gte?: Date; lte?: Date }) {
       include: {
         school: { select: { name: true } },
         componentUnit: {
-          select: { serialNumber: true, item: { select: { sku: true } } },
+          select: { serialNumber: true, item: { select: { name: true } } },
         },
       },
       orderBy: { collectedAt: "asc" },
@@ -79,7 +79,7 @@ export async function getOverviewData(dateFilter?: { gte?: Date; lte?: Date }) {
       include: {
         school: { select: { name: true } },
         componentUnit: {
-          select: { serialNumber: true, item: { select: { sku: true } } },
+          select: { serialNumber: true, item: { select: { name: true } } },
         },
       },
       orderBy: { updatedAt: "asc" },
@@ -89,7 +89,7 @@ export async function getOverviewData(dateFilter?: { gte?: Date; lte?: Date }) {
       where: dateFilter ? { createdAt: dateFilter } : undefined,
       take: 8,
       include: {
-        item: { select: { sku: true, name: true } },
+        item: { select: { name: true } },
         componentUnit: { select: { id: true, serialNumber: true } },
         fromLocation: { select: { name: true } },
         toLocation: { select: { name: true } },
@@ -130,7 +130,6 @@ export async function getOverviewData(dateFilter?: { gte?: Date; lte?: Date }) {
   const lowStockSkus = catalogWithHq
     .map((item) => ({
       id: item.id,
-      sku: item.sku,
       name: item.name,
       category: item.category,
       minStockLevel: item.minStockLevel,

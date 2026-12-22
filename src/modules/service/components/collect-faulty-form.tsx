@@ -47,7 +47,6 @@ interface DeployedOption {
   serialNumber: string;
   warrantyEnd: Date | string | null;
   item: {
-    sku: string;
     name: string;
     category: string;
     categoryLabel: string | null;
@@ -77,7 +76,6 @@ interface NonDeployedLookup {
   status: string;
   warrantyEnd: Date | string | null;
   item: {
-    sku: string;
     name: string;
     category: string;
     categoryLabel: string | null;
@@ -196,7 +194,6 @@ export function CollectFaultyForm({
       return (
         c.serialNumber.toLowerCase().includes(q) ||
         c.item.name.toLowerCase().includes(q) ||
-        c.item.sku.toLowerCase().includes(q) ||
         holder.includes(q) ||
         contact.includes(q) ||
         (c.station?.stationCode ?? "").toLowerCase().includes(q) ||
@@ -327,7 +324,6 @@ export function CollectFaultyForm({
           warrantyStart: null,
           warrantyEnd: unitSnapshot.warrantyEnd,
           item: {
-            sku: unitSnapshot.item.sku,
             name: unitSnapshot.item.name,
           },
           funder: unitSnapshot.funder,

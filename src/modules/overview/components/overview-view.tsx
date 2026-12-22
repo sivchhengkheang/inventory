@@ -47,7 +47,7 @@ interface OverviewProps {
     collectedAt: Date | string;
     recipientName?: string | null;
     school: { name: string } | null;
-    componentUnit: { serialNumber: string; item: { sku: string } };
+    componentUnit: { serialNumber: string; item: { name: string } };
   }>;
   needSchoolNotice: Array<{
     id: string;
@@ -55,11 +55,10 @@ interface OverviewProps {
     decision: string;
     recipientName?: string | null;
     school: { name: string } | null;
-    componentUnit: { serialNumber: string; item: { sku: string } };
+    componentUnit: { serialNumber: string; item: { name: string } };
   }>;
   lowStockSkus: Array<{
     id: string;
-    sku: string;
     name: string;
     category: string;
     minStockLevel: number;
@@ -71,7 +70,7 @@ interface OverviewProps {
     quantity: number;
     note: string | null;
     createdAt: Date | string;
-    item: { sku: string; name: string };
+    item: { name: string };
     componentUnit: { id: string; serialNumber: string } | null;
     fromLocation: { name: string } | null;
     toLocation: { name: string } | null;

@@ -7,10 +7,9 @@ import {
 import { normalizeUnitPrice } from "@/modules/catalog/catalog.service";
 import type { DeploymentSegmentRecord } from "@/modules/deployments/custom-segments";
 import {
-  buildBaseCodeFromName,
   formatCategoryLabel,
+  generateInternalLocationCode,
   normalizeCategoryCode,
-  resolveUniqueCode,
 } from "@/lib/categories";
 import { prisma } from "@/lib/prisma";
 import { listCatalogItems } from "@/modules/catalog/catalog.service";
@@ -195,7 +194,6 @@ export async function createLocation(
 
   if (resolvedType.type === LocationType.SCHOOL_LAB) {
     const labName = input.initialLabName?.trim() || "Computer Lab 1";
-    const requestedCode = input.code?.trim().toUpperCase();
 
     return prisma.$transaction(async (tx) => {
       const duplicateSchool = await tx.school.findFirst({
@@ -205,21 +203,9 @@ export async function createLocation(
         throw new Error(`School "${duplicateSchool.name}" already exists`);
       }
 
-      const schoolCode = await resolveUniqueCode(
-        buildBaseCodeFromName(name, "SCH"),
-        async (candidate) => {
-          const hit = await tx.school.findFirst({
-            where: { code: { equals: candidate, mode: "insensitive" } },
-            select: { id: true },
-          });
-          return Boolean(hit);
-        }
-      );
-
       const school = await tx.school.create({
         data: {
           name,
-          code: schoolCode,
           province: input.province?.trim() || null,
           focalPerson: input.focalPerson?.trim() || null,
           phone: input.phone?.trim() || null,
@@ -227,32 +213,9 @@ export async function createLocation(
         },
       });
 
-      let labCode = requestedCode;
-      if (labCode) {
-        const duplicateCode = await tx.location.findFirst({
-          where: { code: { equals: labCode, mode: "insensitive" } },
-        });
-        if (duplicateCode) {
-          throw new Error(
-            `Location "${duplicateCode.name}" (${duplicateCode.code}) already exists`
-          );
-        }
-      } else {
-        labCode = await resolveUniqueCode(
-          `SCH-${schoolCode}-LAB1`,
-          async (candidate) => {
-            const hit = await tx.location.findFirst({
-              where: { code: { equals: candidate, mode: "insensitive" } },
-              select: { id: true },
-            });
-            return Boolean(hit);
-          }
-        );
-      }
-
       return tx.location.create({
         data: {
-          code: labCode,
+          code: generateInternalLocationCode("LAB"),
           name: labName,
           type: LocationType.SCHOOL_LAB,
           typeLabel: resolvedType.typeLabel,
@@ -275,30 +238,9 @@ export async function createLocation(
     throw new Error(`Location "${duplicateName.name}" already exists`);
   }
 
-  let code = input.code?.trim().toUpperCase();
-  if (code) {
-    const duplicateCode = await prisma.location.findFirst({
-      where: { code: { equals: code, mode: "insensitive" } },
-    });
-    if (duplicateCode) {
-      throw new Error(
-        `Location "${duplicateCode.name}" (${duplicateCode.code}) already exists`
-      );
-    }
-  } else {
-    const base = buildBaseCodeFromName(name, "LOC");
-    code = await resolveUniqueCode(base, async (candidate) => {
-      const hit = await prisma.location.findFirst({
-        where: { code: { equals: candidate, mode: "insensitive" } },
-        select: { id: true },
-      });
-      return Boolean(hit);
-    });
-  }
-
   return prisma.location.create({
     data: {
-      code,
+      code: generateInternalLocationCode("LOC"),
       name,
       type: resolvedType.type,
       typeLabel: resolvedType.typeLabel,
@@ -321,9 +263,6 @@ export async function updateLocation(
   }
 
   const nextName = input.name.trim();
-  const nextCode = existing.isSystem
-    ? existing.code
-    : input.code?.trim().toUpperCase() || existing.code;
   const resolvedType =
     existing.isSystem || !input.type
       ? { type: existing.type, typeLabel: existing.typeLabel }
@@ -343,18 +282,6 @@ export async function updateLocation(
       if (duplicateLab) {
         throw new Error(
           `Lab "${duplicateLab.name}" already exists in this school`
-        );
-      }
-
-      const duplicateCode = await tx.location.findFirst({
-        where: {
-          id: { not: existing.id },
-          code: { equals: nextCode, mode: "insensitive" },
-        },
-      });
-      if (duplicateCode) {
-        throw new Error(
-          `Location "${duplicateCode.name}" (${duplicateCode.code}) already exists`
         );
       }
 
@@ -400,7 +327,6 @@ export async function updateLocation(
         where: { id: existing.id },
         data: {
           name: nextName,
-          code: nextCode,
           type: resolvedType.type,
           typeLabel: resolvedType.typeLabel,
           ...(input.mapUrl !== undefined ? { mapUrl: nextMapUrl } : {}),
@@ -421,20 +347,9 @@ export async function updateLocation(
         where: { name: { equals: targetSchoolName, mode: "insensitive" } },
       });
       if (!school) {
-        const schoolCode = await resolveUniqueCode(
-          buildBaseCodeFromName(targetSchoolName, "SCH"),
-          async (candidate) => {
-            const hit = await tx.school.findFirst({
-              where: { code: { equals: candidate, mode: "insensitive" } },
-              select: { id: true },
-            });
-            return Boolean(hit);
-          }
-        );
         school = await tx.school.create({
           data: {
             name: targetSchoolName,
-            code: schoolCode,
             province: input.province?.trim() || null,
             focalPerson: input.focalPerson?.trim() || null,
             phone: input.phone?.trim() || null,
@@ -447,7 +362,6 @@ export async function updateLocation(
         where: { id: existing.id },
         data: {
           name: targetLabName,
-          code: nextCode,
           type: LocationType.SCHOOL_LAB,
           typeLabel: resolvedType.typeLabel,
           schoolId: school.id,
@@ -460,24 +374,18 @@ export async function updateLocation(
   const duplicate = await prisma.location.findFirst({
     where: {
       id: { not: existing.id },
-      OR: [
-        {
-          schoolId: null,
-          name: { equals: nextName, mode: "insensitive" },
-        },
-        { code: { equals: nextCode, mode: "insensitive" } },
-      ],
+      schoolId: null,
+      name: { equals: nextName, mode: "insensitive" },
     },
   });
   if (duplicate) {
-    throw new Error(`Location "${duplicate.name}" (${duplicate.code}) already exists`);
+    throw new Error(`Location "${duplicate.name}" already exists`);
   }
 
   return prisma.location.update({
     where: { id: existing.id },
     data: {
       name: nextName,
-      code: nextCode,
       type: resolvedType.type,
       typeLabel: resolvedType.typeLabel,
       ...(input.mapUrl !== undefined ? { mapUrl: nextMapUrl } : {}),

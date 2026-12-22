@@ -6,7 +6,7 @@ import {
   TicketStatus,
   TrackingMode,
 } from "@/generated/prisma/client";
-import { buildBaseCodeFromName, resolveUniqueCode } from "@/lib/categories";
+import { generateInternalLocationCode } from "@/lib/categories";
 import { prisma } from "@/lib/prisma";
 import { recordAuditLog } from "@/modules/audit/audit.service";
 import { calculateWarrantyEnd } from "@/lib/warranty";
@@ -71,20 +71,9 @@ async function ensureUnlinkedSchoolLocationsLinked() {
         where: { name: { equals: loc.name.trim(), mode: "insensitive" } },
       });
       if (!school) {
-        const schoolCode = await resolveUniqueCode(
-          buildBaseCodeFromName(loc.name, "SCH"),
-          async (candidate) => {
-            const hit = await tx.school.findFirst({
-              where: { code: { equals: candidate, mode: "insensitive" } },
-              select: { id: true },
-            });
-            return Boolean(hit);
-          },
-        );
         school = await tx.school.create({
           data: {
             name: loc.name.trim(),
-            code: schoolCode,
             address: loc.mapUrl || null,
           },
         });
@@ -151,7 +140,6 @@ export async function listSchools() {
     return {
       id: s.id,
       name: s.name,
-      code: s.code,
       province: s.province,
       focalPerson: s.focalPerson,
       phone: s.phone,
@@ -202,24 +190,9 @@ export async function createSchool(input: z.infer<typeof createSchoolSchema>) {
 
     const linkedLoc = existingById ?? existingByName;
 
-    const requestedCode = input.code?.trim().toUpperCase() || null;
-    const generatedCode =
-      requestedCode ??
-      (await resolveUniqueCode(
-        buildBaseCodeFromName(input.name, "SCH"),
-        async (candidate) => {
-          const hit = await tx.school.findFirst({
-            where: { code: { equals: candidate, mode: "insensitive" } },
-            select: { id: true },
-          });
-          return Boolean(hit);
-        },
-      ));
-
     const school = await tx.school.create({
       data: {
         name: input.name.trim(),
-        code: generatedCode,
         province: input.province || null,
         address: input.address || linkedLoc?.mapUrl || null,
         focalPerson: input.focalPerson || null,
@@ -238,20 +211,9 @@ export async function createSchool(input: z.infer<typeof createSchoolSchema>) {
       });
     } else {
       const labName = input.initialLabName?.trim() || "Computer Lab 1";
-      const baseCode = (school.code || school.id.slice(-6)).toUpperCase();
-      const labCode = await resolveUniqueCode(
-        `SCH-${baseCode}-LAB1`,
-        async (candidate) => {
-          const hit = await tx.location.findFirst({
-            where: { code: { equals: candidate, mode: "insensitive" } },
-            select: { id: true },
-          });
-          return Boolean(hit);
-        },
-      );
       await tx.location.create({
         data: {
-          code: labCode,
+          code: generateInternalLocationCode("LAB"),
           name: labName,
           type: LocationType.SCHOOL_LAB,
           schoolId: school.id,
@@ -283,16 +245,13 @@ export async function createSchoolLab(
     throw new Error(`Lab "${duplicate.name}" already exists in this school`);
   }
 
-  const nextNum = school.locations.length + 1;
-  const baseCode = (school.code || school.id.slice(-6)).toUpperCase();
-  const suffix = Math.random().toString(36).slice(2, 5).toUpperCase();
   const inheritedMapUrl =
     school.locations.find((l) => l.mapUrl)?.mapUrl ??
     (school.address?.startsWith("http") ? school.address : null);
 
   return prisma.location.create({
     data: {
-      code: `SCH-${baseCode}-LAB${nextNum}-${suffix}`,
+      code: generateInternalLocationCode("LAB"),
       name: nextName,
       type: LocationType.SCHOOL_LAB,
       schoolId: school.id,
@@ -321,7 +280,6 @@ export async function getSchoolDetail(schoolId: string) {
               item: {
                 select: {
                   id: true,
-                  sku: true,
                   name: true,
                   model: true,
                   category: true,
@@ -342,7 +300,6 @@ export async function getSchoolDetail(schoolId: string) {
               item: {
                 select: {
                   id: true,
-                  sku: true,
                   name: true,
                   model: true,
                   category: true,
@@ -379,7 +336,6 @@ export async function getStationDetail(schoolId: string, stationId: string) {
               select: {
                 id: true,
                 name: true,
-                code: true,
                 province: true,
                 focalPerson: true,
                 phone: true,
@@ -394,7 +350,7 @@ export async function getStationDetail(schoolId: string, stationId: string) {
                 id: true,
                 quantity: true,
                 item: {
-                  select: { id: true, sku: true, name: true, category: true },
+                  select: { id: true, name: true, category: true },
                 },
               },
               orderBy: { item: { name: "asc" } },
@@ -418,7 +374,7 @@ export async function getStationDetail(schoolId: string, stationId: string) {
             warrantyStart: true,
             warrantyEnd: true,
             item: {
-              select: { id: true, sku: true, name: true, category: true },
+              select: { id: true, name: true, category: true },
             },
           },
           orderBy: { item: { category: "asc" } },
@@ -429,7 +385,7 @@ export async function getStationDetail(schoolId: string, stationId: string) {
               select: {
                 id: true,
                 serialNumber: true,
-                item: { select: { sku: true, name: true } },
+                item: { select: { name: true } },
               },
             },
             replacement: {
@@ -439,7 +395,7 @@ export async function getStationDetail(schoolId: string, stationId: string) {
               },
             },
             partUsages: {
-              include: { item: { select: { sku: true, name: true } } },
+              include: { item: { select: { name: true } } },
             },
           },
           orderBy: { collectedAt: "desc" },
@@ -454,7 +410,7 @@ export async function getStationDetail(schoolId: string, stationId: string) {
         id: true,
         serialNumber: true,
         status: true,
-        item: { select: { sku: true, name: true, category: true } },
+        item: { select: { name: true, category: true } },
         location: { select: { name: true } },
       },
       orderBy: [{ item: { category: "asc" } }, { serialNumber: "asc" }],
@@ -681,7 +637,6 @@ export async function getFunderDetail(id: string) {
               warrantyEnd: true,
               item: {
                 select: {
-                  sku: true,
                   name: true,
                   category: true,
                   unitPrice: true,
@@ -707,7 +662,6 @@ export async function getFunderDetail(id: string) {
         include: {
           item: {
             select: {
-              sku: true,
               name: true,
               model: true,
               category: true,

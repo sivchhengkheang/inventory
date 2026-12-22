@@ -19,7 +19,7 @@ export async function getStocktakePageData() {
           select: { locationId: true, quantity: true },
         },
       },
-      orderBy: [{ trackingMode: "desc" }, { sku: "asc" }],
+      orderBy: [{ trackingMode: "desc" }, { name: "asc" }],
     }),
     prisma.componentUnit.findMany({
       where: {
@@ -30,7 +30,7 @@ export async function getStocktakePageData() {
         serialNumber: true,
         locationId: true,
         itemId: true,
-        item: { select: { sku: true, name: true } },
+        item: { select: { name: true } },
       },
       orderBy: { serialNumber: "asc" },
     }),
@@ -42,7 +42,7 @@ export async function getStocktakePageData() {
         createdBy: { select: { name: true } },
         entries: {
           include: {
-            item: { select: { sku: true, name: true, trackingMode: true } },
+            item: { select: { name: true, trackingMode: true } },
           },
         },
       },
@@ -55,20 +55,18 @@ export async function getStocktakePageData() {
       .filter((i) => i.trackingMode === TrackingMode.BULK)
       .map((i) => ({
         id: i.id,
-        sku: i.sku,
         name: i.name,
         uom: i.uom,
         balances: i.balances,
       })),
     serializedSkus: items
       .filter((i) => i.trackingMode === TrackingMode.SERIALIZED)
-      .map((i) => ({ id: i.id, sku: i.sku, name: i.name })),
+      .map((i) => ({ id: i.id, name: i.name })),
     expectedSerials: expectedSerials.map((u) => ({
       id: u.id,
       serialNumber: u.serialNumber,
       locationId: u.locationId,
       itemId: u.itemId,
-      sku: u.item.sku,
       itemName: u.item.name,
     })),
     recentSessions,
@@ -84,11 +82,6 @@ export async function saveStocktakeSession(
       where: { id: input.locationId },
     });
     if (!location) throw new Error("Location not found");
-
-    const sessionCount = await tx.stocktakeSession.count();
-    const sessionNo = `STK-${new Date().getFullYear()}-${String(
-      sessionCount + 1
-    ).padStart(4, "0")}`;
 
     const expectedUnits = await tx.componentUnit.findMany({
       where: {
@@ -120,7 +113,7 @@ export async function saveStocktakeSession(
         id: { in: input.bulkCounts.map((b) => b.itemId) },
         trackingMode: TrackingMode.BULK,
       },
-      select: { id: true, sku: true },
+      select: { id: true, name: true },
     });
     const bulkItemMap = new Map(bulkItems.map((i) => [i.id, i]));
 
@@ -145,7 +138,7 @@ export async function saveStocktakeSession(
       });
     }
 
-    let bulkAdjustmentsCount = 0;
+    const bulkAdjustments: Array<{ itemId: string; variance: number }> = [];
     for (const bc of input.bulkCounts) {
       const item = bulkItemMap.get(bc.itemId);
       if (!item) continue;
@@ -168,29 +161,12 @@ export async function saveStocktakeSession(
       });
 
       if (input.applyBulkAdjustments && variance !== 0) {
-        bulkAdjustmentsCount += 1;
-        await applyStockDelta(tx, {
-          itemId: bc.itemId,
-          locationId: input.locationId,
-          delta: variance,
-        });
-        await recordMovement(tx, {
-          itemId: bc.itemId,
-          fromLocationId: variance < 0 ? input.locationId : null,
-          toLocationId: variance > 0 ? input.locationId : null,
-          movementType: MovementType.ADJUSTMENT,
-          quantity: Math.abs(variance),
-          referenceType: "STOCKTAKE",
-          referenceId: sessionNo,
-          note: `${sessionNo}: ${input.notes}`,
-          performedById,
-        });
+        bulkAdjustments.push({ itemId: bc.itemId, variance });
       }
     }
 
     const session = await tx.stocktakeSession.create({
       data: {
-        sessionNo,
         locationId: input.locationId,
         notes: input.notes,
         createdById: performedById,
@@ -200,13 +176,33 @@ export async function saveStocktakeSession(
       },
     });
 
+    for (const adj of bulkAdjustments) {
+      await applyStockDelta(tx, {
+        itemId: adj.itemId,
+        locationId: input.locationId,
+        delta: adj.variance,
+      });
+      await recordMovement(tx, {
+        itemId: adj.itemId,
+        fromLocationId: adj.variance < 0 ? input.locationId : null,
+        toLocationId: adj.variance > 0 ? input.locationId : null,
+        movementType: MovementType.ADJUSTMENT,
+        quantity: Math.abs(adj.variance),
+        referenceType: "STOCKTAKE",
+        referenceId: session.id,
+        note: input.notes,
+        performedById,
+      });
+    }
+
+    const bulkAdjustmentsCount = bulkAdjustments.length;
+
     await recordAuditLog(tx, {
       entityType: "StocktakeSession",
       entityId: session.id,
       action: "STOCKTAKE_COMPLETED",
-      summary: `Completed ${sessionNo} at ${location.name} (${scannedSet.size} serial(s) scanned, ${bulkAdjustmentsCount} bulk variance adjustment(s))`,
+      summary: `Completed stock count at ${location.name} (${scannedSet.size} serial(s) scanned, ${bulkAdjustmentsCount} bulk variance adjustment(s))`,
       afterData: {
-        sessionNo,
         location: location.name,
         scannedSerialCount: scannedSet.size,
         expectedSerialCount: expectedUnits.length,
@@ -216,6 +212,6 @@ export async function saveStocktakeSession(
       performedById,
     });
 
-    return { sessionNo, bulkAdjustmentsCount };
+    return { locationName: location.name, bulkAdjustmentsCount };
   });
 }

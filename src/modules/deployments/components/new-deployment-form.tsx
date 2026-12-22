@@ -102,16 +102,14 @@ const WIZARD_STEPS = [
 
 function buildItemSearchHaystack(item: {
   name: string;
-  sku: string;
   model?: string | null;
   categoryLabel?: string | null;
 }): string {
-  return `${item.name} ${item.sku} ${item.model ?? ""} ${item.categoryLabel ?? ""}`.toLowerCase();
+  return `${item.name} ${item.model ?? ""} ${item.categoryLabel ?? ""}`.toLowerCase();
 }
 
 function isRouterLikeItem(item: {
   name: string;
-  sku: string;
   model?: string | null;
   categoryLabel?: string | null;
 }): boolean {
@@ -120,7 +118,6 @@ function isRouterLikeItem(item: {
 
 function isContentServerLikeItem(item: {
   name: string;
-  sku: string;
   model?: string | null;
   categoryLabel?: string | null;
 }): boolean {
@@ -135,7 +132,6 @@ function isContentServerLikeItem(item: {
 
 function isProjectorLikeItem(item: {
   name: string;
-  sku: string;
   model?: string | null;
   categoryLabel?: string | null;
 }): boolean {
@@ -892,7 +888,7 @@ export function NewDeploymentForm({
     for (const sn of serialsList) {
       const comp = compMap.get(sn);
       if (!comp) continue;
-      const key = comp.item.id ?? comp.item.sku;
+      const key = comp.item.id ?? comp.item.name;
       const buyPrice = comp.item.unitPrice ? Number(comp.item.unitPrice) : null;
       const existing = map.get(key);
       if (existing) {
@@ -914,7 +910,7 @@ export function NewDeploymentForm({
           itemId: key,
           name: comp.item.name,
           category: comp.item.category,
-          subtitle: comp.item.model || comp.item.sku,
+          subtitle: comp.item.model ?? "",
           qty: 1,
           serials: [sn],
           remarkLines: [],
@@ -945,7 +941,7 @@ export function NewDeploymentForm({
           itemId: item.id,
           name: item.name,
           category: item.category,
-          subtitle: item.model || item.sku,
+          subtitle: item.model ?? "",
           qty: b.quantity,
           serials: [],
           remarkLines: [],
@@ -1213,7 +1209,7 @@ export function NewDeploymentForm({
           !setMousePadItemId ||
           setKeyboardItemId === setMousePadItemId
         ) {
-          return "Select both Keyboard & Mouse Set and Mouse Pad SKUs for the station sets";
+          return "Select both Keyboard & Mouse Set and Mouse Pad products for the station sets";
         }
       }
       if (hasActiveServerSet) {

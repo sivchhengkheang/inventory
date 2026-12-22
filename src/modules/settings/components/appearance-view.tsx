@@ -250,7 +250,7 @@ export function AppearanceView() {
               <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <Input
                 readOnly
-                value="Search serial, lab, SKU..."
+                value="Search serial, lab, item..."
                 className="pl-8 text-xs text-slate-500"
               />
             </div>
@@ -296,7 +296,7 @@ export function AppearanceView() {
             </TableRow>
             <TableRow>
               <TableCell>
-                <CodePill>SRV-261204-YGGT</CodePill>
+                <CodePill>FIX2026_0001</CodePill>
               </TableCell>
               <TableCell className="truncate font-medium text-slate-900">
                 22-inch IPS Monitor

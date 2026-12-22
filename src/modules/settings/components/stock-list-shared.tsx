@@ -53,7 +53,6 @@ export interface StockListLocationRow {
   school?: {
     id: string;
     name: string;
-    code: string | null;
     province: string | null;
     focalPerson: string | null;
     phone: string | null;

@@ -74,7 +74,6 @@ export async function getReportsData() {
 
       return {
         id: i.id,
-        sku: i.sku,
         name: i.name,
         category: i.category,
         trackingMode: i.trackingMode,

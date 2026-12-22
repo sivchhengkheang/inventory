@@ -46,7 +46,6 @@ import { saveStocktakeAction } from "@/modules/inventory/inventory.actions";
 type LocationRow = { id: string; code: string; name: string };
 type BulkItemRow = {
   id: string;
-  sku: string;
   name: string;
   uom: string;
   balances: Array<{ locationId: string; quantity: number }>;
@@ -56,12 +55,10 @@ type ExpectedSerialRow = {
   serialNumber: string;
   locationId: string;
   itemId: string;
-  sku: string;
   itemName: string;
 };
 type SessionRow = {
   id: string;
-  sessionNo: string;
   notes: string | null;
   completedAt: Date | string;
   location: { name: string; code: string };
@@ -71,7 +68,7 @@ type SessionRow = {
     expectedQty: number;
     countedQty: number;
     variance: number;
-    item: { sku: string; name: string; trackingMode: string };
+    item: { name: string; trackingMode: string };
   }>;
 };
 
@@ -157,7 +154,7 @@ export function StocktakeView({
         return;
       }
       toast.success(
-        `Saved ${res.data.sessionNo} (${res.data.bulkAdjustmentsCount} bulk variance adjustments applied)`
+        `Saved stock count (${res.data.bulkAdjustmentsCount} bulk variance adjustments applied)`
       );
       router.refresh();
     });
@@ -432,20 +429,19 @@ export function StocktakeView({
         <Table compact className={gridTableClassName}>
           <TableHeader>
             <TableRow className="h-8.5 bg-transparent">
-              <TableHead className="w-[15%]">Session</TableHead>
-              <TableHead className="w-[17%]">Completed</TableHead>
-              <TableHead className="w-[15%]">Location</TableHead>
-              <TableHead className="w-[13%]">Conducted By</TableHead>
-              <TableHead className="w-[11%]">Items Checked</TableHead>
-              <TableHead className="w-[14%]">Status</TableHead>
-              <TableHead className="w-[15%]">Notes</TableHead>
+              <TableHead className="w-[20%]">Completed</TableHead>
+              <TableHead className="w-[18%]">Location</TableHead>
+              <TableHead className="w-[15%]">Conducted By</TableHead>
+              <TableHead className="w-[12%]">Items Checked</TableHead>
+              <TableHead className="w-[15%]">Status</TableHead>
+              <TableHead className="w-[20%]">Notes</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {recentSessions.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={7}
+                  colSpan={6}
                   className="py-8 text-center text-xs text-muted-foreground"
                 >
                   No physical stocktake sessions recorded yet
@@ -456,9 +452,6 @@ export function StocktakeView({
                 const variances = s.entries.filter((e) => e.variance !== 0).length;
                 return (
                   <TableRow key={s.id} className="h-9 text-xs">
-                    <TableCell className="font-mono font-semibold text-slate-900">
-                      {s.sessionNo}
-                    </TableCell>
                     <TableCell className="tabular-nums text-muted-foreground">
                       {formatDateTime(s.completedAt)}
                     </TableCell>

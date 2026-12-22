@@ -38,7 +38,7 @@ interface MovementRow {
   referenceId: string | null;
   note: string | null;
   createdAt: Date | string;
-  item: { sku: string; name: string };
+  item: { name: string };
   componentUnit: { id: string; serialNumber: string } | null;
   fromLocation: { name: string; code: string } | null;
   toLocation: { name: string; code: string } | null;
@@ -107,7 +107,6 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
       if (typeFilter !== "ALL" && m.movementType !== typeFilter) return false;
       if (!q) return true;
       return (
-        m.item.sku.toLowerCase().includes(q) ||
         m.item.name.toLowerCase().includes(q) ||
         (m.componentUnit?.serialNumber ?? "").toLowerCase().includes(q) ||
         (m.fromLocation?.name ?? "").toLowerCase().includes(q) ||

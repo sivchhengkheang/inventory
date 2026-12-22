@@ -46,7 +46,6 @@ import {
 
 interface CatalogOption {
   id: string;
-  sku: string;
   name: string;
   category: string;
   categoryLabel: string | null;
@@ -228,7 +227,7 @@ export function StockInView({
     const created = res.data;
     setLocations((prev) => [...prev, created]);
     toast.success(`Location "${created.name}" added`);
-    return { value: created.id, label: created.name, sublabel: created.code };
+    return { value: created.id, label: created.name };
   }
 
   async function handleCreateItem(name: string): Promise<ComboboxOption | null> {
@@ -258,11 +257,11 @@ export function StockInView({
     setItems((prev) =>
       [...prev, created].sort((a, b) => a.name.localeCompare(b.name))
     );
-    toast.success(`Item "${created.name}" created (${created.sku})`);
+    toast.success(`Item "${created.name}" created`);
     return {
       value: created.id,
       label: created.name,
-      sublabel: `${created.sku} · ${created.trackingMode === "SERIALIZED" ? "Serialized" : "Bulk"}`,
+      sublabel: created.trackingMode === "SERIALIZED" ? "Serialized" : "Bulk",
     };
   }
 

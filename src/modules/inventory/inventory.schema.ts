@@ -20,12 +20,10 @@ export const stockInSchema = z.object({
       z.object({
         serialNumber: z.string().trim().min(1),
         barcode: z.string().trim().max(100).optional().nullable(),
-        assetTag: z.string().trim().max(80).optional().nullable(),
       })
     )
     .max(5000, "Maximum 5,000 serial numbers per save")
     .optional(),
-  assetTag: z.string().trim().max(80).optional().nullable(),
   barcode: z.string().trim().max(100).optional().nullable(),
   brand: z.string().trim().max(80).optional().nullable(),
   model: z.string().trim().max(100).optional().nullable(),
@@ -58,7 +56,6 @@ export const createInlineLocationSchema = z.object({
 
 export const quickCreateItemSchema = z.object({
   name: z.string().trim().min(2, "Item name is required").max(120),
-  sku: z.string().trim().max(50).optional().nullable(),
   categoryCode: z.string().trim().min(1, "Select a category").max(60),
   categoryLabel: z.string().trim().max(80).optional().nullable(),
   brand: z.string().trim().max(80).optional().nullable(),
@@ -94,7 +91,6 @@ export const updateUnitSchema = z.object({
   storage: z.string().trim().max(60).optional().nullable(),
   os: z.string().trim().max(60).optional().nullable(),
   barcode: z.string().trim().max(100).optional().nullable(),
-  assetTag: z.string().trim().max(80).optional().nullable(),
   status: z.nativeEnum(ComponentStatus),
   locationId: z.string().min(1, "Location required"),
   remark: z.string().trim().max(300).optional().nullable(),

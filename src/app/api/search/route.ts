@@ -23,7 +23,6 @@ export async function GET(request: NextRequest) {
         OR: [
           { serialNumber: { contains: q, mode: "insensitive" } },
           { barcode: { contains: q, mode: "insensitive" } },
-          { assetTag: { contains: q, mode: "insensitive" } },
           { model: { contains: q, mode: "insensitive" } },
         ],
       },
@@ -31,7 +30,7 @@ export async function GET(request: NextRequest) {
         id: true,
         serialNumber: true,
         status: true,
-        item: { select: { sku: true } },
+        item: { select: { name: true } },
       },
       take: 4,
     }),
@@ -48,10 +47,7 @@ export async function GET(request: NextRequest) {
     }),
     prisma.school.findMany({
       where: {
-        OR: [
-          { name: { contains: q, mode: "insensitive" } },
-          { code: { contains: q, mode: "insensitive" } },
-        ],
+        name: { contains: q, mode: "insensitive" },
       },
       select: { id: true, name: true, province: true },
       take: 4,
@@ -59,12 +55,12 @@ export async function GET(request: NextRequest) {
     prisma.itemCatalog.findMany({
       where: {
         OR: [
-          { sku: { contains: q, mode: "insensitive" } },
           { name: { contains: q, mode: "insensitive" } },
           { model: { contains: q, mode: "insensitive" } },
+          { brand: { contains: q, mode: "insensitive" } },
         ],
       },
-      select: { id: true, sku: true, name: true },
+      select: { id: true, name: true, model: true },
       take: 4,
     }),
   ]);
@@ -74,7 +70,7 @@ export async function GET(request: NextRequest) {
       type: "component" as const,
       id: c.id,
       label: c.serialNumber,
-      sublabel: `${c.item.sku} · ${c.status}`,
+      sublabel: `${c.item.name} · ${c.status}`,
       href: `/inventory/units/${encodeURIComponent(c.serialNumber)}`,
     })),
     ...tickets.map((t) => ({
@@ -94,8 +90,8 @@ export async function GET(request: NextRequest) {
     ...items.map((i) => ({
       type: "item" as const,
       id: i.id,
-      label: i.sku,
-      sublabel: i.name,
+      label: i.name,
+      sublabel: i.model ?? "Product",
       href: `/settings/stock-lists`,
     })),
   ];

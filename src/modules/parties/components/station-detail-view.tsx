@@ -64,7 +64,6 @@ interface StationDetailProps {
       school: {
         id: string;
         name: string;
-        code: string | null;
         province: string | null;
         focalPerson: string | null;
         phone: string | null;
@@ -72,7 +71,7 @@ interface StationDetailProps {
       balances: Array<{
         id: string;
         quantity: number;
-        item: { id: string; sku: string; name: string; category: string };
+        item: { id: string; name: string; category: string };
       }>;
     };
     funder: { id: string; name: string; organization: string | null } | null;
@@ -88,7 +87,7 @@ interface StationDetailProps {
       status: string;
       warrantyStart: Date | string | null;
       warrantyEnd: Date | string | null;
-      item: { id: string; sku: string; name: string; category: string };
+      item: { id: string; name: string; category: string };
     }>;
     tickets: Array<{
       id: string;
@@ -101,7 +100,7 @@ interface StationDetailProps {
       componentUnit: {
         id: string;
         serialNumber: string;
-        item: { sku: string; name: string };
+        item: { name: string };
       };
       replacement: {
         oldComponent: { id: string; serialNumber: string };
@@ -110,7 +109,7 @@ interface StationDetailProps {
       partUsages: Array<{
         id: string;
         quantity: number;
-        item: { sku: string; name: string };
+        item: { name: string };
       }>;
     }>;
   };
@@ -118,7 +117,7 @@ interface StationDetailProps {
     id: string;
     serialNumber: string;
     status: string;
-    item: { sku: string; name: string; category: string };
+    item: { name: string; category: string };
     location: { name: string };
   }>;
 }
@@ -129,7 +128,6 @@ type EquipmentRow =
       id: string;
       category: string;
       itemName: string;
-      sku: string;
       serialNumber: string;
       status: string;
       warrantyEnd: Date | string | null;
@@ -140,7 +138,6 @@ type EquipmentRow =
       id: string;
       category: string;
       itemName: string;
-      sku: string;
       locationName: string;
       quantity: number;
     };
@@ -191,7 +188,6 @@ export function StationDetailView({
       id: comp.id,
       category: comp.item.category,
       itemName: comp.item.name,
-      sku: comp.item.sku,
       serialNumber: comp.serialNumber,
       status: comp.status,
       warrantyEnd: comp.warrantyEnd,
@@ -202,7 +198,6 @@ export function StationDetailView({
       id: b.id,
       category: b.item.category,
       itemName: b.item.name,
-      sku: b.item.sku,
       locationName: station.location.name,
       quantity: b.quantity,
     })),
@@ -228,7 +223,6 @@ export function StationDetailView({
     if (!q) return true;
     return (
       row.itemName.toLowerCase().includes(q) ||
-      row.sku.toLowerCase().includes(q) ||
       formatCategoryLabel(row.category).toLowerCase().includes(q) ||
       (row.kind === "SERIALIZED" && row.serialNumber.toLowerCase().includes(q))
     );
@@ -446,7 +440,7 @@ export function StationDetailView({
               <Input
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
-                placeholder="Search item, SKU, or serial..."
+                placeholder="Search product or serial..."
                 className="h-8 w-full rounded-lg border-slate-200/80 bg-white text-xs sm:w-64"
               />
             </div>

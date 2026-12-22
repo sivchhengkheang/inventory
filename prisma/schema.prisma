@@ -189,7 +189,6 @@ model Funder {
 model School {
   id          String   @id @default(cuid())
   name        String
-  code        String?  @unique
   province    String?
   address     String?
   focalPerson String?
@@ -234,7 +233,6 @@ model Location {
 
 model ItemCatalog {
   id            String       @id @default(cuid())
-  sku           String       @unique
   name          String
   category      ItemCategory
   categoryLabel String?
@@ -264,6 +262,7 @@ model ItemCatalog {
   purchaseOrderItems PurchaseOrderItem[]
   stocktakeEntries  StocktakeEntry[]
 
+  @@index([name])
   @@index([category])
   @@index([trackingMode])
 }
@@ -354,7 +353,6 @@ model ComponentUnit {
   itemId        String
   serialNumber  String          @unique
   barcode       String?
-  assetTag      String?         @unique
   brand         String?
   model         String?
   cpu           String?
@@ -566,7 +564,6 @@ model PurchaseOrderItem {
 
 model StocktakeSession {
   id          String           @id @default(cuid())
-  sessionNo   String           @unique
   locationId  String
   notes       String?
   createdById String

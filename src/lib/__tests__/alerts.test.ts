@@ -94,7 +94,6 @@ describe("proactive alerts", () => {
       lowStock: [
         {
           id: "item_1",
-          sku: "KMP-MINI-V2",
           name: "KOOMPI Mini PC",
           hqQuantity: 2,
           minStockLevel: 5,
@@ -129,7 +128,7 @@ describe("proactive alerts", () => {
     );
     expect(formatted).toContain("Low Stock (1):");
     expect(formatted).toContain(
-      "KOOMPI Mini PC (KMP-MINI-V2): 2 in stock (min 5)",
+      "KOOMPI Mini PC: 2 in stock (min 5)",
     );
     expect(formatted).toContain("Unconfirmed Deliveries >= 3d (1):");
     expect(formatted).toContain(
@@ -165,7 +164,6 @@ describe("proactive alerts", () => {
     mockPrisma.itemCatalog.findMany.mockResolvedValueOnce([
       {
         id: "item_mini",
-        sku: "KMP-MINI-V2",
         name: "KOOMPI Mini PC",
         trackingMode: TrackingMode.SERIALIZED,
         minStockLevel: 5,
@@ -174,7 +172,6 @@ describe("proactive alerts", () => {
       },
       {
         id: "item_pad",
-        sku: "KMP-MPAD-XL",
         name: "Mouse Pad",
         trackingMode: TrackingMode.BULK,
         minStockLevel: 10,
@@ -214,7 +211,6 @@ describe("proactive alerts", () => {
     expect(digest.lowStock).toEqual([
       {
         id: "item_mini",
-        sku: "KMP-MINI-V2",
         name: "KOOMPI Mini PC",
         hqQuantity: 2,
         minStockLevel: 5,
@@ -306,7 +302,6 @@ describe("proactive alerts", () => {
     mockPrisma.itemCatalog.findMany.mockResolvedValueOnce([
       {
         id: "item_mini",
-        sku: "KMP-MINI-V2",
         name: "KOOMPI Mini PC",
         trackingMode: TrackingMode.SERIALIZED,
         minStockLevel: 5,

@@ -130,7 +130,7 @@ export interface DeploymentRow {
     id: string;
     serialNumber: string;
     status: string;
-    item: { sku: string; name: string };
+    item: { name: string };
   }>;
   deliveryItems?: DeliveryNoteItemRow[];
   _count: { stations: number; components: number };

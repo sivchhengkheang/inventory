@@ -72,7 +72,6 @@ describe("telegram live activity events", () => {
         now: new Date("2026-12-21T08:00:00.000Z"),
         lowStockItems: [
           {
-            sku: "KMP-MINI-V2",
             name: "KOOMPI Mini PC",
             hqQuantity: 2,
             minStockLevel: 5,
@@ -102,7 +101,6 @@ describe("telegram live activity events", () => {
     mockPrisma.itemCatalog.findMany.mockResolvedValueOnce([
       {
         id: "item_1",
-        sku: "KMP-ROUTER",
         name: "Wifi Router",
         trackingMode: TrackingMode.SERIALIZED,
         minStockLevel: 5,

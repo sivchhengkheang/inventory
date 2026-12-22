@@ -87,7 +87,6 @@ import { deleteDeploymentSegmentAction } from "@/modules/settings/settings.actio
 
 export interface StockListItemRow {
   id: string;
-  sku: string;
   name: string;
   category: string;
   categoryLabel: string | null;
@@ -135,7 +134,6 @@ function getItemSpecTags(item: StockListItemRow): string[] {
 
 interface ItemFormState {
   name: string;
-  sku: string;
   categoryCode: string;
   trackingMode: string;
   brand: string;
@@ -155,7 +153,6 @@ function createInitialItemForm(
   if (!item) {
     return {
       name: "",
-      sku: "",
       categoryCode: defaultCategory,
       trackingMode:
         defaultCategory === "MINI_PC" || defaultCategory === "MONITOR"
@@ -173,7 +170,6 @@ function createInitialItemForm(
   }
   return {
     name: item.name,
-    sku: item.sku,
     categoryCode: item.categoryLabel ? item.categoryLabel : item.category,
     trackingMode: item.trackingMode,
     brand: item.brand ?? "",
@@ -266,7 +262,6 @@ export function StockListsView({
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
-        item.sku.toLowerCase().includes(q) ||
         (item.model ?? "").toLowerCase().includes(q) ||
         (item.brand ?? "").toLowerCase().includes(q)
       );
@@ -350,7 +345,6 @@ export function StockListsView({
         : { cpu: null, ram: null, storage: null, os: null };
     const payload = {
       ...(editingItem ? { id: editingItem.id } : {}),
-      sku: itemForm.sku || null,
       name: itemForm.name,
       category: itemForm.categoryCode,
       categoryLabel:
@@ -654,7 +648,7 @@ export function StockListsView({
                   <Input
                     value={itemQuery}
                     onChange={(e) => setItemQuery(e.target.value)}
-                    placeholder="Search item, SKU, model..."
+                    placeholder="Search item, brand, model..."
                     className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
                   />
                 </div>
@@ -758,7 +752,7 @@ export function StockListsView({
                       const specTags = getItemSpecTags(item);
                       const modelBrand =
                         [item.model, item.brand].filter(Boolean).join(" · ") ||
-                        item.sku;
+                        "—";
                       const checked = selectedItemSet.has(item.id);
                       const hasDeployed = item.deployedQuantity > 0;
                       const displayedCost = item.saleCost;
@@ -1031,7 +1025,7 @@ export function StockListsView({
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-sm">
-              {editingItem ? `Edit Item · ${editingItem.sku}` : "New Item"}
+              {editingItem ? `Edit Item · ${editingItem.name}` : "New Item"}
             </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSaveItem} className="space-y-3">
@@ -1184,7 +1178,7 @@ export function StockListsView({
           id: item.id,
           name: item.name,
           subtitle:
-            [item.model, item.brand].filter(Boolean).join(" · ") || item.sku,
+            [item.model, item.brand].filter(Boolean).join(" · ") || undefined,
           unitPrice: item.unitPrice,
           saleCost: item.saleCost,
           isDeployed: item.deployedQuantity > 0,
@@ -1200,7 +1194,7 @@ export function StockListsView({
         open={Boolean(deletingItem)}
         title="Delete Item"
         targetName={deletingItem?.name ?? ""}
-        targetCode={deletingItem?.sku ?? ""}
+        targetCode={deletingItem?.model ?? ""}
         warning={
           deletingItem && !deletingItem.canDelete
             ? `This item has stock (${deletingItem.hqQuantity} in stock) or unit/movement history. Deleting it will permanently remove its stock units and movement history too.`
@@ -1219,7 +1213,6 @@ export function StockListsView({
         categories={categories.map((c) => ({ code: c.code, label: c.label }))}
         catalogItems={items.map((item) => ({
           id: item.id,
-          sku: item.sku,
           name: item.name,
           category: item.category,
           categoryLabel: item.categoryLabel,

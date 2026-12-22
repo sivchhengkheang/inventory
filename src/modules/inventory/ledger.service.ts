@@ -8,9 +8,8 @@ import {
   TrackingMode,
 } from "@/generated/prisma/client";
 import {
-  buildBaseCodeFromName,
+  generateInternalLocationCode,
   normalizeCategoryCode,
-  resolveUniqueCode,
 } from "@/lib/categories";
 import { prisma } from "@/lib/prisma";
 import { recordAuditLog } from "@/modules/audit/audit.service";
@@ -164,7 +163,7 @@ export async function stockIn(
       const item = await tx.itemCatalog.findUnique({
         where: { id: input.itemId },
       });
-      if (!item) throw new Error("Item SKU not found");
+      if (!item) throw new Error("Product not found");
 
       const unitCost = input.unitCost ? input.unitCost : item.unitCost;
       const hasIncomingPrice =
@@ -226,12 +225,10 @@ export async function stockIn(
             ? input.unitEntries.map((u) => ({
                 serialNumber: u.serialNumber.trim(),
                 barcode: u.barcode?.trim() || null,
-                assetTag: u.assetTag?.trim() || null,
               }))
             : (input.serialNumbers ?? []).map((s) => ({
                 serialNumber: s.trim(),
                 barcode: null,
-                assetTag: null,
               }));
 
         const seen = new Set<string>();
@@ -258,16 +255,9 @@ export async function stockIn(
           );
         }
 
-        const unitRows = entries.map((entry, i) => ({
+        const unitRows = entries.map((entry) => ({
           itemId: item.id,
           serialNumber: entry.serialNumber,
-          assetTag:
-            entry.assetTag ||
-            (input.assetTag
-              ? entries.length === 1
-                ? input.assetTag
-                : `${input.assetTag}-${String(i + 1).padStart(2, "0")}`
-              : null),
           barcode: entry.barcode || input.barcode || null,
           brand: input.brand || item.brand || null,
           model: input.model || item.model || null,
@@ -318,9 +308,9 @@ export async function stockIn(
           entityType: "StockMovement",
           entityId: item.id,
           action: "STOCK_IN_SERIALIZED",
-          summary: `Stocked in ${serials.length} unit(s) of ${item.sku}`,
+          summary: `Stocked in ${serials.length} unit(s) of ${item.name}`,
           afterData: {
-            sku: item.sku,
+            itemName: item.name,
             count: serials.length,
             serials,
             locationId: input.locationId,
@@ -366,14 +356,14 @@ export async function stockIn(
         entityType: "StockMovement",
         entityId: item.id,
         action: "STOCK_IN_BULK",
-        summary: `Stocked in ${qty} ${item.uom} of ${item.sku}`,
+        summary: `Stocked in ${qty} ${item.uom} of ${item.name}`,
         beforeData: {
-          sku: item.sku,
+          itemName: item.name,
           locationId: input.locationId,
           quantity: beforeQty,
         },
         afterData: {
-          sku: item.sku,
+          itemName: item.name,
           locationId: input.locationId,
           quantity: beforeQty + qty,
         },
@@ -395,9 +385,9 @@ export async function adjustBulkStock(
     const item = await tx.itemCatalog.findUnique({
       where: { id: input.itemId },
     });
-    if (!item) throw new Error("Item SKU not found");
+    if (!item) throw new Error("Product not found");
     if (item.trackingMode !== TrackingMode.BULK) {
-      throw new Error("Manual quantity adjustments apply to bulk SKUs only");
+      throw new Error("Manual quantity adjustments apply to bulk products only");
     }
 
     const prevBal = await tx.stockBalance.findUnique({
@@ -429,14 +419,14 @@ export async function adjustBulkStock(
       entityType: "StockBalance",
       entityId: item.id,
       action: "BULK_ADJUSTMENT",
-      summary: `Adjusted ${item.sku} by ${input.quantityDelta >= 0 ? "+" : ""}${input.quantityDelta} (${beforeQty} -> ${beforeQty + input.quantityDelta})`,
+      summary: `Adjusted ${item.name} by ${input.quantityDelta >= 0 ? "+" : ""}${input.quantityDelta} (${beforeQty} -> ${beforeQty + input.quantityDelta})`,
       beforeData: {
-        sku: item.sku,
+        itemName: item.name,
         locationId: input.locationId,
         quantity: beforeQty,
       },
       afterData: {
-        sku: item.sku,
+        itemName: item.name,
         locationId: input.locationId,
         quantity: beforeQty + input.quantityDelta,
       },
@@ -463,7 +453,6 @@ export async function getStockLevelsData() {
             id: true,
             serialNumber: true,
             barcode: true,
-            assetTag: true,
             brand: true,
             model: true,
             cpu: true,
@@ -500,7 +489,7 @@ export async function getStockLevelsData() {
           orderBy: { serialNumber: "asc" },
         },
       },
-      orderBy: [{ category: "asc" }, { sku: "asc" }],
+      orderBy: [{ category: "asc" }, { name: "asc" }],
     }),
     prisma.location.findMany({
       where: {
@@ -577,7 +566,6 @@ export async function getStockLevelsData() {
 
     return {
       id: item.id,
-      sku: item.sku,
       name: item.name,
       category: item.category,
       trackingMode: item.trackingMode,
@@ -613,8 +601,7 @@ export async function getStockLevelsData() {
         return {
           id: c.id,
           serialNumber: c.serialNumber,
-          assetTag: c.assetTag ?? null,
-          barcode: c.barcode ?? c.assetTag ?? null,
+          barcode: c.barcode ?? null,
           brand: c.brand ?? item.brand ?? null,
           model: c.model ?? item.model ?? null,
           cpu: c.cpu ?? item.cpu ?? null,
@@ -707,7 +694,7 @@ export async function listStockMovements(dateFilter?: {
     where: dateFilter ? { createdAt: dateFilter } : undefined,
     take: 200,
     include: {
-      item: { select: { sku: true, name: true } },
+      item: { select: { name: true } },
       componentUnit: { select: { id: true, serialNumber: true } },
       fromLocation: { select: { name: true, code: true } },
       toLocation: { select: { name: true, code: true } },
@@ -727,7 +714,6 @@ export async function getStockInFormData() {
       prisma.itemCatalog.findMany({
         select: {
           id: true,
-          sku: true,
           name: true,
           category: true,
           categoryLabel: true,
@@ -828,20 +814,9 @@ export async function createInlineLocation(
     throw new Error(`Location "${existing.name}" already exists`);
   }
 
-  const code = await resolveUniqueCode(
-    buildBaseCodeFromName(name, "LOC"),
-    async (candidate) => {
-      const hit = await prisma.location.findFirst({
-        where: { code: { equals: candidate, mode: "insensitive" } },
-        select: { id: true },
-      });
-      return Boolean(hit);
-    },
-  );
-
   return prisma.location.create({
     data: {
-      code,
+      code: generateInternalLocationCode("LOC"),
       name,
       type: LocationType.HQ_STOCK,
       isSystem: false,
@@ -856,28 +831,13 @@ export async function createInlineCatalogItem(
   input: z.infer<typeof quickCreateItemSchema>,
 ) {
   const name = input.name.trim();
-  const requestedSku = input.sku?.trim().toUpperCase() || null;
 
   const existing = await prisma.itemCatalog.findFirst({
-    where: {
-      OR: [
-        { name: { equals: name, mode: "insensitive" } },
-        ...(requestedSku
-          ? [{ sku: { equals: requestedSku, mode: "insensitive" as const } }]
-          : []),
-      ],
-    },
+    where: { name: { equals: name, mode: "insensitive" } },
   });
   if (existing) {
-    throw new Error(`Item "${existing.name}" (${existing.sku}) already exists`);
+    throw new Error(`Item "${existing.name}" already exists`);
   }
-
-  const baseSku =
-    requestedSku ||
-    `KMP-${normalizeCategoryCode(name).slice(0, 10)}-${Math.random()
-      .toString(36)
-      .slice(2, 5)
-      .toUpperCase()}`;
 
   const mappedCategory = KNOWN_ITEM_CATEGORIES.has(input.categoryCode)
     ? (input.categoryCode as ItemCategory)
@@ -888,7 +848,6 @@ export async function createInlineCatalogItem(
 
   const created = await prisma.itemCatalog.create({
     data: {
-      sku: baseSku,
       name,
       category: mappedCategory,
       categoryLabel: customLabel,
@@ -924,8 +883,8 @@ export async function getAdjustBulkFormData() {
   const [items, locations, balances] = await Promise.all([
     prisma.itemCatalog.findMany({
       where: { trackingMode: TrackingMode.BULK },
-      select: { id: true, sku: true, name: true },
-      orderBy: { sku: "asc" },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
     }),
     prisma.location.findMany({
       where: {
@@ -965,9 +924,7 @@ export async function listComponentUnits(filters?: {
             OR: [
               { serialNumber: { contains: q, mode: "insensitive" } },
               { barcode: { contains: q, mode: "insensitive" } },
-              { assetTag: { contains: q, mode: "insensitive" } },
               { model: { contains: q, mode: "insensitive" } },
-              { item: { sku: { contains: q, mode: "insensitive" } } },
               { item: { name: { contains: q, mode: "insensitive" } } },
               { item: { model: { contains: q, mode: "insensitive" } } },
             ],
@@ -977,7 +934,6 @@ export async function listComponentUnits(filters?: {
     include: {
       item: {
         select: {
-          sku: true,
           name: true,
           category: true,
           uom: true,
@@ -1258,7 +1214,6 @@ export async function updateStockUnit(
           item: {
             select: {
               id: true,
-              sku: true,
               name: true,
               model: true,
               unitPrice: true,
@@ -1319,7 +1274,6 @@ export async function updateStockUnit(
           storage: input.storage?.trim() || null,
           os: input.os?.trim() || null,
           barcode: input.barcode?.trim() || null,
-          assetTag: input.assetTag?.trim() || null,
           status: input.status,
           locationId: input.locationId,
           remark: input.remark?.trim() || null,
@@ -1531,7 +1485,6 @@ export async function clearBulkStock(
       where: { id: input.itemId },
       select: {
         id: true,
-        sku: true,
         name: true,
         trackingMode: true,
         uom: true,
@@ -1568,7 +1521,7 @@ export async function clearBulkStock(
       entityType: "StockBalance",
       entityId: item.id,
       action: "BULK_STOCK_CLEARED",
-      summary: `Cleared bulk stock for ${item.name} (${item.sku})`,
+      summary: `Cleared bulk stock for ${item.name}`,
       beforeData: {
         clearedQty: nonZeroBalances.reduce((s, b) => s + b.quantity, 0),
       },

@@ -290,7 +290,7 @@ function escapeTelegramHtml(value: string): string {
 
 function highlightCodeTokens(escapedText: string): string {
   return escapedText.replace(
-    /\b((?:DEP|SCH|PAR|RES|SRV|PO|ST|PUR)-\d{4,8}-[A-Z0-9]+|KMP[A-Z0-9_-]{4,})\b/g,
+    /\b((?:DEP|SCH|PAR|RES|SRV|PO|ST|PUR)-\d{4,8}-[A-Z0-9]+|(?:KMP|FIX|PO)[A-Z0-9_-]{4,})\b/g,
     "<code>$1</code>",
   );
 }
@@ -319,7 +319,6 @@ export function formatTelegramEventMessage(
   options?: {
     appUrl?: string;
     lowStockItems?: Array<{
-      sku: string;
       name: string;
       hqQuantity: number;
       minStockLevel: number;
@@ -411,7 +410,6 @@ export function notifyTelegramEvent(event: TelegramActivityEvent): void {
 
   scheduleAfterResponse(async () => {
     let lowStockItems: Array<{
-      sku: string;
       name: string;
       hqQuantity: number;
       minStockLevel: number;
@@ -472,7 +470,6 @@ export function notifyAuditEvent(params: {
     }
 
     let lowStockItems: Array<{
-      sku: string;
       name: string;
       hqQuantity: number;
       minStockLevel: number;

@@ -612,7 +612,7 @@ function UnrepairableOutcomeFields({
           <div className="grid gap-2 sm:grid-cols-4">
             <div className="space-y-1">
               <Label className="text-[11px]">
-                New Unit ({ticket.componentUnit.item.sku})
+                New Unit ({ticket.componentUnit.item.name})
               </Label>
               <StyledSelect
                 value={newComponentId}
@@ -758,7 +758,7 @@ export function RepairBenchActionPanel({
     })),
     ...bulkSpareParts.map((b) => ({
       value: `item:${b.id}`,
-      label: `${b.name} (${b.sku}) · ${b.hqQuantity} left`,
+      label: `${b.name} · ${b.hqQuantity} left`,
     })),
   ];
 
@@ -1203,7 +1203,7 @@ export function ReplaceTicketActionPanel({
           <div className="grid gap-2 sm:grid-cols-4">
             <div className="space-y-1">
               <Label className="text-[11px]">
-                New Unit ({ticket.componentUnit.item.sku})
+                New Unit ({ticket.componentUnit.item.name})
               </Label>
               <StyledSelect
                 value={newComponentId}

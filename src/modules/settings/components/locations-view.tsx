@@ -144,7 +144,6 @@ export function LocationsView({
       if (!q) return true;
       return (
         loc.name.toLowerCase().includes(q) ||
-        loc.code.toLowerCase().includes(q) ||
         (loc.school?.name ?? "").toLowerCase().includes(q) ||
         (loc.school?.province ?? "").toLowerCase().includes(q) ||
         (loc.school?.focalPerson ?? "").toLowerCase().includes(q) ||

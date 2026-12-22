@@ -45,7 +45,7 @@ export async function createCatalogItemAction(
     notifyTelegramEvent({
       category: "Catalog",
       action: "Product Created",
-      summary: `Added product ${created.name} (${created.sku})`,
+      summary: `Added product ${created.name}`,
       details: [
         `Type: ${categoryText} · ${parsed.data.trackingMode === "SERIALIZED" ? "With Serial Numbers" : "Quantity Only"}`,
       ],
@@ -72,7 +72,7 @@ export async function updateCatalogItemAction(
     notifyTelegramEvent({
       category: "Catalog",
       action: "Product Updated",
-      summary: `${updated.name} (${updated.sku})`,
+      summary: updated.name,
       actor: staff,
       path: "/settings/stock-lists",
     });
@@ -118,7 +118,7 @@ export async function deleteCatalogItemAction(
     const target = await prisma.itemCatalog
       .findUnique({
         where: { id: parsed.data.id },
-        select: { name: true, sku: true },
+        select: { name: true },
       })
       .catch(() => null);
     await catalogService.deleteCatalogItem(parsed.data.id, parsed.data.force);
@@ -127,7 +127,7 @@ export async function deleteCatalogItemAction(
       category: "Catalog",
       action: "Product Deleted",
       summary: target
-        ? `Removed product ${target.name} (${target.sku})`
+        ? `Removed product ${target.name}`
         : "Removed a product from catalog",
       details: [parsed.data.force ? "Removed with all linked records" : null],
       actor: staff,

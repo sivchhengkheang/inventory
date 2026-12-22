@@ -47,7 +47,7 @@ export async function replaceWithNewComponent(
       throw new Error("Replacement unit must be IN_STOCK");
     }
     if (newUnit.itemId !== oldUnit.itemId) {
-      throw new Error("Replacement unit must match the faulty item SKU");
+      throw new Error("Replacement unit must match the faulty product");
     }
 
     const scrapLoc = await getSystemLocation(tx, "SCRAP");

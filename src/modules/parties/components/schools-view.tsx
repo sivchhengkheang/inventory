@@ -43,7 +43,6 @@ import { cn } from "@/lib/utils";
 interface SchoolSummaryRow {
   id: string;
   name: string;
-  code: string | null;
   province: string | null;
   focalPerson: string | null;
   phone: string | null;
@@ -90,7 +89,6 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
       if (!q) return true;
       return (
         s.name.toLowerCase().includes(q) ||
-        (s.code ?? "").toLowerCase().includes(q) ||
         (s.province ?? "").toLowerCase().includes(q) ||
         (s.focalPerson ?? "").toLowerCase().includes(q) ||
         (s.phone ?? "").toLowerCase().includes(q)

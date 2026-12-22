@@ -57,19 +57,9 @@ export function buildBaseCodeFromName(
   return fallbackPrefix;
 }
 
-/** Find a unique code by appending -2, -3, ... when the base code already exists. */
-export async function resolveUniqueCode(
-  baseCode: string,
-  exists: (candidate: string) => Promise<boolean>
-): Promise<string> {
-  if (!(await exists(baseCode))) {
-    return baseCode;
-  }
-  for (let n = 2; n < 1000; n += 1) {
-    const candidate = `${baseCode}-${n}`;
-    if (!(await exists(candidate))) {
-      return candidate;
-    }
-  }
-  return `${baseCode}-${Date.now().toString(36).toUpperCase()}`;
+/** Generate an internal unique code for non-system Location records without exposing codes in UI. */
+export function generateInternalLocationCode(prefix = "LOC"): string {
+  const rand = Math.random().toString(36).slice(2, 10).toUpperCase();
+  const time = Date.now().toString(36).slice(-4).toUpperCase();
+  return `${prefix}_${time}${rand}`;
 }

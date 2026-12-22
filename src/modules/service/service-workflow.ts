@@ -61,7 +61,7 @@ export interface ServiceTicketDetailData {
     status: string;
     warrantyStart: Date | string | null;
     warrantyEnd: Date | string | null;
-    item: { sku: string; name: string };
+    item: { name: string };
     funder: { name: string; phone?: string | null } | null;
     deployment?: {
       id: string;
@@ -77,7 +77,7 @@ export interface ServiceTicketDetailData {
     id: string;
     quantity: number;
     unitCost: string | null;
-    item: { sku: string; name: string };
+    item: { name: string };
     componentUnit?: { id: string; serialNumber: string } | null;
   }>;
   replacement: {
@@ -85,7 +85,7 @@ export interface ServiceTicketDetailData {
     newComponent: {
       id: string;
       serialNumber: string;
-      item: { sku: string; name: string };
+      item: { name: string };
     };
   } | null;
 }
@@ -111,7 +111,6 @@ export interface TechnicianOption {
 
 export interface BulkSparePartOption {
   id: string;
-  sku: string;
   name: string;
   category: string;
   hqQuantity: number;
@@ -122,7 +121,6 @@ export interface SerializedSparePartOption {
   itemId: string;
   serialNumber: string;
   item: {
-    sku: string;
     name: string;
     category: string;
   };

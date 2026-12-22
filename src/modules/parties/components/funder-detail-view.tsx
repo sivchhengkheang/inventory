@@ -50,7 +50,6 @@ type FunderDetailProps = {
         serialNumber: string;
         status: string;
         item: {
-          sku: string;
           name: string;
           category?: string;
           unitPrice: { toString(): string } | string | null;
@@ -72,7 +71,6 @@ type FunderDetailProps = {
       status: string;
       warrantyEnd: Date | string | null;
       item: {
-        sku: string;
         name: string;
         model?: string | null;
         category: string;
