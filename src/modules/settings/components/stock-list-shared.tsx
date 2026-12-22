@@ -277,109 +277,7 @@ export function LookupTabPanel({
             />
           </div>
         ) : (
-          <>
-            <div className="divide-y divide-slate-100 md:hidden">
-              {filteredRows.map((row) => {
-                const isEditing = editingId === row.id;
-                return (
-                  <div
-                    key={row.id}
-                    className="flex items-center justify-between gap-2.5 p-3.5 text-xs"
-                  >
-                    <div className="min-w-0 flex-1">
-                      {isEditing ? (
-                        <div className="flex items-center gap-1.5">
-                          <Input
-                            autoFocus
-                            value={editingLabel}
-                            onChange={(e) => setEditingLabel(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                handleSaveEdit(row.id);
-                              } else if (e.key === "Escape") {
-                                setEditingId(null);
-                              }
-                            }}
-                            className="h-8 w-full text-xs"
-                          />
-                          <Button
-                            type="button"
-                            size="icon-xs"
-                            variant="outline"
-                            disabled={pending || !editingLabel.trim()}
-                            onClick={() => handleSaveEdit(row.id)}
-                            aria-label="Save name"
-                          >
-                            <Check className="h-3.5 w-3.5 text-emerald-600" />
-                          </Button>
-                          <Button
-                            type="button"
-                            size="icon-xs"
-                            variant="ghost"
-                            onClick={() => setEditingId(null)}
-                            aria-label="Cancel edit"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="flex items-center gap-1.5">
-                            <span className="truncate font-semibold text-slate-900">
-                              {row.label}
-                            </span>
-                            {row.isCore ? (
-                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
-                                Core
-                              </span>
-                            ) : null}
-                          </div>
-                          <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
-                            {usageColumnLabel}: {row.usedCount}
-                          </p>
-                        </>
-                      )}
-                    </div>
-                    {!isEditing ? (
-                      <div className="flex shrink-0 items-center gap-1">
-                        <button
-                          type="button"
-                          className={rowActionClassName}
-                          disabled={pending}
-                          onClick={() => {
-                            setEditingId(row.id);
-                            setEditingLabel(row.label);
-                          }}
-                        >
-                          <Pencil className="h-3 w-3" />
-                          Edit
-                        </button>
-                        <Button
-                          type="button"
-                          size="icon-xs"
-                          variant="ghost"
-                          className={cn(
-                            "h-7 w-7 rounded-full",
-                            row.canDelete
-                              ? "text-slate-400 hover:bg-red-50 hover:text-red-600"
-                              : "text-slate-300 hover:bg-slate-100 hover:text-slate-500",
-                          )}
-                          disabled={pending}
-                          onClick={() => handleDelete(row)}
-                          aria-label={`Delete ${row.label}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="hidden md:block">
-              <Table compact className={gridTableClassName}>
+          <Table compact className={gridTableClassName}>
                 <TableHeader>
                   <TableRow className="h-8.5 bg-transparent">
                     <TableHead className="w-[55%]">Name</TableHead>
@@ -487,8 +385,6 @@ export function LookupTabPanel({
                   })}
                 </TableBody>
               </Table>
-            </div>
-          </>
         )}
       </TableSection>
 

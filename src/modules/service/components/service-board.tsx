@@ -474,65 +474,7 @@ export function ServiceBoard({
             />
           </div>
         ) : (
-          <>
-            {/* Mobile ticket cards (< md) */}
-            <div className="divide-y divide-slate-100 md:hidden">
-              {filtered.map((t) => {
-                const warranty = formatWarrantySummary(
-                  t.componentUnit.warrantyEnd
-                    ? new Date(t.componentUnit.warrantyEnd)
-                    : null,
-                );
-                const holder = getTicketHolder(t);
-                return (
-                  <Link
-                    key={t.id}
-                    href={`/service/${t.id}`}
-                    className={cn(
-                      "block space-y-2 p-3 text-xs transition-colors hover:bg-slate-50/75",
-                      t.cancelledAt ? "bg-slate-50/70 opacity-75" : undefined,
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <CodePill className="text-[11px]">{t.ticketNo}</CodePill>
-                      <StatusBadge
-                        value={t.cancelledAt ? "CANCELLED" : t.status}
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-slate-900">
-                        {t.componentUnit.item.name}
-                      </p>
-                      <p className="truncate font-mono text-[11px] text-slate-500">
-                        {t.componentUnit.serialNumber}
-                      </p>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                      <span className="truncate text-slate-700">{holder}</span>
-                      {t.componentUnit.warrantyEnd ? (
-                        <StatusBadge
-                          value={warranty.valid ? "VALID" : "EXPIRED"}
-                          label={warranty.label}
-                          tone={warranty.valid ? "green" : "red"}
-                        />
-                      ) : null}
-                    </div>
-                    <div className="flex items-center justify-between gap-2 text-[10.5px] text-slate-400">
-                      <span className="truncate">
-                        {t.technician?.name ?? "Unassigned"}
-                      </span>
-                      <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
-                        {formatDate(t.collectedAt)}
-                        <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-                      </span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-
-            <div className="hidden md:block">
-            <Table compact className={gridTableClassName}>
+          <Table compact className={gridTableClassName}>
             <TableHeader>
               <TableRow className="h-8.5 bg-transparent">
                 <SortableTableHead
@@ -652,8 +594,6 @@ export function ServiceBoard({
               })}
             </TableBody>
           </Table>
-            </div>
-          </>
         )}
       </TableSection>
     </div>

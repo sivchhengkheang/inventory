@@ -343,68 +343,7 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
             />
           </div>
         ) : (
-          <>
-            <div className="divide-y divide-slate-100 md:hidden">
-              {filtered.map((f) => {
-                const contact =
-                  [f.phone, f.email].filter(Boolean).join(" · ") || "—";
-                return (
-                  <div key={f.id} className="space-y-2 p-3.5 text-xs">
-                    <div className="flex items-start justify-between gap-2">
-                      <Link
-                        href={`/funders/${f.id}`}
-                        className="min-w-0 flex-1 text-slate-800 hover:text-sky-700"
-                      >
-                        <p className="truncate text-[13px] font-semibold">
-                          {f.name}
-                        </p>
-                        {f.organization ? (
-                          <p className="truncate text-[11px] text-slate-400">
-                            {f.organization}
-                          </p>
-                        ) : null}
-                      </Link>
-                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700">
-                        {f._count.components} items
-                      </span>
-                    </div>
-
-                    <p className="truncate text-[11px] text-slate-500">
-                      {contact}
-                    </p>
-
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-slate-500">
-                        <strong className="font-mono text-slate-800">
-                          {f._count.deployments}
-                        </strong>{" "}
-                        {f._count.deployments === 1 ? "order" : "orders"}
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <Link
-                          href={`/funders/${f.id}`}
-                          className={rowActionClassName}
-                        >
-                          View
-                          <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => openEditFunder(f)}
-                          aria-label={`Edit contacts for ${f.name}`}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="hidden md:block">
-              <Table compact className={gridTableClassName}>
+          <Table compact className={gridTableClassName}>
                 <TableHeader>
                   <TableRow className="h-8.5 bg-transparent">
                     <SortableTableHead
@@ -499,8 +438,6 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
                   })}
                 </TableBody>
               </Table>
-            </div>
-          </>
         )}
       </TableSection>
 

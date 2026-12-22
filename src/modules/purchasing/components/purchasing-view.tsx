@@ -889,78 +889,7 @@ export function PurchasingView({
           </div>
         ) : (
           <>
-            <div className="divide-y divide-slate-100 md:hidden">
-              {pagedOrders.map((po) => {
-                const poTotal = po.items.reduce(
-                  (s, l) => s + l.orderedQty * Number(l.unitCost),
-                  0
-                );
-                return (
-                  <div key={po.id} className="space-y-2.5 p-3.5 text-xs">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <CodePill>{po.poNumber}</CodePill>
-                        <div className="mt-0.5 text-[10.5px] tabular-nums text-slate-400">
-                          {formatDate(po.orderDate)}
-                          {po.supplier?.name ? ` · ${po.supplier.name}` : ""}
-                          {` · ${po.createdBy.name}`}
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <StatusBadge value={po.status} />
-                        <div className="mt-1 font-semibold tabular-nums text-slate-900">
-                          {formatCurrency(poTotal)}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      {po.items.map((line) => {
-                        const remaining = line.orderedQty - line.receivedQty;
-                        return (
-                          <div
-                            key={line.id}
-                            className="flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5 first:border-t-0 first:pt-0"
-                          >
-                            <div className="min-w-0 truncate">
-                              <span className="font-medium text-slate-800">
-                                {line.item.name}
-                              </span>{" "}
-                              <span className="text-[11px] tabular-nums text-slate-500">
-                                ({line.receivedQty}/{line.orderedQty} {line.item.uom})
-                              </span>
-                            </div>
-                            {remaining > 0 ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  openReceiveModal(
-                                    po.id,
-                                    po.poNumber,
-                                    line,
-                                    po.supplier?.name ?? null
-                                  )
-                                }
-                                className={rowActionClassName}
-                              >
-                                <span>Receive ({remaining})</span>
-                                <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-                              </button>
-                            ) : (
-                              <span className="shrink-0 text-[11px] font-medium text-emerald-600">
-                                Complete
-                              </span>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="hidden md:block">
-              <Table className={gridTableClassName}>
+            <Table className={gridTableClassName}>
                 <TableHeader>
                   <TableRow className="h-8.5 bg-transparent">
                     <SortableTableHead
@@ -1125,7 +1054,6 @@ export function PurchasingView({
                   })}
                 </TableBody>
               </Table>
-            </div>
 
             <TablePagination
               start={startIdx + 1}

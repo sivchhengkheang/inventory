@@ -718,106 +718,7 @@ export function DeploymentsView({
           </div>
         ) : (
           <>
-            {/* Mobile responsive cards (< md) */}
-            <div className="divide-y divide-slate-100 md:hidden">
-              {filtered.map((d) => {
-                const warrantyEnd = calculateWarrantyEnd(
-                  new Date(d.handoverDate),
-                  d.warrantyMonths,
-                );
-                const summary = formatWarrantySummary(warrantyEnd);
-                const qty =
-                  d.activeUnitsOut ?? (d._count.components || d.stationCount);
-                const recipient = d.recipientName ?? d.funder?.name ?? "—";
-                const phone = d.recipientPhone ?? d.funder?.phone ?? null;
-                const destinationPrimary = d.school
-                  ? d.school.name
-                  : (d.labLocation?.name ?? "External");
-                const destinationSecondary =
-                  d.school && d.labLocation ? d.labLocation.name : null;
-                const canReturn =
-                  !d.returnedAt &&
-                  !d.cancelledAt &&
-                  d.allocationType !== "SCHOOL" &&
-                  qty > 0;
-                const canCancel =
-                  !d.handoverSignedBy && !d.returnedAt && !d.cancelledAt;
-
-                return (
-                  <div
-                    key={d.id}
-                    className={cn(
-                      "space-y-2.5 p-3.5 text-xs",
-                      d.cancelledAt ? "bg-slate-50/60 opacity-75" : undefined,
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-1">
-                          <span className="font-mono text-[12px] font-semibold text-slate-800">
-                            {d.deploymentNo}
-                          </span>
-                          <InlineCopyIcon value={d.deploymentNo} />
-                        </div>
-                        <div className="mt-0.5 text-[10.5px] tabular-nums text-slate-400">
-                          {formatDate(d.handoverDate)}
-                        </div>
-                      </div>
-                      <StatusBadge value={d.allocationType} />
-                    </div>
-
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="truncate font-medium text-slate-800">
-                          {recipient}
-                        </div>
-                        {phone ? (
-                          <div className="truncate font-mono text-[10px] text-slate-400">
-                            {phone}
-                          </div>
-                        ) : null}
-                      </div>
-                      <div className="shrink-0 text-right tabular-nums">
-                        <div
-                          className={cn(
-                            "font-semibold",
-                            d.cancelledAt
-                              ? "text-slate-400 line-through"
-                              : "text-slate-800",
-                          )}
-                        >
-                          {d.totalAmount ? formatCurrency(d.totalAmount) : "—"}
-                        </div>
-                        <div className="text-[10.5px] text-slate-400">
-                          {qty} {qty === 1 ? "item" : "items"}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="truncate text-[11.5px] text-slate-600">
-                      {destinationPrimary}
-                      {destinationSecondary ? (
-                        <span className="text-slate-400">
-                          {" "}
-                          · {destinationSecondary}
-                        </span>
-                      ) : null}
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <div className="flex flex-col items-start gap-0.5">
-                        {renderStatusContent(d, summary)}
-                      </div>
-                      {renderRowActions(d, canReturn, canCancel)}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Desktop responsive table (md+) with balanced column proportions */}
-            <div className="hidden md:block">
-              <Table className="table-fixed [&_td]:px-2 xl:[&_td]:px-3.5 [&_td:first-child]:pl-4 xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 xl:[&_td:last-child]:pr-5 [&_th]:px-2 xl:[&_th]:px-3.5 [&_th:first-child]:pl-4 xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 xl:[&_th:last-child]:pr-5">
+            <Table className="w-full min-w-[920px] xl:min-w-0 xl:table-fixed [&_td]:px-2 xl:[&_td]:px-3.5 [&_td:first-child]:pl-4 xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 xl:[&_td:last-child]:pr-5 [&_th]:px-2 xl:[&_th]:px-3.5 [&_th:first-child]:pl-4 xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 xl:[&_th:last-child]:pr-5">
                 <TableHeader className="bg-slate-50/90 [&_tr]:border-b [&_tr]:border-slate-200/75">
                   <TableRow className="h-8.5 bg-transparent">
                     <SortableTableHead
@@ -1018,7 +919,6 @@ export function DeploymentsView({
                   })}
                 </TableBody>
               </Table>
-            </div>
 
             {/* Subtle Dribbble-style table summary footer */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/50 px-4 py-2 text-[11px] text-slate-500">

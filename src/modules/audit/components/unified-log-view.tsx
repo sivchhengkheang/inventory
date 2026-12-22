@@ -387,59 +387,7 @@ export function UnifiedLogView({
               </div>
             ) : (
               <>
-                <div className="divide-y divide-slate-100 md:hidden">
-                  {pagedMovements.map((m) => {
-                    const routeText = `${m.fromLocation?.name ?? "Office"} → ${m.toLocation?.name ?? "Consumed"}`;
-                    const noteText =
-                      [m.referenceId, m.note].filter(Boolean).join(" · ") ||
-                      null;
-                    return (
-                      <div key={m.id} className="space-y-1.5 p-3.5 text-xs">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="truncate text-[13px] font-semibold text-slate-900">
-                              {m.item.name}{" "}
-                              <span className="font-mono text-[11px] font-medium text-slate-500">
-                                ×{m.quantity}
-                              </span>
-                            </p>
-                            <p className="truncate text-[11px] text-slate-500">
-                              {routeText}
-                            </p>
-                          </div>
-                          <StatusBadge value={m.movementType} />
-                        </div>
-
-                        {m.componentUnit ? (
-                          <CodePill
-                            href={`/inventory/units/${encodeURIComponent(m.componentUnit.serialNumber)}`}
-                            className="text-[11px]"
-                          >
-                            {m.componentUnit.serialNumber}
-                          </CodePill>
-                        ) : null}
-
-                        {noteText ? (
-                          <p className="line-clamp-2 text-[11px] text-slate-600">
-                            {noteText}
-                          </p>
-                        ) : null}
-
-                        <div className="flex items-center justify-between text-[11px] text-slate-400">
-                          <span className="font-medium text-slate-600">
-                            {m.performedBy.name}
-                          </span>
-                          <span className="tabular-nums">
-                            {formatDateTime(m.createdAt)}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="hidden md:block">
-                  <Table compact className={gridTableClassName}>
+                <Table compact className={gridTableClassName}>
                     <TableHeader>
                       <TableRow className="h-8.5 bg-transparent">
                         <SortableTableHead
@@ -522,7 +470,6 @@ export function UnifiedLogView({
                       })}
                     </TableBody>
                   </Table>
-                </div>
 
                 <TablePagination
                   start={movStartIndex + 1}
@@ -585,69 +532,12 @@ export function UnifiedLogView({
               </div>
             ) : (
               <>
-                <div className="divide-y divide-slate-100 md:hidden">
-                  {pagedAuditLogs.map((log) => (
-                    <div key={log.id} className="space-y-1.5 p-3.5 text-xs">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <CodePill className="text-[11px]">
-                              {log.entityType}
-                            </CodePill>
-                            <StatusBadge value={log.action} tone="gray" />
-                          </div>
-                          <p className="mt-1.5 line-clamp-2 text-[12px] font-medium text-slate-900">
-                            {log.summary}
-                          </p>
-                        </div>
-                      </div>
-
-                      {log.reason ? (
-                        <p className="text-[11px] text-slate-500">
-                          Reason: {log.reason}
-                        </p>
-                      ) : null}
-
-                      {log.beforeData || log.afterData ? (
-                        <div className="space-y-0.5 rounded-lg bg-slate-50/90 px-2.5 py-1.5 text-[10.5px] text-slate-600">
-                          {log.beforeData ? (
-                            <p className="truncate">
-                              <span className="font-semibold text-slate-700">
-                                Before:
-                              </span>{" "}
-                              {formatAuditDiff(log.beforeData)}
-                            </p>
-                          ) : null}
-                          {log.afterData ? (
-                            <p className="truncate">
-                              <span className="font-semibold text-emerald-700">
-                                After:
-                              </span>{" "}
-                              {formatAuditDiff(log.afterData)}
-                            </p>
-                          ) : null}
-                        </div>
-                      ) : null}
-
-                      <div className="flex items-center justify-between text-[11px] text-slate-400">
-                        <span className="font-medium text-slate-600">
-                          {log.performedBy.name} · {log.performedBy.role}
-                        </span>
-                        <span className="tabular-nums">
-                          {formatDateTime(log.createdAt)}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="hidden md:block">
-                  <Table compact className={gridTableClassName}>
-                    <TableHeader>
-                      <TableRow className="h-8.5 bg-transparent">
-                        <SortableTableHead
-                          label="Time"
-                          active={auditSortField === "time"}
+                <Table compact className={gridTableClassName}>
+                  <TableHeader>
+                    <TableRow className="h-8.5 bg-transparent">
+                      <SortableTableHead
+                        label="Time"
+                        active={auditSortField === "time"}
                           direction={auditSortDir}
                           onSort={() => toggleAuditSort("time")}
                           className="w-[14%]"
@@ -736,7 +626,6 @@ export function UnifiedLogView({
                       ))}
                     </TableBody>
                   </Table>
-                </div>
 
                 <TablePagination
                   start={auditStartIndex + 1}

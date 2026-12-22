@@ -11,13 +11,13 @@ import { cn, formatSignedCurrency } from "@/lib/utils";
 export const rowActionClassName =
   "inline-flex items-center gap-0.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-sky-700 whitespace-nowrap";
 
-/** Full-width proportional CSS-table grid for 3-8 column tables (md+ fits 100% without overflow). */
+/** Full-width proportional CSS-table grid for 3-8 column tables (lg+ fits 100%, smaller viewports scroll horizontally). */
 export const gridTableClassName =
-  "w-full min-w-[680px] md:min-w-0 md:table-fixed [&_td]:min-w-0 [&_td]:px-2 xl:[&_td]:px-3.5 [&_td:first-child]:pl-4 xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 xl:[&_td:last-child]:pr-5 [&_th]:px-2 xl:[&_th]:px-3.5 [&_th:first-child]:pl-4 xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 xl:[&_th:last-child]:pr-5";
+  "w-full min-w-[760px] lg:min-w-0 lg:table-fixed [&_td]:min-w-0 [&_td]:px-2 xl:[&_td]:px-3.5 [&_td:first-child]:pl-4 xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 xl:[&_td:last-child]:pr-5 [&_th]:px-2 xl:[&_th]:px-3.5 [&_th:first-child]:pl-4 xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 xl:[&_th:last-child]:pr-5";
 
-/** Full-width proportional CSS-table grid for dense 9-10 column tables (lg+ fits 100% without overflow). */
+/** Full-width proportional CSS-table grid for dense 9-10 column tables (xl+ fits 100%, smaller viewports scroll horizontally). */
 export const gridTableDenseClassName =
-  "w-full min-w-[920px] lg:min-w-0 lg:table-fixed [&_td]:min-w-0 [&_td]:px-2 xl:[&_td]:px-3 [&_td:first-child]:pl-4 xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 xl:[&_td:last-child]:pr-5 [&_th]:px-2 xl:[&_th]:px-3 [&_th:first-child]:pl-4 xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 xl:[&_th:last-child]:pr-5";
+  "w-full min-w-[980px] xl:min-w-0 xl:table-fixed [&_td]:min-w-0 [&_td]:px-2 xl:[&_td]:px-3 [&_td:first-child]:pl-4 xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 xl:[&_td:last-child]:pr-5 [&_th]:px-2 xl:[&_th]:px-3 [&_th:first-child]:pl-4 xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 xl:[&_th:last-child]:pr-5";
 
 /** Shared category/tab filter pill class matching the clean hairline aesthetic. */
 export function filterPillClassName(active: boolean): string {
@@ -391,7 +391,7 @@ export function TableSection({
   return (
     <section
       className={cn(
-        "overflow-hidden rounded-xl border border-slate-200/85 bg-white",
+        "min-w-0 overflow-hidden rounded-xl border border-slate-200/85 bg-white",
         className,
       )}
     >
@@ -465,7 +465,7 @@ export function SurfaceSection({
   return (
     <section
       className={cn(
-        "overflow-hidden rounded-xl border border-slate-200/85 bg-white",
+        "min-w-0 overflow-hidden rounded-xl border border-slate-200/85 bg-white",
         className,
       )}
     >

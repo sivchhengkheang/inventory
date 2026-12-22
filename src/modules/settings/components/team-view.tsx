@@ -387,69 +387,7 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
             <EmptyState icon={Users} title="No staff match your search" />
           </div>
         ) : (
-          <>
-            <div className="divide-y divide-slate-100 md:hidden">
-              {filtered.map((member) => (
-                <div key={member.id} className="space-y-2.5 p-3.5 text-xs">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <InitialAvatar
-                        name={member.name}
-                        src={member.avatarUrl}
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate text-[13px] font-semibold text-slate-900">
-                          {member.name}
-                        </p>
-                        <p className="truncate font-mono text-[11px] text-slate-500">
-                          {member.email ??
-                            (member.kidNumber ? `ID ${member.kidNumber}` : "—")}
-                        </p>
-                      </div>
-                    </div>
-                    <StatusBadge
-                      value={member.active ? "ACTIVE" : "RETIRED"}
-                      label={member.active ? "Active" : "Inactive"}
-                      tone={member.active ? "green" : "gray"}
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <StyledSelect
-                      value={member.role}
-                      disabled={pending}
-                      onValueChange={(nextRole) =>
-                        handleRoleChange(member, nextRole)
-                      }
-                      options={ASSIGNABLE_ROLE_OPTIONS}
-                      className="!h-7.5 w-fit !rounded-full border border-slate-200/90 bg-slate-50/80 px-3 py-1 text-xs font-medium shadow-none hover:bg-white"
-                    />
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        className={rowActionClassName}
-                        disabled={pending}
-                        onClick={() => openEditMember(member)}
-                      >
-                        <Pencil className="h-3 w-3" />
-                        Edit
-                      </button>
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        disabled={pending}
-                        onClick={() => toggleActive(member)}
-                      >
-                        {member.active ? "Deactivate" : "Activate"}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="hidden md:block">
-              <Table className={gridTableClassName}>
+          <Table className={gridTableClassName}>
                 <TableHeader>
                   <TableRow className="h-8.5 bg-transparent">
                     <TableHead className="w-[24%]">Name</TableHead>
@@ -520,8 +458,6 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                   ))}
                 </TableBody>
               </Table>
-            </div>
-          </>
         )}
       </TableSection>
     </div>

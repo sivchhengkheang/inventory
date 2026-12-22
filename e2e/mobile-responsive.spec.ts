@@ -60,7 +60,7 @@ test.describe("Mobile & desktop responsive layout", () => {
       ).toBeLessThanOrEqual(overflow.innerWidth);
     }
 
-    // 1. /product: dropdown tabs switch sections & mobile cards render cleanly
+    // 1. /product: dropdown tabs switch sections & unwrapped table scrolls horizontally
     await page.goto("/product", { waitUntil: "networkidle" });
     const sectionDropdown = page.getByRole("combobox", {
       name: /Product section/i,
@@ -69,6 +69,15 @@ test.describe("Mobile & desktop responsive layout", () => {
     await expect(
       page.getByRole("combobox", { name: /Filter items by category/i }),
     ).toBeVisible();
+    const productTable = page.locator('[data-slot="table-container"]').first();
+    await expect(productTable).toBeVisible();
+    const productTableOverflow = await productTable.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(productTableOverflow.scrollWidth).toBeGreaterThan(
+      productTableOverflow.clientWidth,
+    );
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "mobile-product-items.png"),
       fullPage: false,
@@ -80,13 +89,16 @@ test.describe("Mobile & desktop responsive layout", () => {
       page.getByRole("button", { name: /New Category/i }),
     ).toBeVisible();
 
-    // 2. /inventory: dropdown filters + Select mode on mobile card
+    // 2. /inventory: dropdown filters + Select mode on horizontal table
     await page.goto("/inventory", { waitUntil: "networkidle" });
     await expect(
       page.getByRole("combobox", { name: /Filter by category/i }),
     ).toBeVisible();
     await expect(
       page.getByRole("combobox", { name: /Filter by status/i }),
+    ).toBeVisible();
+    await expect(
+      page.locator('[data-slot="table-container"]').first(),
     ).toBeVisible();
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "mobile-inventory.png"),

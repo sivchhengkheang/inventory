@@ -218,80 +218,7 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
             />
           </div>
         ) : (
-          <>
-            <div className="divide-y divide-slate-100 md:hidden">
-              {filtered.map((s) => (
-                <div
-                  key={s.id}
-                  onClick={(e) => {
-                    if ((e.target as HTMLElement).closest("a, button")) return;
-                    router.push(`/schools/${s.id}`);
-                  }}
-                  className="cursor-pointer space-y-2 p-3.5 text-xs transition-colors active:bg-slate-50"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <Link
-                        href={`/schools/${s.id}`}
-                        className="block truncate text-[13px] font-semibold text-slate-900 hover:text-sky-700"
-                      >
-                        {s.name}
-                      </Link>
-                      <p className="truncate text-[11px] text-slate-500">
-                        {[s.province, s.focalPerson, s.phone]
-                          .filter(Boolean)
-                          .join(" · ") || "—"}
-                      </p>
-                    </div>
-                    {s.totalItems === 0 ? (
-                      <StatusBadge value="NONE" label="No Items" tone="gray" />
-                    ) : s.inRepairCount > 0 ? (
-                      <StatusBadge
-                        value="IN_REPAIR"
-                        label={`${s.inRepairCount} Repair`}
-                        tone="red"
-                      />
-                    ) : (
-                      <StatusBadge value="ACTIVE" label="All Good" tone="green" />
-                    )}
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                      <span>
-                        <strong className="font-mono text-slate-800">
-                          {s.labCount}
-                        </strong>{" "}
-                        {s.labCount === 1 ? "lab" : "labs"} ·{" "}
-                        <strong className="font-mono text-slate-800">
-                          {s.totalItems}
-                        </strong>{" "}
-                        items
-                      </span>
-                      {s.mapUrl ? (
-                        <a
-                          href={s.mapUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200/75"
-                        >
-                          <MapPin className="h-3 w-3" />
-                          Map
-                          <ExternalLink className="h-2.5 w-2.5 opacity-70" />
-                        </a>
-                      ) : null}
-                    </div>
-                    <Link href={`/schools/${s.id}`} className={rowActionClassName}>
-                      View
-                      <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="hidden md:block">
-              <Table compact className={gridTableClassName}>
+          <Table compact className={gridTableClassName}>
                 <TableHeader>
                   <TableRow className="h-8.5 bg-transparent">
                     <SortableTableHead
@@ -401,8 +328,6 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
                   ))}
                 </TableBody>
               </Table>
-            </div>
-          </>
         )}
       </TableSection>
     </div>
