@@ -29,7 +29,7 @@ function revalidateServicePaths(ticketId?: string) {
   revalidatePath("/schools");
   revalidatePath("/components");
   revalidatePath("/inventory");
-  revalidatePath("/settings/audit");
+  revalidatePath("/audit-log");
   revalidatePath("/");
 }
 

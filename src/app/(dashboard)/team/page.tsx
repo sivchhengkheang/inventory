@@ -5,7 +5,7 @@ import { listStaffUsers } from "@/modules/settings/settings.service";
 
 export const dynamic = "force-dynamic";
 
-export default async function SettingsTeamPage() {
+export default async function TeamPage() {
   if (!isDatabaseConfigured()) {
     return <DbSetupBanner />;
   }

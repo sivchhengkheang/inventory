@@ -402,7 +402,7 @@ export function TicketDetailView({
               History
             </h3>
             <Link
-              href="/settings/audit"
+              href="/audit-log"
               className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-700 hover:underline"
             >
               Full Log

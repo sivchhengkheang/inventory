@@ -5,7 +5,7 @@ import { listStockListsData } from "@/modules/settings/settings.service";
 
 export const dynamic = "force-dynamic";
 
-export default async function SettingsLocationsPage({
+export default async function LocationsPage({
   searchParams,
 }: {
   searchParams: Promise<{ tab?: string }>;

@@ -373,7 +373,7 @@ export async function syncStaffFromKidClaims(
           ? `${info.name} signed in and needs a role to enter`
           : `${info.name} joined as the first Admin`,
       details: [email ? `Email: ${email}` : null],
-      path: "/settings/team",
+      path: "/team",
     });
   }
 

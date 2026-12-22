@@ -91,22 +91,22 @@ export const SIDEBAR_GROUPS: NavGroup[] = [
     items: [
       {
         label: "Product",
-        href: "/settings/stock-lists",
+        href: "/product",
         icon: SlidersHorizontal,
       },
       {
         label: "Locations",
-        href: "/settings/locations",
+        href: "/locations",
         icon: MapPin,
       },
       {
         label: "Team",
-        href: "/settings/team",
+        href: "/team",
         icon: UserCog,
       },
       {
-        label: "Log",
-        href: "/settings/audit",
+        label: "Audit Log",
+        href: "/audit-log",
         icon: ShieldCheck,
       },
     ],
@@ -141,7 +141,7 @@ export function resolveHeaderContext(pathname: string): HeaderContext {
     return { title: "Inventory / Unit Detail" };
   }
   if (pathname === "/inventory/ledger") {
-    return { title: "Manage / Log" };
+    return { title: "Manage / Audit Log" };
   }
   if (pathname === "/inventory/adjust") {
     return { title: "Inventory / Adjust Qty" };
@@ -182,17 +182,17 @@ export function resolveHeaderContext(pathname: string): HeaderContext {
   if (pathname.startsWith("/reports")) {
     return { title: "Prepare / Reports" };
   }
-  if (pathname.startsWith("/settings/stock-lists")) {
+  if (pathname.startsWith("/product")) {
     return { title: "Manage / Product" };
   }
-  if (pathname.startsWith("/settings/locations")) {
+  if (pathname.startsWith("/locations")) {
     return { title: "Manage / Locations" };
   }
-  if (pathname.startsWith("/settings/team")) {
+  if (pathname.startsWith("/team")) {
     return { title: "Manage / Team" };
   }
-  if (pathname.startsWith("/settings/audit")) {
-    return { title: "Manage / Log" };
+  if (pathname.startsWith("/audit-log")) {
+    return { title: "Manage / Audit Log" };
   }
   if (pathname.startsWith("/settings/appearance")) {
     return { title: "Settings / Appearance" };

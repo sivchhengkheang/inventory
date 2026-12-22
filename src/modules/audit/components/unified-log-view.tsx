@@ -303,7 +303,7 @@ export function UnifiedLogView({
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Log"
+        title="Audit Log"
         actions={
           activeTab === "movements" ? (
             <div className="flex flex-wrap items-center gap-2">

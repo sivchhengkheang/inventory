@@ -92,7 +92,7 @@ export async function GET(request: NextRequest) {
       id: i.id,
       label: i.name,
       sublabel: i.model ?? "Product",
-      href: `/settings/stock-lists`,
+      href: `/product`,
     })),
   ];
 

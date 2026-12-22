@@ -16,10 +16,10 @@ const DASHBOARD_ROUTES: Array<{ path: string; heading: RegExp }> = [
   { path: "/service/repair", heading: /Repair/i },
   { path: "/service/return", heading: /Return/i },
   { path: "/reports", heading: /Reports/i },
-  { path: "/settings/stock-lists", heading: /Product/i },
-  { path: "/settings/locations", heading: /Locations/i },
-  { path: "/settings/team", heading: /Staff & Roles/i },
-  { path: "/settings/audit", heading: /Log/i },
+  { path: "/product", heading: /Product/i },
+  { path: "/locations", heading: /Locations/i },
+  { path: "/team", heading: /Staff & Roles/i },
+  { path: "/audit-log", heading: /Audit Log/i },
   { path: "/settings/appearance", heading: /Theme Style/i },
 ];
 

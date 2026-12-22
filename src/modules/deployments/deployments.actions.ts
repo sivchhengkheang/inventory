@@ -23,8 +23,8 @@ function revalidateDeploymentRoutes(schoolId?: string | null) {
   revalidatePath("/funders");
   revalidatePath("/inventory");
   revalidatePath("/components");
-  revalidatePath("/settings/stock-lists");
-  revalidatePath("/settings/audit");
+  revalidatePath("/product");
+  revalidatePath("/audit-log");
   revalidatePath("/reports");
   revalidatePath("/");
 }

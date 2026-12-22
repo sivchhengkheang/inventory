@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { CatalogCombobox } from "@/components/shared/catalog-combobox";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   CodePill,
@@ -24,7 +25,12 @@ import {
   rowActionClassName,
   TableSection,
 } from "@/components/shared/page-palette";
+import {
+  SortableTableHead,
+  type SortDirection,
+} from "@/components/shared/sortable-head";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { TablePagination } from "@/components/shared/table-pagination";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -52,9 +58,21 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import {
+  createInlineSupplierAction,
   createPurchaseOrderAction,
   receivePurchaseOrderItemAction,
 } from "@/modules/purchasing/purchasing.actions";
+
+type SupplierRow = { id: string; name: string; phone: string | null };
+
+function getTodayInputDate(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Phnom_Penh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
 
 type CatalogRow = {
   id: string;
@@ -84,6 +102,7 @@ type PurchaseOrderRow = {
   orderDate: Date | string;
   expectedDate: Date | string | null;
   notes: string | null;
+  supplier: { id: string; name: string } | null;
   createdBy: { name: string };
   items: OrderLineRow[];
 };
@@ -99,42 +118,59 @@ export function PurchasingView({
   orders,
   catalogItems,
   locations,
+  suppliers,
   initialSkuId,
 }: {
   orders: PurchaseOrderRow[];
   catalogItems: CatalogRow[];
   locations: LocationRow[];
+  suppliers: SupplierRow[];
   initialSkuId?: string;
 }) {
   const [pending, startTransition] = useTransition();
   const [createOpen, setCreateOpen] = useState(Boolean(initialSkuId));
-  const [poNumber, setPoNumber] = useState("");
+  const [addedSuppliers, setAddedSuppliers] = useState<SupplierRow[]>([]);
+  const localSuppliers = useMemo(() => {
+    const byId = new Map<string, SupplierRow>();
+    for (const s of suppliers) byId.set(s.id, s);
+    for (const s of addedSuppliers) byId.set(s.id, s);
+    return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [suppliers, addedSuppliers]);
+
+  const [supplierId, setSupplierId] = useState("");
+  const [orderDate, setOrderDate] = useState(getTodayInputDate);
   const [expectedDate, setExpectedDate] = useState("");
   const [notes, setNotes] = useState("");
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [sortField, setSortField] = useState<"order" | "received" | "total" | "status">("order");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
-  const starterItem =
-    catalogItems.find((i) => i.id === initialSkuId) ?? catalogItems[0];
+  const preselectedItem = initialSkuId
+    ? catalogItems.find((i) => i.id === initialSkuId)
+    : undefined;
   const [lines, setLines] = useState<
     Array<{ itemId: string; orderedQty: string; unitCost: string }>
   >(
-    starterItem
+    preselectedItem
       ? [
           {
-            itemId: starterItem.id,
-            orderedQty: "10",
-            unitCost: starterItem.unitCost ?? "0",
+            itemId: preselectedItem.id,
+            orderedQty: "1",
+            unitCost: preselectedItem.unitCost ?? "0",
           },
         ]
-      : []
+      : [{ itemId: "", orderedQty: "0", unitCost: "0" }]
   );
 
   // Receive modal state
   const [receiveTarget, setReceiveTarget] = useState<{
     poId: string;
     poNumber: string;
+    supplierName: string | null;
     line: OrderLineRow;
   } | null>(null);
   const defaultLoc =
@@ -147,19 +183,41 @@ export function PurchasingView({
   const [receiveNote, setReceiveNote] = useState("");
 
   function handleAddLine() {
-    const first = catalogItems[0];
-    if (!first) return;
     setLines((prev) => [
       ...prev,
-      { itemId: first.id, orderedQty: "5", unitCost: first.unitCost ?? "0" },
+      { itemId: "", orderedQty: "0", unitCost: "0" },
     ]);
+  }
+
+  async function handleCreateSupplier(label: string) {
+    const res = await createInlineSupplierAction({ name: label });
+    if (!res.ok) {
+      throw new Error(res.error);
+    }
+    const created: SupplierRow = {
+      id: res.data.id,
+      name: res.data.name,
+      phone: res.data.phone,
+    };
+    setAddedSuppliers((prev) => [...prev, created]);
+    toast.success(`Added supplier "${created.name}"`);
+    return { value: created.id, label: created.name };
   }
 
   function handleCreatePo(e: FormEvent) {
     e.preventDefault();
+    if (lines.some((l) => !l.itemId)) {
+      toast.error("Select an item for every order line");
+      return;
+    }
+    if (lines.some((l) => (Number(l.orderedQty) || 0) < 1)) {
+      toast.error("Quantity must be at least 1 for every item");
+      return;
+    }
     startTransition(async () => {
       const res = await createPurchaseOrderAction({
-        poNumber: poNumber || undefined,
+        supplierId: supplierId || null,
+        orderDate: orderDate || null,
         expectedDate: expectedDate || null,
         notes,
         items: lines.map((l) => ({
@@ -174,14 +232,22 @@ export function PurchasingView({
       }
       toast.success(`Created ${res.data.poNumber}`);
       setCreateOpen(false);
-      setPoNumber("");
+      setSupplierId("");
+      setOrderDate(getTodayInputDate());
+      setExpectedDate("");
       setNotes("");
+      setLines([{ itemId: "", orderedQty: "0", unitCost: "0" }]);
     });
   }
 
-  function openReceiveModal(poId: string, poNum: string, line: OrderLineRow) {
+  function openReceiveModal(
+    poId: string,
+    poNum: string,
+    line: OrderLineRow,
+    supplierName: string | null = null
+  ) {
     const remaining = line.orderedQty - line.receivedQty;
-    setReceiveTarget({ poId, poNumber: poNum, line });
+    setReceiveTarget({ poId, poNumber: poNum, supplierName, line });
     setReceiveQty(String(Math.max(1, remaining)));
     setReceiveSerials("");
     setReceiveNote("");
@@ -241,6 +307,7 @@ export function PurchasingView({
       if (!q) return true;
       return (
         po.poNumber.toLowerCase().includes(q) ||
+        (po.supplier?.name ?? "").toLowerCase().includes(q) ||
         po.createdBy.name.toLowerCase().includes(q) ||
         (po.notes ?? "").toLowerCase().includes(q) ||
         po.items.some((l) => l.item.name.toLowerCase().includes(q))
@@ -248,12 +315,51 @@ export function PurchasingView({
     });
   }, [orders, statusFilter, q]);
 
-  const filteredTotalValue = filteredOrders.reduce(
-    (sum, po) =>
-      sum +
-      po.items.reduce((s, l) => s + l.orderedQty * Number(l.unitCost), 0),
-    0
-  );
+  function toggleSort(field: "order" | "received" | "total" | "status") {
+    if (sortField === field) {
+      setSortDirection((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDirection(field === "order" ? "desc" : "asc");
+    }
+    setPage(1);
+  }
+
+  const sortedOrders = useMemo(() => {
+    const dir = sortDirection === "asc" ? 1 : -1;
+    const statusRank: Record<string, number> = {
+      ORDERED: 0,
+      PARTIAL: 1,
+      RECEIVED: 2,
+    };
+    return [...filteredOrders].sort((a, b) => {
+      if (sortField === "order") {
+        const dateCmp =
+          new Date(a.orderDate).getTime() - new Date(b.orderDate).getTime();
+        if (dateCmp !== 0) return dateCmp * dir;
+        return a.poNumber.localeCompare(b.poNumber) * dir;
+      }
+      if (sortField === "received") {
+        const aRec = a.items.reduce((s, l) => s + l.receivedQty, 0);
+        const bRec = b.items.reduce((s, l) => s + l.receivedQty, 0);
+        if (aRec !== bRec) return (aRec - bRec) * dir;
+        const aOrd = a.items.reduce((s, l) => s + l.orderedQty, 0);
+        const bOrd = b.items.reduce((s, l) => s + l.orderedQty, 0);
+        return (aOrd - bOrd) * dir;
+      }
+      if (sortField === "total") {
+        const aTot = a.items.reduce((s, l) => s + l.orderedQty * Number(l.unitCost), 0);
+        const bTot = b.items.reduce((s, l) => s + l.orderedQty * Number(l.unitCost), 0);
+        return (aTot - bTot) * dir;
+      }
+      return ((statusRank[a.status] ?? 9) - (statusRank[b.status] ?? 9)) * dir;
+    });
+  }, [filteredOrders, sortField, sortDirection]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedOrders.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * pageSize;
+  const pagedOrders = sortedOrders.slice(startIdx, startIdx + pageSize);
 
   return (
     <div className="space-y-4">
@@ -304,18 +410,47 @@ export function PurchasingView({
             <DialogTitle className="text-sm">New Order</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleCreatePo} className="space-y-3">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs">Purchased From (Supplier / Partner)</Label>
+                {supplierId ? (
+                  <button
+                    type="button"
+                    onClick={() => setSupplierId("")}
+                    className="text-[11px] font-medium text-slate-400 hover:text-slate-700"
+                  >
+                    Clear
+                  </button>
+                ) : null}
+              </div>
+              <CatalogCombobox
+                value={supplierId}
+                onValueChange={setSupplierId}
+                options={localSuppliers.map((s) => ({
+                  value: s.id,
+                  label: s.name,
+                  sublabel: s.phone ?? undefined,
+                }))}
+                fieldLabel="Supplier / Partner"
+                placeholder="Select local supplier or partner (optional)"
+                searchPlaceholder="Search supplier or type to add..."
+                onCreateNew={handleCreateSupplier}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
               <div className="space-y-1">
-                <Label className="text-xs">Order # (optional)</Label>
+                <Label className="text-xs">Purchase Date</Label>
                 <Input
-                  value={poNumber}
-                  onChange={(e) => setPoNumber(e.target.value)}
-                  placeholder="Auto (PO2026_0001)"
-                  className="h-9 font-mono text-xs"
+                  type="date"
+                  value={orderDate}
+                  onChange={(e) => setOrderDate(e.target.value)}
+                  className="h-9 text-xs"
+                  required
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Arrival ETA</Label>
+                <Label className="text-xs">Arrival ETA (optional)</Label>
                 <Input
                   type="date"
                   value={expectedDate}
@@ -341,12 +476,22 @@ export function PurchasingView({
                   Add Line
                 </Button>
               </div>
-              {lines.map((line, index) => (
+              <div className="grid grid-cols-12 items-center gap-2 px-0.5 text-[10.5px] font-medium text-slate-500">
+                <span className="col-span-5">Item</span>
+                <span className="col-span-2">Qty</span>
+                <span className="col-span-2">Unit Price ($)</span>
+                <span className="col-span-2 text-right">Subtotal</span>
+                <span className="col-span-1" />
+              </div>
+              {lines.map((line, index) => {
+                const lineSubtotal =
+                  (Number(line.orderedQty) || 0) * (Number(line.unitCost) || 0);
+                return (
                 <div
                   key={index}
                   className="grid grid-cols-12 items-center gap-2"
                 >
-                  <div className="col-span-6">
+                  <div className="col-span-5">
                     <Select
                       value={line.itemId}
                       onValueChange={(v) => {
@@ -358,20 +503,28 @@ export function PurchasingView({
                               ? {
                                   ...row,
                                   itemId: v,
-                                  unitCost: found?.unitCost ?? row.unitCost,
+                                  orderedQty:
+                                    Number(row.orderedQty) > 0
+                                      ? row.orderedQty
+                                      : "1",
+                                  unitCost: found?.unitCost ?? "0",
                                 }
                               : row
                           )
                         );
                       }}
                     >
-                      <SelectTrigger className="h-8 text-xs">
+                      <SelectTrigger className="h-8 w-full text-xs">
                         <SelectValue>
                           {(() => {
                             const found = catalogItems.find(
                               (i) => i.id === line.itemId
                             );
-                            return found ? found.name : "Select item";
+                            return found ? (
+                              <span className="truncate">{found.name}</span>
+                            ) : (
+                              <span className="text-slate-400">Select item...</span>
+                            );
                           })()}
                         </SelectValue>
                       </SelectTrigger>
@@ -387,7 +540,7 @@ export function PurchasingView({
                   <div className="col-span-2">
                     <Input
                       type="number"
-                      min={1}
+                      min={0}
                       value={line.orderedQty}
                       onChange={(e) =>
                         setLines((prev) =>
@@ -402,7 +555,7 @@ export function PurchasingView({
                       className="h-8 font-mono text-xs"
                     />
                   </div>
-                  <div className="col-span-3">
+                  <div className="col-span-2">
                     <Input
                       type="number"
                       step="0.01"
@@ -417,9 +570,12 @@ export function PurchasingView({
                           )
                         )
                       }
-                      placeholder="Unit $"
+                      placeholder="0.00"
                       className="h-8 font-mono text-xs"
                     />
+                  </div>
+                  <div className="col-span-2 text-right font-mono text-[11px] font-medium tabular-nums text-slate-700">
+                    {formatCurrency(lineSubtotal)}
                   </div>
                   <div className="col-span-1 text-right">
                     {lines.length > 1 ? (
@@ -437,7 +593,8 @@ export function PurchasingView({
                     ) : null}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="space-y-1">
@@ -475,94 +632,181 @@ export function PurchasingView({
           if (!v) setReceiveTarget(null);
         }}
       >
-        <DialogContent>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-sm">
-              Receive Against {receiveTarget?.poNumber}
+            <DialogTitle className="flex items-center gap-2 text-sm">
+              <span>Receive Items</span>
+              {receiveTarget ? (
+                <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
+                  {receiveTarget.poNumber}
+                </span>
+              ) : null}
             </DialogTitle>
           </DialogHeader>
-          {receiveTarget ? (
-            <form onSubmit={handleReceive} className="space-y-3">
-              <p className="text-xs text-slate-600">
-                Item: <strong>{receiveTarget.line.item.name}</strong> (
-                {receiveTarget.line.receivedQty}/
-                {receiveTarget.line.orderedQty} received)
-              </p>
-              <div className="space-y-1">
-                <Label className="text-xs">Stock Location</Label>
-                <Select
-                  value={receiveLocationId}
-                  onValueChange={(v) => v && setReceiveLocationId(v)}
-                >
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue>
-                      {locations.find((l) => l.id === receiveLocationId)?.name ??
-                        "Select location"}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {locations.map((loc) => (
-                      <SelectItem key={loc.id} value={loc.id}>
-                        {loc.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              {receiveTarget.line.item.trackingMode === "SERIALIZED" ? (
-                <div className="space-y-1">
-                  <Label className="text-xs">
-                    Scan Serial Numbers (max{" "}
-                    {receiveTarget.line.orderedQty -
-                      receiveTarget.line.receivedQty}
-                    )
-                  </Label>
-                  <Textarea
-                    rows={4}
-                    required
-                    value={receiveSerials}
-                    onChange={(e) => setReceiveSerials(e.target.value)}
-                    placeholder="One serial per line..."
-                    className="font-mono text-xs"
-                  />
+          {receiveTarget ? (() => {
+            const { line, supplierName } = receiveTarget;
+            const remaining = Math.max(0, line.orderedQty - line.receivedQty);
+            const pct =
+              line.orderedQty > 0
+                ? Math.min(100, Math.round((line.receivedQty / line.orderedQty) * 100))
+                : 0;
+            const isSerialized = line.item.trackingMode === "SERIALIZED";
+            const rawSerials = receiveSerials
+              .split(/[\n,\s]+/)
+              .map((s) => s.trim())
+              .filter(Boolean);
+            const uniqueSerials = Array.from(new Set(rawSerials));
+            const hasDuplicateInput = rawSerials.length !== uniqueSerials.length;
+            const parsedBulkQty = Number(receiveQty) || 0;
+            const activeCount = isSerialized ? uniqueSerials.length : parsedBulkQty;
+            const exceedsRemaining = activeCount > remaining;
+            const canSubmit =
+              !pending &&
+              Boolean(receiveLocationId) &&
+              activeCount >= 1 &&
+              !exceedsRemaining;
+
+            return (
+              <form onSubmit={handleReceive} className="space-y-3.5">
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/75 p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900">
+                        {line.item.name}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {isSerialized ? "Serialized tracking" : "Bulk quantity"} ·{" "}
+                        {supplierName ?? "Direct Purchase"}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-sky-700 ring-1 ring-inset ring-sky-200/80">
+                      {remaining} left
+                    </span>
+                  </div>
+                  <div className="mt-2.5 space-y-1">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+                      <div
+                        className="h-full rounded-full bg-emerald-500 transition-all"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] tabular-nums text-slate-500">
+                      <span>
+                        {line.receivedQty} of {line.orderedQty} {line.item.uom} received
+                      </span>
+                      <span>{pct}%</span>
+                    </div>
+                  </div>
                 </div>
-              ) : (
-                <div className="space-y-1">
-                  <Label className="text-xs">Quantity Received</Label>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Stock Location</Label>
+                  <Select
+                    value={receiveLocationId}
+                    onValueChange={(v) => v && setReceiveLocationId(v)}
+                  >
+                    <SelectTrigger className="h-9 w-full rounded-lg border-slate-200 bg-white text-xs">
+                      <SelectValue>
+                        {locations.find((l) => l.id === receiveLocationId)?.name ??
+                          "Select location"}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {locations.map((loc) => (
+                        <SelectItem key={loc.id} value={loc.id}>
+                          {loc.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {isSerialized ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label className="text-xs">Scan Serial Numbers</Label>
+                      <span
+                        className={
+                          exceedsRemaining
+                            ? "rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-rose-700"
+                            : uniqueSerials.length > 0
+                              ? "rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-700"
+                              : "rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-500"
+                        }
+                      >
+                        {uniqueSerials.length} / {remaining}
+                      </span>
+                    </div>
+                    <Textarea
+                      rows={4}
+                      required
+                      value={receiveSerials}
+                      onChange={(e) => setReceiveSerials(e.target.value)}
+                      placeholder="Scan or paste serials (one per line)..."
+                      className="min-h-24 w-full resize-y font-mono text-xs"
+                    />
+                    {exceedsRemaining ? (
+                      <p className="text-[11px] text-rose-600">
+                        Too many serials — only {remaining} left to receive on this order.
+                      </p>
+                    ) : hasDuplicateInput ? (
+                      <p className="text-[11px] text-amber-600">
+                        Duplicate serials detected in list — duplicates will be skipped.
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-slate-400">
+                        Separate serials by new line, space, or comma.
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label className="text-xs">Quantity Received</Label>
+                      <button
+                        type="button"
+                        onClick={() => setReceiveQty(String(remaining))}
+                        className="text-[11px] font-medium text-sky-700 hover:underline"
+                      >
+                        Fill remaining ({remaining})
+                      </button>
+                    </div>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={remaining}
+                      required
+                      value={receiveQty}
+                      onChange={(e) => setReceiveQty(e.target.value)}
+                      className="h-9 w-full font-mono text-xs"
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Receiving Note (optional)</Label>
                   <Input
-                    type="number"
-                    min={1}
-                    max={
-                      receiveTarget.line.orderedQty -
-                      receiveTarget.line.receivedQty
-                    }
-                    required
-                    value={receiveQty}
-                    onChange={(e) => setReceiveQty(e.target.value)}
-                    className="h-9 font-mono text-xs"
+                    value={receiveNote}
+                    onChange={(e) => setReceiveNote(e.target.value)}
+                    placeholder="Delivery slip # or packing note..."
+                    className="h-9 w-full text-xs"
                   />
                 </div>
-              )}
-              <div className="space-y-1">
-                <Label className="text-xs">Receiving Note (optional)</Label>
-                <Input
-                  value={receiveNote}
-                  onChange={(e) => setReceiveNote(e.target.value)}
-                  placeholder="Delivery note / packing slip ref"
-                  className="h-9 text-xs"
-                />
-              </div>
-              <Button
-                type="submit"
-                size="sm"
-                className="h-9 w-full text-xs"
-                disabled={pending}
-              >
-                <PackageCheck className="h-4 w-4" />
-                Confirm Receipt into Stock
-              </Button>
-            </form>
-          ) : null}
+
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="h-9 w-full text-xs font-medium"
+                  disabled={!canSubmit}
+                >
+                  <PackageCheck className="h-4 w-4" />
+                  {activeCount > 0 && !exceedsRemaining
+                    ? `Receive ${activeCount} ${activeCount === 1 ? "Item" : "Items"} into Stock`
+                    : "Confirm Receipt into Stock"}
+                </Button>
+              </form>
+            );
+          })() : null}
         </DialogContent>
       </Dialog>
 
@@ -574,7 +818,10 @@ export function PurchasingView({
                 <button
                   key={opt.value}
                   type="button"
-                  onClick={() => setStatusFilter(opt.value)}
+                  onClick={() => {
+                    setStatusFilter(opt.value);
+                    setPage(1);
+                  }}
                   className={filterTabClassName(statusFilter === opt.value)}
                 >
                   {opt.label}
@@ -586,14 +833,20 @@ export function PurchasingView({
               <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <Input
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Search order #, item, staff..."
                 className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
               />
               {query ? (
                 <button
                   type="button"
-                  onClick={() => setQuery("")}
+                  onClick={() => {
+                    setQuery("");
+                    setPage(1);
+                  }}
                   aria-label="Clear search"
                   className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
                 >
@@ -603,25 +856,8 @@ export function PurchasingView({
             </div>
           </>
         }
-        footer={
-          filteredOrders.length > 0 ? (
-            <>
-              <span>
-                Showing{" "}
-                <strong className="font-medium text-slate-700">
-                  {filteredOrders.length}
-                </strong>{" "}
-                {filteredOrders.length === 1 ? "order" : "orders"} ·{" "}
-                <strong className="font-medium text-slate-700">
-                  {formatCurrency(filteredTotalValue)}
-                </strong>
-              </span>
-              <span>Latest orders</span>
-            </>
-          ) : undefined
-        }
       >
-        {filteredOrders.length === 0 ? (
+        {sortedOrders.length === 0 ? (
           <div className="p-4">
             <EmptyState
               icon={ShoppingCart}
@@ -648,7 +884,7 @@ export function PurchasingView({
         ) : (
           <>
             <div className="divide-y divide-slate-100 md:hidden">
-              {filteredOrders.map((po) => {
+              {pagedOrders.map((po) => {
                 const poTotal = po.items.reduce(
                   (s, l) => s + l.orderedQty * Number(l.unitCost),
                   0
@@ -658,8 +894,10 @@ export function PurchasingView({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <CodePill>{po.poNumber}</CodePill>
-                        <div className="mt-0.5 text-[10.5px] text-slate-400">
-                          {formatDate(po.orderDate)} · {po.createdBy.name}
+                        <div className="mt-0.5 text-[10.5px] tabular-nums text-slate-400">
+                          {formatDate(po.orderDate)}
+                          {po.supplier?.name ? ` · ${po.supplier.name}` : ""}
+                          {` · ${po.createdBy.name}`}
                         </div>
                       </div>
                       <div className="text-right">
@@ -675,25 +913,30 @@ export function PurchasingView({
                         return (
                           <div
                             key={line.id}
-                            className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-1.5"
+                            className="flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5 first:border-t-0 first:pt-0"
                           >
                             <div className="min-w-0 truncate">
                               <span className="font-medium text-slate-800">
                                 {line.item.name}
                               </span>{" "}
                               <span className="text-[11px] tabular-nums text-slate-500">
-                                ({line.receivedQty}/{line.orderedQty})
+                                ({line.receivedQty}/{line.orderedQty} {line.item.uom})
                               </span>
                             </div>
                             {remaining > 0 ? (
                               <button
                                 type="button"
                                 onClick={() =>
-                                  openReceiveModal(po.id, po.poNumber, line)
+                                  openReceiveModal(
+                                    po.id,
+                                    po.poNumber,
+                                    line,
+                                    po.supplier?.name ?? null
+                                  )
                                 }
                                 className={rowActionClassName}
                               >
-                                <span>Receive</span>
+                                <span>Receive ({remaining})</span>
                                 <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
                               </button>
                             ) : (
@@ -714,84 +957,162 @@ export function PurchasingView({
               <Table className={gridTableClassName}>
                 <TableHeader>
                   <TableRow className="h-8.5 bg-transparent">
-                    <TableHead className="w-[16%]">Order</TableHead>
-                    <TableHead className="w-[12%]">Status</TableHead>
-                    <TableHead className="w-[14%]">Date / ETA</TableHead>
-                    <TableHead className="w-[44%]">Items</TableHead>
-                    <TableHead className="w-[14%] text-right">Cost</TableHead>
+                    <SortableTableHead
+                      label="Order"
+                      active={sortField === "order"}
+                      direction={sortDirection}
+                      onSort={() => toggleSort("order")}
+                      className="h-8.5 w-[15%] py-1.5"
+                    />
+                    <TableHead className="h-8.5 w-[25%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                      Items
+                    </TableHead>
+                    <SortableTableHead
+                      label="Received"
+                      active={sortField === "received"}
+                      direction={sortDirection}
+                      onSort={() => toggleSort("received")}
+                      className="h-8.5 w-[13%] py-1.5"
+                    />
+                    <SortableTableHead
+                      label="Total"
+                      active={sortField === "total"}
+                      direction={sortDirection}
+                      onSort={() => toggleSort("total")}
+                      className="h-8.5 w-[11%] py-1.5"
+                    />
+                    <TableHead className="h-8.5 w-[15%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                      Supplier
+                    </TableHead>
+                    <SortableTableHead
+                      label="Status"
+                      active={sortField === "status"}
+                      direction={sortDirection}
+                      onSort={() => toggleSort("status")}
+                      className="h-8.5 w-[10%] py-1.5"
+                    />
+                    <TableHead className="h-8.5 w-[11%] py-1.5 text-right text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                      Actions
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredOrders.map((po) => {
+                  {pagedOrders.map((po) => {
                     const poTotal = po.items.reduce(
                       (s, l) => s + l.orderedQty * Number(l.unitCost),
                       0
                     );
+                    const hasNotes = Boolean(po.notes?.trim());
                     return (
-                      <TableRow key={po.id} className="align-top text-xs">
-                        <TableCell className="py-3.5">
+                      <TableRow
+                        key={po.id}
+                        className="group/row align-top text-xs transition-colors hover:bg-slate-50/75"
+                      >
+                        <TableCell className="py-3">
                           <CodePill>{po.poNumber}</CodePill>
-                          <div className="mt-0.5 text-[11px] text-slate-400">
-                            {po.createdBy.name}
+                          <div className="mt-0.5 text-[11px] tabular-nums text-slate-400">
+                            {formatDate(po.orderDate)}
                           </div>
                         </TableCell>
-                        <TableCell className="py-3.5">
-                          <StatusBadge value={po.status} />
-                        </TableCell>
-                        <TableCell className="py-3.5 tabular-nums text-slate-600">
-                          <div>{formatDate(po.orderDate)}</div>
-                          {po.expectedDate ? (
-                            <div className="mt-0.5 text-[11px] text-slate-400">
-                              ETA {formatDate(po.expectedDate)}
-                            </div>
+                        <TableCell className="py-3">
+                          <div className="space-y-1.5">
+                            {po.items.map((line) => (
+                              <div key={line.id} className="min-w-0 leading-5">
+                                <span className="block truncate font-medium text-slate-800">
+                                  {line.item.name}
+                                </span>
+                                {Number(line.unitCost) > 0 ? (
+                                  <span className="text-[11px] tabular-nums text-slate-400">
+                                    {formatCurrency(line.unitCost)} / {line.item.uom}
+                                  </span>
+                                ) : null}
+                              </div>
+                            ))}
+                          </div>
+                          {hasNotes ? (
+                            <p
+                              title={po.notes ?? undefined}
+                              className="mt-1 truncate text-[11px] text-slate-400"
+                            >
+                              {po.notes}
+                            </p>
                           ) : null}
                         </TableCell>
-                        <TableCell className="py-2.5">
+                        <TableCell className="py-3">
                           <div className="space-y-1.5">
                             {po.items.map((line) => {
-                              const remaining =
-                                line.orderedQty - line.receivedQty;
+                              const done = line.receivedQty >= line.orderedQty;
+                              const partial =
+                                line.receivedQty > 0 &&
+                                line.receivedQty < line.orderedQty;
                               return (
                                 <div
                                   key={line.id}
-                                  className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-1.5"
+                                  className="leading-5 tabular-nums"
                                 >
-                                  <div>
-                                    <span className="font-medium text-slate-800">
-                                      {line.item.name}
-                                    </span>{" "}
-                                    <span className="text-[11px] tabular-nums text-slate-500">
-                                      ({line.receivedQty}/{line.orderedQty}{" "}
-                                      {line.item.uom})
-                                    </span>
-                                  </div>
-                                  {remaining > 0 ? (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        openReceiveModal(
-                                          po.id,
-                                          po.poNumber,
-                                          line
-                                        )
-                                      }
-                                      className={rowActionClassName}
-                                    >
-                                      <span>Receive ({remaining})</span>
-                                      <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-                                    </button>
-                                  ) : (
-                                    <span className="text-[11px] font-medium text-emerald-600">
-                                      Complete
-                                    </span>
-                                  )}
+                                  <span
+                                    className={
+                                      done
+                                        ? "font-medium text-emerald-700"
+                                        : partial
+                                          ? "font-medium text-amber-700"
+                                          : "font-medium text-slate-700"
+                                    }
+                                  >
+                                    {line.receivedQty}/{line.orderedQty}
+                                  </span>{" "}
+                                  <span className="text-[11px] text-slate-400">
+                                    {line.item.uom}
+                                  </span>
                                 </div>
                               );
                             })}
                           </div>
                         </TableCell>
-                        <TableCell className="py-3.5 text-right font-semibold tabular-nums text-slate-900">
+                        <TableCell className="py-3 font-semibold tabular-nums text-slate-900">
                           {formatCurrency(poTotal)}
+                        </TableCell>
+                        <TableCell className="py-3">
+                          <div className="truncate font-medium text-slate-800">
+                            {po.supplier?.name ?? "Direct Purchase"}
+                          </div>
+                          <div className="mt-0.5 truncate text-[11px] text-slate-400">
+                            {po.createdBy.name}
+                            {po.expectedDate
+                              ? ` · ETA ${formatDate(po.expectedDate)}`
+                              : ""}
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-3">
+                          <StatusBadge value={po.status} />
+                        </TableCell>
+                        <TableCell className="py-3 text-right">
+                          <div className="flex flex-col items-end gap-1.5">
+                            {po.items.map((line) => {
+                              const remaining =
+                                line.orderedQty - line.receivedQty;
+                              return remaining > 0 ? (
+                                <button
+                                  key={line.id}
+                                  type="button"
+                                  onClick={() =>
+                                    openReceiveModal(po.id, po.poNumber, line)
+                                  }
+                                  className={rowActionClassName}
+                                >
+                                  <span>Receive ({remaining})</span>
+                                  <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                                </button>
+                              ) : (
+                                <span
+                                  key={line.id}
+                                  className="text-[11px] leading-5 font-medium text-emerald-600"
+                                >
+                                  Complete
+                                </span>
+                              );
+                            })}
+                          </div>
                         </TableCell>
                       </TableRow>
                     );
@@ -799,6 +1120,21 @@ export function PurchasingView({
                 </TableBody>
               </Table>
             </div>
+
+            <TablePagination
+              start={startIdx + 1}
+              end={Math.min(startIdx + pagedOrders.length, sortedOrders.length)}
+              total={sortedOrders.length}
+              unitLabel={sortedOrders.length === 1 ? "order" : "orders"}
+              page={safePage}
+              totalPages={totalPages}
+              pageSize={pageSize}
+              onPageSizeChange={(next) => {
+                setPageSize(next);
+                setPage(1);
+              }}
+              onPageChange={setPage}
+            />
           </>
         )}
       </TableSection>

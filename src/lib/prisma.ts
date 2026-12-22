@@ -8,10 +8,17 @@ const globalForPrisma = globalThis as unknown as {
   pgPool?: Pool;
 };
 
-const CURRENT_SCHEMA_KEY = [
-  ...Object.keys(Prisma.DeploymentScalarFieldEnum),
-  ...Object.keys(Prisma.ServiceTicketScalarFieldEnum),
-].join(",");
+const CURRENT_SCHEMA_KEY = Object.entries(Prisma)
+  .filter(
+    ([key, val]) =>
+      key.endsWith("ScalarFieldEnum") && val && typeof val === "object"
+  )
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(
+    ([key, val]) =>
+      `${key}:${Object.keys(val as Record<string, unknown>).join(",")}`
+  )
+  .join("|");
 
 export function isDatabaseConfigured(): boolean {
   const url = process.env.DATABASE_URL;

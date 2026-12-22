@@ -143,7 +143,7 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
               Export CSV
             </a>
             <Link
-              href="/settings/audit"
+              href="/audit-log"
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
                 "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50"

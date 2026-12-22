@@ -2,13 +2,13 @@
 
 import { useMemo, useRef, useState, useTransition, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Loader2, Pencil, Plus, Search, ShieldCheck, UserCog, Users, X } from "lucide-react";
+import { Camera, Loader2, Pencil, Plus, Search, Users, X } from "lucide-react";
 import { toast } from "sonner";
+import { toFriendlyErrorMessage } from "@/lib/action-result";
 import { EmptyState } from "@/components/shared/empty-state";
 import { InitialAvatar } from "@/components/shared/initial-avatar";
 import {
   gridTableClassName,
-  OverviewStrip,
   PageHeader,
   TableSection,
   rowActionClassName,
@@ -90,7 +90,7 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
       const storedUrl = await uploadOrCompressImage(file, "avatars");
       setEditAvatarUrl(storedUrl);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not process photo");
+      toast.error(toFriendlyErrorMessage(err, "Could not process photo"));
     } finally {
       setUploadingAvatar(false);
     }
@@ -127,7 +127,6 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
   }, [staff, query]);
 
   const activeCount = staff.filter((m) => m.active).length;
-  const adminCount = staff.filter((m) => m.role === "ADMIN" && m.active).length;
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -179,7 +178,7 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto w-full max-w-7xl space-y-4">
       <PageHeader
         title="Staff & Roles"
         actions={
@@ -193,33 +192,6 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
             Add Staff
           </Button>
         }
-      />
-
-      <OverviewStrip
-        columns={3}
-        items={[
-          {
-            label: "Total Staff",
-            value: staff.length,
-            sublabel: "accounts",
-            icon: <Users className="h-3.5 w-3.5" />,
-            tone: "slate",
-          },
-          {
-            label: "Active",
-            value: activeCount,
-            sublabel: "enabled",
-            icon: <UserCog className="h-3.5 w-3.5" />,
-            tone: "emerald",
-          },
-          {
-            label: "Active Admins",
-            value: adminCount,
-            sublabel: "full access",
-            icon: <ShieldCheck className="h-3.5 w-3.5" />,
-            tone: "sky",
-          },
-        ]}
       />
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -448,7 +420,7 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                         handleRoleChange(member, nextRole)
                       }
                       options={ASSIGNABLE_ROLE_OPTIONS}
-                      className="h-8 w-full text-xs"
+                      className="!h-7.5 w-fit !rounded-full border border-slate-200/90 bg-slate-50/80 px-3 py-1 text-xs font-medium shadow-none hover:bg-white"
                     />
                   </TableCell>
                   <TableCell>

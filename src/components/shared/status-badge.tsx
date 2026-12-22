@@ -77,6 +77,11 @@ const STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
   SCHOOL_LAB: { label: "School Lab", tone: "blue" },
   ALLOCATED: { label: "External Out", tone: "amber" },
 
+  // PurchaseOrderStatus
+  ORDERED: { label: "Ordered", tone: "blue" },
+  PARTIAL: { label: "Partial", tone: "amber" },
+  RECEIVED: { label: "Received", tone: "green" },
+
   // AllocationType
   SCHOOL: { label: "School", tone: "blue" },
   PARTNER: { label: "Partner", tone: "green" },

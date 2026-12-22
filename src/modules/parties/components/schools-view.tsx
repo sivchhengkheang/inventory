@@ -212,7 +212,7 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
                       Add schools in Manage → Locations with type School Lab.
                     </p>
                     <Link
-                      href="/settings/locations"
+                      href="/locations"
                       className={cn(
                         buttonVariants({ size: "sm" }),
                         "h-8 text-xs"

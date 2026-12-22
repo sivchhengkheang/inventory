@@ -16,11 +16,12 @@ import type {
 } from "@/modules/purchasing/purchasing.schema";
 
 export async function getPurchasingPageData() {
-  const [orders, catalogItems, locations] = await Promise.all([
+  const [orders, catalogItems, locations, suppliers] = await Promise.all([
     prisma.purchaseOrder.findMany({
       orderBy: { createdAt: "desc" },
       include: {
         createdBy: { select: { name: true } },
+        supplier: { select: { id: true, name: true } },
         items: {
           include: {
             item: {
@@ -51,6 +52,10 @@ export async function getPurchasingPageData() {
       select: { id: true, code: true, name: true },
       orderBy: { name: "asc" },
     }),
+    prisma.supplier.findMany({
+      select: { id: true, name: true, phone: true },
+      orderBy: { name: "asc" },
+    }),
   ]);
 
   return {
@@ -66,7 +71,54 @@ export async function getPurchasingPageData() {
       unitCost: i.unitCost ? i.unitCost.toString() : null,
     })),
     locations,
+    suppliers,
   };
+}
+
+function parsePoDateInput(raw: string | null | undefined, label: string): Date | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? `${trimmed}T12:00:00+07:00`
+    : trimmed;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new Error(`Invalid ${label}`);
+  }
+  return parsed;
+}
+
+export async function createInlineSupplier(name: string, performedById: string) {
+  const cleanName = name.trim();
+  if (cleanName.length < 2) {
+    throw new Error("Supplier name must be at least 2 characters");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.supplier.findFirst({
+      where: { name: { equals: cleanName, mode: "insensitive" } },
+      select: { id: true, name: true },
+    });
+    if (existing) {
+      throw new Error(`Supplier "${existing.name}" already exists`);
+    }
+
+    const created = await tx.supplier.create({
+      data: { name: cleanName },
+      select: { id: true, name: true, phone: true },
+    });
+
+    await recordAuditLog(tx, {
+      entityType: "Supplier",
+      entityId: created.id,
+      action: "SUPPLIER_CREATED",
+      summary: `Added supplier ${created.name}`,
+      afterData: { name: created.name },
+      performedById,
+    });
+
+    return created;
+  });
 }
 
 export async function createPurchaseOrder(
@@ -74,10 +126,24 @@ export async function createPurchaseOrder(
   performedById: string
 ) {
   return prisma.$transaction(async (tx) => {
+    const orderDate = parsePoDateInput(input.orderDate, "purchase date") ?? new Date();
+    const expectedDate = parsePoDateInput(input.expectedDate, "arrival date");
+
+    const supplierId = input.supplierId?.trim() || null;
+    const supplier = supplierId
+      ? await tx.supplier.findUnique({
+          where: { id: supplierId },
+          select: { id: true, name: true },
+        })
+      : null;
+    if (supplierId && !supplier) {
+      throw new Error("Selected supplier could not be found");
+    }
+
     const requestedPoNo = input.poNumber?.trim();
     let poNumber = requestedPoNo;
     if (!poNumber) {
-      const prefix = getPurchaseOrderYearPrefix(new Date());
+      const prefix = getPurchaseOrderYearPrefix(orderDate);
       const existingYearPOs = await tx.purchaseOrder.findMany({
         where: { poNumber: { startsWith: prefix } },
         select: { poNumber: true },
@@ -91,8 +157,10 @@ export async function createPurchaseOrder(
     const po = await tx.purchaseOrder.create({
       data: {
         poNumber,
+        supplierId: supplier?.id ?? null,
         status: PurchaseOrderStatus.ORDERED,
-        expectedDate: input.expectedDate ? new Date(input.expectedDate) : null,
+        orderDate,
+        expectedDate,
         notes: input.notes?.trim() || null,
         createdById: performedById,
         items: {
@@ -109,13 +177,17 @@ export async function createPurchaseOrder(
       entityType: "PurchaseOrder",
       entityId: po.id,
       action: "PO_CREATED",
-      summary: `Created ${poNumber} (${input.items.length} line item(s))`,
-      afterData: { poNumber, lines: input.items.length },
+      summary: `Created ${poNumber} (${input.items.length} line item(s))${supplier ? ` from ${supplier.name}` : ""}`,
+      afterData: {
+        poNumber,
+        supplierName: supplier?.name ?? null,
+        lines: input.items.length,
+      },
       reason: input.notes?.trim() || null,
       performedById,
     });
 
-    return po;
+    return { ...po, supplierName: supplier?.name ?? null };
   });
 }
 
@@ -126,7 +198,26 @@ export async function receivePurchaseOrderItem(
   return prisma.$transaction(async (tx) => {
     const po = await tx.purchaseOrder.findUnique({
       where: { id: input.poId },
-      include: { items: { include: { item: true } } },
+      include: {
+        items: {
+          include: {
+            item: {
+              select: {
+                id: true,
+                name: true,
+                uom: true,
+                trackingMode: true,
+                brand: true,
+                model: true,
+                cpu: true,
+                ram: true,
+                storage: true,
+                os: true,
+              },
+            },
+          },
+        },
+      },
     });
     if (!po) throw new Error("Purchase order not found");
 
@@ -181,6 +272,7 @@ export async function receivePurchaseOrderItem(
             os: line.item.os,
             status: ComponentStatus.IN_STOCK,
             locationId: input.locationId,
+            supplierId: po.supplierId ?? null,
             unitCost: line.unitCost,
           },
         });

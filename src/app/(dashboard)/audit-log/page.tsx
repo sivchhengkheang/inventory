@@ -7,7 +7,7 @@ import { listStockMovements } from "@/modules/inventory/ledger.service";
 
 export const dynamic = "force-dynamic";
 
-export default async function SettingsAuditPage({
+export default async function AuditLogPage({
   searchParams,
 }: {
   searchParams: Promise<{

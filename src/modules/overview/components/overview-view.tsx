@@ -416,7 +416,7 @@ export function OverviewView({
           className="min-w-0 lg:col-span-2"
           actions={
             <Link
-              href="/settings/audit?tab=movements"
+              href="/audit-log?tab=movements"
               className="inline-flex items-center gap-0.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-sky-700"
             >
               <span>View all</span>

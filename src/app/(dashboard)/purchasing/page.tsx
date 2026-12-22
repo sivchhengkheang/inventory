@@ -22,6 +22,7 @@ export default async function PurchasingPage({
       orders={data.orders}
       catalogItems={data.catalogItems}
       locations={data.locations}
+      suppliers={data.suppliers}
       initialSkuId={skuId}
     />
   );

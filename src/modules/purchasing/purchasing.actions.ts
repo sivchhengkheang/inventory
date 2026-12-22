@@ -6,10 +6,44 @@ import { actionErr, actionOk, type ActionResult } from "@/lib/action-result";
 import { requireStaffAction } from "@/lib/auth";
 import { notifyTelegramEvent } from "@/lib/telegram-events";
 import {
+  createInlineSupplierSchema,
   createPurchaseOrderSchema,
   receivePurchaseOrderSchema,
 } from "@/modules/purchasing/purchasing.schema";
 import * as purchasingService from "@/modules/purchasing/purchasing.service";
+
+export async function createInlineSupplierAction(
+  raw: unknown
+): Promise<ActionResult<{ id: string; name: string; phone: string | null }>> {
+  try {
+    const staff = await requireStaffAction([
+      StaffRole.ADMIN,
+      StaffRole.WAREHOUSE,
+    ]);
+    const parsed = createInlineSupplierSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(
+        parsed.error.issues[0]?.message ?? "Invalid supplier name"
+      );
+    }
+    const created = await purchasingService.createInlineSupplier(
+      parsed.data.name,
+      staff.id
+    );
+    revalidatePath("/purchasing");
+    revalidatePath("/audit-log");
+    notifyTelegramEvent({
+      category: "Purchasing",
+      action: "Supplier Added",
+      summary: `Added supplier ${created.name}`,
+      actor: staff,
+      path: "/purchasing",
+    });
+    return actionOk(created);
+  } catch (err) {
+    return actionErr(err);
+  }
+}
 
 export async function createPurchaseOrderAction(
   raw: unknown
@@ -28,11 +62,11 @@ export async function createPurchaseOrderAction(
       staff.id
     );
     revalidatePath("/purchasing");
-    revalidatePath("/settings/audit");
+    revalidatePath("/audit-log");
     notifyTelegramEvent({
       category: "Purchasing",
       action: "Purchase Order Created",
-      summary: `Created order ${created.poNumber} for ${parsed.data.items.length} ${parsed.data.items.length === 1 ? "item" : "items"}`,
+      summary: `Created order ${created.poNumber} for ${parsed.data.items.length} ${parsed.data.items.length === 1 ? "item" : "items"}${created.supplierName ? ` from ${created.supplierName}` : ""}`,
       actor: staff,
       path: "/purchasing",
     });
@@ -63,7 +97,7 @@ export async function receivePurchaseOrderItemAction(
     revalidatePath("/inventory/ledger");
     revalidatePath("/components");
     revalidatePath("/reports");
-    revalidatePath("/settings/audit");
+    revalidatePath("/audit-log");
     revalidatePath("/");
     const statusText =
       res.status === "RECEIVED"

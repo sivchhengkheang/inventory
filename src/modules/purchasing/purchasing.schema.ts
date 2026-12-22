@@ -2,17 +2,23 @@ import { z } from "zod";
 
 export const createPurchaseOrderSchema = z.object({
   poNumber: z.string().trim().max(40).optional(),
-  expectedDate: z.string().optional().nullable(),
+  supplierId: z.string().trim().max(64).optional().nullable(),
+  orderDate: z.string().trim().optional().nullable(),
+  expectedDate: z.string().trim().optional().nullable(),
   notes: z.string().trim().max(300).optional(),
   items: z
     .array(
       z.object({
-        itemId: z.string().min(1, "Select SKU"),
+        itemId: z.string().min(1, "Select an item"),
         orderedQty: z.coerce.number().int().min(1, "Qty must be >= 1"),
-        unitCost: z.coerce.number().min(0, "Cost must be >= 0"),
+        unitCost: z.coerce.number().min(0, "Price must be >= 0"),
       })
     )
     .min(1, "Add at least one line item"),
+});
+
+export const createInlineSupplierSchema = z.object({
+  name: z.string().trim().min(2, "Supplier name must be at least 2 characters").max(120),
 });
 
 export const receivePurchaseOrderSchema = z.object({

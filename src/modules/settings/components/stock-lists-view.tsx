@@ -4,10 +4,8 @@ import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Check,
   DollarSign,
   Layers,
-  MoreHorizontal,
   Package,
   PackagePlus,
   Pencil,
@@ -19,10 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { CustomSegmentDialog } from "@/components/shared/custom-segment-dialog";
-import {
-  EditProductPricesDialog,
-  normalizePriceDraft,
-} from "@/components/shared/edit-product-prices-dialog";
+import { EditProductPricesDialog } from "@/components/shared/edit-product-prices-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   buildSpecTags,
@@ -50,13 +45,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -75,7 +63,6 @@ import {
   createCatalogItemAction,
   deleteCatalogItemAction,
   updateCatalogItemAction,
-  updateCatalogPricesAction,
 } from "@/modules/catalog/catalog.actions";
 import {
   ConfirmDeleteDialog,
@@ -218,12 +205,8 @@ export function StockListsView({
   const [deletingItem, setDeletingItem] = useState<StockListItemRow | null>(
     null,
   );
+  const [selectionMode, setSelectionMode] = useState(false);
   const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
-  const [inlineEdit, setInlineEdit] = useState<{
-    itemId: string;
-    field: "unitPrice" | "saleCost";
-  } | null>(null);
-  const [inlineValue, setInlineValue] = useState("");
   const [bulkPriceDialogOpen, setBulkPriceDialogOpen] = useState(false);
   const [segmentDialogOpen, setSegmentDialogOpen] = useState(false);
   const [editingSegment, setEditingSegment] =
@@ -398,147 +381,21 @@ export function StockListsView({
     });
   }
 
-  function startInlineEdit(
-    item: StockListItemRow,
-    field: "unitPrice" | "saleCost",
-  ) {
-    setInlineEdit({ itemId: item.id, field });
-    setInlineValue(
-      (field === "unitPrice" ? item.unitPrice : item.saleCost) ?? "",
-    );
-  }
-
-  function cancelInlineEdit() {
-    setInlineEdit(null);
-    setInlineValue("");
-  }
-
-  function saveInlineEdit(
-    item: StockListItemRow,
-    field: "unitPrice" | "saleCost",
-  ) {
-    const parsed = normalizePriceDraft(inlineValue);
-    if (!parsed.valid) {
-      toast.error(
-        `${field === "unitPrice" ? "Price" : "Cost"} must be a valid amount (e.g. 199.00)`,
-      );
-      return;
-    }
-    const existingVal = field === "unitPrice" ? item.unitPrice : item.saleCost;
-    const current = normalizePriceDraft(existingVal).normalized;
-    if (current === parsed.normalized) {
-      cancelInlineEdit();
-      return;
-    }
-
-    startTransition(async () => {
-      const res = await updateCatalogPricesAction({
-        items: [
-          {
-            id: item.id,
-            ...(field === "unitPrice"
-              ? { unitPrice: parsed.normalized }
-              : { saleCost: parsed.normalized }),
-          },
-        ],
-      });
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success(
-        `Updated ${field === "unitPrice" ? "Price" : "Cost"} for ${item.name}`,
-      );
-      cancelInlineEdit();
-      refreshAll();
-    });
-  }
-
-  function renderMoneyCell(
-    item: StockListItemRow,
-    field: "unitPrice" | "saleCost",
-    displayValue: string | null,
-    canInlineEdit = true,
-  ) {
-    const isEditing =
-      inlineEdit?.itemId === item.id && inlineEdit.field === field;
-    const label = field === "unitPrice" ? "Price" : "Cost";
-
-    if (isEditing) {
-      return (
-        <div className="inline-flex items-center justify-start gap-1">
-          <div className="relative">
-            <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">
-              $
-            </span>
-            <Input
-              type="number"
-              step="0.01"
-              min="0"
-              autoFocus
-              aria-label={`${label} for ${item.name}`}
-              value={inlineValue}
-              onChange={(e) => setInlineValue(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  saveInlineEdit(item, field);
-                } else if (e.key === "Escape") {
-                  e.preventDefault();
-                  cancelInlineEdit();
-                }
-              }}
-              className="h-7 w-22 pl-5 pr-1.5 text-left font-mono text-xs"
-            />
-          </div>
-          <button
-            type="button"
-            aria-label={`Save ${label.toLowerCase()} for ${item.name}`}
-            disabled={pending}
-            onClick={() => saveInlineEdit(item, field)}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-50"
-          >
-            <Check className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            aria-label={`Cancel ${label.toLowerCase()} edit for ${item.name}`}
-            disabled={pending}
-            onClick={cancelInlineEdit}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      );
-    }
-
-    if (!canInlineEdit) {
-      return <span className="text-slate-400">—</span>;
-    }
-
-    return (
-      <button
-        type="button"
-        onClick={() => startInlineEdit(item, field)}
-        title={`Click to edit ${label}`}
-        className="group/price inline-flex items-center justify-start gap-1 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-slate-100"
-      >
-        <span>{displayValue ? formatCurrency(displayValue) : "—"}</span>
-        <Pencil className="h-3 w-3 text-slate-400 opacity-0 transition-opacity group-hover/price:opacity-100 group-hover/row:opacity-75" />
-      </button>
-    );
-  }
-
   const selectedItemSet = new Set(selectedItemIds);
   const selectedProducts = items.filter((item) => selectedItemSet.has(item.id));
   const filteredItemIds = filteredItems.map((item) => item.id);
   const allFilteredSelected =
     filteredItemIds.length > 0 &&
     filteredItemIds.every((id) => selectedItemSet.has(id));
-  const someFilteredSelected =
-    filteredItemIds.some((id) => selectedItemSet.has(id)) &&
-    !allFilteredSelected;
+
+  function enterSelectionMode() {
+    setSelectionMode(true);
+  }
+
+  function exitSelectionMode() {
+    setSelectionMode(false);
+    setSelectedItemIds([]);
+  }
 
   function toggleSelectAllFiltered() {
     const pageSet = new Set(filteredItemIds);
@@ -564,7 +421,7 @@ export function StockListsView({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto w-full max-w-7xl space-y-4">
       <PageHeader
         title="Product"
         actions={
@@ -643,42 +500,68 @@ export function StockListsView({
                   </div>
                 </div>
 
-                <div className="relative w-full sm:w-64">
-                  <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                  <Input
-                    value={itemQuery}
-                    onChange={(e) => setItemQuery(e.target.value)}
-                    placeholder="Search item, brand, model..."
-                    className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
-                  />
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative w-full sm:w-64">
+                    <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <Input
+                      value={itemQuery}
+                      onChange={(e) => setItemQuery(e.target.value)}
+                      placeholder="Search item, brand, model..."
+                      className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
+                    />
+                  </div>
+                  {!selectionMode ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50"
+                      onClick={enterSelectionMode}
+                    >
+                      Select
+                    </Button>
+                  ) : null}
                 </div>
               </>
             }
-          >
-            {filteredItems.length === 0 ? (
-              <EmptyState icon={Package} title="No matching items" />
-            ) : (
-              <>
-                {selectedProducts.length > 0 ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-200/70 bg-sky-50/75 px-5 py-2.5">
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="rounded-full bg-sky-600 px-2.5 py-0.5 font-mono font-semibold text-white">
-                        {selectedProducts.length}
-                      </span>
-                      <span className="font-medium text-slate-700">
-                        selected
-                      </span>
+            filterBar={
+              selectionMode ? (
+                <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-sky-600 px-2 font-mono text-[11px] font-semibold text-white">
+                      {selectedProducts.length}
+                    </span>
+                    <span className="text-xs font-medium text-slate-700">
+                      selected
+                    </span>
+                    {selectedProducts.length > 0 ? (
                       <button
                         type="button"
                         onClick={() => setSelectedItemIds([])}
-                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-slate-500 hover:bg-white hover:text-slate-800"
+                        className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-500 hover:bg-white hover:text-slate-800"
                       >
                         <X className="h-3 w-3" />
                         Clear
                       </button>
-                    </div>
+                    ) : null}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7.5 rounded-lg bg-white px-2.5 text-xs font-medium"
+                      onClick={toggleSelectAllFiltered}
+                    >
+                      {allFilteredSelected ? "Deselect All" : "Select All"}
+                    </Button>
+                    {selectedProducts.length === 0 ? (
+                      <span className="text-[11px] text-slate-500">
+                        Click any row to select
+                      </span>
+                    ) : null}
+                  </div>
 
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {selectedProducts.length > 0 ? (
                       <Button
                         type="button"
                         size="sm"
@@ -689,31 +572,34 @@ export function StockListsView({
                         <DollarSign className="h-3.5 w-3.5" />
                         Edit Price & Cost
                       </Button>
-                    </div>
+                    ) : null}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 rounded-lg px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-200/60 hover:text-slate-900"
+                      onClick={exitSelectionMode}
+                    >
+                      Cancel
+                    </Button>
                   </div>
-                ) : null}
-
+                </div>
+              ) : undefined
+            }
+          >
+            {filteredItems.length === 0 ? (
+              <EmptyState icon={Package} title="No matching items" />
+            ) : (
+              <>
                 <Table compact className={gridTableDenseClassName}>
                   <TableHeader>
                     <TableRow className="h-8.5 bg-transparent">
-                      <TableHead className="w-[4%] text-center">
-                        <input
-                          type="checkbox"
-                          aria-label="Select all visible products"
-                          checked={allFilteredSelected}
-                          ref={(el) => {
-                            if (el) el.indeterminate = someFilteredSelected;
-                          }}
-                          onChange={toggleSelectAllFiltered}
-                          className="h-3.5 w-3.5 cursor-pointer rounded border-slate-300 accent-sky-600"
-                        />
-                      </TableHead>
                       <SortableTableHead
                         label="Item / Model"
                         active={itemSortField === "name"}
                         direction={itemSortDir}
                         onSort={() => toggleItemSort("name")}
-                        className="w-[19%]"
+                        className="w-[22%]"
                       />
                       <TableHead className="w-[16%]">Category</TableHead>
                       <TableHead className="w-[9%]">Specs</TableHead>
@@ -742,7 +628,7 @@ export function StockListsView({
                         active={itemSortField === "stock"}
                         direction={itemSortDir}
                         onSort={() => toggleItemSort("stock")}
-                        className="w-[8%]"
+                        className="w-[9%]"
                       />
                       <TableHead className="w-[14%] text-right">Action</TableHead>
                     </TableRow>
@@ -753,7 +639,7 @@ export function StockListsView({
                       const modelBrand =
                         [item.model, item.brand].filter(Boolean).join(" · ") ||
                         "—";
-                      const checked = selectedItemSet.has(item.id);
+                      const selected = selectedItemSet.has(item.id);
                       const hasDeployed = item.deployedQuantity > 0;
                       const displayedCost = item.saleCost;
                       const unitProfitLoss =
@@ -763,18 +649,26 @@ export function StockListsView({
                       return (
                         <TableRow
                           key={item.id}
-                          data-state={checked ? "selected" : undefined}
-                          className="text-xs"
+                          data-state={selected ? "selected" : undefined}
+                          onClick={(e) => {
+                            if (!selectionMode) return;
+                            if (
+                              (e.target as HTMLElement).closest(
+                                "button, [role='menuitem']",
+                              )
+                            ) {
+                              return;
+                            }
+                            toggleItemSelection(item.id);
+                          }}
+                          className={cn(
+                            "text-xs",
+                            selectionMode &&
+                              "cursor-pointer select-none hover:bg-sky-50/70",
+                            selected &&
+                              "[&>td:first-child]:shadow-[inset_3px_0_0_var(--color-sky-600)]",
+                          )}
                         >
-                          <TableCell className="text-center">
-                            <input
-                              type="checkbox"
-                              aria-label={`Select ${item.name}`}
-                              checked={checked}
-                              onChange={() => toggleItemSelection(item.id)}
-                              className="h-3.5 w-3.5 cursor-pointer rounded border-slate-300 accent-sky-600"
-                            />
-                          </TableCell>
                           <TableCell>
                             <div
                               className="truncate font-semibold text-slate-900"
@@ -802,22 +696,17 @@ export function StockListsView({
                             <SpecTags tags={specTags} />
                           </TableCell>
                           <TableCell className="font-mono font-medium tabular-nums text-slate-900">
-                            {renderMoneyCell(
-                              item,
-                              "unitPrice",
-                              item.unitPrice,
-                              true,
+                            {item.unitPrice ? (
+                              formatCurrency(item.unitPrice)
+                            ) : (
+                              <span className="text-slate-400">—</span>
                             )}
                           </TableCell>
-                          <TableCell
-                            className="font-mono font-medium tabular-nums text-slate-900"
-                            title="Click to edit Cost (Sale)"
-                          >
-                            {renderMoneyCell(
-                              item,
-                              "saleCost",
-                              displayedCost,
-                              true,
+                          <TableCell className="font-mono font-medium tabular-nums text-slate-900">
+                            {displayedCost ? (
+                              formatCurrency(displayedCost)
+                            ) : (
+                              <span className="text-slate-400">—</span>
                             )}
                           </TableCell>
                           <TableCell>
@@ -827,7 +716,7 @@ export function StockListsView({
                             {item.hqQuantity}
                           </TableCell>
                           <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-1">
+                            <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
                                 className={rowActionClassName}
@@ -837,46 +726,16 @@ export function StockListsView({
                                 <Pencil className="h-3 w-3" />
                                 Edit
                               </button>
-                              <DropdownMenu>
-                                <DropdownMenuTrigger
-                                  aria-label={`More actions for ${item.name}`}
-                                  className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-full text-slate-400 opacity-75 transition-all hover:bg-slate-100 hover:text-slate-700 group-hover/row:opacity-100 data-popup-open:bg-slate-100 data-popup-open:opacity-100"
-                                >
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent
-                                  align="end"
-                                  className="w-44"
-                                >
-                                  <DropdownMenuItem
-                                    onClick={() =>
-                                      startInlineEdit(item, "unitPrice")
-                                    }
-                                    className="text-xs"
-                                  >
-                                    <DollarSign className="h-3.5 w-3.5" />
-                                    Edit Price (Get In)
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    onClick={() =>
-                                      startInlineEdit(item, "saleCost")
-                                    }
-                                    className="text-xs"
-                                  >
-                                    <DollarSign className="h-3.5 w-3.5" />
-                                    Edit Cost (Sale)
-                                  </DropdownMenuItem>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem
-                                    variant="destructive"
-                                    onClick={() => setDeletingItem(item)}
-                                    className="text-xs"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                    Delete
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
+                              <button
+                                type="button"
+                                aria-label={`Delete ${item.name}`}
+                                title={`Delete ${item.name}`}
+                                disabled={pending}
+                                onClick={() => setDeletingItem(item)}
+                                className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
                             </div>
                           </TableCell>
                         </TableRow>
@@ -1098,7 +957,7 @@ export function StockListsView({
                   onChange={(e) =>
                     setItemForm((f) => ({ ...f, saleCost: e.target.value }))
                   }
-                  placeholder="Empty until deployed"
+                  placeholder="Set on sale"
                   className="h-9 font-mono text-xs"
                 />
               </div>
@@ -1185,7 +1044,7 @@ export function StockListsView({
         }))}
         onSaved={() => {
           setBulkPriceDialogOpen(false);
-          setSelectedItemIds([]);
+          exitSelectionMode();
           refreshAll();
         }}
       />

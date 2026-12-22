@@ -12,5 +12,5 @@ export default async function InventoryLedgerPage({
   if (params.range) qs.set("range", params.range);
   if (params.from) qs.set("from", params.from);
   if (params.to) qs.set("to", params.to);
-  redirect(`/settings/audit?${qs.toString()}`);
+  redirect(`/audit-log?${qs.toString()}`);
 }

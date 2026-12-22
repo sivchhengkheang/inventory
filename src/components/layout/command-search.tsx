@@ -35,10 +35,10 @@ const QUICK_ROUTES: Array<{ label: string; href: string }> = [
   { label: "Service · Notify", href: "/service/notify" },
   { label: "Service · Repair & Test", href: "/service/repair" },
   { label: "Service · Return", href: "/service/return" },
-  { label: "Manage · Product", href: "/settings/stock-lists" },
-  { label: "Manage · Locations", href: "/settings/locations" },
-  { label: "Manage · Team", href: "/settings/team" },
-  { label: "Manage · Log", href: "/settings/audit" },
+  { label: "Manage · Product", href: "/product" },
+  { label: "Manage · Locations", href: "/locations" },
+  { label: "Manage · Team", href: "/team" },
+  { label: "Manage · Audit Log", href: "/audit-log" },
   { label: "Settings · Appearance", href: "/settings/appearance" },
 ];
 

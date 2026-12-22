@@ -22,8 +22,8 @@ import type { DeploymentSegmentRecord } from "@/modules/deployments/custom-segme
 import * as settingsService from "@/modules/settings/settings.service";
 
 function revalidateStockSettingPaths() {
-  revalidatePath("/settings/stock-lists");
-  revalidatePath("/settings/locations");
+  revalidatePath("/product");
+  revalidatePath("/locations");
   revalidatePath("/inventory");
   revalidatePath("/inventory/stock-in");
   revalidatePath("/catalog");
@@ -51,7 +51,7 @@ export async function createLocationAction(
         `Type: ${parsed.data.type.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}`,
       ],
       actor: staff,
-      path: "/settings/locations",
+      path: "/locations",
     });
     return actionOk({ id: created.id });
   } catch (err) {
@@ -75,7 +75,7 @@ export async function updateLocationAction(
       action: "Location Updated",
       summary: `Updated location ${parsed.data.name}`,
       actor: staff,
-      path: "/settings/locations",
+      path: "/locations",
     });
     return actionOk({ id: updated.id });
   } catch (err) {
@@ -105,7 +105,7 @@ export async function deleteLocationAction(
         : "Removed a location",
       details: [parsed.data.force ? "Removed with all linked records" : null],
       actor: staff,
-      path: "/settings/locations",
+      path: "/locations",
     });
     return actionOk(undefined);
   } catch (err) {
@@ -129,7 +129,7 @@ export async function updateLookupAction(
       action: "Lookup Updated",
       summary: `Renamed list option to ${updated.label}`,
       actor: staff,
-      path: "/settings/stock-lists",
+      path: "/product",
     });
     return actionOk({ id: updated.id, code: updated.code, label: updated.label });
   } catch (err) {
@@ -158,7 +158,7 @@ export async function deleteLookupAction(
         ? `Removed option ${target.label}`
         : "Removed a list option",
       actor: staff,
-      path: "/settings/stock-lists",
+      path: "/product",
     });
     return actionOk(undefined);
   } catch (err) {
@@ -176,7 +176,7 @@ export async function createStaffUserAction(
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
     }
     const created = await settingsService.createStaffUser(parsed.data);
-    revalidatePath("/settings/team");
+    revalidatePath("/team");
     const roleLabel =
       parsed.data.role.charAt(0) + parsed.data.role.slice(1).toLowerCase();
     notifyTelegramEvent({
@@ -185,7 +185,7 @@ export async function createStaffUserAction(
       summary: `Added ${parsed.data.name} as ${roleLabel}`,
       details: [`Email: ${parsed.data.email}`],
       actor: staff,
-      path: "/settings/team",
+      path: "/team",
     });
     return actionOk({ id: created.id });
   } catch (err) {
@@ -203,7 +203,7 @@ export async function updateStaffUserAction(
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
     }
     await settingsService.updateStaffUser(parsed.data);
-    revalidatePath("/settings/team");
+    revalidatePath("/team");
     const target = await prisma.staffUser
       .findUnique({ where: { id: parsed.data.id }, select: { name: true } })
       .catch(() => null);
@@ -215,7 +215,7 @@ export async function updateStaffUserAction(
       summary: `${target?.name ?? "Team member"} is now ${roleLabel}`,
       details: [`Account: ${parsed.data.active ? "Active" : "Disabled"}`],
       actor: staff,
-      path: "/settings/team",
+      path: "/team",
     });
     return actionOk(undefined);
   } catch (err) {
@@ -233,14 +233,14 @@ export async function updateStaffProfileAction(
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
     }
     await settingsService.updateStaffProfile(parsed.data);
-    revalidatePath("/settings/team");
+    revalidatePath("/team");
     revalidatePath("/", "layout");
     notifyTelegramEvent({
       category: "Settings",
       action: "Staff Profile Updated",
       summary: `Changed name to ${parsed.data.name}`,
       actor: staff,
-      path: "/settings/team",
+      path: "/team",
     });
     return actionOk(undefined);
   } catch (err) {
@@ -265,7 +265,7 @@ export async function upsertDeploymentSegmentAction(
       summary: `${saved.name}`,
       details: [`Delivery title: ${saved.deliveryTitle}`],
       actor: staff,
-      path: "/settings/stock-lists",
+      path: "/product",
     });
     return actionOk(saved);
   } catch (err) {
@@ -294,7 +294,7 @@ export async function deleteDeploymentSegmentAction(
         ? `Removed delivery group ${target.name}`
         : "Removed a delivery group",
       actor: staff,
-      path: "/settings/stock-lists",
+      path: "/product",
     });
     return actionOk(undefined);
   } catch (err) {

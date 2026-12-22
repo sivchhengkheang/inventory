@@ -506,7 +506,7 @@ export function StockInView({
         backHref="/inventory"
         actions={
           <Link
-            href="/settings/stock-lists"
+            href="/product"
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
               "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50"

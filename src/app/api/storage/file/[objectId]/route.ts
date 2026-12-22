@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { toFriendlyErrorMessage } from "@/lib/action-result";
 import { getCurrentStaff } from "@/lib/auth";
 import {
   getKoompiObjectAccessUrl,
@@ -58,6 +59,16 @@ export async function GET(
   } catch (err) {
     const msg = err instanceof Error ? err.message : "unknown_error";
     const status = /not found|404/i.test(msg) ? 404 : 502;
-    return NextResponse.json({ error: msg }, { status });
+    return NextResponse.json(
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          status === 404
+            ? "File could not be found."
+            : "Could not load file right now. Please try again."
+        ),
+      },
+      { status },
+    );
   }
 }

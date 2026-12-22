@@ -271,7 +271,7 @@ export function LocationsView({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto w-full max-w-7xl space-y-4">
       <PageHeader
         title="Locations"
         actions={

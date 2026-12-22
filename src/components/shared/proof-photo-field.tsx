@@ -3,6 +3,7 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { Camera, Download, Eye, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
+import { toFriendlyErrorMessage } from "@/lib/action-result";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -225,7 +226,7 @@ export function ProofPhotoUploadField({
       onChange(storedUrl);
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Could not process selected photo",
+        toFriendlyErrorMessage(err, "Could not process selected photo"),
       );
     } finally {
       setProcessing(false);

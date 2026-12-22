@@ -35,13 +35,13 @@ export async function createLookupOptionAction(
     revalidatePath("/inventory/stock-in");
     revalidatePath("/inventory");
     revalidatePath("/catalog");
-    revalidatePath("/settings/stock-lists");
+    revalidatePath("/product");
     notifyTelegramEvent({
       category: "Inventory",
       action: "Lookup Option Created",
       summary: `Added ${created.label} (${created.code})`,
       actor: staff,
-      path: "/settings/stock-lists",
+      path: "/product",
     });
     return actionOk({ id: created.id, code: created.code, label: created.label });
   } catch (err) {
@@ -61,14 +61,14 @@ export async function createInlineLocationAction(
     const created = await ledgerService.createInlineLocation(parsed.data);
     revalidatePath("/inventory/stock-in");
     revalidatePath("/inventory");
-    revalidatePath("/settings/locations");
-    revalidatePath("/settings/stock-lists");
+    revalidatePath("/locations");
+    revalidatePath("/product");
     notifyTelegramEvent({
       category: "Inventory",
       action: "Location Created",
       summary: `Added location ${created.name}`,
       actor: staff,
-      path: "/settings/locations",
+      path: "/locations",
     });
     return actionOk(created);
   } catch (err) {
@@ -110,7 +110,7 @@ export async function createInlineCatalogItemAction(
     revalidatePath("/inventory/stock-in");
     revalidatePath("/inventory");
     revalidatePath("/catalog");
-    revalidatePath("/settings/stock-lists");
+    revalidatePath("/product");
     notifyTelegramEvent({
       category: "Catalog",
       action: "Quick Product Created",
@@ -119,7 +119,7 @@ export async function createInlineCatalogItemAction(
         `Type: ${(created.categoryLabel || created.category).replace(/_/g, " ")} · ${created.trackingMode === "SERIALIZED" ? "With Serial Numbers" : "Quantity Only"}`,
       ],
       actor: staff,
-      path: "/settings/stock-lists",
+      path: "/product",
     });
     return actionOk(created);
   } catch (err) {
@@ -143,7 +143,7 @@ export async function updateItemSerialPrefixAction(
         .catch(() => null),
     ]);
     revalidatePath("/inventory/stock-in");
-    revalidatePath("/settings/stock-lists");
+    revalidatePath("/product");
     notifyTelegramEvent({
       category: "Catalog",
       action: "Serial Prefix Updated",
@@ -176,7 +176,7 @@ export async function returnComponentToStockAction(
     revalidatePath(`/components/${componentUnitId}`);
     revalidatePath("/deployments");
     revalidatePath("/inventory/ledger");
-    revalidatePath("/settings/audit");
+    revalidatePath("/audit-log");
     revalidatePath("/");
     notifyAuditEvent({
       category: "Inventory",
@@ -210,7 +210,7 @@ export async function stockInAction(
     revalidatePath("/inventory");
     revalidatePath("/inventory/stock-in");
     revalidatePath("/inventory/ledger");
-    revalidatePath("/settings/audit");
+    revalidatePath("/audit-log");
     revalidatePath("/components");
     revalidatePath("/catalog");
     revalidatePath("/");
@@ -267,7 +267,7 @@ export async function adjustBulkStockAction(
     revalidatePath("/inventory");
     revalidatePath("/inventory/adjust");
     revalidatePath("/inventory/ledger");
-    revalidatePath("/settings/audit");
+    revalidatePath("/audit-log");
     revalidatePath("/catalog");
     revalidatePath("/");
     const [item, location] = await Promise.all([
@@ -316,7 +316,7 @@ export async function saveStocktakeAction(
     revalidatePath("/inventory");
     revalidatePath("/inventory/stocktake");
     revalidatePath("/inventory/ledger");
-    revalidatePath("/settings/audit");
+    revalidatePath("/audit-log");
     revalidatePath("/reports");
     revalidatePath("/");
     notifyTelegramEvent({
@@ -359,7 +359,7 @@ export async function batchUpdateUnitsAction(
     revalidatePath("/inventory/ledger");
     revalidatePath("/components");
     revalidatePath("/schools");
-    revalidatePath("/settings/audit");
+    revalidatePath("/audit-log");
     revalidatePath("/");
     notifyTelegramEvent({
       category: "Inventory",
@@ -399,8 +399,8 @@ export async function updateStockUnitAction(
     revalidatePath("/inventory/stock-in");
     revalidatePath("/components");
     revalidatePath("/schools");
-    revalidatePath("/settings/stock-lists");
-    revalidatePath("/settings/audit");
+    revalidatePath("/product");
+    revalidatePath("/audit-log");
     revalidatePath("/reports");
     revalidatePath("/");
     notifyAuditEvent({
@@ -437,8 +437,8 @@ export async function deleteStockUnitsAction(
     revalidatePath("/components");
     revalidatePath("/schools");
     revalidatePath("/service");
-    revalidatePath("/settings/stock-lists");
-    revalidatePath("/settings/audit");
+    revalidatePath("/product");
+    revalidatePath("/audit-log");
     revalidatePath("/reports");
     revalidatePath("/");
     notifyTelegramEvent({
@@ -470,8 +470,8 @@ export async function clearBulkStockAction(
     const res = await ledgerService.clearBulkStock(parsed.data, staff.id);
     revalidatePath("/inventory");
     revalidatePath("/inventory/ledger");
-    revalidatePath("/settings/stock-lists");
-    revalidatePath("/settings/audit");
+    revalidatePath("/product");
+    revalidatePath("/audit-log");
     revalidatePath("/reports");
     revalidatePath("/");
     notifyTelegramEvent({

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { toFriendlyErrorMessage } from "@/lib/action-result";
 import { getCurrentStaff } from "@/lib/auth";
 import {
   ALLOWED_STORAGE_FOLDERS,
@@ -104,10 +105,10 @@ export async function POST(request: Request) {
     );
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Failed to upload photo to storage",
+        error: toFriendlyErrorMessage(
+          err,
+          "Could not upload photo right now. Please try again."
+        ),
       },
       { status: 502 },
     );

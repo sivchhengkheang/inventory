@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { StaffRole } from "@/generated/prisma/client";
+import { toFriendlyErrorMessage } from "@/lib/action-result";
 import {
   buildOperationsAlertDigest,
   digestHasAlerts,
@@ -83,8 +84,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         ok: false,
-        error:
-          err instanceof Error ? err.message : "Failed to dispatch alerts",
+        error: toFriendlyErrorMessage(
+          err,
+          "Could not send alerts right now. Please try again."
+        ),
       },
       { status: 502 },
     );

@@ -23,8 +23,8 @@ function revalidateCatalogPages() {
   revalidatePath("/deployments");
   revalidatePath("/service");
   revalidatePath("/reports");
-  revalidatePath("/settings/stock-lists");
-  revalidatePath("/settings/audit");
+  revalidatePath("/product");
+  revalidatePath("/audit-log");
 }
 
 export async function createCatalogItemAction(
@@ -50,7 +50,7 @@ export async function createCatalogItemAction(
         `Type: ${categoryText} · ${parsed.data.trackingMode === "SERIALIZED" ? "With Serial Numbers" : "Quantity Only"}`,
       ],
       actor: staff,
-      path: "/settings/stock-lists",
+      path: "/product",
     });
     return actionOk({ id: created.id });
   } catch (err) {
@@ -74,7 +74,7 @@ export async function updateCatalogItemAction(
       action: "Product Updated",
       summary: updated.name,
       actor: staff,
-      path: "/settings/stock-lists",
+      path: "/product",
     });
     return actionOk({ id: updated.id });
   } catch (err) {
@@ -98,7 +98,7 @@ export async function updateCatalogPricesAction(
       action: "Prices Updated",
       summary: `Updated prices for ${result.updatedCount} item(s)`,
       actor: staff,
-      path: "/settings/stock-lists",
+      path: "/product",
     });
     return actionOk(result);
   } catch (err) {
@@ -131,7 +131,7 @@ export async function deleteCatalogItemAction(
         : "Removed a product from catalog",
       details: [parsed.data.force ? "Removed with all linked records" : null],
       actor: staff,
-      path: "/settings/stock-lists",
+      path: "/product",
     });
     return actionOk(undefined);
   } catch (err) {

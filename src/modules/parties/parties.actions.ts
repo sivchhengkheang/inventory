@@ -67,7 +67,7 @@ export async function createSchoolAction(
     const created = await partiesService.createSchool(parsed.data);
     revalidatePath("/schools");
     revalidatePath("/deployments/new");
-    revalidatePath("/settings/stock-lists");
+    revalidatePath("/product");
     notifyTelegramEvent({
       category: "Schools & Funders",
       action: "School Created",
@@ -101,8 +101,8 @@ export async function createSchoolLabAction(
     revalidatePath(`/schools/${parsed.data.schoolId}`);
     revalidatePath("/schools");
     revalidatePath("/deployments/new");
-    revalidatePath("/settings/stock-lists");
-    revalidatePath("/settings/locations");
+    revalidatePath("/product");
+    revalidatePath("/locations");
     notifyTelegramEvent({
       category: "Schools & Funders",
       action: "School Lab Created",
@@ -221,7 +221,7 @@ export async function updateFunderContactsAction(
     revalidatePath("/funders");
     revalidatePath(`/funders/${parsed.data.funderId}`);
     revalidatePath("/reports");
-    revalidatePath("/settings/audit");
+    revalidatePath("/audit-log");
     notifyAuditEvent({
       category: "Schools & Funders",
       action: "Funder Contacts Updated",
@@ -254,9 +254,9 @@ export async function updateSchoolContactsAction(
     await partiesService.updateSchoolContacts(parsed.data, staff.id);
     revalidatePath("/schools");
     revalidatePath(`/schools/${parsed.data.schoolId}`);
-    revalidatePath("/settings/stock-lists");
-    revalidatePath("/settings/locations");
-    revalidatePath("/settings/audit");
+    revalidatePath("/product");
+    revalidatePath("/locations");
+    revalidatePath("/audit-log");
     notifyAuditEvent({
       category: "Schools & Funders",
       action: "School Updated",
