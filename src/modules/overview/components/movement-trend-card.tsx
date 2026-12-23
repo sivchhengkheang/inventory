@@ -12,11 +12,11 @@ interface MovementTrendCardProps {
 }
 
 const CHART_WIDTH = 640;
-const CHART_HEIGHT = 172;
-const PAD_LEFT = 32;
-const PAD_RIGHT = 12;
-const PAD_TOP = 14;
-const PAD_BOTTOM = 26;
+const CHART_HEIGHT = 158;
+const PAD_LEFT = 30;
+const PAD_RIGHT = 10;
+const PAD_TOP = 12;
+const PAD_BOTTOM = 24;
 
 /**
  * Interactive grouped SVG bar chart comparing Stock In vs Deploy Out over the selected date range.
@@ -44,26 +44,32 @@ export function MovementTrendCard({ trend, rangeLabel }: MovementTrendCardProps)
   const gridTicks = [0, Math.round(niceMax / 2), niceMax];
   const maxLabels = 7;
   const labelStride =
-    buckets.length <= maxLabels
-      ? 1
-      : Math.ceil(buckets.length / maxLabels);
+    buckets.length <= maxLabels ? 1 : Math.ceil(buckets.length / maxLabels);
 
   const activeBucket = hoveredIdx !== null ? buckets[hoveredIdx] : null;
   const hasActivity = trend.totalIn > 0 || trend.totalOut > 0;
 
   return (
     <SurfaceSection
-      title="Stock Movement Trend"
+      title="Movement Trend"
       icon={<BarChart3 className="h-3.5 w-3.5" />}
+      className="rounded-2xl border-slate-200/75 bg-white/95 shadow-[0_2px_12px_-4px_rgba(2,28,60,0.06)]"
       actions={
-        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          {activeBucket ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-white">
+              <span>{activeBucket.label}</span>
+              <span className="text-emerald-300">+{activeBucket.stockIn}</span>
+              <span className="text-sky-300">-{activeBucket.deployOut}</span>
+            </span>
+          ) : null}
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200/70">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            In: <strong className="tabular-nums">{trend.totalIn}</strong>
+            In <strong className="tabular-nums">{trend.totalIn}</strong>
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2 py-0.5 font-medium text-sky-700 ring-1 ring-inset ring-sky-200/70">
-            <span className="h-1.5 w-1.5 rounded-full bg-brand-secondary" />
-            Out: <strong className="tabular-nums">{trend.totalOut}</strong>
+            <span className="h-1.5 w-1.5 rounded-full bg-[#38a7c8]" />
+            Out <strong className="tabular-nums">{trend.totalOut}</strong>
           </span>
           <span className="hidden text-slate-400 sm:inline">· {rangeLabel}</span>
         </div>
@@ -71,153 +77,123 @@ export function MovementTrendCard({ trend, rangeLabel }: MovementTrendCardProps)
       bodyClassName="px-3.5 pt-2.5 pb-3 sm:px-4"
     >
       {!hasActivity ? (
-        <div className="flex h-[172px] flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/50 text-center">
-          <p className="text-xs font-medium text-slate-500">
-            No Stock In or Deploy Out activity in {rangeLabel.toLowerCase()}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-400">
-            Change the date filter above or record a movement to see trends
+        <div className="flex h-[158px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-center">
+          <p className="text-xs text-slate-400">
+            No movements in {rangeLabel.toLowerCase()}
           </p>
         </div>
       ) : (
-        <div className="space-y-1.5">
-          <div className="flex min-h-5 items-center justify-between text-[11px] text-slate-500">
-            {activeBucket ? (
-              <div className="flex flex-wrap items-center gap-2 font-medium text-slate-700">
-                <span>{activeBucket.label}</span>
-                <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[10.5px] text-emerald-700">
-                  +{activeBucket.stockIn} In
-                </span>
-                <span className="rounded bg-sky-50 px-1.5 py-0.5 font-mono text-[10.5px] text-sky-700">
-                  -{activeBucket.deployOut} Out
-                </span>
-              </div>
-            ) : (
-              <span className="text-slate-400">
-                Hover a period to inspect Stock In vs. Deploy Out counts
-              </span>
-            )}
-            <span className="hidden font-mono text-[10.5px] text-slate-400 sm:inline">
-              {trend.granularity === "4h"
-                ? "4h blocks"
-                : trend.granularity === "day"
-                  ? "Daily"
-                  : trend.granularity === "week"
-                    ? "Weekly"
-                    : "Monthly"}
-            </span>
-          </div>
-
-          <svg
-            viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-            className="h-[172px] w-full overflow-visible select-none"
-            role="img"
-            aria-label="Stock In versus Deploy Out movement trend chart"
-            onMouseLeave={() => setHoveredIdx(null)}
-          >
-            {gridTicks.map((tick) => {
-              const y = PAD_TOP + plotHeight - (tick / niceMax) * plotHeight;
-              return (
-                <g key={tick}>
-                  <line
-                    x1={PAD_LEFT}
-                    y1={y}
-                    x2={CHART_WIDTH - PAD_RIGHT}
-                    y2={y}
-                    stroke={tick === 0 ? "#cbd5e1" : "#f1f5f9"}
-                    strokeWidth={1}
-                    strokeDasharray={tick === 0 ? undefined : "3 3"}
-                  />
-                  <text
-                    x={PAD_LEFT - 6}
-                    y={y + 3}
-                    textAnchor="end"
-                    className="fill-slate-400 font-mono text-[9.5px]"
-                  >
-                    {tick}
-                  </text>
-                </g>
-              );
-            })}
-
-            {buckets.map((bucket, idx) => {
-              const centerX = PAD_LEFT + idx * bucketWidth + bucketWidth / 2;
-              const inHeight = (bucket.stockIn / niceMax) * plotHeight;
-              const outHeight = (bucket.deployOut / niceMax) * plotHeight;
-              const inY = PAD_TOP + plotHeight - inHeight;
-              const outY = PAD_TOP + plotHeight - outHeight;
-              const isHovered = hoveredIdx === idx;
-              const showLabel =
-                idx === 0 ||
-                idx === buckets.length - 1 ||
-                idx % labelStride === 0;
-
-              return (
-                <g
-                  key={bucket.key}
-                  onMouseEnter={() => setHoveredIdx(idx)}
-                  onFocus={() => setHoveredIdx(idx)}
-                  tabIndex={0}
-                  className="cursor-pointer outline-none"
+        <svg
+          viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
+          className="h-[158px] w-full overflow-visible select-none"
+          role="img"
+          aria-label="Stock In versus Deploy Out movement trend chart"
+          onMouseLeave={() => setHoveredIdx(null)}
+        >
+          {gridTicks.map((tick) => {
+            const y = PAD_TOP + plotHeight - (tick / niceMax) * plotHeight;
+            return (
+              <g key={tick}>
+                <line
+                  x1={PAD_LEFT}
+                  y1={y}
+                  x2={CHART_WIDTH - PAD_RIGHT}
+                  y2={y}
+                  stroke={tick === 0 ? "#cbd5e1" : "#f1f5f9"}
+                  strokeWidth={1}
+                  strokeDasharray={tick === 0 ? undefined : "3 3"}
+                />
+                <text
+                  x={PAD_LEFT - 6}
+                  y={y + 3}
+                  textAnchor="end"
+                  className="fill-slate-400 font-mono text-[9.5px]"
                 >
-                  <rect
-                    x={PAD_LEFT + idx * bucketWidth}
-                    y={PAD_TOP}
-                    width={bucketWidth}
-                    height={plotHeight}
-                    rx={4}
-                    className={cn(
-                      "transition-colors",
-                      isHovered ? "fill-slate-100/80" : "fill-transparent",
-                    )}
-                  />
+                  {tick}
+                </text>
+              </g>
+            );
+          })}
 
-                  {/* Stock In bar */}
-                  <rect
-                    x={centerX - barWidth - barGap / 2}
-                    y={bucket.stockIn > 0 ? Math.min(inY, PAD_TOP + plotHeight - 3) : PAD_TOP + plotHeight}
-                    width={barWidth}
-                    height={bucket.stockIn > 0 ? Math.max(3, inHeight) : 0}
-                    rx={2.5}
-                    className={cn(
-                      "transition-opacity",
-                      isHovered ? "fill-emerald-600" : "fill-emerald-500/90",
-                    )}
-                  />
+          {buckets.map((bucket, idx) => {
+            const centerX = PAD_LEFT + idx * bucketWidth + bucketWidth / 2;
+            const inHeight = (bucket.stockIn / niceMax) * plotHeight;
+            const outHeight = (bucket.deployOut / niceMax) * plotHeight;
+            const inY = PAD_TOP + plotHeight - inHeight;
+            const outY = PAD_TOP + plotHeight - outHeight;
+            const isHovered = hoveredIdx === idx;
+            const showLabel =
+              idx === 0 || idx === buckets.length - 1 || idx % labelStride === 0;
 
-                  {/* Deploy Out bar */}
-                  <rect
-                    x={centerX + barGap / 2}
-                    y={bucket.deployOut > 0 ? Math.min(outY, PAD_TOP + plotHeight - 3) : PAD_TOP + plotHeight}
-                    width={barWidth}
-                    height={bucket.deployOut > 0 ? Math.max(3, outHeight) : 0}
-                    rx={2.5}
-                    className={cn(
-                      "transition-opacity",
-                      isHovered ? "fill-[#021c3c]" : "fill-[#38a7c8]",
-                    )}
-                  />
+            return (
+              <g
+                key={bucket.key}
+                onMouseEnter={() => setHoveredIdx(idx)}
+                onFocus={() => setHoveredIdx(idx)}
+                tabIndex={0}
+                className="cursor-pointer outline-none"
+              >
+                <rect
+                  x={PAD_LEFT + idx * bucketWidth}
+                  y={PAD_TOP}
+                  width={bucketWidth}
+                  height={plotHeight}
+                  rx={4}
+                  className={cn(
+                    "transition-colors",
+                    isHovered ? "fill-slate-100/80" : "fill-transparent",
+                  )}
+                />
 
-                  {showLabel ? (
-                    <text
-                      x={centerX}
-                      y={CHART_HEIGHT - 7}
-                      textAnchor="middle"
-                      className={cn(
-                        "text-[9.5px]",
-                        isHovered
-                          ? "fill-slate-800 font-semibold"
-                          : "fill-slate-400",
-                      )}
-                    >
-                      {bucket.shortLabel}
-                    </text>
-                  ) : null}
-                </g>
-              );
-            })}
-          </svg>
-        </div>
+                <rect
+                  x={centerX - barWidth - barGap / 2}
+                  y={
+                    bucket.stockIn > 0
+                      ? Math.min(inY, PAD_TOP + plotHeight - 3)
+                      : PAD_TOP + plotHeight
+                  }
+                  width={barWidth}
+                  height={bucket.stockIn > 0 ? Math.max(3, inHeight) : 0}
+                  rx={2.5}
+                  className={cn(
+                    "transition-colors",
+                    isHovered ? "fill-emerald-600" : "fill-emerald-500/90",
+                  )}
+                />
+
+                <rect
+                  x={centerX + barGap / 2}
+                  y={
+                    bucket.deployOut > 0
+                      ? Math.min(outY, PAD_TOP + plotHeight - 3)
+                      : PAD_TOP + plotHeight
+                  }
+                  width={barWidth}
+                  height={bucket.deployOut > 0 ? Math.max(3, outHeight) : 0}
+                  rx={2.5}
+                  className={cn(
+                    "transition-colors",
+                    isHovered ? "fill-[#021c3c]" : "fill-[#38a7c8]",
+                  )}
+                />
+
+                {showLabel ? (
+                  <text
+                    x={centerX}
+                    y={CHART_HEIGHT - 6}
+                    textAnchor="middle"
+                    className={cn(
+                      "text-[9.5px]",
+                      isHovered ? "fill-slate-800 font-semibold" : "fill-slate-400",
+                    )}
+                  >
+                    {bucket.shortLabel}
+                  </text>
+                ) : null}
+              </g>
+            );
+          })}
+        </svg>
       )}
     </SurfaceSection>
   );

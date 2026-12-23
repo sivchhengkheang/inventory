@@ -6,12 +6,12 @@ import { SurfaceSection } from "@/components/shared/page-palette";
 import type { CategoryStockBreakdown } from "@/modules/overview/overview.service";
 
 const CATEGORY_COLORS = [
-  "#021c3c", // KOOMPI Primary Navy
-  "#38a7c8", // KOOMPI Secondary Cyan
-  "#10b981", // Emerald
-  "#f59e0b", // Amber
-  "#f16179", // KOOMPI Accent Rose
-  "#64748b", // Slate
+  "#021c3c",
+  "#38a7c8",
+  "#10b981",
+  "#f59e0b",
+  "#f16179",
+  "#64748b",
 ];
 
 interface CategoryDistributionCardProps {
@@ -19,7 +19,7 @@ interface CategoryDistributionCardProps {
 }
 
 /**
- * Displays HQ stock distribution across product categories, separating serialized vs. bulk counts.
+ * Compact HQ stock distribution across product categories (serialized vs. bulk).
  */
 export function CategoryDistributionCard({
   categories,
@@ -33,28 +33,27 @@ export function CategoryDistributionCard({
 
   return (
     <SurfaceSection
-      title="Inventory by Category"
+      title="By Category"
       icon={<Boxes className="h-3.5 w-3.5" />}
       count={totalStock.toLocaleString()}
+      className="rounded-2xl border-slate-200/75 bg-white/95 shadow-[0_2px_12px_-4px_rgba(2,28,60,0.06)]"
       actions={
         <Link
           href="/inventory"
-          className="inline-flex items-center gap-0.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-sky-700"
+          className="inline-flex items-center gap-0.5 text-[11.5px] font-medium text-slate-500 transition-colors hover:text-sky-700"
         >
-          <span>Stock list</span>
+          <span>Stock</span>
           <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
         </Link>
       }
-      bodyClassName="space-y-3 p-4"
+      bodyClassName="space-y-3 p-3.5 sm:p-4"
     >
       {categories.length === 0 ? (
-        <p className="py-8 text-center text-xs text-slate-400">
-          No HQ stock recorded yet
-        </p>
+        <p className="py-8 text-center text-xs text-slate-400">No HQ stock yet</p>
       ) : (
         <>
           <div className="space-y-2">
-            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-100">
               {categories.map((cat, idx) => {
                 const pct =
                   totalStock > 0 ? (cat.totalCount / totalStock) * 100 : 0;
@@ -67,23 +66,23 @@ export function CategoryDistributionCard({
                       backgroundColor:
                         CATEGORY_COLORS[idx % CATEGORY_COLORS.length],
                     }}
-                    title={`${cat.label}: ${cat.totalCount} (${Math.round(pct)}%)`}
+                    title={`${cat.label}: ${cat.totalCount}`}
                     className="h-full transition-all first:rounded-l-full last:rounded-r-full"
                   />
                 );
               })}
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+            <div className="flex items-center justify-between text-[11px] text-slate-500">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#38a7c8]" />
-                Serialized:{" "}
+                <span className="h-1.5 w-1.5 rounded-full bg-[#38a7c8]" />
+                S/N{" "}
                 <strong className="font-semibold tabular-nums text-slate-700">
                   {totalSerialized.toLocaleString()}
                 </strong>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-slate-400" />
-                Bulk:{" "}
+                <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+                Bulk{" "}
                 <strong className="font-semibold tabular-nums text-slate-700">
                   {totalBulk.toLocaleString()}
                 </strong>
@@ -102,11 +101,11 @@ export function CategoryDistributionCard({
                 <Link
                   key={cat.key}
                   href={`/inventory?category=${encodeURIComponent(cat.categoryCode)}`}
-                  className="flex items-center justify-between gap-2.5 py-2 text-xs transition-colors first:pt-2 last:pb-0 hover:bg-slate-50/70"
+                  className="flex items-center justify-between gap-2 py-2 text-xs transition-colors first:pt-2 last:pb-0 hover:bg-slate-50/70"
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-sm"
+                      className="h-2 w-2 shrink-0 rounded-full"
                       style={{ backgroundColor: color }}
                     />
                     <span className="truncate font-medium text-slate-800">
@@ -125,7 +124,7 @@ export function CategoryDistributionCard({
                         {cat.bulkCount} bulk
                       </span>
                     ) : null}
-                    <span className="w-8 text-right font-mono text-[11px] font-semibold tabular-nums text-slate-700">
+                    <span className="w-8 text-right font-mono text-[11px] font-semibold tabular-nums text-slate-600">
                       {pct}%
                     </span>
                   </div>

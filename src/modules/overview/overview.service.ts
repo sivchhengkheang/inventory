@@ -128,7 +128,7 @@ export async function getOverviewData(
     }),
     prisma.stockMovement.findMany({
       where: dateFilter ? { createdAt: dateFilter } : undefined,
-      take: 30,
+      take: 50,
       include: {
         item: { select: { id: true, name: true } },
         componentUnit: { select: { id: true, serialNumber: true } },
