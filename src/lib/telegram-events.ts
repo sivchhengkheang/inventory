@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import {
-  buildOperationsAlertDigest,
+  buildTelegramInlineKeyboard,
   sendTelegramAlertMessage,
   sendTelegramDocument,
 } from "@/lib/alerts";
@@ -21,15 +21,28 @@ export interface TelegramEventActor {
   role?: string | null;
 }
 
+export interface TelegramCardField {
+  label: string;
+  value: string;
+}
+
 export interface TelegramActivityEvent {
   category: TelegramEventCategory;
   action: string;
+  code?: string | null;
   summary: string;
+  fields?: Array<TelegramCardField | null | undefined>;
   details?: Array<string | null | undefined>;
   actor?: TelegramEventActor | null;
   path?: string;
+  /** @deprecated Low-stock warnings now appear exclusively in the daily digest. */
   includeLowStockCheck?: boolean;
 }
+
+const CODE_TOKEN_REGEX =
+  /\b((?:DEP|SCH|PAR|RES|SRV|PO|ST|PUR)-\d{4,8}-[A-Z0-9]+|(?:KMP|FIX|PO)\d{4}_\d{3,6}|(?:KMP|FIX|PO)[A-Z0-9_-]{4,})\b/;
+const CODE_TOKEN_GLOBAL_REGEX =
+  /\b((?:DEP|SCH|PAR|RES|SRV|PO|ST|PUR)-\d{4,8}-[A-Z0-9]+|(?:KMP|FIX|PO)\d{4}_\d{3,6}|(?:KMP|FIX|PO)[A-Z0-9_-]{4,})\b/g;
 
 export function isLiveTelegramEventsEnabled(): boolean {
   const hasTelegram = Boolean(
@@ -44,17 +57,14 @@ export function isLiveTelegramEventsEnabled(): boolean {
 
 function formatCambodiaTime(now = new Date()): string {
   try {
-    return new Intl.DateTimeFormat("en-CA", {
+    return new Intl.DateTimeFormat("en-US", {
       timeZone: "Asia/Phnom_Penh",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
+      month: "short",
+      day: "numeric",
       hour: "2-digit",
       minute: "2-digit",
       hour12: false,
-    })
-      .format(now)
-      .replace(", ", " ");
+    }).format(now);
   } catch {
     return now.toISOString().slice(0, 16).replace("T", " ");
   }
@@ -62,76 +72,58 @@ function formatCambodiaTime(now = new Date()): string {
 
 const ACTION_PRESENTATION: Record<string, { badge: string; title: string }> = {
   // Inventory
-  "Stock In": { badge: "📥", title: "New Stock Added" },
-  "Returned Unit to Stock": { badge: "↩️", title: "Item Returned to Stock" },
-  "Bulk Stock Adjusted": { badge: "📊", title: "Stock Count Updated" },
-  "Stocktake Completed": { badge: "📋", title: "Stock Check Finished" },
-  "Batch Updated Units": { badge: "✏️", title: "Updated Multiple Items" },
+  "Stock In": { badge: "📥", title: "Stock In" },
+  "Returned Unit to Stock": { badge: "↩️", title: "Returned to Stock" },
+  "Bulk Stock Adjusted": { badge: "📊", title: "Stock Adjusted" },
+  "Stocktake Completed": { badge: "📋", title: "Stock Check" },
+  "Batch Updated Units": { badge: "✏️", title: "Units Updated" },
   "Unit Updated": { badge: "✏️", title: "Item Updated" },
-  "Units Deleted": { badge: "🗑️", title: "Removed Items" },
-  "Bulk Stock Cleared": { badge: "🧹", title: "Cleared Bulk Stock" },
-  "Lookup Option Created": { badge: "🏷️", title: "New List Option Added" },
+  "Units Deleted": { badge: "🗑️", title: "Items Removed" },
+  "Bulk Stock Cleared": { badge: "🧹", title: "Stock Cleared" },
 
   // Catalog
-  "Product Created": { badge: "🆕", title: "New Product Added" },
-  "Quick Product Created": { badge: "🆕", title: "New Product Added" },
-  "Product Updated": { badge: "🏷️", title: "Product Updated" },
-  "Prices Updated": { badge: "💲", title: "Prices Updated" },
-  "Serial Prefix Updated": { badge: "🔢", title: "Serial Prefix Updated" },
+  "Product Created": { badge: "🆕", title: "New Product" },
+  "Quick Product Created": { badge: "🆕", title: "New Product" },
   "Product Deleted": { badge: "🗑️", title: "Product Removed" },
 
   // Purchasing
   "Purchase Order Created": { badge: "🛒", title: "New Purchase Order" },
-  "PO Items Received": { badge: "📥", title: "Order Items Arrived" },
+  "PO Items Received": { badge: "📥", title: "Order Arrived" },
 
   // Deployments
-  Created: { badge: "🚚", title: "Sent Items Out" },
+  Created: { badge: "🚚", title: "Deploy Out" },
   "Delivery Signed": { badge: "✍️", title: "Delivery Signed" },
-  Cancelled: { badge: "🚫", title: "Delivery Cancelled" },
+  Cancelled: { badge: "🚫", title: "Deploy Cancelled" },
   Returned: { badge: "↩️", title: "Items Returned" },
 
   // Service
-  "Ticket Received": { badge: "🛠️", title: "New Repair Request" },
+  "Ticket Received": { badge: "🛠️", title: "New Repair" },
   "Technician Assigned": { badge: "👷", title: "Technician Assigned" },
   Inspected: { badge: "🔍", title: "Item Checked" },
-  "Owner Notified": { badge: "📣", title: "Customer Notified" },
-  "Paid Repair Started": { badge: "💳", title: "Paid Repair Started" },
-  "Spare Part Used": { badge: "⚙️", title: "Spare Part Used" },
-  "Spare Part Returned": { badge: "↩️", title: "Spare Part Returned" },
+  "Owner Notified": { badge: "📣", title: "Owner Notified" },
+  "Paid Repair Started": { badge: "💳", title: "Paid Repair" },
+  "Spare Part Used": { badge: "⚙️", title: "Part Used" },
+  "Spare Part Returned": { badge: "↩️", title: "Part Returned" },
   "QC Passed": { badge: "✅", title: "Fixed & Ready" },
-  "QC Failed": { badge: "❌", title: "Needs More Repair" },
-  "Ticket Closed / Returned": { badge: "🏁", title: "Repair Finished" },
-  "Replaced With New Unit": { badge: "🔁", title: "Replaced With New Item" },
+  "QC Failed": { badge: "❌", title: "Needs Rework" },
+  "Ticket Closed / Returned": { badge: "🏁", title: "Repair Closed" },
+  "Replaced With New Unit": { badge: "🔁", title: "Item Replaced" },
   "Ticket Cancelled": { badge: "🚫", title: "Repair Cancelled" },
 
   // Schools & Funders
-  "Funder Created": { badge: "🤝", title: "New Funder Added" },
-  "Funder Contacts Updated": { badge: "🤝", title: "Funder Updated" },
-  "School Created": { badge: "🏫", title: "New School Added" },
-  "School Updated": { badge: "🏫", title: "School Updated" },
-  "School Lab Created": { badge: "💻", title: "New School Lab Added" },
-  "Station Notes Updated": { badge: "📝", title: "Desk Note Updated" },
-  "Unit Attached to Station": { badge: "🔌", title: "Item Linked to Desk" },
+  "Funder Created": { badge: "🤝", title: "New Funder" },
+  "School Created": { badge: "🏫", title: "New School" },
+  "School Lab Created": { badge: "💻", title: "New School Lab" },
+  "Unit Attached to Station": { badge: "🔌", title: "Item Linked" },
 
-  // Settings
-  "Location Created": { badge: "📍", title: "New Location Added" },
-  "Location Updated": { badge: "📍", title: "Location Updated" },
-  "Location Deleted": { badge: "🗑️", title: "Location Removed" },
-  "Lookup Updated": { badge: "🏷️", title: "List Option Updated" },
-  "Lookup Deleted": { badge: "🗑️", title: "List Option Removed" },
+  // Team & Auth
   "Staff Invited": { badge: "👤", title: "New Team Member" },
-  "Staff Role Updated": { badge: "🛡️", title: "Team Role Updated" },
-  "Staff Profile Updated": { badge: "🪪", title: "Name Updated" },
-  "Segment Created": { badge: "🧩", title: "New Delivery Group" },
-  "Segment Updated": { badge: "🧩", title: "Delivery Group Updated" },
-  "Segment Deleted": { badge: "🗑️", title: "Delivery Group Removed" },
-
-  // Auth
+  "Staff Role Updated": { badge: "🛡️", title: "Role Updated" },
   "New User Pending Approval": {
     badge: "🛂",
-    title: "New User Waiting for Role",
+    title: "Pending Approval",
   },
-  "Initial Admin Registered": { badge: "🔐", title: "Admin Joined App" },
+  "Initial Admin Registered": { badge: "🔐", title: "Admin Joined" },
 };
 
 const CATEGORY_BADGES: Record<TelegramEventCategory, string> = {
@@ -185,17 +177,17 @@ function humanizeSummaryText(summary: string): string {
   );
   out = out.replace(
     /^Returned\s+(\S+)\s+items to stock$/i,
-    "All items from $1 returned to stock",
+    "Returned $1 back to stock",
   );
 
   // Service workflow
   out = out.replace(
     /^Collected\s+(\S+)\s+\(([^)]+)\)\s+from\s+([^:]+):\s*(?:\[[^\]]+\]\s*)?(.+)$/i,
-    "Received $1 from $3 ($2) — $4",
+    "From $3 ($2) — $4",
   );
   out = out.replace(
     /^Assigned\s+(\S+)\s+to\s+(.+)$/i,
-    "$2 is now handling $1",
+    "$2 assigned to $1",
   );
   out = out.replace(
     /^Cancelled\s+(\S+)\s+and returned\s+(\S+):\s*(.+)$/i,
@@ -203,27 +195,27 @@ function humanizeSummaryText(summary: string): string {
   );
   out = out.replace(
     /^Inspected\s+(\S+):\s*FIX\s*\(([^)]+)\)$/i,
-    "Checked $1 — Will fix ($2)",
+    "Will fix ($2)",
   );
   out = out.replace(
     /^Inspected\s+(\S+):\s*REPLACE\s*\(([^)]+)\)$/i,
-    "Checked $1 — Needs replacement ($2)",
+    "Needs replacement ($2)",
   );
   out = out.replace(
     /^Inspected\s+(\S+):\s*NO_ISSUE\s*\(([^)]+)\)$/i,
-    "Checked $1 — No problem found ($2)",
+    "No issue found ($2)",
   );
   out = out.replace(
     /^Inspected\s+(\S+):\s*SCRAP\s*\(([^)]+)\)$/i,
-    "Checked $1 — Cannot fix ($2)",
+    "Cannot fix ($2)",
   );
   out = out.replace(
     /^Notified recipient and moved\s+(\S+)\s+\(([^)]+)\)\s+to\s+Scrap\/RMA$/i,
-    "Let owner know $1 ($2) cannot be fixed",
+    "Notified owner — $2 cannot be fixed",
   );
   out = out.replace(
     /^Notified recipient for\s+(\S+):\s*(.+)$/i,
-    "Updated owner on $1 — $2",
+    "Notified owner — $2",
   );
   out = out.replace(
     /^Moved\s+(\S+)\s+to Paid Repair$/i,
@@ -231,41 +223,38 @@ function humanizeSummaryText(summary: string): string {
   );
   out = out.replace(
     /^Consumed\s+(.+?)\s+on\s+(\S+)$/i,
-    "Used $1 for $2",
+    "Used $1",
   );
   out = out.replace(
     /^Removed\s+(.+?)\s+on\s+(\S+)$/i,
-    "Returned $1 from $2 to stock",
+    "Returned $1 to stock",
   );
-  out = out.replace(/^Passed QC on\s+(\S+):\s*(.+)$/i, "$1 is fixed — $2");
-  out = out.replace(
-    /^QC failed on\s+(\S+):\s*(.+)$/i,
-    "$1 needs more repair — $2",
-  );
+  out = out.replace(/^Passed QC on\s+(\S+):\s*(.+)$/i, "Fixed — $2");
+  out = out.replace(/^QC failed on\s+(\S+):\s*(.+)$/i, "Needs rework — $2");
   out = out.replace(
     /^Moved repaired unit\s+\(([^)]+)\)\s+to refurbished stock$/i,
-    "Kept repaired item ($1) back in stock",
+    "Returned $1 to Tested stock",
   );
   out = out.replace(
     /^Returned unit\s+\(([^)]+)\)\s+to\s+(.+)$/i,
-    "Returned fixed item ($1) to $2",
+    "Returned $1 to $2",
   );
   out = out.replace(
     /^Replaced\s+(\S+)\s+with\s+(\S+)\s+\(([^)]+)\)\s*·\s*received by\s+(.+)$/i,
-    "Replaced $1 with $2 ($3) — signed by $4",
+    "Replaced $1 with $2 ($3) · Signed by $4",
   );
 
   // Inventory & Parties
-  out = out.replace(/^Returned\s+(\S+)\s+to stock$/i, "Returned $1 back to stock");
+  out = out.replace(/^Returned\s+(\S+)\s+to stock$/i, "Returned $1 to stock");
   out = out.replace(/^Updated unit\s+(.+)$/i, "Updated $1");
   out = out.replace(
     /^Updated contacts for\s+(.+)$/i,
-    "Updated contact info for $1",
+    "Updated contacts for $1",
   );
 
   // Common wording cleanups
   out = out.replace(/\bNon-warranty\b/gi, "Out of Warranty");
-  out = out.replace(/\s+->\s+/g, " to ");
+  out = out.replace(/\s+->\s+/g, " → ");
 
   return out;
 }
@@ -273,10 +262,12 @@ function humanizeSummaryText(summary: string): string {
 function humanizeDetailText(detail: string): string {
   let out = humanizeCountPlurals(detail.trim());
   out = out.replace(/^Contact:\s*/i, "Phone: ");
-  out = out.replace(/^Fault Type:\s*/i, "Problem: ");
+  out = out.replace(/^Fault Type:\s*/i, "Issue: ");
   out = out.replace(/^Serials:\s*/i, "Serial: ");
   out = out.replace(/^Reason:\s*/i, "Note: ");
-  out = out.replace(/^Fee:\s*/i, "Repair fee: ");
+  out = out.replace(/^Fee:\s*/i, "Fee: ");
+  out = out.replace(/^Order status:\s*/i, "Status: ");
+  out = out.replace(/^New status:\s*/i, "Status: ");
   return out;
 }
 
@@ -289,10 +280,17 @@ function escapeTelegramHtml(value: string): string {
 }
 
 function highlightCodeTokens(escapedText: string): string {
-  return escapedText.replace(
-    /\b((?:DEP|SCH|PAR|RES|SRV|PO|ST|PUR)-\d{4,8}-[A-Z0-9]+|(?:KMP|FIX|PO)[A-Z0-9_-]{4,})\b/g,
-    "<code>$1</code>",
-  );
+  return escapedText.replace(CODE_TOKEN_GLOBAL_REGEX, "<code>$1</code>");
+}
+
+function extractHeaderCode(
+  explicitCode: string | null | undefined,
+  summary: string,
+): string | null {
+  const clean = explicitCode?.trim();
+  if (clean) return clean;
+  const match = summary.match(CODE_TOKEN_REGEX);
+  return match ? match[1] : null;
 }
 
 function getPathLinkLabel(
@@ -314,69 +312,90 @@ function getPathLinkLabel(
   return `Open ${category}`;
 }
 
+export function buildTelegramEventReplyMarkup(
+  event: Pick<TelegramActivityEvent, "category" | "path">,
+  appUrl?: string,
+) {
+  const baseUrl = (appUrl ?? process.env.APP_URL)
+    ?.trim()
+    .replace(/\/+$/, "");
+  if (!baseUrl) return undefined;
+  const cleanPath = event.path
+    ? event.path.startsWith("/")
+      ? event.path
+      : `/${event.path}`
+    : "";
+  const fullUrl = `${baseUrl}${cleanPath}`;
+  return buildTelegramInlineKeyboard({
+    text: `${getPathLinkLabel(event.category, cleanPath)} ↗`,
+    url: fullUrl,
+  });
+}
+
+function formatDetailLine(detail: string): string {
+  const kvMatch = detail.match(/^([A-Za-z][A-Za-z0-9 /()-]{1,20}):\s*(.+)$/);
+  if (kvMatch) {
+    const [, label, val] = kvMatch;
+    return `<b>${escapeTelegramHtml(label.trim())}:</b> ${highlightCodeTokens(escapeTelegramHtml(val.trim()))}`;
+  }
+  return highlightCodeTokens(escapeTelegramHtml(detail));
+}
+
 export function formatTelegramEventMessage(
   event: TelegramActivityEvent,
   options?: {
     appUrl?: string;
-    lowStockItems?: Array<{
-      name: string;
-      hqQuantity: number;
-      minStockLevel: number;
-    }>;
     now?: Date;
   },
 ): string {
   const { badge, title } = getEventPresentation(event.category, event.action);
+  const headerCode = extractHeaderCode(event.code, event.summary);
   const friendlySummary = humanizeSummaryText(event.summary);
-  const lines: string[] = [
-    `${badge}  <b>${escapeTelegramHtml(title)}</b>`,
-    "",
-    highlightCodeTokens(escapeTelegramHtml(friendlySummary)),
+
+  const header = headerCode
+    ? `${badge}  <b>${escapeTelegramHtml(title)}</b> · <code>${escapeTelegramHtml(headerCode)}</code>`
+    : `${badge}  <b>${escapeTelegramHtml(title)}</b>`;
+
+  const lines: string[] = [header, ""];
+
+  const validFields = (event.fields ?? []).filter(
+    (f): f is TelegramCardField => Boolean(f && f.label.trim() && f.value.trim()),
+  );
+
+  if (validFields.length > 0) {
+    for (const field of validFields.slice(0, 5)) {
+      lines.push(
+        `<b>${escapeTelegramHtml(field.label.trim())}:</b> ${highlightCodeTokens(escapeTelegramHtml(field.value.trim()))}`,
+      );
+    }
+  } else if (friendlySummary) {
+    lines.push(highlightCodeTokens(escapeTelegramHtml(friendlySummary)));
+  }
+
+  const seenText = [
+    friendlySummary.toLowerCase(),
+    ...validFields.map((f) => f.value.trim().toLowerCase()),
   ];
 
   const cleanDetails = (event.details ?? [])
     .map((d) => d?.trim())
     .filter((d): d is string => Boolean(d))
     .map(humanizeDetailText)
-    .filter((d) => !friendlySummary.toLowerCase().includes(d.replace(/^Problem:\s*/i, "").toLowerCase()));
-  for (const detail of cleanDetails.slice(0, 5)) {
-    lines.push(`• ${highlightCodeTokens(escapeTelegramHtml(detail))}`);
+    .filter((d) => {
+      const bare = d.replace(/^[A-Za-z ]+:\s*/i, "").trim().toLowerCase();
+      return !seenText.some((existing) => existing.includes(bare));
+    });
+
+  for (const detail of cleanDetails.slice(0, 4)) {
+    lines.push(formatDetailLine(detail));
   }
 
-  const lowStock = options?.lowStockItems ?? [];
-  if (lowStock.length > 0) {
-    lines.push("", `⚠️  <b>Running Low on Stock</b>`);
-    for (const item of lowStock.slice(0, 5)) {
-      lines.push(
-        `• ${escapeTelegramHtml(item.name)} — only <b>${item.hqQuantity}</b> left`,
-      );
-    }
-    if (lowStock.length > 5) {
-      lines.push(`• ...and ${lowStock.length - 5} more`);
-    }
-  }
-
-  const baseUrl = (options?.appUrl ?? process.env.APP_URL)
-    ?.trim()
-    .replace(/\/+$/, "");
-  const cleanPath = event.path
-    ? event.path.startsWith("/")
-      ? event.path
-      : `/${event.path}`
-    : "";
-  const fullUrl = baseUrl ? `${baseUrl}${cleanPath}` : "";
-  const linkPart = fullUrl
-    ? `<a href="${escapeTelegramHtml(fullUrl)}">${escapeTelegramHtml(getPathLinkLabel(event.category, cleanPath))} ↗</a>`
-    : "";
-
+  const timeLabel = formatCambodiaTime(options?.now);
   lines.push("");
   if (event.actor?.name) {
-    const actorPart = `👤 ${escapeTelegramHtml(event.actor.name)}`;
-    lines.push(linkPart ? `${actorPart}  ·  ${linkPart}` : actorPart);
-  } else if (linkPart) {
-    lines.push(linkPart);
+    lines.push(`👤 ${escapeTelegramHtml(event.actor.name)} · ${escapeTelegramHtml(timeLabel)}`);
   } else {
-    lines.push(`🕒 ${escapeTelegramHtml(formatCambodiaTime(options?.now))} UTC+7`);
+    lines.push(`🕒 ${escapeTelegramHtml(timeLabel)}`);
   }
 
   return lines.join("\n");
@@ -402,43 +421,47 @@ function scheduleAfterResponse(task: () => Promise<void>) {
 }
 
 /**
- * Schedules a non-blocking Telegram group notice after the current Server Action
+ * Schedules a non-blocking Telegram group card after the current Server Action
  * or Route Handler completes, never throwing or slowing down DB transactions.
  */
 export function notifyTelegramEvent(event: TelegramActivityEvent): void {
   if (!isLiveTelegramEventsEnabled()) return;
 
   scheduleAfterResponse(async () => {
-    let lowStockItems: Array<{
-      name: string;
-      hqQuantity: number;
-      minStockLevel: number;
-    }> = [];
-
-    if (event.includeLowStockCheck && isDatabaseConfigured()) {
-      const digest = await buildOperationsAlertDigest().catch(() => null);
-      if (digest) lowStockItems = digest.lowStock;
-    }
-
-    const message = formatTelegramEventMessage(event, { lowStockItems });
-    await sendTelegramAlertMessage(message, { parseMode: "HTML" });
+    const message = formatTelegramEventMessage(event);
+    const replyMarkup = buildTelegramEventReplyMarkup(event);
+    await sendTelegramAlertMessage(message, {
+      parseMode: "HTML",
+      replyMarkup,
+    });
   });
 }
 
+export interface AuditEventEnrichment {
+  code?: string | null;
+  fields?: Array<TelegramCardField | null | undefined>;
+  details?: Array<string | null | undefined>;
+  pdf?: { filename: string; bytes: Uint8Array } | null;
+}
+
 /**
- * Schedules a Telegram notice using the latest AuditLog entry written for an
- * entity (ideal for workflows whose services already record detailed summaries).
+ * Schedules a Telegram card using the latest AuditLog entry and optional
+ * enrichment / PDF attachment for an entity.
  */
 export function notifyAuditEvent(params: {
   category: TelegramEventCategory;
   action: string;
   entityType: string;
   entityId: string;
+  code?: string | null;
   fallbackSummary: string;
+  fields?: Array<TelegramCardField | null | undefined>;
   details?: Array<string | null | undefined>;
   actor?: TelegramEventActor | null;
   path?: string;
+  /** @deprecated Low-stock warnings now appear exclusively in the daily digest. */
   includeLowStockCheck?: boolean;
+  enrich?: () => Promise<AuditEventEnrichment | null>;
   pdfAttachment?: {
     generate: () => Promise<{ filename: string; bytes: Uint8Array } | null>;
   };
@@ -448,6 +471,8 @@ export function notifyAuditEvent(params: {
   scheduleAfterResponse(async () => {
     let summary = params.fallbackSummary;
     const details = [...(params.details ?? [])];
+    let fields = [...(params.fields ?? [])];
+    let code = params.code ?? null;
 
     if (isDatabaseConfigured()) {
       const latest = await prisma.auditLog
@@ -469,63 +494,69 @@ export function notifyAuditEvent(params: {
       }
     }
 
-    let lowStockItems: Array<{
-      name: string;
-      hqQuantity: number;
-      minStockLevel: number;
-    }> = [];
-
-    if (params.includeLowStockCheck && isDatabaseConfigured()) {
-      const digest = await buildOperationsAlertDigest().catch(() => null);
-      if (digest) lowStockItems = digest.lowStock;
+    let pdfFile: { filename: string; bytes: Uint8Array } | null = null;
+    if (params.enrich) {
+      const enriched = await params.enrich().catch((err) => {
+        console.error(
+          "Telegram enrichment failed:",
+          err instanceof Error ? err.message : "unknown_error",
+        );
+        return null;
+      });
+      if (enriched) {
+        if (enriched.code) code = enriched.code;
+        if (enriched.fields?.length) fields = [...enriched.fields];
+        if (enriched.details?.length) details.push(...enriched.details);
+        if (enriched.pdf) pdfFile = enriched.pdf;
+      }
     }
 
-    const baseEvent: TelegramActivityEvent = {
-      category: params.category,
-      action: params.action,
-      summary,
-      details,
-      actor: params.actor,
-      path: params.path,
-    };
-
-    const message = formatTelegramEventMessage(baseEvent, { lowStockItems });
-
-    if (params.pdfAttachment) {
-      const pdfFile = await params.pdfAttachment.generate().catch((err) => {
+    if (!pdfFile && params.pdfAttachment) {
+      pdfFile = await params.pdfAttachment.generate().catch((err) => {
         console.error(
           "Delivery note PDF generation failed:",
           err instanceof Error ? err.message : "unknown_error",
         );
         return null;
       });
-
-      if (pdfFile) {
-        // Telegram limits document captions to 1024 characters
-        if (message.length <= 1024) {
-          await sendTelegramDocument({
-            document: pdfFile.bytes,
-            filename: pdfFile.filename,
-            caption: message,
-            parseMode: "HTML",
-          });
-          return;
-        }
-
-        const shortCaption = formatTelegramEventMessage(baseEvent);
-        await sendTelegramDocument({
-          document: pdfFile.bytes,
-          filename: pdfFile.filename,
-          caption: shortCaption.length <= 1024 ? shortCaption : undefined,
-          parseMode: shortCaption.length <= 1024 ? "HTML" : undefined,
-        });
-        if (lowStockItems.length > 0 || shortCaption.length > 1024) {
-          await sendTelegramAlertMessage(message, { parseMode: "HTML" });
-        }
-        return;
-      }
     }
 
-    await sendTelegramAlertMessage(message, { parseMode: "HTML" });
+    const eventPayload: TelegramActivityEvent = {
+      category: params.category,
+      action: params.action,
+      code,
+      summary,
+      fields,
+      details,
+      actor: params.actor,
+      path: params.path,
+    };
+
+    const message = formatTelegramEventMessage(eventPayload);
+    const replyMarkup = buildTelegramEventReplyMarkup(eventPayload);
+
+    if (pdfFile) {
+      // Telegram limits document captions to 1024 characters
+      const caption = message.length <= 1024 ? message : undefined;
+      await sendTelegramDocument({
+        document: pdfFile.bytes,
+        filename: pdfFile.filename,
+        caption,
+        parseMode: caption ? "HTML" : undefined,
+        replyMarkup: caption ? replyMarkup : undefined,
+      });
+      if (!caption) {
+        await sendTelegramAlertMessage(message, {
+          parseMode: "HTML",
+          replyMarkup,
+        });
+      }
+      return;
+    }
+
+    await sendTelegramAlertMessage(message, {
+      parseMode: "HTML",
+      replyMarkup,
+    });
   });
 }

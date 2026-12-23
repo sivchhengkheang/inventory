@@ -46,8 +46,12 @@ export async function createCatalogItemAction(
       category: "Catalog",
       action: "Product Created",
       summary: `Added product ${created.name}`,
-      details: [
-        `Type: ${categoryText} · ${parsed.data.trackingMode === "SERIALIZED" ? "With Serial Numbers" : "Quantity Only"}`,
+      fields: [
+        { label: "Item", value: created.name },
+        {
+          label: "Type",
+          value: `${categoryText} · ${parsed.data.trackingMode === "SERIALIZED" ? "With S/N" : "Bulk"}`,
+        },
       ],
       actor: staff,
       path: "/product",
@@ -69,13 +73,6 @@ export async function updateCatalogItemAction(
     }
     const updated = await catalogService.updateCatalogItem(parsed.data, staff.id);
     revalidateCatalogPages();
-    notifyTelegramEvent({
-      category: "Catalog",
-      action: "Product Updated",
-      summary: updated.name,
-      actor: staff,
-      path: "/product",
-    });
     return actionOk({ id: updated.id });
   } catch (err) {
     return actionErr(err);
@@ -93,13 +90,6 @@ export async function updateCatalogPricesAction(
     }
     const result = await catalogService.updateCatalogPrices(parsed.data, staff.id);
     revalidateCatalogPages();
-    notifyTelegramEvent({
-      category: "Catalog",
-      action: "Prices Updated",
-      summary: `Updated prices for ${result.updatedCount} item(s)`,
-      actor: staff,
-      path: "/product",
-    });
     return actionOk(result);
   } catch (err) {
     return actionErr(err);
@@ -129,7 +119,8 @@ export async function deleteCatalogItemAction(
       summary: target
         ? `Removed product ${target.name}`
         : "Removed a product from catalog",
-      details: [parsed.data.force ? "Removed with all linked records" : null],
+      fields: target ? [{ label: "Item", value: target.name }] : undefined,
+      details: [parsed.data.force ? "Note: Removed with linked records" : null],
       actor: staff,
       path: "/product",
     });

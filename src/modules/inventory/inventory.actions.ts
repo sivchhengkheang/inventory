@@ -26,7 +26,7 @@ export async function createLookupOptionAction(
   raw: unknown
 ): Promise<ActionResult<{ id: string; code: string; label: string }>> {
   try {
-    const staff = await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
     const parsed = createLookupSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -36,13 +36,6 @@ export async function createLookupOptionAction(
     revalidatePath("/inventory");
     revalidatePath("/catalog");
     revalidatePath("/product");
-    notifyTelegramEvent({
-      category: "Inventory",
-      action: "Lookup Option Created",
-      summary: `Added ${created.label} (${created.code})`,
-      actor: staff,
-      path: "/product",
-    });
     return actionOk({ id: created.id, code: created.code, label: created.label });
   } catch (err) {
     return actionErr(err);
@@ -53,7 +46,7 @@ export async function createInlineLocationAction(
   raw: unknown
 ): Promise<ActionResult<{ id: string; code: string; name: string }>> {
   try {
-    const staff = await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
     const parsed = createInlineLocationSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -63,13 +56,6 @@ export async function createInlineLocationAction(
     revalidatePath("/inventory");
     revalidatePath("/locations");
     revalidatePath("/product");
-    notifyTelegramEvent({
-      category: "Inventory",
-      action: "Location Created",
-      summary: `Added location ${created.name}`,
-      actor: staff,
-      path: "/locations",
-    });
     return actionOk(created);
   } catch (err) {
     return actionErr(err);
@@ -115,8 +101,12 @@ export async function createInlineCatalogItemAction(
       category: "Catalog",
       action: "Quick Product Created",
       summary: `Added product ${created.name}`,
-      details: [
-        `Type: ${(created.categoryLabel || created.category).replace(/_/g, " ")} · ${created.trackingMode === "SERIALIZED" ? "With Serial Numbers" : "Quantity Only"}`,
+      fields: [
+        { label: "Item", value: created.name },
+        {
+          label: "Type",
+          value: `${(created.categoryLabel || created.category).replace(/_/g, " ")} · ${created.trackingMode === "SERIALIZED" ? "With S/N" : "Bulk"}`,
+        },
       ],
       actor: staff,
       path: "/product",
@@ -131,28 +121,14 @@ export async function updateItemSerialPrefixAction(
   raw: unknown
 ): Promise<ActionResult<{ id: string; serialPrefix: string | null }>> {
   try {
-    const staff = await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
     const parsed = updateItemSerialPrefixSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid prefix");
     }
-    const [updated, item] = await Promise.all([
-      ledgerService.updateItemSerialPrefix(parsed.data),
-      prisma.itemCatalog
-        .findUnique({ where: { id: parsed.data.itemId }, select: { name: true } })
-        .catch(() => null),
-    ]);
+    const updated = await ledgerService.updateItemSerialPrefix(parsed.data);
     revalidatePath("/inventory/stock-in");
     revalidatePath("/product");
-    notifyTelegramEvent({
-      category: "Catalog",
-      action: "Serial Prefix Updated",
-      summary: updated.serialPrefix
-        ? `Set default serial prefix for ${item?.name ?? "product"} to ${updated.serialPrefix}`
-        : `Cleared default serial prefix for ${item?.name ?? "product"}`,
-      actor: staff,
-      path: "/inventory/stock-in",
-    });
     return actionOk(updated);
   } catch (err) {
     return actionErr(err);
@@ -226,21 +202,25 @@ export async function stockInAction(
         .catch(() => null),
     ]);
     const serialNumbers = parsed.data.serialNumbers ?? [];
-    const countLabel =
-      item?.name
-        ? `${result.count} ${item.name}`
-        : `${result.count} ${result.count === 1 ? "item" : "items"}`;
+    const itemDisplay = item?.name
+      ? `${item.name} ×${result.count}`
+      : `${result.count} ${result.count === 1 ? "item" : "items"}`;
     notifyTelegramEvent({
       category: "Inventory",
       action: "Stock In",
       summary: location?.name
-        ? `Added ${countLabel} to ${location.name}`
-        : `Added ${countLabel} to stock`,
-      details: [
+        ? `Added ${itemDisplay} to ${location.name}`
+        : `Added ${itemDisplay}`,
+      fields: [
+        { label: "Item", value: itemDisplay },
+        location?.name ? { label: "To", value: location.name } : null,
         serialNumbers.length > 0
-          ? `Serial: ${serialNumbers.slice(0, 5).join(", ")}${serialNumbers.length > 5 ? ` (+${serialNumbers.length - 5} more)` : ""}`
+          ? {
+              label: "Serial",
+              value: `${serialNumbers.slice(0, 3).join(", ")}${serialNumbers.length > 3 ? ` (+${serialNumbers.length - 3} more)` : ""}`,
+            }
           : null,
-        parsed.data.note ? `Note: ${parsed.data.note}` : null,
+        parsed.data.note ? { label: "Note", value: parsed.data.note } : null,
       ],
       actor: staff,
       path: "/inventory",
@@ -282,17 +262,18 @@ export async function adjustBulkStockAction(
         .catch(() => null),
     ]);
     const absDelta = Math.abs(parsed.data.quantityDelta);
-    const verb = parsed.data.quantityDelta >= 0 ? "Added" : "Removed";
+    const sign = parsed.data.quantityDelta >= 0 ? "+" : "-";
     notifyTelegramEvent({
       category: "Inventory",
       action: "Bulk Stock Adjusted",
-      summary: item?.name
-        ? `${verb} ${absDelta} ${item.name}${location?.name ? ` at ${location.name}` : ""}`
-        : `${verb} ${absDelta} from stock`,
-      details: [`Note: ${parsed.data.note}`],
+      summary: `${item?.name ?? "Stock"} ${sign}${absDelta}`,
+      fields: [
+        item?.name ? { label: "Item", value: `${item.name} (${sign}${absDelta})` } : null,
+        location?.name ? { label: "Location", value: location.name } : null,
+        parsed.data.note ? { label: "Note", value: parsed.data.note } : null,
+      ],
       actor: staff,
       path: "/inventory",
-      includeLowStockCheck: parsed.data.quantityDelta < 0,
     });
     return actionOk(undefined);
   } catch (err) {
@@ -323,16 +304,23 @@ export async function saveStocktakeAction(
       category: "Inventory",
       action: "Stocktake Completed",
       summary: `Finished stock check at ${res.locationName}`,
-      details: [
-        `Checked ${parsed.data.scannedSerials.length} serial items and ${parsed.data.bulkCounts.length} bulk items`,
-        res.bulkAdjustmentsCount > 0
-          ? `Adjusted ${res.bulkAdjustmentsCount} stock ${res.bulkAdjustmentsCount === 1 ? "count" : "counts"}`
-          : "All counts matched",
-        parsed.data.notes ? `Note: ${parsed.data.notes}` : null,
+      fields: [
+        { label: "Location", value: res.locationName },
+        {
+          label: "Checked",
+          value: `${parsed.data.scannedSerials.length} S/N · ${parsed.data.bulkCounts.length} bulk`,
+        },
+        {
+          label: "Result",
+          value:
+            res.bulkAdjustmentsCount > 0
+              ? `${res.bulkAdjustmentsCount} adjusted`
+              : "All matched",
+        },
+        parsed.data.notes ? { label: "Note", value: parsed.data.notes } : null,
       ],
       actor: staff,
       path: "/inventory/stocktake",
-      includeLowStockCheck: res.bulkAdjustmentsCount > 0,
     });
     return actionOk(res);
   } catch (err) {
@@ -365,15 +353,24 @@ export async function batchUpdateUnitsAction(
       category: "Inventory",
       action: "Batch Updated Units",
       summary: `Updated ${res.count} ${res.count === 1 ? "item" : "items"}`,
-      details: [
+      fields: [
+        {
+          label: "Updated",
+          value: `${res.count} ${res.count === 1 ? "item" : "items"}`,
+        },
         parsed.data.status
-          ? `New status: ${parsed.data.status.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}`
+          ? {
+              label: "Status",
+              value: parsed.data.status
+                .replace(/_/g, " ")
+                .toLowerCase()
+                .replace(/\b\w/g, (c) => c.toUpperCase()),
+            }
           : null,
-        parsed.data.note ? `Note: ${parsed.data.note}` : null,
+        parsed.data.note ? { label: "Note", value: parsed.data.note } : null,
       ],
       actor: staff,
       path: "/inventory",
-      includeLowStockCheck: true,
     });
     return actionOk(res);
   } catch (err) {
@@ -447,7 +444,6 @@ export async function deleteStockUnitsAction(
       summary: `Removed ${res.count} ${res.count === 1 ? "item" : "items"} from stock`,
       actor: staff,
       path: "/inventory",
-      includeLowStockCheck: true,
     });
     return actionOk(res);
   } catch (err) {
@@ -480,7 +476,6 @@ export async function clearBulkStockAction(
       summary: `Cleared ${res.cleared} bulk ${res.cleared === 1 ? "item" : "items"} from stock`,
       actor: staff,
       path: "/inventory",
-      includeLowStockCheck: true,
     });
     return actionOk(res);
   } catch (err) {

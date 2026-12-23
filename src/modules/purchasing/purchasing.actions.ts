@@ -32,13 +32,6 @@ export async function createInlineSupplierAction(
     );
     revalidatePath("/purchasing");
     revalidatePath("/audit-log");
-    notifyTelegramEvent({
-      category: "Purchasing",
-      action: "Supplier Added",
-      summary: `Added supplier ${created.name}`,
-      actor: staff,
-      path: "/purchasing",
-    });
     return actionOk(created);
   } catch (err) {
     return actionErr(err);
@@ -66,7 +59,15 @@ export async function createPurchaseOrderAction(
     notifyTelegramEvent({
       category: "Purchasing",
       action: "Purchase Order Created",
-      summary: `Created order ${created.poNumber} for ${parsed.data.items.length} ${parsed.data.items.length === 1 ? "item" : "items"}${created.supplierName ? ` from ${created.supplierName}` : ""}`,
+      code: created.poNumber,
+      summary: `Created order ${created.poNumber}`,
+      fields: [
+        created.supplierName ? { label: "From", value: created.supplierName } : null,
+        {
+          label: "Items",
+          value: `${parsed.data.items.length} ${parsed.data.items.length === 1 ? "line" : "lines"}`,
+        },
+      ],
       actor: staff,
       path: "/purchasing",
     });
@@ -101,15 +102,22 @@ export async function receivePurchaseOrderItemAction(
     revalidatePath("/");
     const statusText =
       res.status === "RECEIVED"
-        ? "All items arrived"
+        ? "Complete"
         : res.status === "PARTIAL"
-          ? "More items still coming"
+          ? "Partial"
           : res.status;
     notifyTelegramEvent({
       category: "Purchasing",
       action: "PO Items Received",
+      code: res.poNumber,
       summary: `Received ${res.received} ${res.received === 1 ? "item" : "items"} for ${res.poNumber}`,
-      details: [`Order status: ${statusText}`],
+      fields: [
+        {
+          label: "Arrived",
+          value: `${res.received} ${res.received === 1 ? "item" : "items"}`,
+        },
+        { label: "Status", value: statusText },
+      ],
       actor: staff,
       path: "/purchasing",
     });

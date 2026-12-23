@@ -384,9 +384,37 @@ export function formatTelegramDigestMessage(
   return lines.join("\n");
 }
 
+export interface TelegramInlineButton {
+  text: string;
+  url: string;
+}
+
+export function buildTelegramInlineKeyboard(
+  button?: TelegramInlineButton | null,
+) {
+  if (!button?.text || !button.url) return undefined;
+  try {
+    const parsed = new URL(button.url);
+    if (parsed.protocol !== "https:") return undefined;
+    if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
+      return undefined;
+    }
+    return {
+      inline_keyboard: [[{ text: button.text, url: parsed.toString() }]],
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 export async function sendTelegramAlertMessage(
   text: string,
-  config?: { botToken?: string; chatId?: string; parseMode?: "HTML" },
+  config?: {
+    botToken?: string;
+    chatId?: string;
+    parseMode?: "HTML";
+    replyMarkup?: unknown;
+  },
 ): Promise<void> {
   const botToken =
     config?.botToken?.trim() || process.env.TELEGRAM_BOT_TOKEN?.trim() || "";
@@ -404,6 +432,7 @@ export async function sendTelegramAlertMessage(
     text: string;
     disable_web_page_preview: boolean;
     parse_mode?: "HTML";
+    reply_markup?: unknown;
   } = {
     chat_id: chatId,
     text,
@@ -411,6 +440,9 @@ export async function sendTelegramAlertMessage(
   };
   if (config?.parseMode) {
     body.parse_mode = config.parseMode;
+  }
+  if (config?.replyMarkup) {
+    body.reply_markup = config.replyMarkup;
   }
 
   const res = await fetch(
@@ -442,6 +474,7 @@ export async function sendTelegramDocument(
     filename: string;
     caption?: string;
     parseMode?: "HTML";
+    replyMarkup?: unknown;
   },
   config?: { botToken?: string; chatId?: string },
 ): Promise<void> {
@@ -468,6 +501,9 @@ export async function sendTelegramDocument(
   }
   if (params.parseMode) {
     form.append("parse_mode", params.parseMode);
+  }
+  if (params.replyMarkup) {
+    form.append("reply_markup", JSON.stringify(params.replyMarkup));
   }
 
   const res = await fetch(
@@ -569,8 +605,17 @@ export async function dispatchOperationsAlerts(options?: {
 
   const sentChannels: Array<"telegram" | "webhook"> = [];
   if (config.telegramConfigured) {
+    const cleanAppUrl = process.env.APP_URL?.trim().replace(/\/+$/, "");
     const telegramMessage = formatTelegramDigestMessage(digest, process.env.APP_URL);
-    await sendTelegramAlertMessage(telegramMessage, { parseMode: "HTML" });
+    await sendTelegramAlertMessage(telegramMessage, {
+      parseMode: "HTML",
+      replyMarkup: cleanAppUrl
+        ? buildTelegramInlineKeyboard({
+            text: "Open Dashboard ↗",
+            url: cleanAppUrl,
+          })
+        : undefined,
+    });
     sentChannels.push("telegram");
   }
   if (config.webhookConfigured) {

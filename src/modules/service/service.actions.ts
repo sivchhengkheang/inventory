@@ -52,8 +52,9 @@ export async function collectFaultyAction(
       action: "Ticket Received",
       entityType: "ServiceTicket",
       entityId: ticket.id,
+      code: ticket.ticketNo,
       fallbackSummary: `Received ${ticket.ticketNo}`,
-      details: [`Fault Type: ${parsed.data.issueCategory}`],
+      details: [`Issue: ${parsed.data.issueCategory}`],
       actor: staff,
       path: `/service/${ticket.id}`,
     });
@@ -209,10 +210,9 @@ export async function consumeRepairPartAction(
       action: "Spare Part Used",
       entityType: "ServiceTicket",
       entityId: parsed.data.ticketId,
-      fallbackSummary: `Consumed spare part (qty ${parsed.data.quantity})`,
+      fallbackSummary: `Used spare part (qty ${parsed.data.quantity})`,
       actor: staff,
       path: `/service/${parsed.data.ticketId}`,
-      includeLowStockCheck: true,
     });
     return actionOk(undefined);
   } catch (err) {
@@ -346,7 +346,6 @@ export async function replaceWithNewAction(
       ],
       actor: staff,
       path: `/service/${parsed.data.ticketId}`,
-      includeLowStockCheck: true,
     });
     return actionOk(undefined);
   } catch (err) {

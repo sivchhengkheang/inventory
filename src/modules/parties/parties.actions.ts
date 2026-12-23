@@ -5,7 +5,7 @@ import { StaffRole } from "@/generated/prisma/client";
 import { actionErr, actionOk, type ActionResult } from "@/lib/action-result";
 import { requireStaffAction } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { notifyAuditEvent, notifyTelegramEvent } from "@/lib/telegram-events";
+import { notifyTelegramEvent } from "@/lib/telegram-events";
 import {
   attachComponentToStationSchema,
   createFunderSchema,
@@ -37,9 +37,10 @@ export async function createFunderAction(
       category: "Schools & Funders",
       action: "Funder Created",
       summary: `Added funder ${parsed.data.name}`,
-      details: [
+      fields: [
+        { label: "Name", value: parsed.data.name },
         parsed.data.organization
-          ? `Organization: ${parsed.data.organization}`
+          ? { label: "Org", value: parsed.data.organization }
           : null,
       ],
       actor: staff,
@@ -72,8 +73,11 @@ export async function createSchoolAction(
       category: "Schools & Funders",
       action: "School Created",
       summary: `Added school ${parsed.data.name}`,
-      details: [
-        parsed.data.province ? `Province: ${parsed.data.province}` : null,
+      fields: [
+        { label: "School", value: parsed.data.name },
+        parsed.data.province
+          ? { label: "Province", value: parsed.data.province }
+          : null,
       ],
       actor: staff,
       path: `/schools/${created.id}`,
@@ -120,7 +124,7 @@ export async function updateStationNotesAction(
   raw: unknown,
 ): Promise<ActionResult<void>> {
   try {
-    const staff = await requireStaffAction();
+    await requireStaffAction();
     const parsed = updateStationNotesSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -130,22 +134,6 @@ export async function updateStationNotesAction(
       `/schools/${parsed.data.schoolId}/stations/${parsed.data.stationId}`,
     );
     revalidatePath(`/schools/${parsed.data.schoolId}`);
-    const station = await prisma.labStation
-      .findUnique({
-        where: { id: parsed.data.stationId },
-        select: { stationCode: true, location: { select: { name: true } } },
-      })
-      .catch(() => null);
-    notifyTelegramEvent({
-      category: "Schools & Funders",
-      action: "Station Notes Updated",
-      summary: station
-        ? `Updated notes for desk ${station.stationCode} at ${station.location.name}`
-        : "Updated desk notes",
-      details: [parsed.data.notes ? `Note: ${parsed.data.notes}` : "Cleared note"],
-      actor: staff,
-      path: `/schools/${parsed.data.schoolId}/stations/${parsed.data.stationId}`,
-    });
     return actionOk(undefined);
   } catch (err) {
     return actionErr(err);
@@ -222,16 +210,6 @@ export async function updateFunderContactsAction(
     revalidatePath(`/funders/${parsed.data.funderId}`);
     revalidatePath("/reports");
     revalidatePath("/audit-log");
-    notifyAuditEvent({
-      category: "Schools & Funders",
-      action: "Funder Contacts Updated",
-      entityType: "Funder",
-      entityId: parsed.data.funderId,
-      fallbackSummary: `Updated funder contacts (${parsed.data.funderId})`,
-      details: [parsed.data.phone ? `Phone: ${parsed.data.phone}` : null],
-      actor: staff,
-      path: `/funders/${parsed.data.funderId}`,
-    });
     return actionOk(undefined);
   } catch (err) {
     return actionErr(err);
@@ -257,18 +235,6 @@ export async function updateSchoolContactsAction(
     revalidatePath("/product");
     revalidatePath("/locations");
     revalidatePath("/audit-log");
-    notifyAuditEvent({
-      category: "Schools & Funders",
-      action: "School Updated",
-      entityType: "School",
-      entityId: parsed.data.schoolId,
-      fallbackSummary: `Updated school contacts (${parsed.data.schoolId})`,
-      details: [
-        parsed.data.focalPerson ? `Contact: ${parsed.data.focalPerson}` : null,
-      ],
-      actor: staff,
-      path: `/schools/${parsed.data.schoolId}`,
-    });
     return actionOk(undefined);
   } catch (err) {
     return actionErr(err);
