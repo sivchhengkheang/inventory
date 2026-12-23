@@ -251,6 +251,8 @@ export function StockLevelsView({
   locations,
   batchLocations,
   initialCategory = "ALL",
+  initialStatus = "ALL",
+  initialLowStock = false,
   reconciled,
 }: {
   items: StockItemRow[];
@@ -263,6 +265,8 @@ export function StockLevelsView({
     type: string;
   }>;
   initialCategory?: string;
+  initialStatus?: "ALL" | "IN_STOCK" | "DEPLOYED" | "IN_REPAIR";
+  initialLowStock?: boolean;
   reconciled?: ReconciledSummary;
 }) {
   const router = useRouter();
@@ -270,7 +274,8 @@ export function StockLevelsView({
   const [filter, setFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<
     "ALL" | "IN_STOCK" | "DEPLOYED" | "IN_REPAIR"
-  >("ALL");
+  >(initialStatus);
+  const [lowStockOnly, setLowStockOnly] = useState(initialLowStock);
   const activeCategory = initialCategory || "ALL";
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
@@ -451,7 +456,15 @@ export function StockLevelsView({
     );
 
   const filteredUnits = unitsInCategory
-    .filter(({ unit }) => matchesStatus(unit.status, statusFilter))
+    .filter(({ item, unit }) => {
+      if (
+        lowStockOnly &&
+        !(item.minStockLevel > 0 && item.hqQuantity <= item.minStockLevel)
+      ) {
+        return false;
+      }
+      return matchesStatus(unit.status, statusFilter);
+    })
     .sort((a, b) => {
       const rankDiff =
         getStatusSortRank(a.unit.status) - getStatusSortRank(b.unit.status);
@@ -771,7 +784,11 @@ export function StockLevelsView({
       0,
     );
   const bulkItems = filtered
-    .filter((i) => i.trackingMode === "BULK")
+    .filter(
+      (i) =>
+        i.trackingMode === "BULK" &&
+        (!lowStockOnly || (i.minStockLevel > 0 && i.hqQuantity <= i.minStockLevel)),
+    )
     .sort((a, b) => {
       const aHasHq = a.hqQuantity > 0 ? 1 : 0;
       const bHasHq = b.hqQuantity > 0 ? 1 : 0;
@@ -1033,6 +1050,25 @@ export function StockLevelsView({
                     { value: "IN_REPAIR", label: "In Repair" },
                   ]}
                 />
+                {lowStockOnly ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLowStockOnly(false);
+                      setPage(1);
+                      router.replace(
+                        activeCategory === "ALL"
+                          ? "/inventory"
+                          : `/inventory?category=${activeCategory}`,
+                      );
+                    }}
+                    className="inline-flex h-7 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 text-[11px] font-medium text-amber-800 transition-colors hover:bg-amber-100"
+                    title="Clear low stock filter"
+                  >
+                    <span>Low stock only</span>
+                    <span aria-hidden="true">×</span>
+                  </button>
+                ) : null}
               </div>
 
               <div className="flex items-center justify-between gap-2.5 sm:justify-end">

@@ -18,17 +18,20 @@ export default async function OverviewPage({
   const params = await searchParams;
   const resolved = resolveDateRange(params);
   const dateFilter = toPrismaDateFilter(resolved);
-  const data = await getOverviewData(dateFilter);
+  const data = await getOverviewData(dateFilter, resolved);
 
   return (
     <OverviewView
       rangeLabel={resolved.label}
+      serverNow={data.serverNow}
       stats={data.stats}
       pendingInspection={data.pendingInspection}
       needSchoolNotice={data.needSchoolNotice}
       lowStockSkus={data.lowStockSkus}
       recentMovements={data.recentMovements}
       schoolHealth={data.schoolHealth}
+      categoryBreakdown={data.categoryBreakdown}
+      movementTrend={data.movementTrend}
     />
   );
 }

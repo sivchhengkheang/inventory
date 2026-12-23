@@ -9,9 +9,14 @@ export const dynamic = "force-dynamic";
 export default async function InventoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; category?: string }>;
+  searchParams: Promise<{
+    tab?: string;
+    category?: string;
+    status?: string;
+    lowStock?: string;
+  }>;
 }) {
-  const { tab, category } = await searchParams;
+  const { tab, category, status, lowStock } = await searchParams;
   if (tab === "stock-in") redirect("/inventory/stock-in");
   if (tab === "ledger") redirect("/inventory/ledger");
   if (tab === "adjust") redirect("/inventory/adjust");
@@ -19,6 +24,12 @@ export default async function InventoryPage({
   if (!isDatabaseConfigured()) {
     return <DbSetupBanner />;
   }
+
+  const initialStatus =
+    status === "IN_STOCK" || status === "DEPLOYED" || status === "IN_REPAIR"
+      ? status
+      : "ALL";
+  const initialLowStock = lowStock === "1" || lowStock === "true";
 
   const data = await getStockLevelsData();
   return (
@@ -28,6 +39,8 @@ export default async function InventoryPage({
       locations={data.locations}
       batchLocations={data.batchLocations}
       initialCategory={category ?? "ALL"}
+      initialStatus={initialStatus}
+      initialLowStock={initialLowStock}
       reconciled={data.reconciled}
     />
   );
