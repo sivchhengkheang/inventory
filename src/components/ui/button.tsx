@@ -8,7 +8,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "ui-btn-primary border-transparent bg-gradient-to-br from-sky-400 to-sky-600 text-white shadow-[0_8px_18px_-4px_rgba(2,132,199,0.32),inset_0_2px_3px_rgba(255,255,255,0.45),inset_0_-3px_5px_rgba(3,105,161,0.35)] hover:brightness-[1.03]",
+          "ui-btn-primary border-transparent bg-gradient-to-br from-[var(--brand)] to-[var(--color-sky-600)] text-white shadow-[0_8px_18px_-4px_rgba(2,28,60,0.22),inset_0_2px_3px_rgba(255,255,255,0.35),inset_0_-3px_5px_rgba(2,28,60,0.28)] hover:brightness-[1.03]",
         outline:
           "clay-pill rounded-xl border-white/85 text-slate-700 hover:text-slate-900 hover:brightness-[0.99] aria-expanded:bg-sky-50 aria-expanded:text-slate-900 dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:

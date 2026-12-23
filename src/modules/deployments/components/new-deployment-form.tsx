@@ -1949,7 +1949,7 @@ export function NewDeploymentForm({
                   </span>
                 ) : null}
                 {hasActiveServerSet ? (
-                  <span className="rounded-md border border-indigo-300 bg-white px-2 py-0.5 font-semibold text-indigo-900">
+                  <span className="rounded-md border border-sky-300 bg-white px-2 py-0.5 font-semibold text-sky-900">
                     Server: {activeServerSetCount}
                   </span>
                 ) : null}
@@ -2111,8 +2111,8 @@ export function NewDeploymentForm({
             ) : null}
 
             {hasActiveServerSet ? (
-              <div className="space-y-3 rounded-xl border border-indigo-200/90 bg-indigo-50/30 p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 pb-2.5">
+              <div className="space-y-3 rounded-xl border border-sky-200/90 bg-sky-50/35 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-100 pb-2.5">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-slate-900">
                       KOOMPI Content Server
@@ -2164,14 +2164,14 @@ export function NewDeploymentForm({
                       </Label>
                       {serializedRouterMatches.length > 0 &&
                       routerBulkMatches.length > 0 ? (
-                        <div className="flex items-center rounded-md border border-indigo-200 bg-white p-0.5 text-[10.5px]">
+                        <div className="flex items-center rounded-md border border-sky-200 bg-white p-0.5 text-[10.5px]">
                           <button
                             type="button"
                             onClick={() => setServerRouterPickMode("SERIAL")}
                             className={cn(
                               "rounded px-1.5 py-0.5 font-medium",
                               !useBulkRouterForServer
-                                ? "bg-indigo-600 text-white"
+                                ? "bg-sky-600 text-white"
                                 : "text-slate-600",
                             )}
                           >
@@ -2183,7 +2183,7 @@ export function NewDeploymentForm({
                             className={cn(
                               "rounded px-1.5 py-0.5 font-medium",
                               useBulkRouterForServer
-                                ? "bg-indigo-600 text-white"
+                                ? "bg-sky-600 text-white"
                                 : "text-slate-600",
                             )}
                           >
@@ -2696,7 +2696,7 @@ export function NewDeploymentForm({
                   ) : null}
 
                   {hasActiveServerSet ? (
-                    <TableRow className="h-11 bg-indigo-50/40 text-xs">
+                    <TableRow className="h-11 bg-sky-50/40 text-xs">
                       <TableCell className="min-w-0 max-w-[260px]">
                         <div className="truncate font-semibold text-slate-900">
                           KOOMPI Content Server

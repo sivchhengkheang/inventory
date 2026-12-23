@@ -95,7 +95,7 @@ const KANBAN_COLUMNS = [
     key: "REPAIR",
     title: "Repair & Test",
     href: "/service/repair",
-    accent: "border-indigo-200 bg-indigo-50/40",
+    accent: "border-sky-300 bg-sky-50/60",
   },
   {
     key: "RETURN",
