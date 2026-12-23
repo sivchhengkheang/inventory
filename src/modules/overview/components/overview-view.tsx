@@ -5,21 +5,17 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
-  ArrowUpRight,
+  Boxes,
   ChevronDown,
   ChevronRight,
   ClipboardPlus,
   Download,
-  History,
-  Layers,
-  PackageCheck,
   Plus,
-  School,
   Send,
   Wrench,
 } from "lucide-react";
 import { DateRangeFilter } from "@/components/shared/date-range-filter";
-import { PageHeader, SurfaceSection } from "@/components/shared/page-palette";
+import { PageHeader } from "@/components/shared/page-palette";
 import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -29,6 +25,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCategoryLabel } from "@/lib/categories";
 import { buildExportHref } from "@/lib/export-url";
@@ -105,9 +109,6 @@ const FEED_FILTERS: Array<{ value: MovementFeedFilter; label: string }> = [
   { value: "COLLECT", label: "Collect" },
 ];
 
-const FLOATING_CARD_CLASS =
-  "rounded-2xl border-slate-200/75 bg-white/95 shadow-[0_2px_12px_-4px_rgba(2,28,60,0.06)]";
-
 export function OverviewView({
   rangeLabel,
   serverNow,
@@ -149,71 +150,48 @@ export function OverviewView({
     {
       label: "In Stock",
       value: stats.inStockUnits.toLocaleString(),
-      sublabel: `+${stats.inStockBulk.toLocaleString()} bulk`,
-      trendLabel: `+${stats.stockInThisWeek} wk`,
-      trendTone:
-        stats.stockInThisWeek > 0
-          ? "bg-emerald-50 text-emerald-700"
-          : "bg-slate-100 text-slate-500",
+      meta: `${stats.inStockBulk.toLocaleString()} bulk · +${stats.stockInThisWeek} wk`,
       href: "/inventory?status=IN_STOCK",
-      icon: <PackageCheck className="h-4 w-4" />,
-      iconTone: "bg-emerald-50 text-emerald-600",
+      icon: <Boxes className="h-3.5 w-3.5 text-slate-400" />,
       warning: false,
     },
     {
       label: "Items Out",
       value: stats.allocatedUnits.toLocaleString(),
-      sublabel: `${stats.deployedSchoolsCount} sch · ${stats.deployedLabsCount} lab`,
-      trendLabel: `+${stats.deployedThisWeek} wk`,
-      trendTone:
-        stats.deployedThisWeek > 0
-          ? "bg-sky-50 text-sky-700"
-          : "bg-slate-100 text-slate-500",
+      meta: `${stats.deployedSchoolsCount} school · +${stats.deployedThisWeek} wk`,
       href: "/inventory?status=DEPLOYED",
-      icon: <Send className="h-4 w-4" />,
-      iconTone: "bg-sky-50 text-sky-600",
+      icon: <Send className="h-3.5 w-3.5 text-sky-600" />,
       warning: false,
     },
     {
       label: "Service",
       value: stats.openTicketsCount.toLocaleString(),
-      sublabel: "Open",
-      trendLabel: `+${stats.ticketsThisWeek} wk`,
-      trendTone:
-        stats.ticketsThisWeek > 0
-          ? "bg-amber-50 text-amber-800"
-          : "bg-slate-100 text-slate-500",
+      meta: `open · +${stats.ticketsThisWeek} wk`,
       href: "/service",
-      icon: <Wrench className="h-4 w-4" />,
-      iconTone: "bg-amber-50 text-amber-600",
+      icon: <Wrench className="h-3.5 w-3.5 text-amber-600" />,
       warning: false,
     },
     {
       label: "Low Stock",
       value: stats.lowStockCount.toLocaleString(),
-      sublabel: "Below min",
-      trendLabel:
+      meta:
         stats.lowStockCount === 0
-          ? "Healthy"
+          ? "all healthy"
           : stats.lowStockOnOrderCount > 0
-            ? `${stats.lowStockOnOrderCount} PO`
-            : "Restock",
-      trendTone:
-        stats.lowStockCount > 0
-          ? "bg-rose-50 text-rose-700"
-          : "bg-emerald-50 text-emerald-700",
+            ? `${stats.lowStockOnOrderCount} on PO`
+            : "below min",
       href: "/inventory?lowStock=1",
-      icon: <AlertTriangle className="h-4 w-4" />,
-      iconTone:
-        stats.lowStockCount > 0
-          ? "bg-rose-50 text-rose-600"
-          : "bg-emerald-50 text-emerald-600",
+      icon: (
+        <AlertTriangle
+          className={cn(
+            "h-3.5 w-3.5",
+            stats.lowStockCount > 0 ? "text-amber-600" : "text-emerald-600",
+          )}
+        />
+      ),
       warning: stats.lowStockCount > 0,
     },
   ];
-
-  const totalActions =
-    pendingInspection.length + needSchoolNotice.length + lowStockSkus.length;
 
   return (
     <div className="space-y-4">
@@ -226,7 +204,7 @@ export function OverviewView({
               <DropdownMenuTrigger
                 className={cn(
                   buttonVariants({ variant: "outline", size: "sm" }),
-                  "h-8.5 gap-1.5 rounded-xl border-slate-200/80 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs hover:bg-slate-50",
+                  "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
                 )}
                 data-testid="overview-export-menu"
               >
@@ -273,60 +251,51 @@ export function OverviewView({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            <Link
+              href="/deployments/new"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+              )}
+            >
+              <Send className="h-3.5 w-3.5 text-slate-500" />
+              Deploy
+            </Link>
+            <Link
+              href="/purchasing"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+              )}
+            >
+              <ClipboardPlus className="h-3.5 w-3.5 text-slate-500" />
+              New PO
+            </Link>
+            <Link
+              href="/service/new"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+              )}
+            >
+              <Wrench className="h-3.5 w-3.5 text-slate-500" />
+              Service
+            </Link>
+            <Link
+              href="/inventory/stock-in"
+              className={cn(
+                buttonVariants({ size: "sm" }),
+                "h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs",
+              )}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Stock In
+            </Link>
           </div>
         }
       />
 
-      {/* Quick Actions Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/75 bg-white/95 px-3.5 py-2 shadow-[0_2px_10px_-4px_rgba(2,28,60,0.05)]">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/inventory/stock-in"
-            className={cn(
-              buttonVariants({ size: "sm" }),
-              "h-8 rounded-xl px-3.5 text-xs font-medium shadow-xs",
-            )}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Stock In
-          </Link>
-          <Link
-            href="/deployments/new"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "h-8 gap-1.5 rounded-xl border-slate-200/85 bg-white px-3 text-xs font-medium text-slate-700 hover:border-sky-300 hover:bg-sky-50/50 hover:text-sky-800",
-            )}
-          >
-            <Send className="h-3.5 w-3.5 text-brand-secondary-text" />
-            Deploy Out
-          </Link>
-          <Link
-            href="/purchasing"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "h-8 gap-1.5 rounded-xl border-slate-200/85 bg-white px-3 text-xs font-medium text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-800",
-            )}
-          >
-            <ClipboardPlus className="h-3.5 w-3.5 text-emerald-600" />
-            New PO
-          </Link>
-          <Link
-            href="/service/new"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "h-8 gap-1.5 rounded-xl border-slate-200/85 bg-white px-3 text-xs font-medium text-slate-700 hover:border-amber-300 hover:bg-amber-50/50 hover:text-amber-800",
-            )}
-          >
-            <Wrench className="h-3.5 w-3.5 text-amber-600" />
-            Open Service
-          </Link>
-        </div>
-        <span className="hidden text-[11px] font-medium text-slate-400 sm:inline">
-          {rangeLabel}
-        </span>
-      </div>
-
-      {/* 4 Clickable Floating KPI Summary Cards */}
+      {/* Clean Hairline KPI Row */}
       <section
         aria-label="Inventory KPIs"
         className="grid grid-cols-2 gap-3 lg:grid-cols-4"
@@ -336,77 +305,57 @@ export function OverviewView({
             key={card.label}
             href={card.href}
             className={cn(
-              "group flex flex-col justify-between gap-2 rounded-2xl border bg-white/95 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_-8px_rgba(2,28,60,0.12)]",
+              "group flex items-center justify-between gap-3 rounded-xl border bg-white px-4 py-3 transition-colors hover:bg-slate-50/70",
               card.warning
-                ? "border-amber-300/85 bg-amber-50/25 ring-1 ring-amber-200/60 shadow-[0_2px_12px_-4px_rgba(245,158,11,0.14)]"
-                : "border-slate-200/75 shadow-[0_2px_12px_-4px_rgba(2,28,60,0.06)] hover:border-slate-300/80",
+                ? "border-amber-300 bg-amber-50/20 hover:border-amber-400"
+                : "border-slate-200/85 hover:border-slate-300",
             )}
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[11px] font-medium text-slate-500">
-                  {card.label}
-                </p>
-                <div className="mt-1 flex flex-wrap items-baseline gap-1.5">
-                  <span
-                    className={cn(
-                      "text-xl font-semibold tracking-tight tabular-nums",
-                      card.warning ? "text-rose-600" : "text-slate-900",
-                    )}
-                  >
-                    {card.value}
-                  </span>
-                  <span className="text-[11px] text-slate-400">
-                    {card.sublabel}
-                  </span>
-                </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-slate-500">
+                {card.label}
+              </p>
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5">
+                <span
+                  className={cn(
+                    "text-lg font-semibold tracking-tight tabular-nums",
+                    card.warning ? "text-rose-600" : "text-slate-900",
+                  )}
+                >
+                  {card.value}
+                </span>
+                <span className="truncate text-[11px] text-slate-400 tabular-nums">
+                  {card.meta}
+                </span>
               </div>
-              <span
-                className={cn(
-                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl",
-                  card.iconTone,
-                )}
-              >
-                {card.icon}
-              </span>
             </div>
-
-            <div className="flex items-center justify-between gap-2 pt-0.5">
-              <span
-                className={cn(
-                  "inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium tabular-nums",
-                  card.trendTone,
-                )}
-              >
-                {card.trendLabel}
-              </span>
-              <ArrowUpRight className="h-3.5 w-3.5 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-slate-600" />
-            </div>
+            <span className="shrink-0">{card.icon}</span>
           </Link>
         ))}
       </section>
 
-      {/* Responsive 12-column Main Layout: 8 cols left / 4 cols full-height scrollable History Audit */}
+      {/* 12-Col Layout: 7 Cols Left / 5 Cols Full-Height Scrollable History Table */}
       <div className="grid items-stretch gap-4 lg:grid-cols-12">
-        {/* Left Main Area (8 cols) */}
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-8">
+        {/* Left Main Area */}
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
           <MovementTrendCard trend={movementTrend} rangeLabel={rangeLabel} />
 
-          {/* Needs Action Widget */}
-          <SurfaceSection
-            title="Needs Action"
-            icon={<Layers className="h-3.5 w-3.5" />}
-            count={totalActions}
-            className={FLOATING_CARD_CLASS}
-            bodyClassName="p-0"
-          >
+          {/* Needs Action */}
+          <section className="overflow-hidden rounded-xl border border-slate-200/85 bg-white">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
+              <h3 className="text-xs font-semibold text-slate-900">
+                Needs Action
+              </h3>
+              <span className="text-[11px] text-slate-400">{rangeLabel}</span>
+            </div>
+
             <Tabs
               value={actionTab}
               onValueChange={(next) =>
                 setActionTab(next as "inspect" | "notify" | "low")
               }
             >
-              <div className="border-b border-slate-100 px-3.5 py-2 sm:px-4">
+              <div className="border-b border-slate-100 px-4 py-2">
                 <ResponsiveFilterTabs
                   value={actionTab}
                   onValueChange={(next) => setActionTab(next)}
@@ -421,7 +370,7 @@ export function OverviewView({
                     },
                     {
                       value: "notify",
-                      label: "Notify",
+                      label: "Notify School",
                       count: needSchoolNotice.length,
                     },
                     {
@@ -431,52 +380,36 @@ export function OverviewView({
                     },
                   ]}
                 />
-                <TabsList className="hidden h-auto rounded-xl border border-slate-200/80 bg-slate-100/80 p-1 sm:inline-flex">
+                <TabsList className="hidden h-auto rounded-lg border border-slate-200/80 bg-slate-100/80 p-0.5 sm:inline-flex">
                   <TabsTrigger
                     value="inspect"
-                    className="h-7 gap-1.5 rounded-lg px-2.5 text-xs font-medium data-active:bg-white data-active:font-semibold data-active:text-sky-700 data-active:shadow-xs"
+                    className="h-7 gap-1.5 rounded-md px-2.5 text-xs font-medium data-active:bg-white data-active:font-semibold data-active:text-sky-700 data-active:shadow-2xs"
                   >
                     <span>Inspect</span>
-                    <span
-                      className={cn(
-                        "rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums",
-                        actionTab === "inspect"
-                          ? "bg-sky-50 text-sky-700"
-                          : "bg-slate-200/75 text-slate-600",
-                      )}
-                    >
+                    <span className="font-mono text-[11px] text-slate-400">
                       {pendingInspection.length}
                     </span>
                   </TabsTrigger>
                   <TabsTrigger
                     value="notify"
-                    className="h-7 gap-1.5 rounded-lg px-2.5 text-xs font-medium data-active:bg-white data-active:font-semibold data-active:text-sky-700 data-active:shadow-xs"
+                    className="h-7 gap-1.5 rounded-md px-2.5 text-xs font-medium data-active:bg-white data-active:font-semibold data-active:text-sky-700 data-active:shadow-2xs"
                   >
                     <span>Notify School</span>
-                    <span
-                      className={cn(
-                        "rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums",
-                        actionTab === "notify"
-                          ? "bg-sky-50 text-sky-700"
-                          : "bg-slate-200/75 text-slate-600",
-                      )}
-                    >
+                    <span className="font-mono text-[11px] text-slate-400">
                       {needSchoolNotice.length}
                     </span>
                   </TabsTrigger>
                   <TabsTrigger
                     value="low"
-                    className="h-7 gap-1.5 rounded-lg px-2.5 text-xs font-medium data-active:bg-white data-active:font-semibold data-active:text-sky-700 data-active:shadow-xs"
+                    className="h-7 gap-1.5 rounded-md px-2.5 text-xs font-medium data-active:bg-white data-active:font-semibold data-active:text-sky-700 data-active:shadow-2xs"
                   >
                     <span>Low Stock</span>
                     <span
                       className={cn(
-                        "rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums",
+                        "font-mono text-[11px]",
                         lowStockSkus.length > 0
-                          ? "bg-rose-100 text-rose-700"
-                          : actionTab === "low"
-                            ? "bg-sky-50 text-sky-700"
-                            : "bg-slate-200/75 text-slate-600",
+                          ? "font-semibold text-rose-600"
+                          : "text-slate-400",
                       )}
                     >
                       {lowStockSkus.length}
@@ -563,29 +496,24 @@ export function OverviewView({
                     return (
                       <div
                         key={item.id}
-                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs transition-colors hover:bg-slate-50/60"
+                        className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs transition-colors hover:bg-slate-50/60"
                       >
                         <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex min-w-0 items-center gap-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
                               <Link
                                 href={`/inventory?category=${encodeURIComponent(item.category)}`}
                                 className="truncate font-medium text-slate-800 hover:text-sky-700 hover:underline"
                               >
                                 {item.name}
                               </Link>
-                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
+                              <span className="hidden text-[11px] text-slate-400 sm:inline">
                                 {formatCategoryLabel(item.category)}
                               </span>
-                              {item.onOrderQty > 0 ? (
-                                <span className="rounded bg-sky-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-sky-700">
-                                  +{item.onOrderQty} PO
-                                </span>
-                              ) : null}
                             </div>
                             <span
                               className={cn(
-                                "font-mono text-[11px] font-semibold tabular-nums",
+                                "shrink-0 font-mono text-[11px] font-medium tabular-nums",
                                 progress.tone === "rose"
                                   ? "text-rose-600"
                                   : "text-amber-700",
@@ -594,11 +522,11 @@ export function OverviewView({
                               {item.hqQuantity}/{item.minStockLevel} min
                             </span>
                           </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div className="h-1 w-full overflow-hidden rounded-full bg-slate-100">
                             <div
                               style={{ width: `${progress.percent}%` }}
                               className={cn(
-                                "h-full rounded-full transition-all",
+                                "h-full rounded-full",
                                 progress.tone === "rose"
                                   ? "bg-rose-500"
                                   : "bg-amber-500",
@@ -607,24 +535,18 @@ export function OverviewView({
                           </div>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="flex shrink-0 items-center gap-2">
                           <Link
                             href={`/inventory/stock-in?category=${encodeURIComponent(item.category)}`}
-                            className={cn(
-                              buttonVariants({ variant: "outline", size: "sm" }),
-                              "h-7 rounded-lg border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50",
-                            )}
+                            className="text-[11.5px] font-medium text-slate-600 hover:text-slate-900 hover:underline"
                           >
                             Restock
                           </Link>
                           <Link
                             href={`/purchasing?skuId=${encodeURIComponent(item.id)}`}
-                            className={cn(
-                              buttonVariants({ variant: "outline", size: "sm" }),
-                              "h-7 rounded-lg border-sky-200 bg-sky-50/70 px-2.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-100/70",
-                            )}
+                            className="text-[11.5px] font-semibold text-sky-700 hover:text-sky-800 hover:underline"
                           >
-                            + PO
+                            PO
                           </Link>
                         </div>
                       </div>
@@ -633,28 +555,26 @@ export function OverviewView({
                 )}
               </TabsContent>
             </Tabs>
-          </SurfaceSection>
+          </section>
 
-          {/* Bottom Left 2-Up Row: By Category + School Labs */}
-          <div className="grid flex-1 gap-4 md:grid-cols-2">
+          {/* Bottom 2-Up: Categories + School Labs */}
+          <div className="grid flex-1 gap-4 sm:grid-cols-2">
             <CategoryDistributionCard categories={categoryBreakdown} />
 
-            <SurfaceSection
-              title="School Labs"
-              icon={<School className="h-3.5 w-3.5" />}
-              count={schoolHealth.length}
-              className={FLOATING_CARD_CLASS}
-              bodyClassName="p-0"
-              actions={
+            <section className="flex flex-col overflow-hidden rounded-xl border border-slate-200/85 bg-white">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
+                <h3 className="text-xs font-semibold text-slate-900">
+                  School Labs
+                </h3>
                 <Link
                   href="/schools"
-                  className="inline-flex items-center gap-0.5 text-[11.5px] font-medium text-slate-500 transition-colors hover:text-sky-700"
+                  className="inline-flex items-center gap-0.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-sky-700"
                 >
-                  <span>All</span>
+                  <span>All schools</span>
                   <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
                 </Link>
-              }
-            >
+              </div>
+
               {schoolHealth.length === 0 ? (
                 <p className="py-8 text-center text-xs text-slate-400">
                   No schools yet
@@ -667,14 +587,12 @@ export function OverviewView({
                         ? Math.round((s.healthyCount / s.itemCount) * 100)
                         : 0;
                     const repairPct =
-                      s.itemCount > 0
-                        ? Math.max(0, 100 - healthyPct)
-                        : 0;
+                      s.itemCount > 0 ? Math.max(0, 100 - healthyPct) : 0;
 
                     return (
                       <div
                         key={s.id}
-                        className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 text-xs transition-colors hover:bg-slate-50/75"
+                        className="flex items-center justify-between gap-2.5 px-4 py-2.5 text-xs transition-colors hover:bg-slate-50/70"
                       >
                         <Link
                           href={`/schools/${s.id}`}
@@ -685,21 +603,13 @@ export function OverviewView({
                               {s.name}
                             </span>
                             {s.province ? (
-                              <span className="hidden truncate text-[11px] text-slate-400 sm:inline">
+                              <span className="hidden truncate text-[11px] text-slate-400 xl:inline">
                                 · {s.province}
                               </span>
                             ) : null}
                           </div>
-
                           <div className="flex items-center gap-2">
-                            <div
-                              className="flex h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-slate-100"
-                              title={
-                                s.itemCount === 0
-                                  ? "Empty"
-                                  : `${s.healthyCount} healthy / ${s.inRepairCount} repair`
-                              }
-                            >
+                            <div className="flex h-1 w-14 shrink-0 overflow-hidden rounded-full bg-slate-100">
                               {s.itemCount > 0 ? (
                                 <>
                                   <div
@@ -715,29 +625,19 @@ export function OverviewView({
                                 </>
                               ) : null}
                             </div>
-                            <span className="truncate text-[11px] text-slate-400">
-                              {s.labCount}L ·{" "}
-                              <strong className="font-medium tabular-nums text-slate-600">
-                                {s.itemCount}
-                              </strong>{" "}
-                              items
+                            <span className="truncate text-[11px] text-slate-400 tabular-nums">
+                              {s.labCount}L · {s.itemCount} items
                             </span>
                           </div>
                         </Link>
 
-                        <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="flex shrink-0 items-center gap-2">
                           {s.itemCount === 0 ? (
                             <>
                               <StatusBadge value="NONE" label="Empty" tone="gray" />
                               <Link
                                 href={`/deployments/new?schoolId=${encodeURIComponent(s.id)}`}
-                                className={cn(
-                                  buttonVariants({
-                                    variant: "outline",
-                                    size: "sm",
-                                  }),
-                                  "h-6.5 rounded-lg border-sky-200 bg-sky-50/70 px-2 text-[11px] font-semibold text-sky-700 hover:bg-sky-100",
-                                )}
+                                className="text-[11.5px] font-semibold text-sky-700 hover:text-sky-800 hover:underline"
                               >
                                 Deploy
                               </Link>
@@ -761,36 +661,29 @@ export function OverviewView({
                   })}
                 </div>
               )}
-            </SurfaceSection>
+            </section>
           </div>
         </div>
 
-        {/* Right History Audit Column (4 cols) — stretches to exact full height of left column with smooth inner scroll */}
-        <div className="relative min-w-0 lg:col-span-4">
-          <SurfaceSection
-            title="History Audit"
-            icon={<History className="h-3.5 w-3.5" />}
-            count={recentMovements.length}
-            bodyClassName="flex min-h-0 flex-1 flex-col p-0"
-            className={cn(
-              FLOATING_CARD_CLASS,
-              "flex h-[520px] flex-col lg:absolute lg:inset-0 lg:h-full",
-            )}
-            actions={
+        {/* Right History Audit Column (5 cols, max height synced to left stack, scrollable table inside) */}
+        <div className="relative min-w-0 lg:col-span-5">
+          <section className="flex h-[520px] flex-col overflow-hidden rounded-xl border border-slate-200/85 bg-white lg:absolute lg:inset-0 lg:h-full">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
+              <h3 className="text-xs font-semibold text-slate-900">History</h3>
               <Link
                 href="/audit-log?tab=movements"
-                className="inline-flex items-center gap-0.5 text-[11.5px] font-medium text-slate-500 transition-colors hover:text-sky-700"
+                className="inline-flex items-center gap-0.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-sky-700"
               >
-                <span>All</span>
+                <span>View all</span>
                 <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
               </Link>
-            }
-          >
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-100 px-3.5 py-2">
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2">
               <div
-                className="flex flex-wrap items-center gap-1"
+                className="flex items-center gap-1"
                 role="group"
-                aria-label="Movement type filter"
+                aria-label="History filter"
               >
                 {FEED_FILTERS.map((opt) => {
                   const active = feedFilter === opt.value;
@@ -800,10 +693,10 @@ export function OverviewView({
                       type="button"
                       onClick={() => setFeedFilter(opt.value)}
                       className={cn(
-                        "h-6.5 rounded-lg px-2.5 text-[11px] font-medium transition-colors",
+                        "h-6.5 rounded-md px-2.5 text-[11px] font-medium transition-colors",
                         active
                           ? "bg-slate-900 text-white"
-                          : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900",
+                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
                       )}
                     >
                       {opt.label}
@@ -811,99 +704,119 @@ export function OverviewView({
                   );
                 })}
               </div>
+
               <button
                 type="button"
                 onClick={() => setCollapseSameMinuteIn((prev) => !prev)}
-                title="Group same-minute Stock In rows"
                 className={cn(
-                  "h-6.5 rounded-lg border px-2 text-[10.5px] font-medium transition-colors",
+                  "text-[11px] font-medium transition-colors",
                   collapseSameMinuteIn
-                    ? "border-emerald-200 bg-emerald-50/70 text-emerald-700"
-                    : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50",
+                    ? "text-sky-700"
+                    : "text-slate-400 hover:text-slate-600",
                 )}
               >
-                Group In
+                {collapseSameMinuteIn ? "Grouped" : "Ungrouped"}
               </button>
             </div>
 
             {movementGroups.length === 0 ? (
-              <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-slate-400">
-                No movements
+              <div className="flex flex-1 items-center justify-center p-8 text-xs text-slate-400">
+                No history in {rangeLabel.toLowerCase()}
               </div>
             ) : (
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                {movementGroups.map((group) => (
-                  <div key={group.key}>
-                    <div className="sticky top-0 z-10 flex items-center justify-between border-y border-slate-100 bg-slate-50/95 px-3.5 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-slate-500 backdrop-blur-xs">
-                      <span>{group.label}</span>
-                      <span className="font-mono text-[10px] font-medium text-slate-400">
-                        {group.items.length}
-                      </span>
-                    </div>
-                    <div className="divide-y divide-slate-100">
-                      {group.items.map((m) => (
-                        <div
-                          key={m.id}
-                          className="flex items-start justify-between gap-2 px-3.5 py-2 text-xs transition-colors hover:bg-slate-50/60"
+              <div className="min-h-0 flex-1 overflow-auto overscroll-contain">
+                <Table compact className="w-full min-w-[440px] xl:min-w-0 xl:table-fixed">
+                  <TableHeader className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur-xs">
+                    <TableRow className="h-8 bg-transparent">
+                      <TableHead className="w-[31%] pl-4">Title</TableHead>
+                      <TableHead className="w-[29%]">Movement</TableHead>
+                      <TableHead className="w-[20%]">Status</TableHead>
+                      <TableHead className="w-[20%] pr-4 text-right">
+                        Date
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {movementGroups.flatMap((group) => [
+                      <TableRow
+                        key={`hdr-${group.key}`}
+                        className="bg-slate-50/60 hover:bg-slate-50/60"
+                      >
+                        <TableCell
+                          colSpan={4}
+                          className="py-1 pl-4 text-[10.5px] font-semibold tracking-wide text-slate-500"
                         >
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <StatusBadge value={m.movementType} />
-                              {m.collapsedCount > 1 ? (
-                                <span
-                                  title={m.serialNumbers.join(", ")}
-                                  className="truncate font-semibold text-slate-800"
-                                >
-                                  {m.item.name}{" "}
-                                  <span className="font-mono text-emerald-700">
-                                    ×{m.quantity}
-                                  </span>
+                          {group.label}
+                        </TableCell>
+                      </TableRow>,
+                      ...group.items.map((m) => (
+                        <TableRow key={m.id} className="text-xs">
+                          <TableCell className="min-w-0 py-2.5 pl-4">
+                            {m.collapsedCount > 1 ? (
+                              <span
+                                title={m.serialNumbers.join(", ")}
+                                className="block truncate font-medium text-slate-800"
+                              >
+                                {m.item.name}{" "}
+                                <span className="font-mono text-slate-500">
+                                  ×{m.quantity}
                                 </span>
-                              ) : m.componentUnit ? (
+                              </span>
+                            ) : m.componentUnit ? (
+                              <div className="min-w-0">
                                 <Link
                                   href={`/inventory/units/${encodeURIComponent(m.componentUnit.serialNumber)}`}
-                                  className="font-mono font-semibold text-slate-800 hover:text-sky-700 hover:underline"
+                                  className="block truncate font-medium text-slate-800 hover:text-sky-700 hover:underline"
                                 >
-                                  {m.componentUnit.serialNumber}
+                                  {m.item.name}
                                 </Link>
-                              ) : (
-                                <span className="truncate font-medium text-slate-800">
-                                  {m.item.name} ×{m.quantity}
+                                <span className="block truncate font-mono text-[10.5px] text-slate-400">
+                                  {m.componentUnit.serialNumber}
                                 </span>
-                              )}
-                            </div>
-                            <p className="mt-1 truncate text-[11px] text-slate-400">
-                              {m.fromLocation?.name ?? "Office"} →{" "}
-                              {m.toLocation?.name ?? "Used"} ·{" "}
-                              <span className="font-medium text-slate-600">
-                                {m.performedBy.name}
+                              </div>
+                            ) : (
+                              <span className="block truncate font-medium text-slate-800">
+                                {m.item.name}{" "}
+                                <span className="font-mono text-slate-500">
+                                  ×{m.quantity}
+                                </span>
                               </span>
-                            </p>
-                          </div>
-                          <div className="shrink-0 text-right text-[10.5px] tabular-nums text-slate-400">
-                            <p>{formatRelativeTime(m.createdAt)}</p>
-                            <p className="text-[10px] text-slate-400">
+                            )}
+                          </TableCell>
+
+                          <TableCell className="min-w-0 py-2.5">
+                            <span
+                              title={`${m.fromLocation?.name ?? "Office"} → ${m.toLocation?.name ?? "Used"}`}
+                              className="block truncate text-[11.5px] text-slate-600"
+                            >
+                              {m.fromLocation?.name ?? "Office"} →{" "}
+                              {m.toLocation?.name ?? "Used"}
+                            </span>
+                            <span className="block truncate text-[10.5px] text-slate-400">
+                              {m.performedBy.name}
+                            </span>
+                          </TableCell>
+
+                          <TableCell className="py-2.5">
+                            <StatusBadge value={m.movementType} />
+                          </TableCell>
+
+                          <TableCell className="py-2.5 pr-4 text-right font-mono text-[11px] tabular-nums text-slate-500">
+                            <span className="block">
                               {formatDateTime(m.createdAt).slice(11)}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
+                            </span>
+                            <span className="block text-[10px] text-slate-400">
+                              {formatRelativeTime(m.createdAt)}
+                            </span>
+                          </TableCell>
+                        </TableRow>
+                      )),
+                    ])}
+                  </TableBody>
+                </Table>
               </div>
             )}
-
-            <div className="flex shrink-0 items-center justify-between border-t border-slate-100 bg-slate-50/50 px-3.5 py-2 text-[11px] text-slate-400">
-              <span>Scroll for more</span>
-              <Link
-                href="/audit-log?tab=movements"
-                className="font-medium text-slate-600 hover:text-sky-700"
-              >
-                Full log →
-              </Link>
-            </div>
-          </SurfaceSection>
+          </section>
         </div>
       </div>
     </div>

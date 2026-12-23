@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { BarChart3 } from "lucide-react";
-import { SurfaceSection } from "@/components/shared/page-palette";
 import { cn } from "@/lib/utils";
 import type { MovementTrendSeries } from "@/modules/overview/overview-helpers";
 
@@ -11,15 +9,15 @@ interface MovementTrendCardProps {
   rangeLabel: string;
 }
 
-const CHART_WIDTH = 640;
-const CHART_HEIGHT = 158;
-const PAD_LEFT = 30;
-const PAD_RIGHT = 10;
-const PAD_TOP = 12;
-const PAD_BOTTOM = 24;
+const CHART_WIDTH = 600;
+const CHART_HEIGHT = 148;
+const PAD_LEFT = 28;
+const PAD_RIGHT = 8;
+const PAD_TOP = 10;
+const PAD_BOTTOM = 22;
 
 /**
- * Interactive grouped SVG bar chart comparing Stock In vs Deploy Out over the selected date range.
+ * Clean Stock In vs Deploy Out bar chart synced with the active date range.
  */
 export function MovementTrendCard({ trend, rangeLabel }: MovementTrendCardProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -38,8 +36,8 @@ export function MovementTrendCard({ trend, rangeLabel }: MovementTrendCardProps)
   const plotWidth = CHART_WIDTH - PAD_LEFT - PAD_RIGHT;
   const plotHeight = CHART_HEIGHT - PAD_TOP - PAD_BOTTOM;
   const bucketWidth = buckets.length > 0 ? plotWidth / buckets.length : plotWidth;
-  const barWidth = Math.max(4, Math.min(16, bucketWidth * 0.28));
-  const barGap = Math.max(2, Math.min(4, barWidth * 0.28));
+  const barWidth = Math.max(4, Math.min(14, bucketWidth * 0.28));
+  const barGap = Math.max(2, Math.min(4, barWidth * 0.25));
 
   const gridTicks = [0, Math.round(niceMax / 2), niceMax];
   const maxLabels = 7;
@@ -50,151 +48,150 @@ export function MovementTrendCard({ trend, rangeLabel }: MovementTrendCardProps)
   const hasActivity = trend.totalIn > 0 || trend.totalOut > 0;
 
   return (
-    <SurfaceSection
-      title="Movement Trend"
-      icon={<BarChart3 className="h-3.5 w-3.5" />}
-      className="rounded-2xl border-slate-200/75 bg-white/95 shadow-[0_2px_12px_-4px_rgba(2,28,60,0.06)]"
-      actions={
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+    <section className="overflow-hidden rounded-xl border border-slate-200/85 bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
+        <div className="flex items-center gap-2">
+          <h3 className="text-xs font-semibold text-slate-900">
+            Stock Movement
+          </h3>
+          <span className="text-[11px] text-slate-400">· {rangeLabel}</span>
+        </div>
+
+        <div className="flex items-center gap-3 text-[11px] tabular-nums">
           {activeBucket ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-white">
-              <span>{activeBucket.label}</span>
-              <span className="text-emerald-300">+{activeBucket.stockIn}</span>
-              <span className="text-sky-300">-{activeBucket.deployOut}</span>
+            <span className="font-mono text-[11px] font-medium text-slate-700">
+              {activeBucket.label}: +{activeBucket.stockIn} / -{activeBucket.deployOut}
             </span>
           ) : null}
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200/70">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            In <strong className="tabular-nums">{trend.totalIn}</strong>
+          <span className="inline-flex items-center gap-1.5 text-slate-600">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            In <strong className="font-semibold text-slate-900">{trend.totalIn}</strong>
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2 py-0.5 font-medium text-sky-700 ring-1 ring-inset ring-sky-200/70">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#38a7c8]" />
-            Out <strong className="tabular-nums">{trend.totalOut}</strong>
+          <span className="inline-flex items-center gap-1.5 text-slate-600">
+            <span className="h-2 w-2 rounded-full bg-[#38a7c8]" />
+            Out <strong className="font-semibold text-slate-900">{trend.totalOut}</strong>
           </span>
-          <span className="hidden text-slate-400 sm:inline">· {rangeLabel}</span>
         </div>
-      }
-      bodyClassName="px-3.5 pt-2.5 pb-3 sm:px-4"
-    >
-      {!hasActivity ? (
-        <div className="flex h-[158px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-center">
-          <p className="text-xs text-slate-400">
+      </div>
+
+      <div className="px-4 py-3">
+        {!hasActivity ? (
+          <div className="flex h-[148px] items-center justify-center text-xs text-slate-400">
             No movements in {rangeLabel.toLowerCase()}
-          </p>
-        </div>
-      ) : (
-        <svg
-          viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-          className="h-[158px] w-full overflow-visible select-none"
-          role="img"
-          aria-label="Stock In versus Deploy Out movement trend chart"
-          onMouseLeave={() => setHoveredIdx(null)}
-        >
-          {gridTicks.map((tick) => {
-            const y = PAD_TOP + plotHeight - (tick / niceMax) * plotHeight;
-            return (
-              <g key={tick}>
-                <line
-                  x1={PAD_LEFT}
-                  y1={y}
-                  x2={CHART_WIDTH - PAD_RIGHT}
-                  y2={y}
-                  stroke={tick === 0 ? "#cbd5e1" : "#f1f5f9"}
-                  strokeWidth={1}
-                  strokeDasharray={tick === 0 ? undefined : "3 3"}
-                />
-                <text
-                  x={PAD_LEFT - 6}
-                  y={y + 3}
-                  textAnchor="end"
-                  className="fill-slate-400 font-mono text-[9.5px]"
-                >
-                  {tick}
-                </text>
-              </g>
-            );
-          })}
-
-          {buckets.map((bucket, idx) => {
-            const centerX = PAD_LEFT + idx * bucketWidth + bucketWidth / 2;
-            const inHeight = (bucket.stockIn / niceMax) * plotHeight;
-            const outHeight = (bucket.deployOut / niceMax) * plotHeight;
-            const inY = PAD_TOP + plotHeight - inHeight;
-            const outY = PAD_TOP + plotHeight - outHeight;
-            const isHovered = hoveredIdx === idx;
-            const showLabel =
-              idx === 0 || idx === buckets.length - 1 || idx % labelStride === 0;
-
-            return (
-              <g
-                key={bucket.key}
-                onMouseEnter={() => setHoveredIdx(idx)}
-                onFocus={() => setHoveredIdx(idx)}
-                tabIndex={0}
-                className="cursor-pointer outline-none"
-              >
-                <rect
-                  x={PAD_LEFT + idx * bucketWidth}
-                  y={PAD_TOP}
-                  width={bucketWidth}
-                  height={plotHeight}
-                  rx={4}
-                  className={cn(
-                    "transition-colors",
-                    isHovered ? "fill-slate-100/80" : "fill-transparent",
-                  )}
-                />
-
-                <rect
-                  x={centerX - barWidth - barGap / 2}
-                  y={
-                    bucket.stockIn > 0
-                      ? Math.min(inY, PAD_TOP + plotHeight - 3)
-                      : PAD_TOP + plotHeight
-                  }
-                  width={barWidth}
-                  height={bucket.stockIn > 0 ? Math.max(3, inHeight) : 0}
-                  rx={2.5}
-                  className={cn(
-                    "transition-colors",
-                    isHovered ? "fill-emerald-600" : "fill-emerald-500/90",
-                  )}
-                />
-
-                <rect
-                  x={centerX + barGap / 2}
-                  y={
-                    bucket.deployOut > 0
-                      ? Math.min(outY, PAD_TOP + plotHeight - 3)
-                      : PAD_TOP + plotHeight
-                  }
-                  width={barWidth}
-                  height={bucket.deployOut > 0 ? Math.max(3, outHeight) : 0}
-                  rx={2.5}
-                  className={cn(
-                    "transition-colors",
-                    isHovered ? "fill-[#021c3c]" : "fill-[#38a7c8]",
-                  )}
-                />
-
-                {showLabel ? (
+          </div>
+        ) : (
+          <svg
+            viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
+            className="h-[148px] w-full overflow-visible select-none"
+            role="img"
+            aria-label="Stock In versus Deploy Out chart"
+            onMouseLeave={() => setHoveredIdx(null)}
+          >
+            {gridTicks.map((tick) => {
+              const y = PAD_TOP + plotHeight - (tick / niceMax) * plotHeight;
+              return (
+                <g key={tick}>
+                  <line
+                    x1={PAD_LEFT}
+                    y1={y}
+                    x2={CHART_WIDTH - PAD_RIGHT}
+                    y2={y}
+                    stroke={tick === 0 ? "#cbd5e1" : "#f1f5f9"}
+                    strokeWidth={1}
+                  />
                   <text
-                    x={centerX}
-                    y={CHART_HEIGHT - 6}
-                    textAnchor="middle"
-                    className={cn(
-                      "text-[9.5px]",
-                      isHovered ? "fill-slate-800 font-semibold" : "fill-slate-400",
-                    )}
+                    x={PAD_LEFT - 6}
+                    y={y + 3}
+                    textAnchor="end"
+                    className="fill-slate-400 font-mono text-[9.5px]"
                   >
-                    {bucket.shortLabel}
+                    {tick}
                   </text>
-                ) : null}
-              </g>
-            );
-          })}
-        </svg>
-      )}
-    </SurfaceSection>
+                </g>
+              );
+            })}
+
+            {buckets.map((bucket, idx) => {
+              const centerX = PAD_LEFT + idx * bucketWidth + bucketWidth / 2;
+              const inHeight = (bucket.stockIn / niceMax) * plotHeight;
+              const outHeight = (bucket.deployOut / niceMax) * plotHeight;
+              const inY = PAD_TOP + plotHeight - inHeight;
+              const outY = PAD_TOP + plotHeight - outHeight;
+              const isHovered = hoveredIdx === idx;
+              const showLabel =
+                idx === 0 || idx === buckets.length - 1 || idx % labelStride === 0;
+
+              return (
+                <g
+                  key={bucket.key}
+                  onMouseEnter={() => setHoveredIdx(idx)}
+                  onFocus={() => setHoveredIdx(idx)}
+                  tabIndex={0}
+                  className="cursor-pointer outline-none"
+                >
+                  <rect
+                    x={PAD_LEFT + idx * bucketWidth}
+                    y={PAD_TOP}
+                    width={bucketWidth}
+                    height={plotHeight}
+                    rx={3}
+                    className={cn(
+                      "transition-colors",
+                      isHovered ? "fill-slate-50" : "fill-transparent",
+                    )}
+                  />
+
+                  <rect
+                    x={centerX - barWidth - barGap / 2}
+                    y={
+                      bucket.stockIn > 0
+                        ? Math.min(inY, PAD_TOP + plotHeight - 2)
+                        : PAD_TOP + plotHeight
+                    }
+                    width={barWidth}
+                    height={bucket.stockIn > 0 ? Math.max(2, inHeight) : 0}
+                    rx={2}
+                    className={
+                      isHovered ? "fill-emerald-600" : "fill-emerald-500"
+                    }
+                  />
+
+                  <rect
+                    x={centerX + barGap / 2}
+                    y={
+                      bucket.deployOut > 0
+                        ? Math.min(outY, PAD_TOP + plotHeight - 2)
+                        : PAD_TOP + plotHeight
+                    }
+                    width={barWidth}
+                    height={bucket.deployOut > 0 ? Math.max(2, outHeight) : 0}
+                    rx={2}
+                    className={
+                      isHovered ? "fill-[#021c3c]" : "fill-[#38a7c8]"
+                    }
+                  />
+
+                  {showLabel ? (
+                    <text
+                      x={centerX}
+                      y={CHART_HEIGHT - 5}
+                      textAnchor="middle"
+                      className={cn(
+                        "text-[9.5px]",
+                        isHovered
+                          ? "fill-slate-800 font-semibold"
+                          : "fill-slate-400",
+                      )}
+                    >
+                      {bucket.shortLabel}
+                    </text>
+                  ) : null}
+                </g>
+              );
+            })}
+          </svg>
+        )}
+      </div>
+    </section>
   );
 }
