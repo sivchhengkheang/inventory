@@ -15,3 +15,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Git Workflow
+
+- After completing any code or configuration task and confirming relevant checks pass (TypeScript, lint, tests, and build as applicable), automatically stage, commit with a concise conventional commit message, and push the changes to the `staging` branch (`git push origin staging`) without waiting for a separate prompt.
+- Exceptions:
+  - Do **not** edit, commit, or push when the user specifies planning/discussion only (e.g. `do not code yet`).
+  - Do **not** push to `main` unless the user explicitly asks to merge/push to `main`.
+  - Never commit secrets/env files (such as `.env`) or leave broken/failing checks on `staging`.
