@@ -71,6 +71,11 @@ import {
 import { formatModelSpec } from "@/lib/spec-lines";
 import { cn, computeProfitLoss, formatCurrency } from "@/lib/utils";
 import {
+  MAX_WARRANTY_MONTHS,
+  MIN_WARRANTY_MONTHS,
+  validateWarrantyMonths,
+} from "@/lib/warranty";
+import {
   ALLOCATION_TYPES,
   getAllocationTypeMeta,
 } from "@/modules/deployments/allocation-types";
@@ -100,6 +105,14 @@ const WIZARD_STEPS = [
   { id: 3, title: "Check List" },
   { id: 4, title: "Sign & Save" },
 ];
+
+function RequiredMark() {
+  return (
+    <span aria-hidden="true" className="ml-0.5 text-rose-600">
+      *
+    </span>
+  );
+}
 
 function buildItemSearchHaystack(item: {
   name: string;
@@ -206,6 +219,7 @@ export function NewDeploymentForm({
     new Date().toISOString().slice(0, 10),
   );
   const [warrantyMonths, setWarrantyMonths] = useState("12");
+  const warrantyCheck = validateWarrantyMonths(warrantyMonths);
   const [productSaleCosts, setProductSaleCosts] = useState<
     Record<string, string>
   >({});
@@ -1282,13 +1296,23 @@ export function NewDeploymentForm({
   }
 
   function handleNext() {
-    if (step === 1 && !canProceedStep1()) {
-      toast.error(
-        isSchool
-          ? "Select sponsor, school, and target lab"
-          : "Enter recipient name or select a partner",
-      );
-      return;
+    if (step === 1) {
+      if (!canProceedStep1()) {
+        toast.error(
+          isSchool
+            ? "Select sponsor, school, and target lab"
+            : "Enter recipient name or select a partner",
+        );
+        return;
+      }
+      if (!handoverDate.trim()) {
+        toast.error("Select a deployment date");
+        return;
+      }
+      if (!warrantyCheck.valid) {
+        toast.error(warrantyCheck.error);
+        return;
+      }
     }
     if (step === 2) {
       const step2Error = getStep2Error();
@@ -1390,6 +1414,14 @@ export function NewDeploymentForm({
   };
 
   function handleSaveDeployment() {
+    if (!handoverDate.trim()) {
+      toast.error("Select a deployment date");
+      return;
+    }
+    if (!warrantyCheck.valid) {
+      toast.error(warrantyCheck.error);
+      return;
+    }
     if (
       hasActiveMiniSet &&
       (!setPriceCheck.valid || setPriceCheck.normalized === null)
@@ -1483,7 +1515,7 @@ export function NewDeploymentForm({
         recipientName: recipientName || null,
         recipientPhone: recipientPhone || null,
         handoverDate,
-        warrantyMonths: Number(warrantyMonths),
+        warrantyMonths: warrantyCheck.months,
         stationCount: Math.max(1, totalSelectedUnits),
         setMiniPcSerials: hasActiveMiniSet ? stationMiniPcSerials : [],
         setMonitorSerials: hasActiveMiniSet ? stationMonitorSerials : [],
@@ -1697,7 +1729,10 @@ export function NewDeploymentForm({
               <>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="space-y-1">
-                    <Label className="text-xs">Funder *</Label>
+                    <Label className="text-xs">
+                      Funder
+                      <RequiredMark />
+                    </Label>
                     <Select
                       value={funderId}
                       onValueChange={(v) => v && setFunderId(v)}
@@ -1725,7 +1760,10 @@ export function NewDeploymentForm({
                     </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">School *</Label>
+                    <Label className="text-xs">
+                      School
+                      <RequiredMark />
+                    </Label>
                     <Select
                       value={schoolId}
                       onValueChange={(v) => v && handleSchoolChange(v)}
@@ -1746,7 +1784,10 @@ export function NewDeploymentForm({
                     </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Lab *</Label>
+                    <Label className="text-xs">
+                      Lab
+                      <RequiredMark />
+                    </Label>
                     <div className="flex items-center gap-1.5">
                       <Select
                         value={labLocationId}
@@ -1812,7 +1853,10 @@ export function NewDeploymentForm({
             ) : (
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-1">
-                  <Label className="text-xs">Name / Company *</Label>
+                  <Label className="text-xs">
+                    Name / Company
+                    <RequiredMark />
+                  </Label>
                   <Input
                     value={recipientName}
                     onChange={(e) => setRecipientName(e.target.value)}
@@ -1860,7 +1904,10 @@ export function NewDeploymentForm({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label className="text-xs">Date *</Label>
+                <Label className="text-xs">
+                  Date
+                  <RequiredMark />
+                </Label>
                 <Input
                   type="date"
                   value={handoverDate}
@@ -1869,15 +1916,31 @@ export function NewDeploymentForm({
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Warranty (months)</Label>
+                <Label htmlFor="warranty-months" className="text-xs">
+                  Warranty (months)
+                  <RequiredMark />
+                </Label>
                 <Input
+                  id="warranty-months"
                   type="number"
-                  min={1}
-                  max={60}
+                  min={MIN_WARRANTY_MONTHS}
+                  max={MAX_WARRANTY_MONTHS}
+                  step={1}
+                  required
+                  aria-invalid={!warrantyCheck.valid}
                   value={warrantyMonths}
                   onChange={(e) => setWarrantyMonths(e.target.value)}
-                  className="h-9 font-mono text-xs"
+                  className={cn(
+                    "h-9 font-mono text-xs",
+                    !warrantyCheck.valid &&
+                      "border-rose-500 bg-rose-50/40 text-rose-900 focus-visible:border-rose-500 focus-visible:ring-rose-200",
+                  )}
                 />
+                {!warrantyCheck.valid && (
+                  <p role="alert" className="text-[11px] font-medium text-rose-600">
+                    {warrantyCheck.error}
+                  </p>
+                )}
               </div>
             </div>
           </div>

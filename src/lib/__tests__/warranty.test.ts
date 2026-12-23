@@ -3,6 +3,7 @@ import {
   calculateWarrantyEnd,
   formatWarrantySummary,
   isWarrantyActive,
+  validateWarrantyMonths,
   warrantyDaysRemaining,
 } from "@/lib/warranty";
 
@@ -42,6 +43,37 @@ describe("warranty helpers", () => {
       label: "No warranty",
       valid: false,
       daysLeft: null,
+    });
+  });
+
+  it("validates warranty months (1–60 whole numbers required)", () => {
+    expect(validateWarrantyMonths("1")).toEqual({ valid: true, months: 1 });
+    expect(validateWarrantyMonths("12")).toEqual({ valid: true, months: 12 });
+    expect(validateWarrantyMonths(" 60 ")).toEqual({ valid: true, months: 60 });
+
+    expect(validateWarrantyMonths("")).toEqual({
+      valid: false,
+      error: "Warranty must be at least 1 month",
+    });
+    expect(validateWarrantyMonths("0")).toEqual({
+      valid: false,
+      error: "Warranty must be at least 1 month",
+    });
+    expect(validateWarrantyMonths("-3")).toEqual({
+      valid: false,
+      error: "Warranty must be at least 1 month",
+    });
+    expect(validateWarrantyMonths("1.5")).toEqual({
+      valid: false,
+      error: "Enter a whole number (1–60 months)",
+    });
+    expect(validateWarrantyMonths("abc")).toEqual({
+      valid: false,
+      error: "Enter a whole number (1–60 months)",
+    });
+    expect(validateWarrantyMonths("61")).toEqual({
+      valid: false,
+      error: "Warranty must be 60 months or less",
     });
   });
 });

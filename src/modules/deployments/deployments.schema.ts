@@ -33,7 +33,12 @@ export const createDeploymentSchema = z
     recipientName: z.string().trim().max(120).optional().nullable(),
     recipientPhone: z.string().trim().max(40).optional().nullable(),
     handoverDate: z.string().min(1, "Handover date required"),
-    warrantyMonths: z.coerce.number().int().min(1).max(60).default(12),
+    warrantyMonths: z.coerce
+      .number()
+      .int("Enter a whole number (1–60 months)")
+      .min(1, "Warranty must be at least 1 month")
+      .max(60, "Warranty must be 60 months or less")
+      .default(12),
     stationPrefix: z.string().trim().min(1).max(15).default("LAB1"),
     startNumber: z.coerce.number().int().min(1).max(999).default(1),
     stationCount: z.coerce.number().int().min(1).max(200).default(1),

@@ -2,6 +2,43 @@
  * 1-Year Warranty calculation and status helpers anchored to deployment handover date.
  */
 
+export const MIN_WARRANTY_MONTHS = 1;
+export const MAX_WARRANTY_MONTHS = 60;
+
+export type WarrantyValidationResult =
+  | { valid: true; months: number }
+  | { valid: false; error: string };
+
+/**
+ * Validates user-entered warranty months (must be a whole number from 1 to 60).
+ */
+export function validateWarrantyMonths(raw: string): WarrantyValidationResult {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { valid: false, error: "Warranty must be at least 1 month" };
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || !Number.isInteger(parsed)) {
+    return {
+      valid: false,
+      error: "Enter a whole number (1–60 months)",
+    };
+  }
+  if (parsed < MIN_WARRANTY_MONTHS) {
+    return {
+      valid: false,
+      error: "Warranty must be at least 1 month",
+    };
+  }
+  if (parsed > MAX_WARRANTY_MONTHS) {
+    return {
+      valid: false,
+      error: `Warranty must be ${MAX_WARRANTY_MONTHS} months or less`,
+    };
+  }
+  return { valid: true, months: parsed };
+}
+
 export function calculateWarrantyEnd(
   handoverDate: Date,
   warrantyMonths = 12
