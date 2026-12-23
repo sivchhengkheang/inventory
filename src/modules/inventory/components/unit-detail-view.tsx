@@ -1,8 +1,11 @@
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { CopyButton } from "@/components/shared/copy-button";
 import {
+  CodePill,
   gridTableClassName,
   PageHeader,
+  SpecTags,
   SurfaceSection,
   TableSection,
 } from "@/components/shared/page-palette";
@@ -17,8 +20,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { buildItemSpecsValue, parseSpecLines } from "@/lib/spec-lines";
 import { cn, formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
 import { formatWarrantySummary } from "@/lib/warranty";
+import { getAllocationTypeMeta } from "@/modules/deployments/allocation-types";
 import type { getComponentTimeline } from "@/modules/inventory/ledger.service";
 
 type UnitDetailData = NonNullable<
@@ -33,254 +38,325 @@ export function UnitDetailView({
   backHref?: string;
 }) {
   const warranty = formatWarrantySummary(unit.warrantyEnd);
+  const subtitleText = [
+    unit.item.name,
+    unit.brand ?? unit.item.brand,
+    unit.model ?? unit.item.model,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const specTags = parseSpecLines(
+    buildItemSpecsValue({
+      cpu: unit.cpu ?? unit.item.cpu,
+      ram: unit.ram ?? unit.item.ram,
+      storage: unit.storage ?? unit.item.storage,
+      os: unit.os ?? unit.item.os,
+      specs: unit.item.specs,
+    }),
+  );
+
+  const displayPrice =
+    unit.deployment?.unitPrice?.toString() ??
+    unit.item.unitPrice?.toString() ??
+    null;
+
+  const recipientLabel = unit.deployment
+    ? `${getAllocationTypeMeta(unit.deployment.allocationType).label} · ${
+        unit.deployment.recipientName ??
+        unit.funder?.name ??
+        unit.deployment.deploymentNo
+      }${unit.deployment.recipientPhone ? ` (${unit.deployment.recipientPhone})` : ""}`
+    : (unit.funder?.name ?? "—");
+
+  const locationLabel = unit.location.school
+    ? `${unit.location.school.name} · ${unit.location.name}`
+    : unit.location.name;
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={unit.serialNumber}
-        monoTitle
-        backHref={backHref}
-        badge={
-          <>
-            <CopyButton value={unit.serialNumber} />
-            <StatusBadge value={unit.status} />
-            {unit.returnedAt ? <StatusBadge value="RETURNED" /> : null}
-          </>
-        }
-        subtitle={unit.item.name}
-        actions={
-          unit.status === "DEPLOYED" ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <ReturnUnitButton
-                componentUnitId={unit.id}
-                serialNumber={unit.serialNumber}
-              />
-              <Link
-                href={`/service/new?componentId=${unit.id}`}
-                className={cn(buttonVariants({ size: "sm" }), "h-8 text-xs")}
-              >
-                Collect Faulty
-              </Link>
+      <div className="grid grid-cols-1 items-start gap-2 min-[1740px]:grid-cols-[1fr_minmax(0,80rem)_1fr] min-[1740px]:gap-4">
+        <div className="min-[1740px]:flex min-[1740px]:justify-start">
+          <Link
+            href={backHref}
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "sm" }),
+              "-ml-2 h-7 gap-1.5 text-slate-600 min-[1740px]:ml-0",
+            )}
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </Link>
+        </div>
+
+        <div className="mx-auto w-full max-w-7xl">
+          <PageHeader
+            title={unit.serialNumber}
+            monoTitle
+            badge={
+              <>
+                <CopyButton value={unit.serialNumber} />
+                <StatusBadge value={unit.status} />
+                {unit.returnedAt ? <StatusBadge value="RETURNED" /> : null}
+              </>
+            }
+            subtitle={subtitleText}
+            actions={
+              unit.status === "DEPLOYED" ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <ReturnUnitButton
+                    componentUnitId={unit.id}
+                    serialNumber={unit.serialNumber}
+                  />
+                  <Link
+                    href={`/service/new?componentId=${unit.id}`}
+                    className={cn(buttonVariants({ size: "sm" }), "h-8 text-xs")}
+                  >
+                    Collect Faulty
+                  </Link>
+                </div>
+              ) : undefined
+            }
+          />
+        </div>
+
+        <div className="hidden min-[1740px]:block" aria-hidden="true" />
+      </div>
+
+      <div className="mx-auto w-full max-w-7xl space-y-4">
+        <SurfaceSection bodyClassName="space-y-4 p-4 sm:p-5 text-xs">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-slate-400">Location</p>
+              <p className="mt-0.5 truncate font-medium text-slate-900">
+                {unit.location.school ? (
+                  <Link
+                    href={`/schools/${unit.location.school.id}`}
+                    className="hover:text-sky-700 hover:underline"
+                    title={locationLabel}
+                  >
+                    {locationLabel}
+                  </Link>
+                ) : (
+                  locationLabel
+                )}
+              </p>
             </div>
-          ) : undefined
-        }
-      />
 
-      <SurfaceSection bodyClassName="grid gap-3 text-xs sm:grid-cols-4">
-        <div>
-          <p className="text-muted-foreground">Location</p>
-          <p className="mt-0.5 font-medium">
-            {unit.location.school
-              ? `${unit.location.school.name} · ${unit.location.name}`
-              : unit.location.name}
-          </p>
-        </div>
-        <div>
-          <p className="text-muted-foreground">Sponsor</p>
-          <p className="mt-0.5 font-medium">
-            {unit.funder ? (
-              <Link
-                href={`/funders/${unit.funder.id}`}
-                className="text-sky-700 hover:underline"
-              >
-                {unit.funder.name}
-              </Link>
-            ) : (
-              "—"
-            )}
-          </p>
-        </div>
-        <div>
-          <p className="text-muted-foreground">Warranty</p>
-          <p className="mt-0.5 font-medium">
-            {unit.warrantyEnd ? (
-              <StatusBadge
-                value={warranty.valid ? "VALID" : "EXPIRED"}
-                label={warranty.label}
-                tone={warranty.valid ? "green" : "red"}
-              />
-            ) : (
-              "Not started"
-            )}
-          </p>
-        </div>
-        <div>
-          <p className="text-muted-foreground">Received / Handover</p>
-          <p className="tabular-nums mt-0.5">
-            {formatDate(unit.receivedAt)} / {formatDate(unit.warrantyStart)}
-          </p>
-        </div>
-        <div>
-          <p className="text-muted-foreground">Brand / Model / Barcode</p>
-          <p className="mt-0.5 font-medium">
-            {[unit.brand ?? unit.item.brand, unit.model ?? unit.item.model]
-              .filter(Boolean)
-              .join(" ") || "—"}
-            {unit.barcode ? (
-              <span className="ml-1.5 font-mono text-slate-600">
-                · {unit.barcode}
-              </span>
-            ) : null}
-          </p>
-        </div>
-        <div>
-          <p className="text-muted-foreground">CPU</p>
-          <p className="mt-0.5 font-medium">
-            {unit.cpu ?? unit.item.cpu ?? "—"}
-          </p>
-        </div>
-        <div>
-          <p className="text-muted-foreground">RAM / Storage</p>
-          <p className="mt-0.5 font-mono">
-            {unit.ram ?? unit.item.ram ?? "—"} /{" "}
-            {unit.storage ?? unit.item.storage ?? "—"}
-          </p>
-        </div>
-        <div>
-          <p className="text-muted-foreground">OS / Ports</p>
-          <p className="mt-0.5 font-medium">
-            {[unit.os ?? unit.item.os, unit.item.specs]
-              .filter(Boolean)
-              .join(" · ") || "—"}
-          </p>
-        </div>
-        <div>
-          <p className="text-muted-foreground">Allocation / Recipient</p>
-          <p className="mt-0.5 font-medium">
-            {unit.deployment
-              ? `${unit.deployment.allocationType} · ${unit.deployment.recipientName ?? unit.funder?.name ?? unit.deployment.deploymentNo}${unit.deployment.recipientPhone ? ` (${unit.deployment.recipientPhone})` : ""}`
-              : (unit.funder?.name ?? "—")}
-          </p>
-        </div>
-        <div>
-          <p className="text-muted-foreground">Price / Returned</p>
-          <p className="tabular-nums mt-0.5">
-            {formatCurrency(
-              unit.deployment?.unitPrice?.toString() ??
-                unit.item.unitPrice?.toString(),
-            )}
-            {unit.returnedAt
-              ? ` · Returned ${formatDate(unit.returnedAt)}`
-              : ""}
-          </p>
-        </div>
-        <div className="sm:col-span-2">
-          <p className="text-muted-foreground">Remark / Note</p>
-          <p className="mt-0.5 text-slate-700">
-            {unit.remark ?? unit.notes ?? "—"}
-          </p>
-        </div>
-      </SurfaceSection>
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-slate-400">Sponsor</p>
+              <p className="mt-0.5 truncate font-medium">
+                {unit.funder ? (
+                  <Link
+                    href={`/funders/${unit.funder.id}`}
+                    className="text-sky-700 hover:underline"
+                  >
+                    {unit.funder.name}
+                  </Link>
+                ) : (
+                  <span className="text-slate-400">—</span>
+                )}
+              </p>
+            </div>
 
-      {unit.replacedAsOld.length > 0 || unit.replacedAsNew.length > 0 ? (
-        <SurfaceSection
-          title="Replacement Links"
-          bodyClassName="space-y-1 text-xs"
-        >
-          {unit.replacedAsOld.map((r) => (
-            <p key={r.id} className="text-muted-foreground">
-              Replaced by{" "}
-              <Link
-                href={`/inventory/units/${encodeURIComponent(r.newComponent.serialNumber)}`}
-                className="font-mono text-sky-700 hover:underline"
+            <div>
+              <p className="text-[11px] font-medium text-slate-400">Warranty</p>
+              <div className="mt-0.5">
+                {unit.warrantyEnd ? (
+                  <StatusBadge
+                    value={warranty.valid ? "VALID" : "EXPIRED"}
+                    label={warranty.label}
+                    tone={warranty.valid ? "green" : "red"}
+                  />
+                ) : (
+                  <span className="font-medium text-slate-500">Not started</span>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-medium text-slate-400">Dates</p>
+              <p className="mt-0.5 tabular-nums text-slate-700">
+                <span>In {formatDate(unit.receivedAt)}</span>
+                {unit.warrantyStart ? (
+                  <span className="text-slate-400">
+                    {" "}
+                    · Sent {formatDate(unit.warrantyStart)}
+                  </span>
+                ) : null}
+              </p>
+            </div>
+
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-slate-400">Recipient</p>
+              <p
+                className="mt-0.5 truncate font-medium text-slate-800"
+                title={recipientLabel}
               >
-                {r.newComponent.serialNumber}
-              </Link>{" "}
-              ({r.replacementType.replaceAll("_", " ")})
-            </p>
-          ))}
-          {unit.replacedAsNew.map((r) => (
-            <p key={r.id} className="text-muted-foreground">
-              Replaced faulty{" "}
-              <Link
-                href={`/inventory/units/${encodeURIComponent(r.oldComponent.serialNumber)}`}
-                className="font-mono text-sky-700 hover:underline"
+                {recipientLabel}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-medium text-slate-400">Order</p>
+              <div className="mt-0.5">
+                {unit.deployment ? (
+                  <CodePill className="text-[11.5px]">
+                    {unit.deployment.deploymentNo}
+                  </CodePill>
+                ) : (
+                  <span className="text-slate-400">—</span>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-medium text-slate-400">Price</p>
+              <p className="mt-0.5 font-mono font-medium tabular-nums text-slate-900">
+                {displayPrice ? formatCurrency(displayPrice) : "—"}
+                {unit.returnedAt ? (
+                  <span className="ml-1.5 font-sans text-[11px] font-normal text-slate-400">
+                    · Returned {formatDate(unit.returnedAt)}
+                  </span>
+                ) : null}
+              </p>
+            </div>
+
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-slate-400">Note</p>
+              <p
+                className="mt-0.5 truncate text-slate-600"
+                title={unit.remark ?? unit.notes ?? undefined}
               >
-                {r.oldComponent.serialNumber}
-              </Link>{" "}
-              ({r.replacementType.replaceAll("_", " ")})
-            </p>
-          ))}
+                {unit.remark ?? unit.notes ?? "—"}
+              </p>
+            </div>
+          </div>
+
+          {specTags.length > 0 ? (
+            <div className="space-y-1.5 border-t border-slate-100 pt-3">
+              <p className="text-[11px] font-medium text-slate-400">Specs</p>
+              <SpecTags tags={specTags} inline />
+            </div>
+          ) : null}
         </SurfaceSection>
-      ) : null}
 
-      <TableSection title="Movement Ledger" count={unit.movements.length}>
-        <Table className={gridTableClassName}>
-          <TableHeader>
-            <TableRow className="h-8.5 bg-transparent">
-              <TableHead className="w-[17%]">Time</TableHead>
-              <TableHead className="w-[15%]">Type</TableHead>
-              <TableHead className="w-[27%]">Route</TableHead>
-              <TableHead className="w-[25%]">Ref / Note</TableHead>
-              <TableHead className="w-[16%] text-right">By</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {unit.movements.map((m) => (
-              <TableRow key={m.id} className="text-xs">
-                <TableCell className="tabular-nums whitespace-nowrap text-slate-500">
-                  {formatDateTime(m.createdAt)}
-                </TableCell>
-                <TableCell>
-                  <StatusBadge value={m.movementType} />
-                </TableCell>
-                <TableCell className="truncate">
-                  {m.fromLocation?.name ?? "Office"} →{" "}
-                  {m.toLocation?.name ?? "Consumed"}
-                </TableCell>
-                <TableCell className="truncate text-slate-500">
-                  {[m.referenceId, m.note].filter(Boolean).join(" · ") || "—"}
-                </TableCell>
-                <TableCell className="truncate text-right text-slate-500">
-                  {m.performedBy.name}
-                </TableCell>
-              </TableRow>
+        {unit.replacedAsOld.length > 0 || unit.replacedAsNew.length > 0 ? (
+          <SurfaceSection
+            title="Replacements"
+            bodyClassName="space-y-1.5 p-4 text-xs"
+          >
+            {unit.replacedAsOld.map((r) => (
+              <p key={r.id} className="text-slate-600">
+                Replaced by{" "}
+                <Link
+                  href={`/inventory/units/${encodeURIComponent(r.newComponent.serialNumber)}`}
+                  className="font-mono font-semibold text-sky-700 hover:underline"
+                >
+                  {r.newComponent.serialNumber}
+                </Link>{" "}
+                <span className="text-slate-400">
+                  ({r.replacementType.replaceAll("_", " ").toLowerCase()})
+                </span>
+              </p>
             ))}
-          </TableBody>
-        </Table>
-      </TableSection>
+            {unit.replacedAsNew.map((r) => (
+              <p key={r.id} className="text-slate-600">
+                Replaced{" "}
+                <Link
+                  href={`/inventory/units/${encodeURIComponent(r.oldComponent.serialNumber)}`}
+                  className="font-mono font-semibold text-sky-700 hover:underline"
+                >
+                  {r.oldComponent.serialNumber}
+                </Link>{" "}
+                <span className="text-slate-400">
+                  ({r.replacementType.replaceAll("_", " ").toLowerCase()})
+                </span>
+              </p>
+            ))}
+          </SurfaceSection>
+        ) : null}
 
-      {unit.tickets.length > 0 ? (
-        <TableSection title="Service Tickets" count={unit.tickets.length}>
-          <Table className={gridTableClassName}>
+        <TableSection title="History" count={unit.movements.length}>
+          <Table compact className={gridTableClassName}>
             <TableHeader>
               <TableRow className="h-8.5 bg-transparent">
-                <TableHead className="w-[18%]">Ticket</TableHead>
-                <TableHead className="w-[30%]">School / Recipient</TableHead>
-                <TableHead className="w-[18%]">Status</TableHead>
-                <TableHead className="w-[18%]">Decision</TableHead>
-                <TableHead className="w-[16%] text-right">Collected</TableHead>
+                <TableHead className="w-[17%]">Time</TableHead>
+                <TableHead className="w-[15%]">Type</TableHead>
+                <TableHead className="w-[27%]">Route</TableHead>
+                <TableHead className="w-[26%]">Reference</TableHead>
+                <TableHead className="w-[15%] text-right">By</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {unit.tickets.map((t) => (
-                <TableRow key={t.id} className="text-xs">
-                  <TableCell className="font-mono font-medium">
-                    <Link
-                      href={`/service/${t.id}`}
-                      className="text-sky-700 hover:underline"
+              {unit.movements.map((m) => {
+                const refText =
+                  [m.referenceId, m.note].filter(Boolean).join(" · ") || "—";
+                return (
+                  <TableRow key={m.id} className="text-xs">
+                    <TableCell className="tabular-nums whitespace-nowrap text-slate-500">
+                      {formatDateTime(m.createdAt)}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge value={m.movementType} />
+                    </TableCell>
+                    <TableCell className="truncate text-slate-700">
+                      {m.fromLocation?.name ?? "Office"} →{" "}
+                      {m.toLocation?.name ?? "Consumed"}
+                    </TableCell>
+                    <TableCell
+                      className="truncate text-slate-500"
+                      title={refText === "—" ? undefined : refText}
                     >
-                      {t.ticketNo}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="truncate">
-                    {t.school?.name ?? t.recipientName ?? "External"}
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge value={t.status} />
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge value={t.decision} />
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums text-slate-500">
-                    {formatDate(t.collectedAt)}
-                  </TableCell>
-                </TableRow>
-              ))}
+                      {refText}
+                    </TableCell>
+                    <TableCell className="truncate text-right text-slate-500">
+                      {m.performedBy.name}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </TableSection>
-      ) : null}
+
+        {unit.tickets.length > 0 ? (
+          <TableSection title="Repairs" count={unit.tickets.length}>
+            <Table compact className={gridTableClassName}>
+              <TableHeader>
+                <TableRow className="h-8.5 bg-transparent">
+                  <TableHead className="w-[18%]">Ticket</TableHead>
+                  <TableHead className="w-[30%]">Holder</TableHead>
+                  <TableHead className="w-[18%]">Status</TableHead>
+                  <TableHead className="w-[18%]">Action</TableHead>
+                  <TableHead className="w-[16%] text-right">Date</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {unit.tickets.map((t) => (
+                  <TableRow key={t.id} className="text-xs">
+                    <TableCell className="font-mono font-medium">
+                      <CodePill href={`/service/${t.id}`}>{t.ticketNo}</CodePill>
+                    </TableCell>
+                    <TableCell className="truncate text-slate-700">
+                      {t.school?.name ?? t.recipientName ?? "External"}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge value={t.status} />
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge value={t.decision} />
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums text-slate-500">
+                      {formatDate(t.collectedAt)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableSection>
+        ) : null}
+      </div>
     </div>
   );
 }

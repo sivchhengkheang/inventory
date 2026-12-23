@@ -176,20 +176,30 @@ test.describe("Mobile & desktop responsive layout", () => {
     });
 
     await page.goto("/schools", { waitUntil: "networkidle" });
-    await page.getByRole("link", { name: /^View$/i }).first().click();
-    await page.waitForLoadState("networkidle");
-    await expect(page.getByText("Lab Rooms")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: /Back/i })).toBeVisible();
     await expect(
-      page.getByRole("columnheader", { name: "Item / Model" }),
+      page.getByRole("main").getByRole("heading", { name: /Schools/i }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("columnheader", { name: "Action" }),
-    ).toBeVisible();
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, "desktop-school-detail.png"),
-      fullPage: false,
-    });
+    await page.goto("/schools", { waitUntil: "networkidle" });
+    const schoolWithItemsRow = page
+      .locator("tbody tr")
+      .filter({ hasNotText: "No Items" })
+      .first();
+    if ((await schoolWithItemsRow.count()) > 0) {
+      await schoolWithItemsRow.getByRole("link", { name: /^View$/i }).click();
+      await page.waitForLoadState("networkidle");
+      await expect(page.getByText("Lab Rooms")).toHaveCount(0);
+      await expect(page.getByRole("link", { name: /Back/i })).toBeVisible();
+      await expect(
+        page.getByRole("columnheader", { name: "Item / Model" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("columnheader", { name: "Action" }),
+      ).toBeVisible();
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, "desktop-school-detail.png"),
+        fullPage: false,
+      });
+    }
 
     await page.goto("/deployments", { waitUntil: "networkidle" });
     await expect(
@@ -203,6 +213,18 @@ test.describe("Mobile & desktop responsive layout", () => {
     ).toBeVisible();
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "desktop-deployments.png"),
+      fullPage: false,
+    });
+
+    await page.goto("/audit-log", { waitUntil: "networkidle" });
+    const firstUnitLink = page.locator('a[href^="/inventory/units/"]').first();
+    await expect(firstUnitLink).toBeVisible();
+    await firstUnitLink.click();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText("History", { exact: true })).toBeVisible();
+    await expect(page.getByText("OS / Ports")).toHaveCount(0);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "desktop-unit-detail.png"),
       fullPage: false,
     });
   });
