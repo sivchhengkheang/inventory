@@ -227,5 +227,15 @@ test.describe("Mobile & desktop responsive layout", () => {
       path: path.join(SCREENSHOT_DIR, "desktop-unit-detail.png"),
       fullPage: false,
     });
+
+    await page.goto("/deployments/new", { waitUntil: "networkidle" });
+    await expect(
+      page.getByRole("main").getByRole("heading", { name: "New Deployment" }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: /Back/i })).toBeVisible();
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "desktop-new-deployment.png"),
+      fullPage: false,
+    });
   });
 });

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -1611,13 +1612,31 @@ export function NewDeploymentForm({
   }
 
   return (
-    <div className="space-y-3">
-      <div className="print:hidden">
-        <PageHeader title="New Deployment" backHref="/deployments" />
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 items-start gap-2 min-[1740px]:grid-cols-[1fr_minmax(0,80rem)_1fr] min-[1740px]:gap-4 print:hidden">
+        <div className="min-[1740px]:flex min-[1740px]:justify-start">
+          <Link
+            href="/deployments"
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "sm" }),
+              "-ml-2 h-7 gap-1.5 text-slate-600 min-[1740px]:ml-0",
+            )}
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </Link>
+        </div>
+
+        <div className="mx-auto w-full max-w-7xl">
+          <PageHeader title="New Deployment" />
+        </div>
+
+        <div className="hidden min-[1740px]:block" aria-hidden="true" />
       </div>
 
+      <div className="mx-auto w-full max-w-7xl space-y-4 print:max-w-none print:space-y-0">
       {/* 4-step progress strip */}
-      <div className="grid gap-2 sm:grid-cols-4 print:hidden">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 print:hidden">
         {WIZARD_STEPS.map((ws) => {
           const active = step === ws.id;
           const done = step > ws.id;
@@ -3360,6 +3379,7 @@ export function NewDeploymentForm({
           router.refresh();
         }}
       />
+      </div>
     </div>
   );
 }
