@@ -2,18 +2,17 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Boxes, Building2, DollarSign, Printer, School, Search, X } from "lucide-react";
+import { ArrowLeft, Printer, Search, X } from "lucide-react";
 import {
   CodePill,
   gridTableClassName,
-  OverviewStrip,
   PageHeader,
   SurfaceSection,
   TableSection,
 } from "@/components/shared/page-palette";
 import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -24,7 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCategoryLabel, ITEM_CATEGORY_META } from "@/lib/categories";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import { formatWarrantySummary } from "@/lib/warranty";
 
 type FunderDetailProps = {
@@ -88,53 +87,6 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [query, setQuery] = useState("");
 
-  const uniqueSchools = new Map<
-    string,
-    { id: string; name: string; province: string | null }
-  >();
-  const uniqueLabIds = new Set<string>();
-
-  for (const s of funder.stations) {
-    if (s.location.school) {
-      uniqueSchools.set(s.location.school.id, s.location.school);
-      uniqueLabIds.add(s.location.id);
-    }
-  }
-  for (const d of funder.deployments) {
-    if (d.school) uniqueSchools.set(d.school.id, d.school);
-    if (d.labLocation) uniqueLabIds.add(d.labLocation.id);
-  }
-  for (const c of funder.components) {
-    if (c.location.school) {
-      uniqueSchools.set(c.location.school.id, {
-        ...c.location.school,
-        province: null,
-      });
-      uniqueLabIds.add(c.location.id);
-    }
-  }
-
-  const activeUnits = funder.components.filter(
-    (c) => c.status === "DEPLOYED" || c.status === "IN_TRANSIT_OUT",
-  );
-
-  const totalInvestment = funder.deployments.reduce((sum, d) => {
-    const depUnitPrice = d.unitPrice ? Number(d.unitPrice) : null;
-    if (d.components.length > 0) {
-      return (
-        sum +
-        d.components.reduce((sub, c) => {
-          const p =
-            depUnitPrice ?? (c.item.unitPrice ? Number(c.item.unitPrice) : 0);
-          return sub + p;
-        }, 0)
-      );
-    }
-    return (
-      sum + (depUnitPrice ? depUnitPrice * Math.max(1, d.stationCount) : 0)
-    );
-  }, 0);
-
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const c of funder.components) {
@@ -171,58 +123,47 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={funder.name}
-        backHref="/funders"
-        subtitle={
-          [funder.organization, funder.phone, funder.email]
-            .filter(Boolean)
-            .join(" · ") || "No contact info recorded"
-        }
-        actions={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 text-xs print:hidden"
-            onClick={() => window.print()}
+      <div className="grid grid-cols-1 items-start gap-2 min-[1740px]:grid-cols-[1fr_minmax(0,80rem)_1fr] min-[1740px]:gap-4">
+        <div className="print:hidden min-[1740px]:flex min-[1740px]:justify-start">
+          <Link
+            href="/funders"
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "sm" }),
+              "-ml-2 h-7 gap-1.5 text-slate-600 sm:h-7 min-[1740px]:ml-0",
+            )}
           >
-            <Printer className="h-3.5 w-3.5" />
-            Print
-          </Button>
-        }
-      />
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </Link>
+        </div>
 
-      <OverviewStrip
-        items={[
-          {
-            label: "Schools",
-            value: uniqueSchools.size,
-            icon: <School className="h-3.5 w-3.5" />,
-            tone: "slate",
-          },
-          {
-            label: "Labs",
-            value: uniqueLabIds.size,
-            icon: <Building2 className="h-3.5 w-3.5" />,
-            tone: "sky",
-          },
-          {
-            label: "Items Out",
-            value: activeUnits.length,
-            sublabel: `/ ${funder.components.length} total`,
-            icon: <Boxes className="h-3.5 w-3.5" />,
-            tone: "emerald",
-          },
-          {
-            label: "Total Value",
-            value: formatCurrency(totalInvestment),
-            icon: <DollarSign className="h-3.5 w-3.5" />,
-            tone: "emerald",
-          },
-        ]}
-      />
+        <div className="mx-auto w-full max-w-7xl print:max-w-none">
+          <PageHeader
+            title={funder.name}
+            subtitle={
+              [funder.organization, funder.phone, funder.email]
+                .filter(Boolean)
+                .join(" · ") || "No contact info recorded"
+            }
+            actions={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs print:hidden"
+                onClick={() => window.print()}
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Print
+              </Button>
+            }
+          />
+        </div>
 
+        <div className="hidden min-[1740px]:block" aria-hidden="true" />
+      </div>
+
+      <div className="mx-auto w-full max-w-7xl space-y-4 print:max-w-none">
       {funder.notes ? (
         <SurfaceSection
           title="Funder Notes"
@@ -276,7 +217,10 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
                     <StatusBadge value={d.allocationType} />
                   </TableCell>
                   <TableCell className="tabular-nums">
-                    {d.components.length || d.stationCount} items
+                    {(() => {
+                      const count = d.components.length || d.stationCount;
+                      return `${count} ${count === 1 ? "item" : "items"}`;
+                    })()}
                   </TableCell>
                   <TableCell className="text-right tabular-nums text-slate-500">
                     {formatDate(d.handoverDate)}
@@ -411,6 +355,7 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
           </TableBody>
         </Table>
       </TableSection>
+      </div>
     </div>
   );
 }
