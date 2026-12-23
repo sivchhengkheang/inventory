@@ -86,7 +86,7 @@ describe("proactive alerts", () => {
     };
     expect(digestHasAlerts(emptyDigest)).toBe(false);
     expect(
-      formatAlertDigestMessage(emptyDigest, "https://inventory.koompi.cloud/"),
+      formatAlertDigestMessage(emptyDigest, "https://inventory.public.koompi.cloud/"),
     ).toContain("All clear:");
 
     const activeDigest: OperationsAlertDigest = {
@@ -124,7 +124,7 @@ describe("proactive alerts", () => {
     expect(digestHasAlerts(activeDigest)).toBe(true);
     const formatted = formatAlertDigestMessage(
       activeDigest,
-      "https://inventory.koompi.cloud",
+      "https://inventory.public.koompi.cloud",
     );
     expect(formatted).toContain("Low Stock (1):");
     expect(formatted).toContain(
@@ -136,11 +136,11 @@ describe("proactive alerts", () => {
     );
     expect(formatted).toContain("Open Service Tickets >= 7d (1):");
     expect(formatted).toContain("SRV-2026-0003 (KMPMINI26000011)");
-    expect(formatted).toContain("Open dashboard: https://inventory.koompi.cloud");
+    expect(formatted).toContain("Open dashboard: https://inventory.public.koompi.cloud");
 
     const tgFriendly = formatTelegramDigestMessage(
       activeDigest,
-      "https://inventory.koompi.cloud",
+      "https://inventory.public.koompi.cloud",
     );
     expect(tgFriendly).toContain("🔔  <b>Daily Stock Check</b>");
     expect(tgFriendly).toContain("⚠️  <b>Running Low on Stock</b>");
@@ -154,7 +154,7 @@ describe("proactive alerts", () => {
       "• <code>SRV-2026-0003</code> · Kandal High School (11 days open)",
     );
     expect(tgFriendly).toContain(
-      '<a href="https://inventory.koompi.cloud">Open Dashboard ↗</a>',
+      '<a href="https://inventory.public.koompi.cloud">Open Dashboard ↗</a>',
     );
   });
 

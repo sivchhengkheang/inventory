@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import {
   buildTelegramInlineKeyboard,
+  resolveTelegramAppUrl,
   sendTelegramAlertMessage,
   sendTelegramDocument,
 } from "@/lib/alerts";
@@ -316,10 +317,7 @@ export function buildTelegramEventReplyMarkup(
   event: Pick<TelegramActivityEvent, "category" | "path">,
   appUrl?: string,
 ) {
-  const baseUrl = (appUrl ?? process.env.APP_URL)
-    ?.trim()
-    .replace(/\/+$/, "");
-  if (!baseUrl) return undefined;
+  const baseUrl = resolveTelegramAppUrl(appUrl);
   const cleanPath = event.path
     ? event.path.startsWith("/")
       ? event.path

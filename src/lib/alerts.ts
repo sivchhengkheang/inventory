@@ -384,6 +384,27 @@ export function formatTelegramDigestMessage(
   return lines.join("\n");
 }
 
+export const DEFAULT_PUBLIC_APP_URL = "https://inventory.public.koompi.cloud";
+
+/**
+ * Resolves the public URL for Telegram action buttons and links, normalizing
+ * the legacy inventory.koompi.cloud host to inventory.public.koompi.cloud.
+ */
+export function resolveTelegramAppUrl(explicitAppUrl?: string): string {
+  const raw =
+    (explicitAppUrl ?? process.env.TELEGRAM_APP_URL ?? process.env.APP_URL)
+      ?.trim()
+      .replace(/\/+$/, "") || DEFAULT_PUBLIC_APP_URL;
+
+  if (
+    raw === "https://inventory.koompi.cloud" ||
+    raw === "http://inventory.koompi.cloud"
+  ) {
+    return DEFAULT_PUBLIC_APP_URL;
+  }
+  return raw;
+}
+
 export interface TelegramInlineButton {
   text: string;
   url: string;
@@ -605,16 +626,14 @@ export async function dispatchOperationsAlerts(options?: {
 
   const sentChannels: Array<"telegram" | "webhook"> = [];
   if (config.telegramConfigured) {
-    const cleanAppUrl = process.env.APP_URL?.trim().replace(/\/+$/, "");
-    const telegramMessage = formatTelegramDigestMessage(digest, process.env.APP_URL);
+    const cleanAppUrl = resolveTelegramAppUrl();
+    const telegramMessage = formatTelegramDigestMessage(digest, cleanAppUrl);
     await sendTelegramAlertMessage(telegramMessage, {
       parseMode: "HTML",
-      replyMarkup: cleanAppUrl
-        ? buildTelegramInlineKeyboard({
-            text: "Open Dashboard ↗",
-            url: cleanAppUrl,
-          })
-        : undefined,
+      replyMarkup: buildTelegramInlineKeyboard({
+        text: "Open Dashboard ↗",
+        url: cleanAppUrl,
+      }),
     });
     sentChannels.push("telegram");
   }

@@ -87,7 +87,23 @@ describe("telegram live activity cards", () => {
     expect(msg).toContain("👤 Chheng · Dec 21, 15:00");
   });
 
-  it("builds inline button only for public https URLs and omits localhost URLs", () => {
+  it("builds inline button with inventory.public.koompi.cloud (and normalizes legacy host)", () => {
+    expect(
+      buildTelegramEventReplyMarkup(
+        { category: "Deployments", path: "/deployments" },
+        "https://inventory.public.koompi.cloud/",
+      ),
+    ).toEqual({
+      inline_keyboard: [
+        [
+          {
+            text: "View Deployments ↗",
+            url: "https://inventory.public.koompi.cloud/deployments",
+          },
+        ],
+      ],
+    });
+
     expect(
       buildTelegramEventReplyMarkup(
         { category: "Deployments", path: "/deployments" },
@@ -98,7 +114,7 @@ describe("telegram live activity cards", () => {
         [
           {
             text: "View Deployments ↗",
-            url: "https://inventory.koompi.cloud/deployments",
+            url: "https://inventory.public.koompi.cloud/deployments",
           },
         ],
       ],
@@ -115,7 +131,7 @@ describe("telegram live activity cards", () => {
   it("dispatches live cards with inline button and skips low-stock digest queries", async () => {
     process.env.TELEGRAM_BOT_TOKEN = "123:bot_secret";
     process.env.TELEGRAM_CHAT_ID = "-10012345";
-    process.env.APP_URL = "https://inventory.koompi.cloud";
+    process.env.APP_URL = "https://inventory.public.koompi.cloud";
 
     const fetchMock = vi.fn().mockResolvedValueOnce(
       new Response(JSON.stringify({ ok: true }), { status: 200 }),
@@ -149,7 +165,7 @@ describe("telegram live activity cards", () => {
     expect(body.text).not.toContain("Running Low on Stock");
     expect(body.reply_markup?.inline_keyboard[0][0]).toEqual({
       text: "View Stock ↗",
-      url: "https://inventory.koompi.cloud/inventory",
+      url: "https://inventory.public.koompi.cloud/inventory",
     });
   });
 
@@ -226,7 +242,7 @@ describe("telegram live activity cards", () => {
   it("sends PDF attachment via sendDocument with enriched card caption and inline button", async () => {
     process.env.TELEGRAM_BOT_TOKEN = "123:bot_secret";
     process.env.TELEGRAM_CHAT_ID = "-10012345";
-    process.env.APP_URL = "https://inventory.koompi.cloud";
+    process.env.APP_URL = "https://inventory.public.koompi.cloud";
 
     mockPrisma.auditLog.findFirst.mockResolvedValueOnce({
       summary: "Sent 5 item(s) (KMP2026_0002) to Computer Lab 1",

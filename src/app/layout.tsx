@@ -20,7 +20,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.APP_URL ?? "https://inventory.koompi.cloud"
+    process.env.APP_URL ?? "https://inventory.public.koompi.cloud"
   ),
   title: "KOOMPI Stock & Service",
   description: "Hardware stock, school lab deployment, inspection and repair tracking",
