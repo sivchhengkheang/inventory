@@ -58,6 +58,12 @@ async function resolveLocationType(
   };
 }
 
+const LEGACY_SYSTEM_LOCATION_NAMES: Record<string, string> = {
+  "Inspection & Repair Bench": "Inspection",
+  "Refurbished / Tested Stock": "Tested",
+  "Partner / Customer / External": "Partner",
+};
+
 export async function listLocations() {
   const rows = await prisma.location.findMany({
     include: {
@@ -83,6 +89,23 @@ export async function listLocations() {
     },
     orderBy: [{ isSystem: "desc" }, { type: "asc" }, { name: "asc" }],
   });
+
+  const legacyRows = rows.filter(
+    (loc) => loc.isSystem && loc.name in LEGACY_SYSTEM_LOCATION_NAMES,
+  );
+  if (legacyRows.length > 0) {
+    await Promise.all(
+      legacyRows.map((loc) =>
+        prisma.location.update({
+          where: { id: loc.id },
+          data: { name: LEGACY_SYSTEM_LOCATION_NAMES[loc.name] },
+        }),
+      ),
+    );
+    for (const loc of legacyRows) {
+      loc.name = LEGACY_SYSTEM_LOCATION_NAMES[loc.name];
+    }
+  }
 
   return rows.map((loc) => {
     const bulkStockQty = loc.balances

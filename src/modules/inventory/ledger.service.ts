@@ -40,18 +40,18 @@ const SYSTEM_LOCATION_FALLBACKS: Record<
   STOCK: { name: "KOOMPI Office", type: LocationType.HQ_STOCK },
   STAGING: { name: "Staging & Assembly", type: LocationType.STAGING },
   BENCH: {
-    name: "Inspection & Repair Bench",
+    name: "Inspection",
     type: LocationType.REPAIR_BENCH,
   },
   REFURB: {
-    name: "Refurbished / Tested Stock",
+    name: "Tested",
     type: LocationType.REFURBISHED,
   },
   SCRAP: { name: "Broken / Scrap", type: LocationType.SCRAP },
   "TRANSIT-OUT": { name: "In Transit (Outbound)", type: LocationType.TRANSIT },
   "TRANSIT-IN": { name: "In Transit (Inbound)", type: LocationType.TRANSIT },
   "EXTERNAL-ALLOC": {
-    name: "Partner / Customer / External",
+    name: "Partner",
     type: LocationType.ALLOCATED,
   },
 };

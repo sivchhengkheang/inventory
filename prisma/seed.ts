@@ -21,6 +21,9 @@ const SYSTEM_LOCATIONS: Array<{
   type: LocationType;
 }> = [
   { code: "STOCK", name: "KOOMPI Office", type: LocationType.HQ_STOCK },
+  { code: "BENCH", name: "Inspection", type: LocationType.REPAIR_BENCH },
+  { code: "REFURB", name: "Tested", type: LocationType.REFURBISHED },
+  { code: "EXTERNAL-ALLOC", name: "Partner", type: LocationType.ALLOCATED },
 ];
 
 const DEFAULT_LOOKUPS: Array<{
