@@ -581,7 +581,7 @@ export function StockInView({
                   ? "sm:grid-cols-3"
                   : !hasPresetPrice || !hasPresetCost
                     ? "sm:grid-cols-2"
-                    : "sm:grid-cols-1"
+                    : "sm:grid-cols-3"
               )}
             >
               <div className="space-y-1">
@@ -699,8 +699,8 @@ export function StockInView({
                     </div>
                     <p className="mt-0.5 text-[11px] text-slate-500">
                       {serialPrefix.trim()
-                        ? `Type just the last 3 characters (e.g. 098) — adds ${serialPrefix.trim()}098 automatically.`
-                        : "Set a default prefix to type just the last 3 characters, or enter full S/Ns."}
+                        ? `Type last 3 chars (e.g. 098) → ${serialPrefix.trim()}098`
+                        : "Type or paste S/Ns, or set a default prefix."}
                     </p>
                   </div>
 

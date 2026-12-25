@@ -1042,7 +1042,7 @@ export function DeploymentsView({
                     onClick={handleConfirmSign}
                   >
                     <FileCheck2 className="h-3.5 w-3.5" />
-                    {pending ? "Confirming..." : "Confirm Delivery & Sign"}
+                    {pending ? "Confirming..." : "Confirm Deliver"}
                   </Button>
                 </div>
               ) : slipDeployment.handoverSignedBy &&

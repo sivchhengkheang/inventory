@@ -276,12 +276,12 @@ export function EditProductPricesDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="text-base font-semibold">
+          <DialogTitle className="text-sm font-semibold">
             Edit Price & Cost ({products.length})
           </DialogTitle>
         </DialogHeader>
         <p className="text-xs text-slate-500">
-          <strong>Price</strong> is the product get-in value and <strong>Cost</strong> is the sale value (shown in tables once deployed). Changes record in Manage → Log.
+          Set default Buy Price and Sale Price for each selected product.
         </p>
         {open ? (
           <EditProductPricesForm

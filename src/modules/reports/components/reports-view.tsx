@@ -155,7 +155,6 @@ export function ReportsView({
           {
             label: "Total Stock Value",
             value: formatCurrency(reconciled.totalHqValue),
-            sublabel: "S/N + bulk",
             icon: <DollarSign className="h-3.5 w-3.5" />,
             tone: "emerald",
           },

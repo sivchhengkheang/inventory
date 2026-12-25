@@ -453,7 +453,7 @@ export function CollectFaultyForm({
                 setSearchQuery(e.target.value);
                 setDropdownOpen(true);
               }}
-              placeholder="Pick or search serial number, school..."
+              placeholder="Search S/N or school..."
               className="h-8 bg-white pl-8 pr-11 font-mono text-xs"
             />
             <div className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5">
@@ -557,7 +557,7 @@ export function CollectFaultyForm({
                                 w.valid ? "text-emerald-700" : "text-rose-600",
                               )}
                             >
-                              {w.valid ? "Covered" : "Expired"}
+                              {w.valid ? "Valid" : "Expired"}
                             </span>
                           </div>
                           <div className="mt-0.5 flex items-center justify-between gap-1.5 text-[10.5px] text-slate-500">

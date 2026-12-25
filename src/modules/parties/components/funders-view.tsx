@@ -219,9 +219,9 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
       />
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm">New Funder</DialogTitle>
+            <DialogTitle className="text-sm font-semibold">New Funder</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleCreate} className="space-y-3">
             <div className="space-y-1">
@@ -231,7 +231,7 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Funder or partner name"
-                className="h-9 text-sm"
+                className="h-9 text-xs"
               />
             </div>
             <div className="space-y-1">
@@ -240,7 +240,7 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
                 value={organization}
                 onChange={(e) => setOrganization(e.target.value)}
                 placeholder="Foundation / company (optional)"
-                className="h-9 text-sm"
+                className="h-9 text-xs"
               />
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -250,7 +250,7 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="012 345 678"
-                  className="h-9 text-sm"
+                  className="h-9 text-xs"
                 />
               </div>
               <div className="space-y-1">
@@ -260,18 +260,29 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.org"
-                  className="h-9 text-sm"
+                  className="h-9 text-xs"
                 />
               </div>
             </div>
-            <Button
-              type="submit"
-              size="sm"
-              className="h-9 w-full text-xs"
-              disabled={pending}
-            >
-              Save Funder
-            </Button>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                onClick={() => setOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                disabled={pending}
+              >
+                Save Funder
+              </Button>
+            </div>
           </form>
         </DialogContent>
       </Dialog>
@@ -447,9 +458,9 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
           if (!v) setEditingFunder(null);
         }}
       >
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm">
+            <DialogTitle className="text-sm font-semibold">
               Edit Contacts · {editingFunder?.name}
             </DialogTitle>
           </DialogHeader>
@@ -481,14 +492,25 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
                 />
               </div>
             </div>
-            <Button
-              type="submit"
-              size="sm"
-              className="h-9 w-full text-xs"
-              disabled={pending}
-            >
-              Save Contacts
-            </Button>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                onClick={() => setEditingFunder(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                disabled={pending}
+              >
+                Save Contacts
+              </Button>
+            </div>
           </form>
         </DialogContent>
       </Dialog>

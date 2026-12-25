@@ -389,9 +389,11 @@ export function LookupTabPanel({
       </TableSection>
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm">New {singularLabel}</DialogTitle>
+            <DialogTitle className="text-sm font-semibold">
+              New {singularLabel}
+            </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleAdd} className="space-y-3">
             <div className="space-y-1">
@@ -402,17 +404,28 @@ export function LookupTabPanel({
                 value={newLabel}
                 onChange={(e) => setNewLabel(e.target.value)}
                 placeholder={placeholder}
-                className="h-9 text-sm"
+                className="h-9 text-xs"
               />
             </div>
-            <Button
-              type="submit"
-              size="sm"
-              className="h-9 w-full text-xs"
-              disabled={pending}
-            >
-              Add {singularLabel}
-            </Button>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                onClick={() => setAddOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                disabled={pending}
+              >
+                Add {singularLabel}
+              </Button>
+            </div>
           </form>
         </DialogContent>
       </Dialog>

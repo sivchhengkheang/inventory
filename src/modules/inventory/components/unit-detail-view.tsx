@@ -110,7 +110,10 @@ export function UnitDetailView({
                   />
                   <Link
                     href={`/service/new?componentId=${unit.id}`}
-                    className={cn(buttonVariants({ size: "sm" }), "h-8 text-xs")}
+                    className={cn(
+                      buttonVariants({ size: "sm" }),
+                      "h-8.5 rounded-lg text-xs",
+                    )}
                   >
                     Collect Faulty
                   </Link>

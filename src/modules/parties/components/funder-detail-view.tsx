@@ -143,14 +143,14 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
             subtitle={
               [funder.organization, funder.phone, funder.email]
                 .filter(Boolean)
-                .join(" · ") || "No contact info recorded"
+                .join(" · ") || undefined
             }
             actions={
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 text-xs print:hidden"
+                className="h-8.5 rounded-lg text-xs print:hidden"
                 onClick={() => window.print()}
               >
                 <Printer className="h-3.5 w-3.5" />

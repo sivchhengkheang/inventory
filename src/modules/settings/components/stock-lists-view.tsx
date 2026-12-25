@@ -901,7 +901,7 @@ export function StockListsView({
       <Dialog open={itemDialogOpen} onOpenChange={setItemDialogOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="text-sm">
+            <DialogTitle className="text-sm font-semibold">
               {editingItem ? `Edit Item · ${editingItem.name}` : "New Item"}
             </DialogTitle>
           </DialogHeader>
@@ -915,8 +915,8 @@ export function StockListsView({
                   onChange={(e) =>
                     setItemForm((f) => ({ ...f, name: e.target.value }))
                   }
-                  placeholder="Mini_PC"
-                  className="h-9 text-sm"
+                  placeholder="e.g. KOOMPI Mini PC"
+                  className="h-9 text-xs"
                 />
               </div>
               <div className="space-y-1">
@@ -966,7 +966,7 @@ export function StockListsView({
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Cost (Sale $)</Label>
+                <Label className="text-xs">Sale Price ($)</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -975,7 +975,7 @@ export function StockListsView({
                   onChange={(e) =>
                     setItemForm((f) => ({ ...f, saleCost: e.target.value }))
                   }
-                  placeholder="Set on sale"
+                  placeholder="0.00"
                   className="h-9 font-mono text-xs"
                 />
               </div>
@@ -1036,14 +1036,25 @@ export function StockListsView({
               ) : null}
             </div>
 
-            <Button
-              type="submit"
-              size="sm"
-              className="h-9 w-full text-xs"
-              disabled={pending}
-            >
-              {editingItem ? "Save Changes" : "Add Item"}
-            </Button>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                onClick={() => setItemDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                disabled={pending}
+              >
+                {editingItem ? "Save Changes" : "Add Item"}
+              </Button>
+            </div>
           </form>
         </DialogContent>
       </Dialog>

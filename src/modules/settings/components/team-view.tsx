@@ -195,9 +195,9 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
       />
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm">Add Staff</DialogTitle>
+            <DialogTitle className="text-sm font-semibold">Add Staff</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-3">
             <div className="space-y-1">
@@ -207,7 +207,7 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Full name"
-                className="h-9 text-sm"
+                className="h-9 text-xs"
               />
             </div>
             <div className="space-y-1">
@@ -218,7 +218,7 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@koompi.com"
-                className="h-9 text-sm"
+                className="h-9 text-xs"
               />
             </div>
             <div className="space-y-1">
@@ -229,14 +229,25 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                 options={STAFF_ROLE_OPTIONS}
               />
             </div>
-            <Button
-              type="submit"
-              size="sm"
-              className="h-9 w-full text-xs"
-              disabled={pending}
-            >
-              Save Staff
-            </Button>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                onClick={() => setOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                disabled={pending}
+              >
+                Save Staff
+              </Button>
+            </div>
           </form>
         </DialogContent>
       </Dialog>

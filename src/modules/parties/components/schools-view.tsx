@@ -115,21 +115,18 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
           {
             label: "Schools",
             value: schools.length,
-            sublabel: "campuses",
             icon: <School className="h-3.5 w-3.5" />,
             tone: "slate",
           },
           {
             label: "Labs",
             value: totalLabs,
-            sublabel: "active rooms",
             icon: <Building2 className="h-3.5 w-3.5" />,
             tone: "sky",
           },
           {
             label: "Items Out",
             value: totalItemsInLabs,
-            sublabel: "across schools",
             icon: <Boxes className="h-3.5 w-3.5" />,
             tone: "emerald",
           },
@@ -146,9 +143,9 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
               ariaLabel="Filter schools by status"
               options={[
                 { value: "ALL", label: "All" },
-                { value: "GOOD", label: "All Good" },
+                { value: "GOOD", label: "Healthy" },
                 { value: "REPAIR", label: "In Repair" },
-                { value: "EMPTY", label: "No Items" },
+                { value: "EMPTY", label: "Empty" },
               ]}
             />
 

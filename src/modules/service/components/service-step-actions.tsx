@@ -1623,6 +1623,7 @@ export function CancelTicketDialog({
               type="button"
               variant="outline"
               size="sm"
+              className="h-9 px-4 text-xs"
               onClick={() => onOpenChange(false)}
             >
               Keep Open
@@ -1631,6 +1632,7 @@ export function CancelTicketDialog({
               type="submit"
               size="sm"
               variant="destructive"
+              className="h-9 px-4 text-xs"
               disabled={pending || !canCancel}
             >
               {pending ? "Cancelling..." : "Cancel Ticket"}

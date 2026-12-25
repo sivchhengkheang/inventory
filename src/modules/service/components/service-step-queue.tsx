@@ -62,29 +62,26 @@ const STEP_COPY: Record<
   INSPECT: {
     stepIndex: 1,
     title: "Inspect",
-    subtitle:
-      "Step 2 of 5 · Check the unit and choose Repair, Replace, or No Warranty",
-    emptyTitle: "Nothing waiting to check",
+    subtitle: "Step 2/5 · Choose repair, replace, or out of warranty",
+    emptyTitle: "No units to inspect",
   },
   NOTIFY: {
     stepIndex: 2,
     title: "Notify",
-    subtitle: "Step 3 of 5 · Call the school or owner to confirm the plan",
-    emptyTitle: "No one waiting for a call",
+    subtitle: "Step 3/5 · Confirm plan with owner",
+    emptyTitle: "No pending calls",
   },
   REPAIR: {
     stepIndex: 3,
     title: "Repair & Test",
-    subtitle:
-      "Step 4 of 5 · Add any parts used, test the unit, or replace if needed",
+    subtitle: "Step 4/5 · Log parts and test unit",
     emptyTitle: "No units in repair",
   },
   RETURN: {
     stepIndex: 4,
     title: "Return",
-    subtitle:
-      "Step 5 of 5 · Return the unit with sign-off photo, or keep in stock",
-    emptyTitle: "Nothing ready to return",
+    subtitle: "Step 5/5 · Return unit with sign-off or keep in stock",
+    emptyTitle: "No units to return",
   },
 };
 
@@ -170,6 +167,7 @@ export function ServiceStepQueue({
     <div className="space-y-4">
       <PageHeader
         title={meta.title}
+        subtitle={meta.subtitle}
         badge={
           <StatusBadge
             value={tickets.length > 0 ? "INSPECTING" : "CLOSED"}
@@ -334,7 +332,7 @@ export function ServiceStepQueue({
                             w.valid ? "text-emerald-700" : "text-rose-600",
                           )}
                         >
-                          {w.valid ? "Covered" : "Expired"}
+                          {w.valid ? "Valid" : "Expired"}
                         </span>
                       </div>
                       <p className="mt-0.5 truncate text-[10.5px] text-slate-500">

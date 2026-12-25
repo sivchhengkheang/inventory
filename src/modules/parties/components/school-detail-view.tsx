@@ -316,7 +316,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
             }
             subtitle={
               [school.focalPerson, school.phone].filter(Boolean).join(" · ") ||
-              "No teacher contact added yet"
+              undefined
             }
             actions={
               <div className="flex flex-wrap items-center gap-2">
@@ -327,7 +327,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                     rel="noopener noreferrer"
                     className={cn(
                       buttonVariants({ variant: "outline", size: "sm" }),
-                      "h-9 gap-1.5 text-xs text-emerald-700",
+                      "h-8.5 gap-1.5 rounded-lg text-xs text-emerald-700",
                     )}
                   >
                     <MapPin className="h-3.5 w-3.5" />
@@ -339,7 +339,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-9 text-xs"
+                  className="h-8.5 rounded-lg text-xs"
                   onClick={() => setContactOpen(true)}
                 >
                   <Pencil className="h-3.5 w-3.5" />
@@ -356,9 +356,11 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
       <div className="mx-auto w-full max-w-7xl space-y-4">
 
       <Dialog open={contactOpen} onOpenChange={setContactOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm">Edit School Contacts</DialogTitle>
+            <DialogTitle className="text-sm font-semibold">
+              Edit School Contacts
+            </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSaveContacts} className="space-y-3">
             <div className="space-y-1">
@@ -398,22 +400,35 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                 className="h-9 text-xs"
               />
             </div>
-            <Button
-              type="submit"
-              size="sm"
-              className="h-9 w-full text-xs"
-              disabled={pending}
-            >
-              Save Contacts
-            </Button>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                onClick={() => setContactOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                disabled={pending}
+              >
+                Save Contacts
+              </Button>
+            </div>
           </form>
         </DialogContent>
       </Dialog>
 
       <Dialog open={labOpen} onOpenChange={setLabOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm">Add School Lab</DialogTitle>
+            <DialogTitle className="text-sm font-semibold">
+              Add School Lab
+            </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleAddLab} className="space-y-3">
             <div className="space-y-1">
@@ -423,17 +438,28 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                 value={labName}
                 onChange={(e) => setLabName(e.target.value)}
                 placeholder={`Computer Lab ${school.locations.length + 1}`}
-                className="h-9 text-sm"
+                className="h-9 text-xs"
               />
             </div>
-            <Button
-              type="submit"
-              size="sm"
-              className="h-9 w-full text-xs"
-              disabled={pending}
-            >
-              Create Lab
-            </Button>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                onClick={() => setLabOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                disabled={pending}
+              >
+                Create Lab
+              </Button>
+            </div>
           </form>
         </DialogContent>
       </Dialog>

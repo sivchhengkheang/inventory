@@ -212,7 +212,7 @@ export function StocktakeView({
         ]}
       />
 
-      <SurfaceSection title="Step 1: Scan S/N Items" bodyClassName="space-y-4">
+      <SurfaceSection title="Serial Count" bodyClassName="space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-1.5">
             <Label className="text-xs">Location</Label>
@@ -241,7 +241,7 @@ export function StocktakeView({
             </Select>
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label className="text-xs">Note / Reason *</Label>
+            <Label className="text-xs">Note *</Label>
             <Input
               value={notes}
               onChange={(e) => setNotes(e.target.value)}

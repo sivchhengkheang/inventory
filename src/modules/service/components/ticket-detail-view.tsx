@@ -10,7 +10,7 @@ import {
   Printer,
   XCircle,
 } from "lucide-react";
-import { PageHeader, SurfaceSection } from "@/components/shared/page-palette";
+import { PageHeader } from "@/components/shared/page-palette";
 import { ProofPhotoViewerButton } from "@/components/shared/proof-photo-field";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -160,7 +160,7 @@ export function TicketDetailView({
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 text-xs"
+              className="h-8.5 rounded-lg text-xs"
               onClick={() => setSlipOpen(true)}
             >
               <Printer className="h-3.5 w-3.5" />
@@ -173,7 +173,7 @@ export function TicketDetailView({
                   aria-label="Ticket menu"
                   className={cn(
                     buttonVariants({ variant: "outline", size: "icon-sm" }),
-                    "h-8 w-8",
+                    "h-8.5 w-8.5 rounded-lg",
                   )}
                 >
                   <MoreHorizontal className="h-4 w-4" />
@@ -207,8 +207,8 @@ export function TicketDetailView({
         <span>{resolveNextActionMessage(ticket, activeStep)}</span>
       </div>
 
-      {/* 5-step progress stepper */}
-      <SurfaceSection bodyClassName="grid grid-cols-2 gap-2 p-2.5 sm:grid-cols-5">
+      {/* Unified 5-step progress strip */}
+      <div className="grid grid-cols-2 divide-y divide-slate-200/75 overflow-hidden rounded-xl border border-slate-200/85 bg-white sm:grid-cols-5 sm:divide-x sm:divide-y-0">
         {STEPS.map((label, idx) => {
           const done = idx < activeStep;
           const current = idx === activeStep;
@@ -216,18 +216,22 @@ export function TicketDetailView({
             <div
               key={label}
               className={cn(
-                "flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-all",
-                done && "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200/80",
-                current && "rounded-xl bg-sky-600 font-semibold text-white",
-                !done && !current && "bg-slate-100/75 text-slate-400",
+                "flex items-center gap-2 px-3 py-2 text-xs transition-colors",
+                done
+                  ? "bg-white text-slate-700"
+                  : current
+                    ? "bg-sky-50/75 font-semibold text-slate-900"
+                    : "bg-white text-slate-400",
               )}
             >
               <span
                 className={cn(
-                  "flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full font-mono text-[10px]",
-                  done && "bg-emerald-600 text-white",
-                  current && "bg-white/25 font-semibold text-white",
-                  !done && !current && "border border-slate-300 text-slate-400",
+                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10px] font-semibold",
+                  done
+                    ? "bg-emerald-600 text-white"
+                    : current
+                      ? "bg-sky-600 text-white"
+                      : "bg-slate-100 text-slate-400",
                 )}
               >
                 {done ? <Check className="h-2.5 w-2.5" /> : idx + 1}
@@ -236,7 +240,7 @@ export function TicketDetailView({
             </div>
           );
         })}
-      </SurfaceSection>
+      </div>
 
       {/* Metadata strip */}
       <div className="grid gap-3 rounded-xl border border-slate-200/85 bg-white p-4 text-xs sm:grid-cols-4">

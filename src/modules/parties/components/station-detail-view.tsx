@@ -288,9 +288,9 @@ export function StationDetailView({
       />
 
       <Dialog open={attachOpen} onOpenChange={setAttachOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm">
+            <DialogTitle className="text-sm font-semibold">
               Add Spare Part to {station.stationCode}
             </DialogTitle>
           </DialogHeader>
@@ -311,14 +311,25 @@ export function StationDetailView({
                   }))}
                 />
               </div>
-              <Button
-                type="submit"
-                size="sm"
-                className="h-9 w-full text-xs"
-                disabled={pending || !spareId}
-              >
-                Assign to {station.stationCode}
-              </Button>
+              <div className="flex justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 px-4 text-xs"
+                  onClick={() => setAttachOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="h-9 px-4 text-xs"
+                  disabled={pending || !spareId}
+                >
+                  Assign Part
+                </Button>
+              </div>
             </form>
           )}
         </DialogContent>

@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, LayoutGrid, Plus, Search, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { Check, ChevronDown, LayoutGrid, Plus, Search, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useLayoutStyle } from "@/components/layout/layout-style-provider";
 import {
@@ -119,6 +120,7 @@ function StyleWireframePreview({
 
 export function AppearanceView() {
   const { style, setStyle } = useLayoutStyle();
+  const [showPreview, setShowPreview] = useState(false);
 
   function handleSelect(nextStyle: LayoutStyle, label: string) {
     if (nextStyle === style) return;
@@ -131,10 +133,28 @@ export function AppearanceView() {
     LAYOUT_STYLE_OPTIONS[0];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         title="Theme Style"
         badge={<StatusBadge value={activeOption.name} tone="blue" />}
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8.5 gap-1.5 rounded-lg text-xs"
+            onClick={() => setShowPreview((prev) => !prev)}
+          >
+            <Sparkles className="h-3.5 w-3.5 text-sky-600" />
+            {showPreview ? "Hide Preview" : "Live Preview"}
+            <ChevronDown
+              className={cn(
+                "h-3.5 w-3.5 transition-transform",
+                showPreview && "rotate-180",
+              )}
+            />
+          </Button>
+        }
       />
 
       <SurfaceSection
@@ -191,20 +211,9 @@ export function AppearanceView() {
                     ) : null}
                   </div>
 
-                  <p className="text-[13px] leading-relaxed text-slate-600">
-                    {option.description}
+                  <p className="text-xs leading-relaxed text-slate-500">
+                    {option.tagline}
                   </p>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {option.highlights.map((tag) => (
-                      <span
-                        key={tag}
-                        className="ui-count-chip inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
                 </div>
 
                 <div className="pt-1">
@@ -227,6 +236,7 @@ export function AppearanceView() {
         </div>
       </SurfaceSection>
 
+      {showPreview ? (
       <TableSection
         title="Live Component Preview"
         icon={<Sparkles className="h-4 w-4" />}
@@ -284,7 +294,7 @@ export function AppearanceView() {
                 <CodePill>MPC-101</CodePill>
               </TableCell>
               <TableCell className="truncate font-medium text-slate-900">
-                Mini_PC
+                KOOMPI Mini PC
               </TableCell>
               <TableCell>
                 <StatusBadge value="DEPLOYED" />
@@ -310,6 +320,7 @@ export function AppearanceView() {
           </TableBody>
         </Table>
       </TableSection>
+      ) : null}
     </div>
   );
 }

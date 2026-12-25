@@ -867,7 +867,7 @@ export function StockLevelsView({
               mobilePrefix="Category"
               ariaLabel="Filter by category"
               options={[
-                { value: "ALL", label: "All Categories" },
+                { value: "ALL", label: "All" },
                 ...presentCategories.map((cat) => ({
                   value: cat.value,
                   label: cat.label,
@@ -1544,18 +1544,19 @@ export function StockLevelsView({
             </SheetDescription>
           </SheetHeader>
 
-          {detailEntry ? (
+          {detailEntry ? (() => {
+            const detailTags = getUnitSpecTags(detailEntry.item, detailEntry.unit);
+            return (
             <div className="space-y-4 p-5 text-xs">
               {/* Specs */}
-              <div className="rounded-xl border border-slate-200/85 bg-white px-3.5 py-3">
-                <p className="mb-2 text-[11px] font-medium text-slate-400">
-                  Specs
-                </p>
-                <SpecTags
-                  inline
-                  tags={getUnitSpecTags(detailEntry.item, detailEntry.unit)}
-                />
-              </div>
+              {detailTags.length > 0 ? (
+                <div className="rounded-xl border border-slate-200/85 bg-white px-3.5 py-3">
+                  <p className="mb-2 text-[11px] font-medium text-slate-400">
+                    Specs
+                  </p>
+                  <SpecTags inline tags={detailTags} />
+                </div>
+              ) : null}
 
               {/* Pricing Strip */}
               <div className="grid grid-cols-3 divide-x divide-slate-200/70 rounded-xl border border-slate-200/85 bg-slate-50/50">
@@ -1599,18 +1600,22 @@ export function StockLevelsView({
                     {formatUnitLocation(detailEntry.unit)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
-                  <span className="shrink-0 text-slate-400">Barcode</span>
-                  <span className="truncate font-mono text-slate-800">
-                    {detailEntry.unit.barcode ?? "—"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
-                  <span className="shrink-0 text-slate-400">OS</span>
-                  <span className="truncate text-slate-800">
-                    {detailEntry.unit.os ?? "—"}
-                  </span>
-                </div>
+                {detailEntry.unit.barcode ? (
+                  <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+                    <span className="shrink-0 text-slate-400">Barcode</span>
+                    <span className="truncate font-mono text-slate-800">
+                      {detailEntry.unit.barcode}
+                    </span>
+                  </div>
+                ) : null}
+                {detailEntry.unit.os ? (
+                  <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+                    <span className="shrink-0 text-slate-400">OS</span>
+                    <span className="truncate text-slate-800">
+                      {detailEntry.unit.os}
+                    </span>
+                  </div>
+                ) : null}
                 {detailEntry.unit.remark ? (
                   <div className="px-3.5 py-2.5">
                     <p className="text-slate-400">Note</p>
@@ -1688,7 +1693,8 @@ export function StockLevelsView({
                 </Link>
               </div>
             </div>
-          ) : null}
+            );
+          })() : null}
         </SheetContent>
       </Sheet>
 
@@ -1747,14 +1753,14 @@ export function StockLevelsView({
           if (!open) setAdjustItem(null);
         }}
       >
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm">
+            <DialogTitle className="text-sm font-semibold">
               Adjust Qty · {adjustItem?.name}
             </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleAdjust} className="space-y-3">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <div className="space-y-1">
                 <Label className="text-xs">Location</Label>
                 <StyledSelect
@@ -1784,17 +1790,28 @@ export function StockLevelsView({
                 value={adjNote}
                 onChange={(e) => setAdjNote(e.target.value)}
                 placeholder="Count check / damaged"
-                className="h-9 text-sm"
+                className="h-9 text-xs"
               />
             </div>
-            <Button
-              type="submit"
-              size="sm"
-              className="h-9 w-full text-xs"
-              disabled={pending}
-            >
-              Save Adjustment
-            </Button>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                onClick={() => setAdjustItem(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-9 px-4 text-xs"
+                disabled={pending}
+              >
+                Save Adjustment
+              </Button>
+            </div>
           </form>
         </DialogContent>
       </Dialog>
@@ -1808,7 +1825,7 @@ export function StockLevelsView({
       >
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="pr-8 text-base">
+            <DialogTitle className="pr-8 text-sm font-semibold">
               Edit Unit · {editEntry?.item.name}
             </DialogTitle>
           </DialogHeader>
@@ -1880,10 +1897,6 @@ export function StockLevelsView({
                 </div>
               </div>
             </div>
-            <p className="text-[10px] text-slate-400">
-              Cost is shown in Product & Stock Lists only when deployed.
-              Changes record in Manage → Audit Log.
-            </p>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
