@@ -677,16 +677,24 @@ export function NewDeploymentForm({
     opts?: { empty?: boolean; label?: string },
   ) {
     const isEmpty = Boolean(opts?.empty);
+    if (!isEmpty) {
+      return (
+        <button
+          type="button"
+          onClick={() => openQuickStockIn(preset)}
+          title={preset.title ?? "Add stock"}
+          aria-label={preset.title ?? "Add stock"}
+          className="inline-flex h-5 w-5 items-center justify-center rounded text-slate-400 transition-colors hover:bg-sky-50 hover:text-sky-700"
+        >
+          <Plus className="h-3 w-3" />
+        </button>
+      );
+    }
     return (
       <button
         type="button"
         onClick={() => openQuickStockIn(preset)}
-        className={cn(
-          "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors",
-          isEmpty
-            ? "border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
-            : "text-sky-700 hover:bg-sky-50 hover:text-sky-800",
-        )}
+        className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 transition-colors hover:bg-amber-100"
       >
         <Plus className="h-3 w-3" />
         {opts?.label ?? "Add Stock"}
@@ -1994,41 +2002,45 @@ export function NewDeploymentForm({
             title="New Deployment"
             badge={
               !createdReceipt && draftSavedAt ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/15">
                   <BookmarkCheck className="h-3 w-3" />
-                  Draft saved
+                  Saved
                 </span>
               ) : null
             }
             actions={
               !createdReceipt ? (
                 <div className="flex flex-wrap items-center gap-1.5 print:hidden">
+                  {step === 2 ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 gap-1.5 rounded-lg border-slate-200/90 bg-white px-2.5 text-xs text-slate-700 hover:bg-slate-50"
+                      onClick={() =>
+                        openQuickStockIn({ title: "Quick Stock In" })
+                      }
+                    >
+                      <PackagePlus className="h-3.5 w-3.5 text-sky-600" />
+                      Stock In
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-8 gap-1.5 text-xs"
-                    onClick={() => openQuickStockIn({ title: "Quick Stock In" })}
-                  >
-                    <PackagePlus className="h-3.5 w-3.5 text-sky-600" />
-                    Stock In
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 gap-1.5 text-xs"
+                    className="h-8 gap-1.5 rounded-lg border-slate-200/90 bg-white px-2.5 text-xs text-slate-700 hover:bg-slate-50"
                     onClick={handleSaveDraftNow}
                   >
                     <BookmarkCheck className="h-3.5 w-3.5 text-emerald-600" />
-                    Save Draft
+                    Save
                   </Button>
                   {totalSelectedUnits > 0 || draftSavedAt ? (
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-8 gap-1 px-2.5 text-xs text-slate-600 hover:text-rose-600"
+                      className="h-8 gap-1 rounded-lg px-2 text-xs text-slate-500 hover:text-rose-600"
                       onClick={handleClearDraft}
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
@@ -2045,44 +2057,51 @@ export function NewDeploymentForm({
       </div>
 
       <div className="mx-auto w-full max-w-7xl space-y-4 print:max-w-none print:space-y-0">
-      {/* 4-step progress strip */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 print:hidden">
+      {/* Unified 4-step progress bar */}
+      <nav
+        aria-label="Deployment steps"
+        className="grid grid-cols-2 divide-y divide-slate-200/75 overflow-hidden rounded-xl border border-slate-200/85 bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0 print:hidden"
+      >
         {WIZARD_STEPS.map((ws) => {
           const active = step === ws.id;
           const done = step > ws.id;
+          const clickable = !createdReceipt && ws.id < step;
           return (
             <button
               key={ws.id}
               type="button"
+              disabled={!clickable && !active}
               onClick={() => {
-                if (!createdReceipt && ws.id < step) setStep(ws.id);
+                if (clickable) setStep(ws.id);
               }}
               className={cn(
-                "flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-all",
+                "flex items-center gap-2.5 px-3.5 py-2.5 text-left text-xs transition-colors",
                 active
-                  ? "border-sky-500 bg-sky-50/70 text-sky-900 shadow-sm"
+                  ? "bg-sky-50/75 text-slate-900"
                   : done
-                    ? "border-emerald-200 bg-emerald-50/50 text-emerald-900"
-                    : "border-border/80 bg-white text-slate-500",
+                    ? "bg-white text-slate-700 hover:bg-slate-50/80"
+                    : "cursor-default bg-white text-slate-400",
               )}
             >
               <span
                 className={cn(
-                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10.5px] font-bold",
+                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10.5px] font-semibold",
                   active
                     ? "bg-sky-600 text-white"
                     : done
                       ? "bg-emerald-600 text-white"
-                      : "bg-slate-100 text-slate-500",
+                      : "bg-slate-100 text-slate-400",
                 )}
               >
                 {done ? "✓" : ws.id}
               </span>
-              <span className="font-semibold">{ws.title}</span>
+              <span className={cn("truncate", active ? "font-semibold" : "font-medium")}>
+                {ws.title}
+              </span>
             </button>
           );
         })}
-      </div>
+      </nav>
 
       <SurfaceSection bodyClassName="space-y-4">
         {step === 1 ? (
@@ -2280,7 +2299,7 @@ export function NewDeploymentForm({
               </div>
             )}
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label className="text-xs">
                   Date
@@ -2324,135 +2343,110 @@ export function NewDeploymentForm({
           </div>
         ) : step === 2 ? (
           <div className="space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-slate-700">
-                  Mode
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {(
-                    [
-                      { value: "UNIQUE", label: "Unique" },
-                      { value: "SET", label: "Set" },
-                      { value: "SET_AND_UNIQUE", label: "Set + Unique" },
-                    ] as const
-                  ).map((mode) => (
-                    <button
-                      key={mode.value}
-                      type="button"
-                      onClick={() => setPickMode(mode.value)}
-                      className={filterPillClassName(pickMode === mode.value)}
-                    >
-                      {mode.label}
-                    </button>
-                  ))}
+            <div className="overflow-hidden rounded-xl border border-slate-200/85 bg-slate-50/60">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium text-slate-500">
+                    Mode
+                  </span>
+                  <div className="inline-flex rounded-lg border border-slate-200/80 bg-white p-0.5">
+                    {(
+                      [
+                        { value: "UNIQUE", label: "Unique" },
+                        { value: "SET", label: "Set" },
+                        { value: "SET_AND_UNIQUE", label: "Set + Unique" },
+                      ] as const
+                    ).map((mode) => (
+                      <button
+                        key={mode.value}
+                        type="button"
+                        onClick={() => setPickMode(mode.value)}
+                        className={cn(
+                          "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                          pickMode === mode.value
+                            ? "bg-slate-900 text-white"
+                            : "text-slate-600 hover:text-slate-900",
+                        )}
+                      >
+                        {mode.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                {isSetMode ? (
-                  <>
-                    <span className="h-4 w-px bg-slate-200" />
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => togglePackageSegment("mini")}
-                        className={filterPillClassName(includeMiniSet)}
-                      >
-                        KOOMPI Mini Station
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => togglePackageSegment("server")}
-                        className={filterPillClassName(includeServerSet)}
-                      >
-                        KOOMPI Content Server
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => togglePackageSegment("projector")}
-                        className={filterPillClassName(includeProjector)}
-                      >
-                        Projector
-                      </button>
-                      {customSegmentList.map((seg) => (
-                        <button
-                          key={seg.id}
-                          type="button"
-                          onClick={() => toggleCustomSegment(seg.id)}
-                          className={filterPillClassName(
-                            activeCustomSegmentIds.includes(seg.id),
-                          )}
-                        >
-                          {seg.name}
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => setCustomSegmentDialogOpen(true)}
-                        className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-slate-300 bg-white px-2.5 text-[11px] font-medium text-slate-600 transition-colors hover:border-sky-400 hover:text-sky-700"
-                      >
-                        <Plus className="h-3 w-3" />
-                        Custom
-                      </button>
-                    </div>
-                  </>
-                ) : null}
+
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  {isSchool ? (
+                    <span className="max-w-[240px] truncate text-slate-600">
+                      <span className="font-medium text-slate-900">
+                        {selectedSchool?.name ?? "—"}
+                      </span>{" "}
+                      · {labName}
+                    </span>
+                  ) : null}
+                  <span className="rounded-md border border-slate-200/80 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800">
+                    {totalSelectedUnits} picked
+                  </span>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-                {isSchool ? (
-                  <span className="max-w-[200px] truncate rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 font-sans font-medium text-sky-900">
-                    {selectedSchool?.name ?? "—"} · {labName}
+              {isSetMode ? (
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200/75 bg-white/80 px-3.5 py-2">
+                  <span className="mr-1 text-[11px] font-medium text-slate-500">
+                    Segments
                   </span>
-                ) : null}
-                {hasActiveMiniSet ? (
-                  <span className="rounded-md border border-sky-300 bg-white px-2 py-0.5 font-semibold text-sky-900">
-                    Mini: {activeMiniSetCount}
-                  </span>
-                ) : null}
-                {hasActiveServerSet ? (
-                  <span className="rounded-md border border-sky-300 bg-white px-2 py-0.5 font-semibold text-sky-900">
-                    Server: {activeServerSetCount}
-                  </span>
-                ) : null}
-                {hasActiveProjector ? (
-                  <span className="rounded-md border border-teal-300 bg-white px-2 py-0.5 font-semibold text-teal-900">
-                    Proj: {projectorSerials.length}
-                  </span>
-                ) : null}
-                {customSetSummaries.map((cs) => (
-                  <span
-                    key={cs.segment.id}
-                    className="rounded-md border border-slate-300 bg-white px-2 py-0.5 font-semibold text-slate-800"
+                  <button
+                    type="button"
+                    onClick={() => togglePackageSegment("mini")}
+                    className={filterPillClassName(includeMiniSet)}
                   >
-                    {cs.segment.name}: {cs.setCount}
-                  </span>
-                ))}
-                <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-slate-700">
-                  PC:{" "}
-                  {(hasActiveMiniSet ? stationMiniPcSerials.length : 0) +
-                    (hasActiveServerSet ? serverSetMiniPcSerials.length : 0) +
-                    (showExtraUnique ? miniPcSerials.length : 0)}
-                </span>
-                <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-slate-700">
-                  Mon:{" "}
-                  {(hasActiveMiniSet ? stationMonitorSerials.length : 0) +
-                    (showExtraUnique ? monitorSerials.length : 0)}
-                </span>
-                {bulkUnitsCount > 0 ? (
-                  <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-slate-700">
-                    Acc: {bulkUnitsCount}
-                  </span>
-                ) : null}
-              </div>
+                    Mini Station
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => togglePackageSegment("server")}
+                    className={filterPillClassName(includeServerSet)}
+                  >
+                    Content Server
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => togglePackageSegment("projector")}
+                    className={filterPillClassName(includeProjector)}
+                  >
+                    Projector
+                  </button>
+                  {customSegmentList.map((seg) => (
+                    <button
+                      key={seg.id}
+                      type="button"
+                      onClick={() => toggleCustomSegment(seg.id)}
+                      className={filterPillClassName(
+                        activeCustomSegmentIds.includes(seg.id),
+                      )}
+                    >
+                      {seg.name}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setCustomSegmentDialogOpen(true)}
+                    className="inline-flex h-7.5 items-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-600 transition-colors hover:border-sky-400 hover:text-sky-700"
+                  >
+                    <Plus className="h-3 w-3" />
+                    Custom
+                  </button>
+                </div>
+              ) : null}
             </div>
 
             {hasActiveMiniSet ? (
-              <div className="space-y-3 rounded-xl border border-sky-200/90 bg-sky-50/30 p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-100 pb-2.5">
+              <div className="overflow-hidden rounded-xl border border-slate-200/85 bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/75 px-3.5 py-2.5">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-slate-900">
                       KOOMPI Mini Station Set
                     </span>
-                    <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-slate-600">
+                    <span className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-slate-600 ring-1 ring-slate-200/75">
                       ${DEFAULT_SET_UNIT_PRICE}/set
                     </span>
                   </div>
@@ -2468,6 +2462,7 @@ export function NewDeploymentForm({
                     />
                   </div>
                 </div>
+                <div className="space-y-3 p-3.5">
 
                 <div className="grid gap-3 lg:grid-cols-2">
                   <div className="space-y-1">
@@ -2623,21 +2618,22 @@ export function NewDeploymentForm({
                     </Select>
                   </div>
                 </div>
+                </div>
               </div>
             ) : null}
 
             {hasActiveServerSet ? (
-              <div className="space-y-3 rounded-xl border border-sky-200/90 bg-sky-50/35 p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-100 pb-2.5">
+              <div className="overflow-hidden rounded-xl border border-slate-200/85 bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/75 px-3.5 py-2.5">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-slate-900">
                       KOOMPI Content Server
                     </span>
-                    <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-slate-600">
-                      {resolvedServerSetUnitPrice !== null
-                        ? `${formatCurrency(resolvedServerSetUnitPrice)}/set`
-                        : "Fetched from items"}
-                    </span>
+                    {resolvedServerSetUnitPrice !== null ? (
+                      <span className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-slate-600 ring-1 ring-slate-200/75">
+                        {formatCurrency(resolvedServerSetUnitPrice)}/set
+                      </span>
+                    ) : null}
                   </div>
                   <div className="flex items-center gap-2">
                     <Label className="text-xs">Sets *</Label>
@@ -2651,6 +2647,7 @@ export function NewDeploymentForm({
                     />
                   </div>
                 </div>
+                <div className="p-3.5">
 
                 <div className="grid gap-3 lg:grid-cols-2">
                   <div className="space-y-1">
@@ -2775,34 +2772,32 @@ export function NewDeploymentForm({
                     )}
                   </div>
                 </div>
+                </div>
               </div>
             ) : null}
 
             {hasActiveProjector ? (
-              <div className="space-y-2.5 rounded-xl border border-teal-200/90 bg-teal-50/25 p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-teal-100 pb-2">
+              <div className="overflow-hidden rounded-xl border border-slate-200/85 bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/75 px-3.5 py-2.5">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-slate-900">
                       Projector
                     </span>
-                    <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-slate-600">
-                      {(() => {
-                        const unitPrice =
-                          averageSaleCostForSerials(projectorSerials) ??
-                          (availableProjectors[0]?.item.saleCost
-                            ? Number(availableProjectors[0].item.saleCost)
-                            : null);
-                        return unitPrice !== null
-                          ? `${formatCurrency(unitPrice)}/unit`
-                          : "Fetched from item";
-                      })()}
-                    </span>
+                    {(() => {
+                      const unitPrice =
+                        averageSaleCostForSerials(projectorSerials) ??
+                        (availableProjectors[0]?.item.saleCost
+                          ? Number(availableProjectors[0].item.saleCost)
+                          : null);
+                      return unitPrice !== null ? (
+                        <span className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-slate-600 ring-1 ring-slate-200/75">
+                          {formatCurrency(unitPrice)}/unit
+                        </span>
+                      ) : null;
+                    })()}
                   </div>
-                  <span className="font-mono text-[11px] font-medium text-teal-800">
-                    {projectorSerials.length} selected ·{" "}
-                    {availableProjectors.length} in stock
-                  </span>
                 </div>
+                <div className="p-3.5">
 
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-2">
@@ -2829,6 +2824,7 @@ export function NewDeploymentForm({
                     testId="projector-stock-picker"
                   />
                 </div>
+                </div>
               </div>
             ) : null}
 
@@ -2837,18 +2833,18 @@ export function NewDeploymentForm({
               return (
                 <div
                   key={seg.id}
-                  className="space-y-3 rounded-xl border border-slate-200/90 bg-slate-50/40 p-3.5"
+                  className="overflow-hidden rounded-xl border border-slate-200/85 bg-white"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/75 px-3.5 py-2.5">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-semibold text-slate-900">
                         {seg.name}
                       </span>
-                      <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-slate-600">
-                        {cs.resolvedUnitPrice !== null
-                          ? `${formatCurrency(cs.resolvedUnitPrice)}/set`
-                          : "Fetched from items"}
-                      </span>
+                      {cs.resolvedUnitPrice !== null ? (
+                        <span className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-slate-600 ring-1 ring-slate-200/75">
+                          {formatCurrency(cs.resolvedUnitPrice)}/set
+                        </span>
+                      ) : null}
                     </div>
                     <div className="flex items-center gap-2">
                       <Label className="text-xs">Sets *</Label>
@@ -2870,7 +2866,7 @@ export function NewDeploymentForm({
 
                   <div
                     className={cn(
-                      "grid gap-3",
+                      "grid gap-3 p-3.5",
                       seg.slots.length > 1 ? "lg:grid-cols-2" : "lg:grid-cols-1",
                     )}
                   >
@@ -2980,26 +2976,21 @@ export function NewDeploymentForm({
               return (
                 <div
                   key={seg.id}
-                  className="space-y-2.5 rounded-xl border border-slate-200/90 bg-slate-50/40 p-3.5"
+                  className="overflow-hidden rounded-xl border border-slate-200/85 bg-white"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/75 px-3.5 py-2.5">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-semibold text-slate-900">
                         {seg.name}
                       </span>
-                      <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-slate-600">
-                        {unitPrice !== null
-                          ? `${formatCurrency(unitPrice)}/unit`
-                          : "Fetched from item"}
-                      </span>
+                      {unitPrice !== null ? (
+                        <span className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-slate-600 ring-1 ring-slate-200/75">
+                          {formatCurrency(unitPrice)}/unit
+                        </span>
+                      ) : null}
                     </div>
-                    {serialOpts.length > 0 ? (
-                      <span className="font-mono text-[11px] font-medium text-slate-700">
-                        {pickedSerials.length} selected · {serialOpts.length} in
-                        stock
-                      </span>
-                    ) : null}
                   </div>
+                  <div className="p-3.5">
 
                   {serialOpts.length > 0 || bulkOpts.length === 0 ? (
                     <div className="space-y-1">
@@ -3047,6 +3038,7 @@ export function NewDeploymentForm({
                       />
                     </div>
                   )}
+                  </div>
                 </div>
               );
             })}
@@ -3054,18 +3046,20 @@ export function NewDeploymentForm({
             {showExtraUnique ? (
               <div
                 className={cn(
-                  "space-y-3",
                   isSetMode
-                    ? "rounded-xl border border-slate-200 bg-white p-3.5"
-                    : undefined,
+                    ? "overflow-hidden rounded-xl border border-slate-200/85 bg-white"
+                    : "space-y-3",
                 )}
               >
                 {isSetMode ? (
-                  <p className="border-b border-slate-100 pb-1.5 text-xs font-semibold text-slate-900">
-                    Extra Unique Items
-                  </p>
+                  <div className="border-b border-slate-100 bg-slate-50/75 px-3.5 py-2.5">
+                    <p className="text-xs font-semibold text-slate-900">
+                      Extra Unique Items
+                    </p>
+                  </div>
                 ) : null}
 
+                <div className={cn("space-y-3", isSetMode && "p-3.5")}>
                 <div
                   className={cn(
                     "grid gap-3",
@@ -3170,31 +3164,33 @@ export function NewDeploymentForm({
                     />
                   </div>
                 ) : null}
+                </div>
               </div>
             ) : null}
           </div>
         ) : step === 3 ? (
           <div className="space-y-3.5 text-xs">
-            <div className="grid gap-2.5 sm:grid-cols-4">
-              <div className="rounded-xl border bg-slate-50 px-3 py-2.5">
-                <p className="text-[11px] text-muted-foreground">Items</p>
-                <p className="mt-0.5 font-mono text-base font-bold text-slate-900">
-                  {totalSelectedUnits}
+            <div className="grid grid-cols-2 divide-y divide-slate-200/75 overflow-hidden rounded-xl border border-slate-200/85 bg-white lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+              <div className="px-4 py-3">
+                <p className="text-[11px] font-medium text-slate-500">Items</p>
+                <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5">
+                  <span className="font-mono text-base font-semibold tabular-nums text-slate-900">
+                    {totalSelectedUnits}
+                  </span>
                   {hasActiveMiniSet ||
                   hasActiveServerSet ||
                   hasActiveProjector ||
                   activeCustomSegments.length > 0 ? (
-                    <span className="ml-1.5 font-sans text-[11px] font-medium text-sky-700">
-                      (
+                    <span className="text-[11px] font-medium text-sky-700">
                       {[
                         hasActiveMiniSet
                           ? `${activeMiniSetCount} mini set${activeMiniSetCount === 1 ? "" : "s"}`
                           : null,
                         hasActiveServerSet
-                          ? `${activeServerSetCount} server set${activeServerSetCount === 1 ? "" : "s"}`
+                          ? `${activeServerSetCount} server`
                           : null,
                         hasActiveProjector
-                          ? `${projectorSerials.length} projector${projectorSerials.length === 1 ? "" : "s"}`
+                          ? `${projectorSerials.length} proj`
                           : null,
                         ...customSetSummaries.map(
                           (cs) => `${cs.setCount} ${cs.segment.name}`,
@@ -3202,30 +3198,33 @@ export function NewDeploymentForm({
                       ]
                         .filter(Boolean)
                         .join(" · ")}
-                      )
                     </span>
                   ) : null}
-                </p>
+                </div>
               </div>
-              <div className="rounded-xl border bg-slate-50 px-3 py-2.5">
-                <p className="text-[11px] text-muted-foreground">Get In</p>
-                <p className="tabular-nums mt-0.5 text-base font-bold text-slate-900">
+              <div className="border-l border-slate-200/75 px-4 py-3 lg:border-l-0">
+                <p className="text-[11px] font-medium text-slate-500">Get In</p>
+                <p className="mt-0.5 text-base font-semibold tabular-nums text-slate-900">
                   {totalBuyValue > 0 ? formatCurrency(totalBuyValue) : "—"}
                 </p>
               </div>
-              <div className="rounded-xl border bg-emerald-50/60 px-3 py-2.5">
-                <p className="text-[11px] text-emerald-700">Net Total</p>
-                <p className="tabular-nums mt-0.5 text-base font-bold text-emerald-800">
-                  {hasAnySalePricing ? formatCurrency(totalSaleValue) : "—"}
+              <div className="px-4 py-3">
+                <p className="text-[11px] font-medium text-slate-500">
+                  Net Total
+                </p>
+                <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5">
+                  <span className="text-base font-semibold tabular-nums text-emerald-700">
+                    {hasAnySalePricing ? formatCurrency(totalSaleValue) : "—"}
+                  </span>
                   {orderTotals.appliedDiscount > 0 ? (
-                    <span className="ml-1.5 font-mono text-[10.5px] font-medium text-amber-700">
+                    <span className="font-mono text-[10.5px] font-medium text-amber-700">
                       (-{formatCurrency(orderTotals.appliedDiscount)})
                     </span>
                   ) : null}
-                </p>
+                </div>
               </div>
-              <div className="rounded-xl border bg-slate-50 px-3 py-2.5">
-                <p className="text-[11px] text-muted-foreground">
+              <div className="border-l border-slate-200/75 px-4 py-3 lg:border-l-0">
+                <p className="text-[11px] font-medium text-slate-500">
                   Profit / Loss
                 </p>
                 <div className="mt-1">
@@ -3581,26 +3580,24 @@ export function NewDeploymentForm({
           </div>
         ) : (
           <div className="space-y-3.5">
-            {/* Step 4.1: Save & Print */}
-            <div
-              className={cn(
-                "rounded-xl border px-4 py-3 text-xs print:hidden",
-                createdReceipt
-                  ? "border-emerald-200 bg-emerald-50/50"
-                  : "border-sky-200 bg-sky-50/50",
-              )}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="divide-y divide-slate-200/75 overflow-hidden rounded-xl border border-slate-200/85 bg-white text-xs print:hidden">
+              {/* Step 4.1: Save & Print */}
+              <div
+                className={cn(
+                  "flex flex-wrap items-center justify-between gap-2.5 px-4 py-3",
+                  createdReceipt ? "bg-emerald-50/35" : "bg-sky-50/35",
+                )}
+              >
                 <div className="flex items-center gap-2.5">
                   <span
                     className={cn(
-                      "flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10.5px] font-bold",
+                      "flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10.5px] font-semibold",
                       createdReceipt
                         ? "bg-emerald-600 text-white"
                         : "bg-sky-600 text-white",
                     )}
                   >
-                    1
+                    {createdReceipt ? "✓" : "1"}
                   </span>
                   <p className="font-semibold text-slate-900">
                     {createdReceipt
@@ -3651,112 +3648,117 @@ export function NewDeploymentForm({
                   </div>
                 )}
               </div>
-            </div>
 
-            {/* Step 4.2: Confirm Delivery & Sign */}
-            <div
-              className={cn(
-                "space-y-3 rounded-xl border px-4 py-3 text-xs print:hidden",
-                !createdReceipt
-                  ? "border-slate-200 bg-slate-50/60 opacity-65"
-                  : createdReceipt.signedBy
-                    ? "border-emerald-200 bg-emerald-50/40"
-                    : "border-sky-300 bg-white shadow-sm",
-              )}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <span
-                    className={cn(
-                      "flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10.5px] font-bold",
-                      createdReceipt?.signedBy
-                        ? "bg-emerald-600 text-white"
-                        : createdReceipt
-                          ? "bg-sky-600 text-white"
-                          : "bg-slate-200 text-slate-600",
-                    )}
-                  >
-                    2
-                  </span>
-                  <p className="font-semibold text-slate-900">
-                    Confirm Delivery &amp; {sendTypeMeta.signStepTitle}
-                    {createdReceipt?.signedBy ? (
-                      <span className="ml-2 font-normal text-emerald-700">
-                        · Signed by {createdReceipt.signedBy}
-                      </span>
-                    ) : null}
-                  </p>
-                </div>
-                {createdReceipt?.signedBy ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {createdReceipt.proofImage ? (
-                      <ProofPhotoViewerButton
-                        src={createdReceipt.proofImage}
-                        deploymentNo={createdReceipt.deploymentNo}
-                        signedBy={createdReceipt.signedBy}
-                      />
-                    ) : null}
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                      <CheckCircle2 className="h-3 w-3" />
-                      Signed
+              {/* Step 4.2: Confirm Delivery & Sign */}
+              <div
+                className={cn(
+                  "space-y-3 px-4 py-3",
+                  !createdReceipt
+                    ? "bg-slate-50/40 text-slate-400"
+                    : createdReceipt.signedBy
+                      ? "bg-emerald-50/25"
+                      : "bg-white",
+                )}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={cn(
+                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10.5px] font-semibold",
+                        createdReceipt?.signedBy
+                          ? "bg-emerald-600 text-white"
+                          : createdReceipt
+                            ? "bg-sky-600 text-white"
+                            : "bg-slate-200 text-slate-500",
+                      )}
+                    >
+                      {createdReceipt?.signedBy ? "✓" : "2"}
                     </span>
+                    <p
+                      className={cn(
+                        "font-semibold",
+                        createdReceipt ? "text-slate-900" : "text-slate-500",
+                      )}
+                    >
+                      Confirm Delivery &amp; {sendTypeMeta.signStepTitle}
+                      {createdReceipt?.signedBy ? (
+                        <span className="ml-2 font-normal text-emerald-700">
+                          · Signed by {createdReceipt.signedBy}
+                        </span>
+                      ) : null}
+                    </p>
+                  </div>
+                  {createdReceipt?.signedBy ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {createdReceipt.proofImage ? (
+                        <ProofPhotoViewerButton
+                          src={createdReceipt.proofImage}
+                          deploymentNo={createdReceipt.deploymentNo}
+                          signedBy={createdReceipt.signedBy}
+                        />
+                      ) : null}
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                        <CheckCircle2 className="h-3 w-3" />
+                        Signed
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+
+                {createdReceipt && !createdReceipt.signedBy ? (
+                  <div className="grid gap-2.5 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
+                    <div className="space-y-1">
+                      <Label className="text-xs">
+                        {sendTypeMeta.receiverFieldLabel} *
+                      </Label>
+                      <Input
+                        required
+                        disabled={pending}
+                        value={handoverSignedBy}
+                        onChange={(e) => setHandoverSignedBy(e.target.value)}
+                        placeholder={sendTypeMeta.receiverPlaceholder}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Contact Number *</Label>
+                      <Input
+                        required
+                        type="tel"
+                        disabled={pending}
+                        value={signContactPhone}
+                        onChange={(e) => setSignContactPhone(e.target.value)}
+                        placeholder="012 345 678"
+                        className="h-8 font-mono text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Reference Photo *</Label>
+                      <ProofPhotoUploadField
+                        value={handoverProofImage}
+                        onChange={setHandoverProofImage}
+                        disabled={pending}
+                        folder="deliveries"
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-8 px-3.5 text-xs"
+                      disabled={
+                        pending ||
+                        !handoverSignedBy.trim() ||
+                        !signContactPhone.trim() ||
+                        !handoverProofImage
+                      }
+                      onClick={handleConfirmDeliverySign}
+                    >
+                      <FileCheck2 className="h-3.5 w-3.5" />
+                      {pending ? "Confirming..." : "Confirm Sign"}
+                    </Button>
                   </div>
                 ) : null}
               </div>
-
-              {createdReceipt && !createdReceipt.signedBy ? (
-                <div className="grid gap-2.5 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
-                  <div className="space-y-1">
-                    <Label className="text-xs">
-                      {sendTypeMeta.receiverFieldLabel} *
-                    </Label>
-                    <Input
-                      required
-                      disabled={pending}
-                      value={handoverSignedBy}
-                      onChange={(e) => setHandoverSignedBy(e.target.value)}
-                      placeholder={sendTypeMeta.receiverPlaceholder}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Contact Number *</Label>
-                    <Input
-                      required
-                      type="tel"
-                      disabled={pending}
-                      value={signContactPhone}
-                      onChange={(e) => setSignContactPhone(e.target.value)}
-                      placeholder="012 345 678"
-                      className="h-8 font-mono text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Reference Photo *</Label>
-                    <ProofPhotoUploadField
-                      value={handoverProofImage}
-                      onChange={setHandoverProofImage}
-                      disabled={pending}
-                      folder="deliveries"
-                    />
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-8 px-3.5 text-xs"
-                    disabled={
-                      pending ||
-                      !handoverSignedBy.trim() ||
-                      !signContactPhone.trim() ||
-                      !handoverProofImage
-                    }
-                    onClick={handleConfirmDeliverySign}
-                  >
-                    <FileCheck2 className="h-3.5 w-3.5" />
-                    {pending ? "Confirming..." : "Confirm Sign"}
-                  </Button>
-                </div>
-              ) : null}
             </div>
 
             {/* Delivery Note Preview & Print Target */}
