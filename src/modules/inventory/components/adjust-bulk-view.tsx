@@ -98,13 +98,13 @@ export function AdjustBulkView({
             </div>
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Why?</Label>
+            <Label className="text-xs">Reason</Label>
             <Input
               required
               value={adjNote}
               onChange={(e) => setAdjNote(e.target.value)}
               placeholder="e.g. Damaged or count wrong"
-              className="h-9 text-sm"
+              className="h-9 text-xs"
             />
           </div>
           <div className="flex justify-end border-t pt-3">

@@ -990,7 +990,7 @@ export function DeploymentsView({
                 <div className="flex flex-wrap items-end gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 print:hidden">
                   <div className="min-w-[180px] flex-1 space-y-1">
                     <span className="block text-[11px] font-semibold text-amber-900">
-                      Confirm Delivery &amp;{" "}
+                      Confirm Deliver ·{" "}
                       {
                         getAllocationTypeMeta(slipDeployment.allocationType)
                           .signStepTitle
