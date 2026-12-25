@@ -424,11 +424,16 @@ function CustomSegmentDialogInner({
           size="sm"
           onClick={onClose}
           disabled={pending}
-          className="h-8 text-xs"
+          className="h-9 px-4 text-xs"
         >
           Cancel
         </Button>
-        <Button type="submit" size="sm" disabled={pending} className="h-8 text-xs">
+        <Button
+          type="submit"
+          size="sm"
+          disabled={pending}
+          className="h-9 px-4 text-xs"
+        >
           {pending ? "Saving..." : editing ? "Save Segment" : "Create Segment"}
         </Button>
       </div>
@@ -456,7 +461,7 @@ export function CustomSegmentDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="text-sm">
+          <DialogTitle className="text-sm font-semibold">
             {editing
               ? `Edit Segment · ${editing.name}`
               : "New Deployment Segment"}

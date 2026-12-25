@@ -1504,7 +1504,7 @@ export function ServiceSlipDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-[720px]">
         <DialogHeader className="flex-row items-center justify-between gap-3 space-y-0 pr-8">
-          <DialogTitle className="text-sm">
+          <DialogTitle className="text-sm font-semibold">
             Service Slip · {ticket.ticketNo}
           </DialogTitle>
           <Button
@@ -1577,7 +1577,7 @@ export function CancelTicketDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-sm">
+          <DialogTitle className="text-sm font-semibold">
             Cancel Ticket · {ticket.ticketNo}
           </DialogTitle>
         </DialogHeader>

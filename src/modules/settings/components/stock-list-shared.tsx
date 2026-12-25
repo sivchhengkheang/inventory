@@ -93,7 +93,7 @@ export function ConfirmDeleteDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-sm">{title}</DialogTitle>
+          <DialogTitle className="text-sm font-semibold">{title}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 text-xs text-slate-600">
           <p>

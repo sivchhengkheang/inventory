@@ -1707,7 +1707,7 @@ export function StockLevelsView({
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm">
+            <DialogTitle className="text-sm font-semibold">
               Move Unit · {moveEntry?.unit.serialNumber}
             </DialogTitle>
           </DialogHeader>
@@ -2019,7 +2019,7 @@ export function StockLevelsView({
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm">
+            <DialogTitle className="text-sm font-semibold">
               {deleteTarget?.kind === "bulk"
                 ? "Clear Item Stock"
                 : "Delete from Stock"}

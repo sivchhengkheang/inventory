@@ -1110,7 +1110,7 @@ export function DeploymentsView({
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm">
+            <DialogTitle className="text-sm font-semibold">
               Cancel Deployment · {cancelTarget?.deploymentNo}
             </DialogTitle>
           </DialogHeader>

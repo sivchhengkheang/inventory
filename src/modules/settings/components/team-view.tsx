@@ -260,7 +260,9 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm">Edit Staff Profile</DialogTitle>
+            <DialogTitle className="text-sm font-semibold">
+              Edit Staff Profile
+            </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSaveProfile} className="space-y-4">
             <div className="space-y-1.5">
@@ -323,7 +325,7 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
                 placeholder="Full name"
-                className="h-9 text-sm"
+                className="h-9 text-xs"
               />
             </div>
 
