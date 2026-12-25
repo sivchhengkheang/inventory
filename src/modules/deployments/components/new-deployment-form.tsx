@@ -1,16 +1,19 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  BookmarkCheck,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   FileCheck2,
+  PackagePlus,
   Plus,
   Printer,
+  RotateCcw,
   Send,
   XCircle,
 } from "lucide-react";
@@ -23,9 +26,13 @@ import {
 } from "@/components/shared/delivery-note-sheet";
 import {
   CustomSegmentDialog,
-  type SegmentCatalogItemOption,
   type SegmentCategoryOption,
 } from "@/components/shared/custom-segment-dialog";
+import {
+  QuickStockInDialog,
+  type QuickStockItemOption,
+  type QuickStockPreset,
+} from "@/components/shared/quick-stock-in-dialog";
 import { normalizePriceDraft } from "@/components/shared/edit-product-prices-dialog";
 import {
   filterPillClassName,
@@ -85,6 +92,14 @@ import {
   type DeploymentSegmentRecord,
   type DeploymentSegmentSlotRecord,
 } from "@/modules/deployments/custom-segments";
+import {
+  countDraftSelectedSerialsAndBulk,
+  DEPLOYMENT_DRAFT_STORAGE_KEY,
+  parseDeploymentDraft,
+  reconcileDraftBulkCounts,
+  reconcileDraftSerials,
+  type DeploymentDraftData,
+} from "@/modules/deployments/deployment-draft";
 import {
   computeDeploymentTotals,
   DEFAULT_SET_UNIT_PRICE,
@@ -166,6 +181,8 @@ export function NewDeploymentForm({
   customSegments: initialCustomSegments = [],
   categories = [],
   catalogItems = [],
+  stockLocations = [],
+  existingSerials = [],
   initialSchoolId,
   initialLabId,
 }: {
@@ -183,13 +200,23 @@ export function NewDeploymentForm({
   bulkItems: StockBulkOption[];
   customSegments?: DeploymentSegmentRecord[];
   categories?: SegmentCategoryOption[];
-  catalogItems?: SegmentCatalogItemOption[];
+  brands?: Array<{ code: string; label: string }>;
+  catalogItems?: QuickStockItemOption[];
+  stockLocations?: Array<{ id: string; code: string; name: string }>;
+  existingSerials?: string[];
   initialSchoolId?: string;
   initialLabId?: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [step, setStep] = useState(1);
+
+  const [quickStockOpen, setQuickStockOpen] = useState(false);
+  const [quickStockPreset, setQuickStockPreset] =
+    useState<QuickStockPreset | null>(null);
+  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
+  const draftHydratedRef = useRef(false);
+  const lastSavedHashRef = useRef<string>("");
 
   const [schoolsList, setSchoolsList] = useState(initialSchools);
   const [addLabOpen, setAddLabOpen] = useState(false);
@@ -371,6 +398,301 @@ export function NewDeploymentForm({
 
   const [discountMode, setDiscountMode] = useState<DiscountMode>("FIXED");
   const [discountDraft, setDiscountDraft] = useState("");
+
+  function buildDraftSnapshot(): DeploymentDraftData {
+    return {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      step: Math.min(3, Math.max(1, step)),
+      allocationType,
+      funderId,
+      schoolId,
+      labLocationId,
+      recipientName,
+      recipientPhone,
+      handoverDate,
+      warrantyMonths,
+      notes,
+      pickMode,
+      includeMiniSet,
+      includeServerSet,
+      includeProjector,
+      activeCustomSegmentIds,
+      setCountDraft,
+      stationMiniPcSerials,
+      stationMonitorSerials,
+      setKeyboardItemId,
+      setMousePadItemId,
+      setUnitPriceDraft,
+      serverSetCountDraft,
+      serverSetMiniPcSerials,
+      serverSetRouterSerials,
+      serverSetRouterItemId,
+      serverRouterPickMode,
+      serverSetPriceOverride,
+      projectorSerials,
+      customSetCounts,
+      customSlotSerials,
+      customSlotBulkIds,
+      customSetPriceOverrides,
+      customItemBulkCounts,
+      miniPcSerials,
+      monitorSerials,
+      extraSerials,
+      bulkCounts,
+      productSaleCosts,
+      discountMode,
+      discountDraft,
+    };
+  }
+
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active || draftHydratedRef.current) return;
+      try {
+        const raw = window.localStorage.getItem(DEPLOYMENT_DRAFT_STORAGE_KEY);
+        const draft = parseDeploymentDraft(raw);
+        if (draft) {
+          const validSerialSet = new Set(
+            availableComponents.map((c) => c.serialNumber),
+          );
+          const validBulkMax = new Map(
+            bulkItems.map((b) => [b.id, b.hqQuantity]),
+          );
+          const hasExplicitSchoolParam = Boolean(initialSchoolId);
+
+          setAllocationType(draft.allocationType);
+          if (draft.funderId && funders.some((f) => f.id === draft.funderId)) {
+            setFunderId(draft.funderId);
+          }
+
+          let nextSchoolId = schoolId;
+          if (!hasExplicitSchoolParam && draft.schoolId) {
+            const matchedSchool = initialSchools.find(
+              (s) => s.id === draft.schoolId,
+            );
+            if (matchedSchool) {
+              nextSchoolId = matchedSchool.id;
+              setSchoolId(matchedSchool.id);
+              const matchedLab =
+                matchedSchool.locations.find(
+                  (l) => l.id === draft.labLocationId,
+                ) ?? matchedSchool.locations[0];
+              setLabLocationId(matchedLab?.id ?? "");
+            }
+          }
+
+          if (!hasExplicitSchoolParam || nextSchoolId === draft.schoolId) {
+            if (draft.recipientName) setRecipientName(draft.recipientName);
+            if (draft.recipientPhone) setRecipientPhone(draft.recipientPhone);
+          }
+          if (draft.handoverDate) setHandoverDate(draft.handoverDate);
+          if (draft.warrantyMonths) setWarrantyMonths(draft.warrantyMonths);
+          setNotes(draft.notes);
+
+          setPickMode(draft.pickMode);
+          setIncludeMiniSet(draft.includeMiniSet);
+          setIncludeServerSet(draft.includeServerSet);
+          setIncludeProjector(draft.includeProjector);
+          const validCustomSegIds = new Set(
+            initialCustomSegments.map((s) => s.id),
+          );
+          setActiveCustomSegmentIds(
+            draft.activeCustomSegmentIds.filter((id) =>
+              validCustomSegIds.has(id),
+            ),
+          );
+
+          setSetCountDraft(draft.setCountDraft || "1");
+          setStationMiniPcSerials(
+            reconcileDraftSerials(draft.stationMiniPcSerials, validSerialSet),
+          );
+          setStationMonitorSerials(
+            reconcileDraftSerials(draft.stationMonitorSerials, validSerialSet),
+          );
+          if (
+            draft.setKeyboardItemId &&
+            validBulkMax.has(draft.setKeyboardItemId)
+          ) {
+            setSetKeyboardItemId(draft.setKeyboardItemId);
+          }
+          if (
+            draft.setMousePadItemId &&
+            validBulkMax.has(draft.setMousePadItemId)
+          ) {
+            setSetMousePadItemId(draft.setMousePadItemId);
+          }
+          if (draft.setUnitPriceDraft) {
+            setSetUnitPriceDraft(draft.setUnitPriceDraft);
+          }
+
+          setServerSetCountDraft(draft.serverSetCountDraft || "1");
+          setServerSetMiniPcSerials(
+            reconcileDraftSerials(draft.serverSetMiniPcSerials, validSerialSet),
+          );
+          setServerSetRouterSerials(
+            reconcileDraftSerials(draft.serverSetRouterSerials, validSerialSet),
+          );
+          if (
+            draft.serverSetRouterItemId &&
+            validBulkMax.has(draft.serverSetRouterItemId)
+          ) {
+            setServerSetRouterItemId(draft.serverSetRouterItemId);
+          }
+          setServerRouterPickMode(draft.serverRouterPickMode);
+          setServerSetPriceOverride(draft.serverSetPriceOverride);
+
+          setProjectorSerials(
+            reconcileDraftSerials(draft.projectorSerials, validSerialSet),
+          );
+
+          setCustomSetCounts(draft.customSetCounts);
+          const reconciledSlotSerials: Record<string, string[]> = {};
+          for (const [k, serials] of Object.entries(draft.customSlotSerials)) {
+            const valid = reconcileDraftSerials(serials, validSerialSet);
+            if (valid.length > 0) reconciledSlotSerials[k] = valid;
+          }
+          setCustomSlotSerials(reconciledSlotSerials);
+          setCustomSlotBulkIds(draft.customSlotBulkIds);
+          setCustomSetPriceOverrides(draft.customSetPriceOverrides);
+
+          const reconciledCustomBulk: Record<string, Record<string, string>> =
+            {};
+          for (const [segId, counts] of Object.entries(
+            draft.customItemBulkCounts,
+          )) {
+            const validCounts = reconcileDraftBulkCounts(counts, validBulkMax);
+            if (Object.keys(validCounts).length > 0) {
+              reconciledCustomBulk[segId] = validCounts;
+            }
+          }
+          setCustomItemBulkCounts(reconciledCustomBulk);
+
+          setMiniPcSerials(
+            reconcileDraftSerials(draft.miniPcSerials, validSerialSet),
+          );
+          setMonitorSerials(
+            reconcileDraftSerials(draft.monitorSerials, validSerialSet),
+          );
+          setExtraSerials(
+            reconcileDraftSerials(draft.extraSerials, validSerialSet),
+          );
+          setBulkCounts(
+            reconcileDraftBulkCounts(draft.bulkCounts, validBulkMax),
+          );
+          setProductSaleCosts(draft.productSaleCosts);
+          setDiscountMode(draft.discountMode);
+          setDiscountDraft(draft.discountDraft);
+
+          const hasItems = countDraftSelectedSerialsAndBulk(draft) > 0;
+          if (draft.step > 1 && (hasItems || draft.pickMode !== "UNIQUE")) {
+            setStep(Math.min(3, draft.step));
+          }
+          setDraftSavedAt(draft.updatedAt);
+        }
+      } catch {
+        // Ignore storage read errors
+      } finally {
+        draftHydratedRef.current = true;
+      }
+    });
+    return () => {
+      active = false;
+    };
+    // Hydrate saved draft once on initial mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!draftHydratedRef.current || createdReceipt) return;
+    const payload = buildDraftSnapshot();
+    const contentHash = JSON.stringify({ ...payload, updatedAt: "" });
+    if (contentHash === lastSavedHashRef.current) return;
+    lastSavedHashRef.current = contentHash;
+    try {
+      window.localStorage.setItem(
+        DEPLOYMENT_DRAFT_STORAGE_KEY,
+        JSON.stringify(payload),
+      );
+      queueMicrotask(() => {
+        setDraftSavedAt(payload.updatedAt);
+      });
+    } catch {
+      // Ignore storage quota errors
+    }
+  });
+
+  function handleSaveDraftNow() {
+    const payload = buildDraftSnapshot();
+    try {
+      window.localStorage.setItem(
+        DEPLOYMENT_DRAFT_STORAGE_KEY,
+        JSON.stringify(payload),
+      );
+      setDraftSavedAt(payload.updatedAt);
+      toast.success("Saved selected items to draft");
+    } catch {
+      toast.error("Could not save draft in browser storage");
+    }
+  }
+
+  function handleClearDraft() {
+    try {
+      window.localStorage.removeItem(DEPLOYMENT_DRAFT_STORAGE_KEY);
+    } catch {
+      // Ignore storage access errors
+    }
+    setStationMiniPcSerials([]);
+    setStationMonitorSerials([]);
+    setSetCountDraft("1");
+    setServerSetCountDraft("1");
+    setServerSetMiniPcSerials([]);
+    setServerSetRouterSerials([]);
+    setProjectorSerials([]);
+    setCustomSetCounts({});
+    setCustomSlotSerials({});
+    setCustomSlotBulkIds({});
+    setCustomSetPriceOverrides({});
+    setCustomItemBulkCounts({});
+    setMiniPcSerials([]);
+    setMonitorSerials([]);
+    setExtraSerials([]);
+    setBulkCounts({});
+    setProductSaleCosts({});
+    setDiscountDraft("");
+    setNotes("");
+    setDraftSavedAt(null);
+    if (step > 2) setStep(2);
+    toast.success("Cleared saved selections");
+  }
+
+  function openQuickStockIn(preset?: QuickStockPreset) {
+    setQuickStockPreset(preset ?? null);
+    setQuickStockOpen(true);
+  }
+
+  function renderAddStockButton(
+    preset: QuickStockPreset,
+    opts?: { empty?: boolean; label?: string },
+  ) {
+    const isEmpty = Boolean(opts?.empty);
+    return (
+      <button
+        type="button"
+        onClick={() => openQuickStockIn(preset)}
+        className={cn(
+          "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors",
+          isEmpty
+            ? "border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+            : "text-sky-700 hover:bg-sky-50 hover:text-sky-800",
+        )}
+      >
+        <Plus className="h-3 w-3" />
+        {opts?.label ?? "Add Stock"}
+      </button>
+    );
+  }
 
   const isSetMode = pickMode !== "UNIQUE";
   const hasActiveMiniSet = isSetMode && includeMiniSet;
@@ -1541,6 +1863,14 @@ export function NewDeploymentForm({
         toast.error(res.error);
         return;
       }
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.removeItem(DEPLOYMENT_DRAFT_STORAGE_KEY);
+        } catch {
+          // Ignore storage access errors
+        }
+      }
+      setDraftSavedAt(null);
       toast.success(
         `Deployment ${res.data.deploymentNo} saved (Pending Delivery). Ready to print Delivery Note or confirm signature.`,
       );
@@ -1660,7 +1990,55 @@ export function NewDeploymentForm({
         </div>
 
         <div className="mx-auto w-full max-w-7xl">
-          <PageHeader title="New Deployment" />
+          <PageHeader
+            title="New Deployment"
+            badge={
+              !createdReceipt && draftSavedAt ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                  <BookmarkCheck className="h-3 w-3" />
+                  Draft saved
+                </span>
+              ) : null
+            }
+            actions={
+              !createdReceipt ? (
+                <div className="flex flex-wrap items-center gap-1.5 print:hidden">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 gap-1.5 text-xs"
+                    onClick={() => openQuickStockIn({ title: "Quick Stock In" })}
+                  >
+                    <PackagePlus className="h-3.5 w-3.5 text-sky-600" />
+                    Stock In
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 gap-1.5 text-xs"
+                    onClick={handleSaveDraftNow}
+                  >
+                    <BookmarkCheck className="h-3.5 w-3.5 text-emerald-600" />
+                    Save Draft
+                  </Button>
+                  {totalSelectedUnits > 0 || draftSavedAt ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 gap-1 px-2.5 text-xs text-slate-600 hover:text-rose-600"
+                      onClick={handleClearDraft}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Clear
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null
+            }
+          />
         </div>
 
         <div className="hidden min-[1740px]:block" aria-hidden="true" />
@@ -2093,11 +2471,21 @@ export function NewDeploymentForm({
 
                 <div className="grid gap-3 lg:grid-cols-2">
                   <div className="space-y-1">
-                    <Label className="text-xs">
-                      Set Mini PC S/N ({stationMiniPcSerials.length}/
-                      {parsedSetCount} · {availableMiniStationMiniPcs.length} in
-                      stock)
-                    </Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label className="text-xs">
+                        Set Mini PC S/N ({stationMiniPcSerials.length}/
+                        {parsedSetCount} · {availableMiniStationMiniPcs.length} in
+                        stock)
+                      </Label>
+                      {renderAddStockButton(
+                        {
+                          category: "MINI_PC",
+                          trackingMode: "SERIALIZED",
+                          title: "Stock In Mini PC",
+                        },
+                        { empty: availableMiniStationMiniPcs.length === 0 },
+                      )}
+                    </div>
                     <StockSerialPicker
                       value={stationMiniPcSerials}
                       onChange={handleSetMiniPcChange}
@@ -2111,10 +2499,20 @@ export function NewDeploymentForm({
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs">
-                      Set Monitor S/N ({stationMonitorSerials.length}/
-                      {parsedSetCount} · {availableMonitors.length} in stock)
-                    </Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label className="text-xs">
+                        Set Monitor S/N ({stationMonitorSerials.length}/
+                        {parsedSetCount} · {availableMonitors.length} in stock)
+                      </Label>
+                      {renderAddStockButton(
+                        {
+                          category: "MONITOR",
+                          trackingMode: "SERIALIZED",
+                          title: "Stock In Monitor",
+                        },
+                        { empty: availableMonitors.length === 0 },
+                      )}
+                    </div>
                     <StockSerialPicker
                       value={stationMonitorSerials}
                       onChange={handleSetMonitorChange}
@@ -2130,9 +2528,27 @@ export function NewDeploymentForm({
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <Label className="text-xs">
-                      Keyboard &amp; Mouse ({parsedSetCount})
-                    </Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label className="text-xs">
+                        Keyboard &amp; Mouse ({parsedSetCount})
+                      </Label>
+                      {(() => {
+                        const found = bulkItems.find(
+                          (b) => b.id === setKeyboardItemId,
+                        );
+                        return renderAddStockButton(
+                          {
+                            category: "KEYBOARD",
+                            trackingMode: "BULK",
+                            title: "Stock In Keyboard & Mouse",
+                          },
+                          {
+                            empty:
+                              !found || found.hqQuantity < parsedSetCount,
+                          },
+                        );
+                      })()}
+                    </div>
                     <Select
                       value={setKeyboardItemId}
                       onValueChange={(v) => v && setSetKeyboardItemId(v)}
@@ -2160,9 +2576,27 @@ export function NewDeploymentForm({
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs">
-                      Mouse Pad ({parsedSetCount})
-                    </Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label className="text-xs">
+                        Mouse Pad ({parsedSetCount})
+                      </Label>
+                      {(() => {
+                        const found = bulkItems.find(
+                          (b) => b.id === setMousePadItemId,
+                        );
+                        return renderAddStockButton(
+                          {
+                            category: "MOUSE_PAD",
+                            trackingMode: "BULK",
+                            title: "Stock In Mouse Pad",
+                          },
+                          {
+                            empty:
+                              !found || found.hqQuantity < parsedSetCount,
+                          },
+                        );
+                      })()}
+                    </div>
                     <Select
                       value={setMousePadItemId}
                       onValueChange={(v) => v && setSetMousePadItemId(v)}
@@ -2220,11 +2654,22 @@ export function NewDeploymentForm({
 
                 <div className="grid gap-3 lg:grid-cols-2">
                   <div className="space-y-1">
-                    <Label className="text-xs">
-                      Content Server S/N ({serverSetMiniPcSerials.length}/
-                      {parsedServerSetCount} · {availableServerMiniPcs.length}{" "}
-                      in stock)
-                    </Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label className="text-xs">
+                        Content Server S/N ({serverSetMiniPcSerials.length}/
+                        {parsedServerSetCount} · {availableServerMiniPcs.length}{" "}
+                        in stock)
+                      </Label>
+                      {renderAddStockButton(
+                        {
+                          hint: "content server",
+                          category: "MINI_PC",
+                          trackingMode: "SERIALIZED",
+                          title: "Stock In Content Server",
+                        },
+                        { empty: availableServerMiniPcs.length === 0 },
+                      )}
+                    </div>
                     <StockSerialPicker
                       value={serverSetMiniPcSerials}
                       onChange={handleServerMiniPcChange}
@@ -2244,9 +2689,24 @@ export function NewDeploymentForm({
                           ? `Router (${parsedServerSetCount})`
                           : `Router S/N (${serverSetRouterSerials.length}/${parsedServerSetCount} · ${resolvedSerializedRouterOptions.length} in stock)`}
                       </Label>
-                      {serializedRouterMatches.length > 0 &&
-                      routerBulkMatches.length > 0 ? (
-                        <div className="flex items-center rounded-md border border-sky-200 bg-white p-0.5 text-[10.5px]">
+                      <div className="flex items-center gap-1.5">
+                        {renderAddStockButton(
+                          {
+                            hint: "router",
+                            trackingMode: useBulkRouterForServer
+                              ? "BULK"
+                              : "SERIALIZED",
+                            title: "Stock In Router",
+                          },
+                          {
+                            empty:
+                              !useBulkRouterForServer &&
+                              resolvedSerializedRouterOptions.length === 0,
+                          },
+                        )}
+                        {serializedRouterMatches.length > 0 &&
+                        routerBulkMatches.length > 0 ? (
+                          <div className="flex items-center rounded-md border border-sky-200 bg-white p-0.5 text-[10.5px]">
                           <button
                             type="button"
                             onClick={() => setServerRouterPickMode("SERIAL")}
@@ -2271,8 +2731,9 @@ export function NewDeploymentForm({
                           >
                             Bulk
                           </button>
-                        </div>
-                      ) : null}
+                      </div>
+                        ) : null}
+                      </div>
                     </div>
 
                     {useBulkRouterForServer ? (
@@ -2344,10 +2805,20 @@ export function NewDeploymentForm({
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-xs">
-                    Projector S/N ({projectorSerials.length} selected ·{" "}
-                    {availableProjectors.length} in stock)
-                  </Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <Label className="text-xs">
+                      Projector S/N ({projectorSerials.length} selected ·{" "}
+                      {availableProjectors.length} in stock)
+                    </Label>
+                    {renderAddStockButton(
+                      {
+                        hint: "projector",
+                        trackingMode: "SERIALIZED",
+                        title: "Stock In Projector",
+                      },
+                      { empty: availableProjectors.length === 0 },
+                    )}
+                  </div>
                   <StockSerialPicker
                     value={projectorSerials}
                     onChange={handleProjectorChange}
@@ -2413,10 +2884,23 @@ export function NewDeploymentForm({
                         const picked = customSlotSerials[slotKey] ?? [];
                         return (
                           <div key={slot.id} className="space-y-1">
-                            <Label className="text-xs">
-                              {slot.label} S/N ({picked.length}/{targetQty} ·{" "}
-                              {serialOpts.length} in stock)
-                            </Label>
+                            <div className="flex items-center justify-between gap-2">
+                              <Label className="text-xs">
+                                {slot.label} S/N ({picked.length}/{targetQty} ·{" "}
+                                {serialOpts.length} in stock)
+                              </Label>
+                              {renderAddStockButton(
+                                {
+                                  ...(slot.matchType === "ITEM"
+                                    ? { itemId: slot.matchValue }
+                                    : { category: slot.matchValue }),
+                                  hint: slot.label,
+                                  trackingMode: "SERIALIZED",
+                                  title: `Stock In ${slot.label}`,
+                                },
+                                { empty: serialOpts.length === 0 },
+                              )}
+                            </div>
                             <StockSerialPicker
                               value={picked}
                               onChange={(next) =>
@@ -2519,10 +3003,23 @@ export function NewDeploymentForm({
 
                   {serialOpts.length > 0 || bulkOpts.length === 0 ? (
                     <div className="space-y-1">
-                      <Label className="text-xs">
-                        {slot.label} S/N ({pickedSerials.length} selected ·{" "}
-                        {serialOpts.length} in stock)
-                      </Label>
+                      <div className="flex items-center justify-between gap-2">
+                        <Label className="text-xs">
+                          {slot.label} S/N ({pickedSerials.length} selected ·{" "}
+                          {serialOpts.length} in stock)
+                        </Label>
+                        {renderAddStockButton(
+                          {
+                            ...(slot.matchType === "ITEM"
+                              ? { itemId: slot.matchValue }
+                              : { category: slot.matchValue }),
+                            hint: slot.label,
+                            trackingMode: "SERIALIZED",
+                            title: `Stock In ${slot.label}`,
+                          },
+                          { empty: serialOpts.length === 0 },
+                        )}
+                      </div>
                       <StockSerialPicker
                         value={pickedSerials}
                         onChange={(next) =>
@@ -2578,10 +3075,20 @@ export function NewDeploymentForm({
                   )}
                 >
                   <div className="space-y-1">
-                    <Label className="text-xs">
-                      {isSetMode ? "Extra Mini PC" : "Mini PC S/N"} (
-                      {availableExtraMiniPcs.length} in stock)
-                    </Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label className="text-xs">
+                        {isSetMode ? "Extra Mini PC" : "Mini PC S/N"} (
+                        {availableExtraMiniPcs.length} in stock)
+                      </Label>
+                      {renderAddStockButton(
+                        {
+                          category: "MINI_PC",
+                          trackingMode: "SERIALIZED",
+                          title: "Stock In Mini PC",
+                        },
+                        { empty: availableExtraMiniPcs.length === 0 },
+                      )}
+                    </div>
                     <StockSerialPicker
                       value={miniPcSerials}
                       onChange={setMiniPcSerials}
@@ -2594,10 +3101,20 @@ export function NewDeploymentForm({
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs">
-                      {isSetMode ? "Extra Monitor" : "Monitor S/N"} (
-                      {availableExtraMonitors.length} in stock)
-                    </Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label className="text-xs">
+                        {isSetMode ? "Extra Monitor" : "Monitor S/N"} (
+                        {availableExtraMonitors.length} in stock)
+                      </Label>
+                      {renderAddStockButton(
+                        {
+                          category: "MONITOR",
+                          trackingMode: "SERIALIZED",
+                          title: "Stock In Monitor",
+                        },
+                        { empty: availableExtraMonitors.length === 0 },
+                      )}
+                    </div>
                     <StockSerialPicker
                       value={monitorSerials}
                       onChange={setMonitorSerials}
@@ -2611,9 +3128,15 @@ export function NewDeploymentForm({
 
                   {availableExtraOtherSerials.length > 0 ? (
                     <div className="space-y-1">
-                      <Label className="text-xs">
-                        Other S/N ({availableExtraOtherSerials.length} in stock)
-                      </Label>
+                      <div className="flex items-center justify-between gap-2">
+                        <Label className="text-xs">
+                          Other S/N ({availableExtraOtherSerials.length} in stock)
+                        </Label>
+                        {renderAddStockButton({
+                          trackingMode: "SERIALIZED",
+                          title: "Stock In Item",
+                        })}
+                      </div>
                       <StockSerialPicker
                         value={extraSerials}
                         onChange={setExtraSerials}
@@ -2629,9 +3152,15 @@ export function NewDeploymentForm({
 
                 {bulkItems.length > 0 ? (
                   <div className="space-y-1.5 border-t pt-3">
-                    <Label className="text-xs font-semibold">
-                      {isSetMode ? "Extra Accessories" : "Accessories"}
-                    </Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label className="text-xs font-semibold">
+                        {isSetMode ? "Extra Accessories" : "Accessories"}
+                      </Label>
+                      {renderAddStockButton({
+                        trackingMode: "BULK",
+                        title: "Stock In Accessory",
+                      })}
+                    </div>
                     <StockBulkPicker
                       items={extraBulkOptions}
                       selectedCounts={bulkCounts}
@@ -3439,6 +3968,19 @@ export function NewDeploymentForm({
               prev.includes(created.id) ? prev : [...prev, created.id],
             );
           }
+          router.refresh();
+        }}
+      />
+
+      <QuickStockInDialog
+        open={quickStockOpen}
+        onOpenChange={setQuickStockOpen}
+        items={catalogItems}
+        locations={stockLocations}
+        categories={categories}
+        existingSerials={existingSerials}
+        preset={quickStockPreset}
+        onStockAdded={() => {
           router.refresh();
         }}
       />

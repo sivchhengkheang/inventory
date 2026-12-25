@@ -189,6 +189,8 @@ export async function stockInAction(
     revalidatePath("/audit-log");
     revalidatePath("/components");
     revalidatePath("/catalog");
+    revalidatePath("/deployments");
+    revalidatePath("/deployments/new");
     revalidatePath("/");
     const [item, location] = await Promise.all([
       prisma.itemCatalog

@@ -1631,8 +1631,10 @@ export async function getNewDeploymentFormData() {
     availableComponents,
     bulkItems,
     customSegments,
-    categories,
+    lookups,
     catalogItems,
+    stockLocations,
+    existingSerialRows,
   ] = await Promise.all([
     prisma.funder.findMany({
       select: { id: true, name: true, organization: true },
@@ -1716,8 +1718,8 @@ export async function getNewDeploymentFormData() {
     }),
     listDeploymentSegments(true),
     prisma.catalogLookup.findMany({
-      where: { kind: LookupKind.CATEGORY },
-      select: { code: true, label: true },
+      where: { kind: { in: [LookupKind.CATEGORY, LookupKind.BRAND] } },
+      select: { kind: true, code: true, label: true },
       orderBy: { label: "asc" },
     }),
     prisma.itemCatalog.findMany({
@@ -1726,11 +1728,47 @@ export async function getNewDeploymentFormData() {
         name: true,
         category: true,
         categoryLabel: true,
+        brand: true,
         trackingMode: true,
+        uom: true,
+        minStockLevel: true,
+        unitCost: true,
+        unitPrice: true,
+        saleCost: true,
+        model: true,
+        cpu: true,
+        ram: true,
+        storage: true,
+        os: true,
+        specs: true,
+        serialPrefix: true,
       },
       orderBy: { name: "asc" },
     }),
+    prisma.location.findMany({
+      where: {
+        type: {
+          in: [
+            LocationType.HQ_STOCK,
+            LocationType.STAGING,
+            LocationType.REFURBISHED,
+          ],
+        },
+      },
+      select: { id: true, code: true, name: true },
+      orderBy: [{ isSystem: "desc" }, { name: "asc" }],
+    }),
+    prisma.componentUnit.findMany({
+      select: { serialNumber: true },
+    }),
   ]);
+
+  const categories = lookups
+    .filter((l) => l.kind === LookupKind.CATEGORY)
+    .map(({ code, label }) => ({ code, label }));
+  const brands = lookups
+    .filter((l) => l.kind === LookupKind.BRAND)
+    .map(({ code, label }) => ({ code, label }));
 
   return {
     funders,
@@ -1780,6 +1818,14 @@ export async function getNewDeploymentFormData() {
     })),
     customSegments,
     categories,
-    catalogItems,
+    brands,
+    catalogItems: catalogItems.map((i) => ({
+      ...i,
+      unitCost: i.unitCost ? i.unitCost.toString() : null,
+      unitPrice: i.unitPrice ? i.unitPrice.toString() : null,
+      saleCost: i.saleCost ? i.saleCost.toString() : null,
+    })),
+    stockLocations,
+    existingSerials: existingSerialRows.map((u) => u.serialNumber),
   };
 }

@@ -28,6 +28,82 @@ export interface StockSerialOption {
   };
 }
 
+export interface StockSerialGroup {
+  key: string;
+  label: string;
+  subtitle: string | null;
+  count: number;
+}
+
+export function getStockSerialVariantKey(opt: StockSerialOption): string {
+  const id = opt.item.id?.trim();
+  if (id) return id;
+  return `${opt.item.name.trim().toLowerCase()}::${(opt.item.model ?? "").trim().toLowerCase()}`;
+}
+
+export function getStockSerialVariantDisplayLabel(
+  opt: StockSerialOption,
+  sharedNameAcrossGroups: boolean
+): { label: string; subtitle: string | null } {
+  const name = opt.item.name.trim();
+  const model = opt.item.model?.trim() || null;
+  if (sharedNameAcrossGroups && model) {
+    return { label: model, subtitle: null };
+  }
+  return { label: name, subtitle: model };
+}
+
+/**
+ * Groups in-stock serial options by distinct item/model variant so multi-model categories
+ * (e.g. Monitor 24-inch / 23.8-inch / 21.5-inch) can be browsed cleanly on one side.
+ */
+export function buildStockSerialGroups(
+  options: StockSerialOption[]
+): StockSerialGroup[] {
+  if (options.length === 0) return [];
+
+  const buckets = new Map<
+    string,
+    { sample: StockSerialOption; count: number }
+  >();
+  const distinctNames = new Set<string>();
+
+  for (const opt of options) {
+    const key = getStockSerialVariantKey(opt);
+    distinctNames.add(opt.item.name.trim().toLowerCase());
+    const existing = buckets.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      buckets.set(key, { sample: opt, count: 1 });
+    }
+  }
+
+  const sharedNameAcrossGroups =
+    buckets.size > 1 && distinctNames.size === 1;
+
+  return Array.from(buckets.entries())
+    .map(([key, entry]) => {
+      const display = getStockSerialVariantDisplayLabel(
+        entry.sample,
+        sharedNameAcrossGroups
+      );
+      return {
+        key,
+        label: display.label,
+        subtitle: display.subtitle,
+        count: entry.count,
+      };
+    })
+    .sort((a, b) =>
+      `${a.label} ${a.subtitle ?? ""}`.localeCompare(
+        `${b.label} ${b.subtitle ?? ""}`,
+        undefined,
+        { numeric: true, sensitivity: "base" }
+      )
+    );
+}
+
 interface StockSerialPickerProps {
   value: string[];
   onChange: (next: string[]) => void;
@@ -42,6 +118,7 @@ interface StockSerialPickerProps {
 
 /**
  * Searchable multi-select dropdown strictly constrained to available in-stock serial numbers.
+ * Automatically adds a left-side variant group filter when 2+ models exist in the same category.
  */
 export function StockSerialPicker({
   value,
@@ -56,6 +133,7 @@ export function StockSerialPicker({
 }: StockSerialPickerProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [activeGroup, setActiveGroup] = useState<string>("ALL");
   const [activeIndex, setActiveIndex] = useState(0);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -71,10 +149,48 @@ export function StockSerialPicker({
     [options, selectedSet]
   );
 
+  const allVariantGroups = useMemo(
+    () => buildStockSerialGroups(options),
+    [options]
+  );
+  const hasMultipleVariants = allVariantGroups.length >= 2;
+
+  const groupCounts = useMemo(() => {
+    const unpickedByGroup = new Map<string, number>();
+    const pickedByGroup = new Map<string, number>();
+    for (const opt of options) {
+      const key = getStockSerialVariantKey(opt);
+      if (selectedSet.has(opt.serialNumber)) {
+        pickedByGroup.set(key, (pickedByGroup.get(key) ?? 0) + 1);
+      } else {
+        unpickedByGroup.set(key, (unpickedByGroup.get(key) ?? 0) + 1);
+      }
+    }
+    return { unpickedByGroup, pickedByGroup };
+  }, [options, selectedSet]);
+
+  const groupLabelByKey = useMemo(
+    () => new Map(allVariantGroups.map((g) => [g.key, g.label])),
+    [allVariantGroups]
+  );
+
+  const resolvedActiveGroup = useMemo(() => {
+    if (!hasMultipleVariants || activeGroup === "ALL") return "ALL";
+    return allVariantGroups.some((g) => g.key === activeGroup)
+      ? activeGroup
+      : "ALL";
+  }, [hasMultipleVariants, activeGroup, allVariantGroups]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return unpickedOptions;
     return unpickedOptions.filter((opt) => {
+      if (
+        resolvedActiveGroup !== "ALL" &&
+        getStockSerialVariantKey(opt) !== resolvedActiveGroup
+      ) {
+        return false;
+      }
+      if (!q) return true;
       const sn = opt.serialNumber.toLowerCase();
       const name = opt.item.name.toLowerCase();
       const model = (opt.item.model ?? "").toLowerCase();
@@ -86,7 +202,7 @@ export function StockSerialPicker({
         loc.includes(q)
       );
     });
-  }, [unpickedOptions, search]);
+  }, [unpickedOptions, resolvedActiveGroup, search]);
 
   function handleOpenChange(nextOpen: boolean) {
     setOpen(nextOpen);
@@ -181,7 +297,12 @@ export function StockSerialPicker({
           <Popover.Positioner
             align="start"
             sideOffset={4}
-            className="z-50 w-[var(--anchor-width)] min-w-[300px]"
+            className={cn(
+              "z-50",
+              hasMultipleVariants
+                ? "w-[min(540px,92vw)] min-w-[300px]"
+                : "w-[var(--anchor-width)] min-w-[300px]"
+            )}
           >
             <Popover.Popup className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg outline-none">
               <div className="flex items-center gap-2 border-b border-slate-100 px-2.5 py-2">
@@ -209,50 +330,161 @@ export function StockSerialPicker({
                 </Button>
               </div>
 
-              <div className="max-h-60 overflow-y-auto p-1">
-                {filtered.length === 0 ? (
-                  <p className="px-2.5 py-4 text-center text-xs text-muted-foreground">
-                    {unpickedOptions.length === 0
-                      ? "All available stock serials have been selected."
-                      : "No matching in-stock S/N found."}
-                  </p>
-                ) : (
-                  filtered.map((opt, idx) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => pickSerial(opt.serialNumber)}
-                      onMouseEnter={() => setActiveIndex(idx)}
-                      className={cn(
-                        "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors",
-                        idx === activeIndex
-                          ? "bg-sky-50 text-sky-950"
-                          : "hover:bg-slate-50"
-                      )}
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-mono font-semibold text-slate-900">
-                          {opt.serialNumber}
-                        </p>
-                        <p className="truncate text-[11px] text-muted-foreground">
-                          {opt.item.name}
-                          {opt.item.model ? ` · ${opt.item.model}` : ""}
-                          {opt.locationName ? ` · ${opt.locationName}` : ""}
-                        </p>
-                      </div>
-                      <span
+              <div
+                className={cn(
+                  hasMultipleVariants &&
+                    "grid grid-cols-1 sm:grid-cols-[172px_1fr]"
+                )}
+              >
+                {hasMultipleVariants ? (
+                  <div className="max-h-36 overflow-y-auto border-b border-slate-100 bg-slate-50/75 p-1.5 sm:max-h-64 sm:border-r sm:border-b-0">
+                    <p className="px-2 pb-1 text-[10px] font-semibold tracking-wide text-slate-400 uppercase">
+                      Groups
+                    </p>
+                    <div className="flex flex-wrap gap-1 sm:flex-col sm:flex-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveGroup("ALL");
+                          setActiveIndex(0);
+                          requestAnimationFrame(() =>
+                            searchInputRef.current?.focus()
+                          );
+                        }}
                         className={cn(
-                          "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium",
-                          opt.status === "REFURBISHED"
-                            ? "bg-sky-100/80 text-sky-700"
-                            : "bg-emerald-50 text-emerald-700"
+                          "flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] font-medium transition-colors sm:w-full",
+                          resolvedActiveGroup === "ALL"
+                            ? "bg-slate-900 text-white"
+                            : "text-slate-700 hover:bg-slate-200/70"
                         )}
                       >
-                        {opt.status === "REFURBISHED" ? "Refurb" : "In Stock"}
-                      </span>
-                    </button>
-                  ))
-                )}
+                        <span className="truncate">All</span>
+                        <span
+                          className={cn(
+                            "rounded px-1.5 py-0.5 font-mono text-[10px]",
+                            resolvedActiveGroup === "ALL"
+                              ? "bg-white/20 text-white"
+                              : "bg-white text-slate-600"
+                          )}
+                        >
+                          {unpickedOptions.length}
+                        </span>
+                      </button>
+
+                      {allVariantGroups.map((group) => {
+                        const leftCount =
+                          groupCounts.unpickedByGroup.get(group.key) ?? 0;
+                        const pickedCount =
+                          groupCounts.pickedByGroup.get(group.key) ?? 0;
+                        const active = resolvedActiveGroup === group.key;
+                        return (
+                          <button
+                            key={group.key}
+                            type="button"
+                            onClick={() => {
+                              setActiveGroup(group.key);
+                              setActiveIndex(0);
+                              requestAnimationFrame(() =>
+                                searchInputRef.current?.focus()
+                              );
+                            }}
+                            className={cn(
+                              "flex items-center justify-between gap-1.5 rounded-lg px-2 py-1.5 text-left text-[11px] transition-colors sm:w-full",
+                              active
+                                ? "bg-sky-600 font-semibold text-white"
+                                : "font-medium text-slate-700 hover:bg-slate-200/70"
+                            )}
+                          >
+                            <span className="min-w-0 truncate">
+                              <span className="block truncate">{group.label}</span>
+                              {group.subtitle ? (
+                                <span
+                                  className={cn(
+                                    "block truncate text-[10px] font-normal",
+                                    active ? "text-sky-100" : "text-slate-400"
+                                  )}
+                                >
+                                  {group.subtitle}
+                                </span>
+                              ) : null}
+                            </span>
+                            <span className="flex shrink-0 items-center gap-1">
+                              {pickedCount > 0 ? (
+                                <span
+                                  className={cn(
+                                    "rounded px-1 py-0.5 font-mono text-[9.5px] font-semibold",
+                                    active
+                                      ? "bg-white/25 text-white"
+                                      : "bg-sky-100 text-sky-700"
+                                  )}
+                                  title={`${pickedCount} picked`}
+                                >
+                                  ✓{pickedCount}
+                                </span>
+                              ) : null}
+                              <span
+                                className={cn(
+                                  "rounded px-1.5 py-0.5 font-mono text-[10px]",
+                                  active
+                                    ? "bg-white/20 text-white"
+                                    : "bg-white text-slate-600"
+                                )}
+                              >
+                                {leftCount}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="max-h-60 overflow-y-auto p-1 sm:max-h-64">
+                  {filtered.length === 0 ? (
+                    <p className="px-2.5 py-4 text-center text-xs text-muted-foreground">
+                      {unpickedOptions.length === 0
+                        ? "All available stock serials have been selected."
+                        : "No matching in-stock S/N found in this group."}
+                    </p>
+                  ) : (
+                    filtered.map((opt, idx) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => pickSerial(opt.serialNumber)}
+                        onMouseEnter={() => setActiveIndex(idx)}
+                        className={cn(
+                          "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors",
+                          idx === activeIndex
+                            ? "bg-sky-50 text-sky-950"
+                            : "hover:bg-slate-50"
+                        )}
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-mono font-semibold text-slate-900">
+                            {opt.serialNumber}
+                          </p>
+                          <p className="truncate text-[11px] text-muted-foreground">
+                            {opt.item.name}
+                            {opt.item.model ? ` · ${opt.item.model}` : ""}
+                            {opt.locationName ? ` · ${opt.locationName}` : ""}
+                          </p>
+                        </div>
+                        <span
+                          className={cn(
+                            "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium",
+                            opt.status === "REFURBISHED"
+                              ? "bg-sky-100/80 text-sky-700"
+                              : "bg-emerald-50 text-emerald-700"
+                          )}
+                        >
+                          {opt.status === "REFURBISHED" ? "Refurb" : "In Stock"}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
               </div>
             </Popover.Popup>
           </Popover.Positioner>
@@ -262,7 +494,23 @@ export function StockSerialPicker({
       {value.length > 0 ? (
         <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 p-2">
           <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>Selected from stock ({value.length})</span>
+            <span>
+              Selected from stock ({value.length})
+              {hasMultipleVariants ? (
+                <span className="ml-1.5 text-slate-500">
+                  ·{" "}
+                  {allVariantGroups
+                    .filter(
+                      (g) => (groupCounts.pickedByGroup.get(g.key) ?? 0) > 0
+                    )
+                    .map(
+                      (g) =>
+                        `${g.label}: ${groupCounts.pickedByGroup.get(g.key)}`
+                    )
+                    .join(" · ")}
+                </span>
+              ) : null}
+            </span>
             <button
               type="button"
               onClick={() => onChange([])}
@@ -274,6 +522,9 @@ export function StockSerialPicker({
           <div className="flex flex-wrap gap-1.5">
             {value.map((sn) => {
               const info = optionBySerial.get(sn);
+              const variantLabel = info
+                ? groupLabelByKey.get(getStockSerialVariantKey(info))
+                : undefined;
               const title = info
                 ? `${info.item.name}${info.item.model ? ` (${info.item.model})` : ""}`
                 : sn;
@@ -284,7 +535,12 @@ export function StockSerialPicker({
                   title={title}
                   className="gap-1 border border-slate-200 bg-white pr-1 font-mono text-[11px] font-medium text-slate-800"
                 >
-                  {sn}
+                  <span>{sn}</span>
+                  {hasMultipleVariants && variantLabel ? (
+                    <span className="rounded bg-slate-100 px-1 py-0.2 font-sans text-[9.5px] font-medium text-slate-600">
+                      {variantLabel}
+                    </span>
+                  ) : null}
                   <button
                     type="button"
                     aria-label={`Remove ${sn}`}
@@ -325,8 +581,13 @@ interface StockBulkPickerProps {
   testId?: string;
 }
 
+function getBulkGroupKey(item: StockBulkOption): string {
+  return (item.categoryLabel?.trim() || item.category.replaceAll("_", " ")).trim();
+}
+
 /**
  * Searchable dropdown + quantity list strictly backed by bulk stock balances in HQ.
+ * Groups items by category on the left when multiple categories are present.
  */
 export function StockBulkPicker({
   items,
@@ -337,6 +598,7 @@ export function StockBulkPicker({
 }: StockBulkPickerProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [activeGroup, setActiveGroup] = useState("ALL");
   const [activeIndex, setActiveIndex] = useState(0);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -345,16 +607,39 @@ export function StockBulkPicker({
     [items, selectedCounts]
   );
 
+  const categoryGroups = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of items) {
+      const key = getBulkGroupKey(item);
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    return Array.from(map.entries())
+      .map(([key, count]) => ({ key, count }))
+      .sort((a, b) => a.key.localeCompare(b.key));
+  }, [items]);
+
+  const hasMultipleGroups = categoryGroups.length >= 2;
+  const resolvedGroup = useMemo(() => {
+    if (!hasMultipleGroups || activeGroup === "ALL") return "ALL";
+    return categoryGroups.some((g) => g.key === activeGroup)
+      ? activeGroup
+      : "ALL";
+  }, [hasMultipleGroups, activeGroup, categoryGroups]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter(
-      (item) =>
+    return items.filter((item) => {
+      if (resolvedGroup !== "ALL" && getBulkGroupKey(item) !== resolvedGroup) {
+        return false;
+      }
+      if (!q) return true;
+      return (
         item.name.toLowerCase().includes(q) ||
         (item.model ?? "").toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q)
-    );
-  }, [items, search]);
+      );
+    });
+  }, [items, resolvedGroup, search]);
 
   function handleOpenChange(nextOpen: boolean) {
     setOpen(nextOpen);
@@ -454,7 +739,12 @@ export function StockBulkPicker({
           <Popover.Positioner
             align="start"
             sideOffset={4}
-            className="z-50 w-[var(--anchor-width)] min-w-[300px]"
+            className={cn(
+              "z-50",
+              hasMultipleGroups
+                ? "w-[min(540px,92vw)] min-w-[300px]"
+                : "w-[var(--anchor-width)] min-w-[300px]"
+            )}
           >
             <Popover.Popup className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg outline-none">
               <div className="flex items-center gap-2 border-b border-slate-100 px-2.5 py-2">
@@ -473,67 +763,146 @@ export function StockBulkPicker({
                 />
               </div>
 
-              <div className="max-h-60 overflow-y-auto p-1">
-                {filtered.length === 0 ? (
-                  <p className="px-2.5 py-4 text-center text-xs text-muted-foreground">
-                    No matching accessory found in stock.
-                  </p>
-                ) : (
-                  filtered.map((item) => {
-                    const isOut = item.hqQuantity <= 0;
-                    const isPicked = Number(selectedCounts[item.id] ?? 0) > 0;
-                    const enabledList = filtered.filter((i) => i.hqQuantity > 0);
-                    const enabledIdx = enabledList.findIndex(
-                      (i) => i.id === item.id
-                    );
-                    const isActive = !isOut && enabledIdx === activeIndex;
-
-                    return (
+              <div
+                className={cn(
+                  hasMultipleGroups && "grid grid-cols-1 sm:grid-cols-[172px_1fr]"
+                )}
+              >
+                {hasMultipleGroups ? (
+                  <div className="max-h-36 overflow-y-auto border-b border-slate-100 bg-slate-50/75 p-1.5 sm:max-h-64 sm:border-r sm:border-b-0">
+                    <p className="px-2 pb-1 text-[10px] font-semibold tracking-wide text-slate-400 uppercase">
+                      Categories
+                    </p>
+                    <div className="flex flex-wrap gap-1 sm:flex-col sm:flex-nowrap">
                       <button
-                        key={item.id}
                         type="button"
-                        disabled={isOut}
-                        onClick={() => addOrFocusItem(item)}
-                        onMouseEnter={() => {
-                          if (enabledIdx >= 0) setActiveIndex(enabledIdx);
+                        onClick={() => {
+                          setActiveGroup("ALL");
+                          setActiveIndex(0);
+                          requestAnimationFrame(() =>
+                            searchInputRef.current?.focus()
+                          );
                         }}
                         className={cn(
-                          "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors",
-                          isOut
-                            ? "cursor-not-allowed opacity-50"
-                            : isActive
-                              ? "bg-sky-50 text-sky-950"
-                              : "hover:bg-slate-50"
+                          "flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] font-medium transition-colors sm:w-full",
+                          resolvedGroup === "ALL"
+                            ? "bg-slate-900 text-white"
+                            : "text-slate-700 hover:bg-slate-200/70"
                         )}
                       >
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-slate-900">
-                            {item.name}
-                          </p>
-                          <p className="truncate text-[11px] text-muted-foreground">
-                            {item.category.replaceAll("_", " ")}
-                            {item.model ? ` · ${item.model}` : ""}
-                          </p>
-                        </div>
-                        <span className="flex shrink-0 items-center gap-1.5">
-                          {isPicked ? (
-                            <Check className="h-3.5 w-3.5 text-sky-600" />
-                          ) : null}
-                          <span
-                            className={cn(
-                              "rounded-md px-1.5 py-0.5 font-mono text-[10px] font-medium",
-                              isOut
-                                ? "bg-slate-100 text-slate-500"
-                                : "bg-emerald-50 text-emerald-700"
-                            )}
-                          >
-                            {item.hqQuantity} {item.uom} in stock
-                          </span>
+                        <span className="truncate">All</span>
+                        <span
+                          className={cn(
+                            "rounded px-1.5 py-0.5 font-mono text-[10px]",
+                            resolvedGroup === "ALL"
+                              ? "bg-white/20 text-white"
+                              : "bg-white text-slate-600"
+                          )}
+                        >
+                          {items.length}
                         </span>
                       </button>
-                    );
-                  })
-                )}
+
+                      {categoryGroups.map((group) => {
+                        const active = resolvedGroup === group.key;
+                        return (
+                          <button
+                            key={group.key}
+                            type="button"
+                            onClick={() => {
+                              setActiveGroup(group.key);
+                              setActiveIndex(0);
+                              requestAnimationFrame(() =>
+                                searchInputRef.current?.focus()
+                              );
+                            }}
+                            className={cn(
+                              "flex items-center justify-between gap-1.5 rounded-lg px-2 py-1.5 text-left text-[11px] transition-colors sm:w-full",
+                              active
+                                ? "bg-sky-600 font-semibold text-white"
+                                : "font-medium text-slate-700 hover:bg-slate-200/70"
+                            )}
+                          >
+                            <span className="truncate">{group.key}</span>
+                            <span
+                              className={cn(
+                                "rounded px-1.5 py-0.5 font-mono text-[10px]",
+                                active
+                                  ? "bg-white/20 text-white"
+                                  : "bg-white text-slate-600"
+                              )}
+                            >
+                              {group.count}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="max-h-60 overflow-y-auto p-1 sm:max-h-64">
+                  {filtered.length === 0 ? (
+                    <p className="px-2.5 py-4 text-center text-xs text-muted-foreground">
+                      No matching accessory found in stock.
+                    </p>
+                  ) : (
+                    filtered.map((item) => {
+                      const isOut = item.hqQuantity <= 0;
+                      const isPicked = Number(selectedCounts[item.id] ?? 0) > 0;
+                      const enabledList = filtered.filter((i) => i.hqQuantity > 0);
+                      const enabledIdx = enabledList.findIndex(
+                        (i) => i.id === item.id
+                      );
+                      const isActive = !isOut && enabledIdx === activeIndex;
+
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          disabled={isOut}
+                          onClick={() => addOrFocusItem(item)}
+                          onMouseEnter={() => {
+                            if (enabledIdx >= 0) setActiveIndex(enabledIdx);
+                          }}
+                          className={cn(
+                            "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors",
+                            isOut
+                              ? "cursor-not-allowed opacity-50"
+                              : isActive
+                                ? "bg-sky-50 text-sky-950"
+                                : "hover:bg-slate-50"
+                          )}
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-slate-900">
+                              {item.name}
+                            </p>
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              {getBulkGroupKey(item)}
+                              {item.model ? ` · ${item.model}` : ""}
+                            </p>
+                          </div>
+                          <span className="flex shrink-0 items-center gap-1.5">
+                            {isPicked ? (
+                              <Check className="h-3.5 w-3.5 text-sky-600" />
+                            ) : null}
+                            <span
+                              className={cn(
+                                "rounded-md px-1.5 py-0.5 font-mono text-[10px] font-medium",
+                                isOut
+                                  ? "bg-slate-100 text-slate-500"
+                                  : "bg-emerald-50 text-emerald-700"
+                              )}
+                            >
+                              {item.hqQuantity} {item.uom} in stock
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
               </div>
             </Popover.Popup>
           </Popover.Positioner>

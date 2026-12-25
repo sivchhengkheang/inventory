@@ -27,7 +27,10 @@ export default async function NewDeploymentPage({
       bulkItems={data.bulkItems}
       customSegments={data.customSegments}
       categories={data.categories}
+      brands={data.brands}
       catalogItems={data.catalogItems}
+      stockLocations={data.stockLocations}
+      existingSerials={data.existingSerials}
       initialSchoolId={schoolId}
       initialLabId={labId}
     />
