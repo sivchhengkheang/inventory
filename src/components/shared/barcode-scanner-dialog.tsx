@@ -40,7 +40,76 @@ interface BarcodeScannerDialogProps {
   submitting?: boolean;
 }
 
-const SCANNER_REGION_ID = "koompi-stock-in-barcode-scanner";
+interface DetectorLike {
+  detect: (
+    image: ImageBitmapSource,
+  ) => Promise<Array<{ rawValue?: string }>>;
+}
+
+interface TrackCapabilitiesWithExtras extends MediaTrackCapabilities {
+  torch?: boolean;
+  zoom?: { min: number; max: number; step?: number };
+  focusMode?: string[];
+}
+
+const TARGET_FORMATS = [
+  "code_128",
+  "code_39",
+  "ean_13",
+  "ean_8",
+  "upc_a",
+  "upc_e",
+  "qr_code",
+] as const;
+
+const MAX_DECODE_WIDTH = 1280;
+const DECODE_INTERVAL_MS = 80;
+
+async function createBestBarcodeDetector(): Promise<{
+  detector: DetectorLike;
+  engine: "native" | "wasm";
+}> {
+  // Prefer hardware-accelerated native BarcodeDetector when it supports 1D barcodes (e.g. Android Chrome)
+  const nativeCtor = (
+    window as unknown as {
+      BarcodeDetector?: {
+        getSupportedFormats?: () => Promise<string[]>;
+        new (opts?: { formats?: string[] }): DetectorLike;
+      };
+    }
+  ).BarcodeDetector;
+
+  if (nativeCtor && typeof nativeCtor.getSupportedFormats === "function") {
+    try {
+      const supported = await nativeCtor.getSupportedFormats();
+      if (supported.includes("code_128") && supported.includes("ean_13")) {
+        const usable = TARGET_FORMATS.filter((fmt) => supported.includes(fmt));
+        return {
+          detector: new nativeCtor({ formats: usable }),
+          engine: "native",
+        };
+      }
+    } catch {
+      // Fall through to self-hosted ZXing-CPP WASM
+    }
+  }
+
+  // Self-hosted C++ ZXing-CPP WebAssembly (works on iOS Safari / Brave without CDN blocks)
+  const { BarcodeDetector, prepareZXingModule } = await import(
+    "barcode-detector/ponyfill"
+  );
+  prepareZXingModule({
+    overrides: {
+      locateFile: (path: string, prefix: string) =>
+        path.endsWith(".wasm") ? "/wasm/zxing_reader.wasm" : prefix + path,
+    },
+  });
+
+  return {
+    detector: new BarcodeDetector({ formats: [...TARGET_FORMATS] }),
+    engine: "wasm",
+  };
+}
 
 export function BarcodeScannerDialog({
   open,
@@ -64,22 +133,20 @@ export function BarcodeScannerDialog({
   const [torchOn, setTorchOn] = useState(false);
   const [zoomSupported, setZoomSupported] = useState(false);
   const [zoomLevel, setZoomLevel] = useState<1 | 2>(1);
-  const [zoomMax, setZoomMax] = useState(2);
+  const [zoomTarget, setZoomTarget] = useState(2);
   const [focusPulse, setFocusPulse] = useState<{ x: number; y: number } | null>(
     null,
   );
 
-  const scannerRef = useRef<{
-    stop: () => Promise<void>;
-    clear: () => void;
-    applyVideoConstraints?: (constraints: MediaTrackConstraints) => Promise<void>;
-    getRunningTrackSettings?: () => MediaTrackSettings;
-  } | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const trackRef = useRef<MediaStreamTrack | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pausedRef = useRef(false);
   const lastCodeRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  // Pause barcode detection whenever the confirm pop-up is visible (camera stays live)
+  // Pause decoding while confirm overlay is open (camera stream stays live)
   useEffect(() => {
     pausedRef.current = pendingCode !== null;
     if (pendingCode !== null) {
@@ -107,155 +174,176 @@ export function BarcodeScannerDialog({
   }
 
   useEffect(() => {
-    if (!open) {
-      return;
-    }
+    if (!open) return;
 
     let cancelled = false;
-    let instance: {
-      stop: () => Promise<void>;
-      clear: () => void;
-      isScanning?: boolean;
-      applyVideoConstraints?: (constraints: MediaTrackConstraints) => Promise<void>;
-      getRunningTrackSettings?: () => MediaTrackSettings;
-      getRunningTrackCameraCapabilities?: () => {
-        torchFeature?: () => {
-          isSupported?: () => boolean;
-          apply?: (val: boolean) => Promise<void>;
-        };
-        zoomFeature?: () => {
-          isSupported?: () => boolean;
-          max?: () => number;
-          apply?: (val: number) => Promise<void>;
-        };
-      };
-    } | null = null;
+    let timerId: number | null = null;
+    let detecting = false;
+    let mountedVideo: HTMLVideoElement | null = null;
 
-    async function startScanner() {
+    async function startCameraAndScanner() {
       await Promise.resolve();
       if (cancelled) return;
       setCameraState("starting");
       setCameraError(null);
 
+      if (
+        typeof navigator === "undefined" ||
+        !navigator.mediaDevices?.getUserMedia
+      ) {
+        setCameraError(
+          "Camera API unavailable. Make sure you opened this page over HTTPS.",
+        );
+        setCameraState("error");
+        return;
+      }
+
       try {
-        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import(
-          "html5-qrcode"
-        );
-        if (cancelled) return;
-
-        // Wait a frame so Dialog portal mounts the scanner container
-        await new Promise<void>((resolve) =>
-          requestAnimationFrame(() => resolve()),
-        );
-        if (cancelled) return;
-
-        const container = document.getElementById(SCANNER_REGION_ID);
-        if (!container) {
-          throw new Error("Scanner viewport failed to initialize");
-        }
-
-        const qr = new Html5Qrcode(SCANNER_REGION_ID, {
-          verbose: false,
-          // Use hardware-accelerated BarcodeDetector on Android Chrome; falls back to ZXing on iOS Safari
-          experimentalFeatures: {
-            useBarCodeDetectorIfSupported: true,
-          },
-          // Focused list of common hardware/retail formats for significantly faster decoding
-          formatsToSupport: [
-            Html5QrcodeSupportedFormats.CODE_128,
-            Html5QrcodeSupportedFormats.CODE_39,
-            Html5QrcodeSupportedFormats.EAN_13,
-            Html5QrcodeSupportedFormats.EAN_8,
-            Html5QrcodeSupportedFormats.UPC_A,
-            Html5QrcodeSupportedFormats.QR_CODE,
-          ],
-        });
-        instance = qr;
-        scannerRef.current = qr;
-
-        await qr.start(
-          { facingMode: "environment" },
-          {
-            fps: 20,
-            disableFlip: true,
-            videoConstraints: {
+        // Load WASM/native detector in parallel with camera permission prompt
+        const [stream, { detector }] = await Promise.all([
+          navigator.mediaDevices.getUserMedia({
+            video: {
               facingMode: { ideal: "environment" },
               width: { ideal: 1920 },
               height: { ideal: 1080 },
             },
-            qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
-              const w = Math.min(340, Math.floor(viewfinderWidth * 0.9));
-              const h = Math.min(140, Math.floor(viewfinderHeight * 0.4));
-              return { width: Math.max(200, w), height: Math.max(96, h) };
-            },
-          },
-          (decodedText: string) => {
-            if (cancelled || pausedRef.current) return;
-            const clean = normalizeScannedSerial(decodedText);
-            if (!clean) return;
-
-            const now = Date.now();
-            if (
-              clean === lastCodeRef.current.code &&
-              now - lastCodeRef.current.at < 1200
-            ) {
-              return;
-            }
-            lastCodeRef.current = { code: clean, at: now };
-            pausedRef.current = true;
-
-            if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-              try {
-                navigator.vibrate(50);
-              } catch {
-                // Ignore vibration errors on unsupported devices
-              }
-            }
-
-            setPendingCode(clean);
-            setDraftCode(clean);
-          },
-          () => {
-            // Ignore per-frame decode misses
-          },
-        );
+            audio: false,
+          }),
+          createBestBarcodeDetector(),
+        ]);
 
         if (cancelled) {
-          await qr.stop().catch(() => {});
-          qr.clear();
+          for (const t of stream.getTracks()) t.stop();
           return;
         }
 
-        // Request continuous autofocus for sharper close-up barcode reading
-        try {
-          await qr.applyVideoConstraints({
-            advanced: [
-              { focusMode: "continuous" } as unknown as MediaTrackConstraintSet,
-            ],
-          });
-        } catch {
-          // Ignore on browsers that don't expose focusMode (e.g. older Safari)
+        streamRef.current = stream;
+        const [track] = stream.getVideoTracks();
+        trackRef.current = track ?? null;
+
+        // Wait a frame so Dialog portal mounts the video element
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => resolve()),
+        );
+        if (cancelled) {
+          for (const t of stream.getTracks()) t.stop();
+          return;
         }
 
-        try {
-          const caps = qr.getRunningTrackCameraCapabilities?.();
-          const torch = caps?.torchFeature?.();
-          setTorchSupported(Boolean(torch?.isSupported?.()));
+        const video = videoRef.current;
+        if (!video) {
+          throw new Error("Scanner video element failed to mount");
+        }
+        mountedVideo = video;
+        video.srcObject = stream;
+        video.muted = true;
+        video.playsInline = true;
+        await video.play();
 
-          const zoom = caps?.zoomFeature?.();
-          if (zoom?.isSupported?.()) {
-            const max = typeof zoom.max === "function" ? zoom.max() : 2;
-            if (max >= 1.5) {
-              setZoomSupported(true);
-              setZoomMax(Math.min(2, max));
+        if (cancelled) {
+          for (const t of stream.getTracks()) t.stop();
+          return;
+        }
+
+        // Request continuous autofocus + probe torch/zoom capabilities
+        if (track) {
+          try {
+            const caps = (track.getCapabilities?.() ??
+              {}) as TrackCapabilitiesWithExtras;
+            if (caps.focusMode?.includes("continuous")) {
+              await track
+                .applyConstraints({
+                  advanced: [
+                    {
+                      focusMode: "continuous",
+                    } as unknown as MediaTrackConstraintSet,
+                  ],
+                })
+                .catch(() => {});
             }
+            setTorchSupported(Boolean(caps.torch));
+            if (caps.zoom && caps.zoom.max >= 1.5) {
+              setZoomSupported(true);
+              setZoomTarget(Math.min(2, caps.zoom.max));
+            }
+          } catch {
+            setTorchSupported(false);
+            setZoomSupported(false);
           }
-        } catch {
-          setTorchSupported(false);
-          setZoomSupported(false);
         }
 
         setCameraState("ready");
+
+        if (!canvasRef.current) {
+          canvasRef.current = document.createElement("canvas");
+        }
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+        const tick = async () => {
+          if (cancelled) return;
+          if (
+            !pausedRef.current &&
+            !detecting &&
+            video.readyState >= 2 &&
+            video.videoWidth > 0 &&
+            video.videoHeight > 0 &&
+            ctx
+          ) {
+            detecting = true;
+            try {
+              const scale = Math.min(1, MAX_DECODE_WIDTH / video.videoWidth);
+              const w = Math.max(1, Math.round(video.videoWidth * scale));
+              const h = Math.max(1, Math.round(video.videoHeight * scale));
+              if (canvas.width !== w || canvas.height !== h) {
+                canvas.width = w;
+                canvas.height = h;
+              }
+              ctx.drawImage(video, 0, 0, w, h);
+
+              const results = await detector.detect(canvas);
+              if (!cancelled && !pausedRef.current && results.length > 0) {
+                const raw = results[0]?.rawValue ?? "";
+                const clean = normalizeScannedSerial(raw);
+                const now = Date.now();
+                if (
+                  clean &&
+                  !(
+                    clean === lastCodeRef.current.code &&
+                    now - lastCodeRef.current.at < 1200
+                  )
+                ) {
+                  lastCodeRef.current = { code: clean, at: now };
+                  pausedRef.current = true;
+                  if (
+                    typeof navigator !== "undefined" &&
+                    "vibrate" in navigator
+                  ) {
+                    try {
+                      navigator.vibrate(50);
+                    } catch {
+                      // Ignore unsupported vibration
+                    }
+                  }
+                  setPendingCode(clean);
+                  setDraftCode(clean);
+                }
+              }
+            } catch {
+              // Ignore transient frame decode errors
+            } finally {
+              detecting = false;
+            }
+          }
+
+          if (!cancelled) {
+            timerId = window.setTimeout(() => {
+              void tick();
+            }, DECODE_INTERVAL_MS);
+          }
+        };
+
+        void tick();
       } catch (err) {
         if (cancelled) return;
         const message =
@@ -273,28 +361,24 @@ export function BarcodeScannerDialog({
       }
     }
 
-    void startScanner();
+    void startCameraAndScanner();
 
     return () => {
       cancelled = true;
       pausedRef.current = false;
-      const active = instance;
-      scannerRef.current = null;
-      if (active) {
-        void (async () => {
-          try {
-            if (active.isScanning) {
-              await active.stop();
-            }
-          } catch {
-            // Ignore stop errors if stream was already released
-          }
-          try {
-            active.clear();
-          } catch {
-            // Ignore cleanup errors
-          }
-        })();
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+      }
+      const stream = streamRef.current;
+      streamRef.current = null;
+      trackRef.current = null;
+      if (stream) {
+        for (const t of stream.getTracks()) {
+          t.stop();
+        }
+      }
+      if (mountedVideo) {
+        mountedVideo.srcObject = null;
       }
     };
   }, [open]);
@@ -309,12 +393,12 @@ export function BarcodeScannerDialog({
   );
 
   async function handleToggleTorch() {
-    const active = scannerRef.current;
-    if (!active?.applyVideoConstraints) return;
+    const track = trackRef.current;
+    if (!track) return;
     const next = !torchOn;
     try {
-      await active.applyVideoConstraints({
-        advanced: [{ torch: next } as MediaTrackConstraintSet],
+      await track.applyConstraints({
+        advanced: [{ torch: next } as unknown as MediaTrackConstraintSet],
       });
       setTorchOn(next);
     } catch {
@@ -323,13 +407,13 @@ export function BarcodeScannerDialog({
   }
 
   async function handleToggleZoom() {
-    const active = scannerRef.current;
-    if (!active?.applyVideoConstraints) return;
+    const track = trackRef.current;
+    if (!track) return;
     const next: 1 | 2 = zoomLevel === 1 ? 2 : 1;
-    const target = next === 2 ? zoomMax : 1;
+    const value = next === 2 ? zoomTarget : 1;
     try {
-      await active.applyVideoConstraints({
-        advanced: [{ zoom: target } as unknown as MediaTrackConstraintSet],
+      await track.applyConstraints({
+        advanced: [{ zoom: value } as unknown as MediaTrackConstraintSet],
       });
       setZoomLevel(next);
     } catch {
@@ -348,17 +432,17 @@ export function BarcodeScannerDialog({
       setFocusPulse(null);
     }, 600);
 
-    const active = scannerRef.current;
-    if (!active?.applyVideoConstraints) return;
+    const track = trackRef.current;
+    if (!track) return;
     try {
-      await active.applyVideoConstraints({
+      await track.applyConstraints({
         advanced: [
           { focusMode: "single-shot" } as unknown as MediaTrackConstraintSet,
         ],
       });
       window.setTimeout(() => {
-        void active
-          .applyVideoConstraints?.({
+        void track
+          .applyConstraints({
             advanced: [
               { focusMode: "continuous" } as unknown as MediaTrackConstraintSet,
             ],
@@ -366,7 +450,7 @@ export function BarcodeScannerDialog({
           .catch(() => {});
       }, 300);
     } catch {
-      // Ignore on browsers that don't allow programmatic focus control
+      // Ignore on browsers that don't expose manual focus control
     }
   }
 
@@ -424,7 +508,12 @@ export function BarcodeScannerDialog({
                 size="xs"
                 onClick={handleToggleZoom}
                 aria-label={`Zoom ${zoomLevel}x`}
-                className="h-7 rounded-md px-2 font-mono text-[11px] font-semibold tabular-nums text-slate-700"
+                className={cn(
+                  "h-7 rounded-md px-2 font-mono text-[11px] font-semibold tabular-nums",
+                  zoomLevel === 2
+                    ? "border-sky-300 bg-sky-50 text-sky-700"
+                    : "text-slate-700",
+                )}
               >
                 {zoomLevel}×
               </Button>
@@ -463,10 +552,26 @@ export function BarcodeScannerDialog({
           className="relative h-[320px] overflow-hidden bg-slate-950 sm:h-[360px]"
           onClick={handleTapToFocus}
         >
-          <div
-            id={SCANNER_REGION_ID}
-            className="h-full w-full overflow-hidden [&_video]:h-full [&_video]:w-full [&_video]:object-cover"
+          <video
+            ref={videoRef}
+            muted
+            playsInline
+            autoPlay
+            className="h-full w-full object-cover"
           />
+
+          {/* Crisp Visual Aim Frame (decoding scans the full sharp frame so nothing is missed) */}
+          {cameraState === "ready" && pendingCode === null ? (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+              <div className="relative h-28 w-full max-w-[320px] rounded-xl shadow-[0_0_0_9999px_rgba(2,6,23,0.42)]">
+                <span className="absolute top-0 left-0 h-5 w-5 rounded-tl-xl border-t-[3px] border-l-[3px] border-white" />
+                <span className="absolute top-0 right-0 h-5 w-5 rounded-tr-xl border-t-[3px] border-r-[3px] border-white" />
+                <span className="absolute bottom-0 left-0 h-5 w-5 rounded-bl-xl border-b-[3px] border-l-[3px] border-white" />
+                <span className="absolute right-0 bottom-0 h-5 w-5 rounded-br-xl border-r-[3px] border-b-[3px] border-white" />
+                <span className="absolute inset-x-4 top-1/2 h-px -translate-y-1/2 bg-sky-400/75 shadow-[0_0_8px_rgba(56,189,248,0.8)]" />
+              </div>
+            </div>
+          ) : null}
 
           {focusPulse ? (
             <span
