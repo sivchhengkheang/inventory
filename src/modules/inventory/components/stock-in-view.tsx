@@ -16,10 +16,12 @@ import {
   ChevronUp,
   Hash,
   Plus,
+  ScanBarcode,
   SlidersHorizontal,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BarcodeScannerDialog } from "@/components/shared/barcode-scanner-dialog";
 import {
   CatalogCombobox,
   type ComboboxOption,
@@ -137,6 +139,7 @@ export function StockInView({
   const [showPrefixEditor, setShowPrefixEditor] = useState(false);
   const [prefixDraft, setPrefixDraft] = useState(matchedItem?.serialPrefix ?? "");
   const [serialDraft, setSerialDraft] = useState("");
+  const [scannerOpen, setScannerOpen] = useState(false);
   const serialInputRef = useRef<HTMLInputElement | null>(null);
 
   const existingSerialSet = useMemo(
@@ -795,6 +798,18 @@ export function StockInView({
                     <Plus className="h-3.5 w-3.5" />
                     Add
                   </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label="Scan barcode"
+                    className="h-9 shrink-0 gap-1.5 border-sky-200 bg-sky-50/70 px-3 text-xs font-medium text-sky-800 hover:bg-sky-100 hover:text-sky-900"
+                    disabled={!selectedItem || !locationId || pending}
+                    onClick={() => setScannerOpen(true)}
+                  >
+                    <ScanBarcode className="h-3.5 w-3.5" />
+                    <span>Scan</span>
+                  </Button>
                 </div>
 
                 {serialList.length > 0 ? (
@@ -933,6 +948,30 @@ export function StockInView({
             </div>
           </div>
         </form>
+
+        <BarcodeScannerDialog
+          open={scannerOpen}
+          onOpenChange={setScannerOpen}
+          itemName={selectedItem?.name ?? "Item"}
+          locationName={selectedLocation?.name}
+          existingSerials={existingSerialSet}
+          queuedSerials={serialList}
+          onQueueSerial={(serial) => {
+            setSerialList((prev) =>
+              prev.some((s) => s.toUpperCase() === serial.toUpperCase())
+                ? prev
+                : [...prev, serial],
+            );
+          }}
+          onRemoveSerial={(serial) => {
+            setSerialList((prev) => prev.filter((item) => item !== serial));
+          }}
+          onFinalAddAll={() => {
+            setScannerOpen(false);
+            submitStockIn(false);
+          }}
+          submitting={pending}
+        />
     </div>
   );
 }
