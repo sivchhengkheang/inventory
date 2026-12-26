@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { CommandSearch } from "@/components/layout/command-search";
+import { GlobalYearProvider } from "@/components/layout/global-year-provider";
 import { SessionKeepAlive } from "@/components/layout/session-keep-alive";
 import { TopHeader } from "@/components/layout/top-header";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
@@ -24,45 +25,47 @@ export function AppShell({
   const [searchOpen, setSearchOpen] = useState(false);
 
   return (
-    <div className="ui-canvas flex h-dvh overflow-hidden print:h-auto print:overflow-visible print:bg-white">
-      <div className="hidden h-full md:block print:hidden">
-        <AppSidebar
-          collapsed={collapsed}
-          onToggleCollapse={() => setCollapsed((c) => !c)}
-          openTicketsCount={openTicketsCount}
-        />
-      </div>
-
-      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent
-          side="left"
-          className="ui-sidebar w-[264px] max-w-[85vw] border-none p-0 print:hidden"
-          showCloseButton={false}
-        >
+    <GlobalYearProvider>
+      <div className="ui-canvas flex h-dvh overflow-hidden print:h-auto print:overflow-visible print:bg-white">
+        <div className="hidden h-full md:block print:hidden">
           <AppSidebar
-            collapsed={false}
-            onToggleCollapse={() => {}}
+            collapsed={collapsed}
+            onToggleCollapse={() => setCollapsed((c) => !c)}
             openTicketsCount={openTicketsCount}
-            onNavigate={() => setMobileOpen(false)}
-          />
-        </SheetContent>
-      </Sheet>
-
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden print:overflow-visible">
-        <div className="print:hidden">
-          <TopHeader
-            staff={staff}
-            onOpenSearch={() => setSearchOpen(true)}
-            onOpenMobileMenu={() => setMobileOpen(true)}
           />
         </div>
-        <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-4 sm:py-5 md:px-6 md:py-6 print:overflow-visible print:p-0">
-          <div className="mx-auto w-full max-w-[1600px] space-y-5 print:max-w-none print:space-y-0">{children}</div>
-        </main>
-      </div>
 
-      <CommandSearch open={searchOpen} onOpenChange={setSearchOpen} />
-      <SessionKeepAlive enabled={!staff.isDevBypass} />
-    </div>
+        <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+          <SheetContent
+            side="left"
+            className="ui-sidebar w-[264px] max-w-[85vw] border-none p-0 print:hidden"
+            showCloseButton={false}
+          >
+            <AppSidebar
+              collapsed={false}
+              onToggleCollapse={() => {}}
+              openTicketsCount={openTicketsCount}
+              onNavigate={() => setMobileOpen(false)}
+            />
+          </SheetContent>
+        </Sheet>
+
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden print:overflow-visible">
+          <div className="print:hidden">
+            <TopHeader
+              staff={staff}
+              onOpenSearch={() => setSearchOpen(true)}
+              onOpenMobileMenu={() => setMobileOpen(true)}
+            />
+          </div>
+          <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-4 sm:py-5 md:px-6 md:py-6 print:overflow-visible print:p-0">
+            <div className="mx-auto w-full max-w-[1600px] space-y-5 print:max-w-none print:space-y-0">{children}</div>
+          </main>
+        </div>
+
+        <CommandSearch open={searchOpen} onOpenChange={setSearchOpen} />
+        <SessionKeepAlive enabled={!staff.isDevBypass} />
+      </div>
+    </GlobalYearProvider>
   );
 }

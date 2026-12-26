@@ -28,10 +28,8 @@ import {
   type SortDirection,
 } from "@/components/shared/sortable-head";
 import { StatusBadge } from "@/components/shared/status-badge";
-import {
-  YearFilterPills,
-  YearGroupHeaderRow,
-} from "@/components/shared/year-group";
+import { YearGroupHeaderRow } from "@/components/shared/year-group";
+import { useGlobalYear } from "@/components/layout/global-year-provider";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -45,11 +43,7 @@ import {
 import { buildExportHref } from "@/lib/export-url";
 import { cn, formatDate } from "@/lib/utils";
 import { formatWarrantySummary } from "@/lib/warranty";
-import {
-  buildYearOptions,
-  filterByYear,
-  groupByYear,
-} from "@/lib/year-group";
+import { filterByYear, groupByYear } from "@/lib/year-group";
 import {
   resolveTicketStage,
   type ServiceStepCounts,
@@ -135,7 +129,7 @@ export function ServiceBoard({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [statusFilter, setStatusFilter] = useState("ALL");
-  const [yearFilter, setYearFilter] = useState("ALL");
+  const { selectedYear: yearFilter } = useGlobalYear();
   const [collapsedYears, setCollapsedYears] = useState<Record<string, boolean>>(
     {},
   );
@@ -168,11 +162,6 @@ export function ServiceBoard({
       return next;
     });
   }
-
-  const yearOptions = useMemo(
-    () => buildYearOptions(tickets, (t) => t.collectedAt),
-    [tickets],
-  );
 
   const yearScopedTickets = useMemo(
     () => filterByYear(tickets, yearFilter, (t) => t.collectedAt),
@@ -389,13 +378,6 @@ export function ServiceBoard({
                   </button>
                 ) : null}
               </div>
-              {yearOptions.length > 1 ? (
-                <YearFilterPills
-                  value={yearFilter}
-                  onValueChange={setYearFilter}
-                  options={yearOptions}
-                />
-              ) : null}
             </div>
           </>
         }

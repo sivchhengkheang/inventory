@@ -272,6 +272,7 @@ export async function listCatalogItems() {
         deployedProfitLoss: totalDeployedProfitLoss,
         hasSerialUnits: item._count.components > 0,
         canDelete: !hasHistory,
+        createdAt: item.createdAt.toISOString(),
       };
     }),
   };

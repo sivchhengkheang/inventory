@@ -30,10 +30,8 @@ import {
 } from "@/components/shared/sortable-head";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { TablePagination } from "@/components/shared/table-pagination";
-import {
-  YearFilterPills,
-  YearGroupHeaderRow,
-} from "@/components/shared/year-group";
+import { YearGroupHeaderRow } from "@/components/shared/year-group";
+import { useGlobalYear } from "@/components/layout/global-year-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -60,11 +58,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import {
-  buildYearOptions,
-  filterByYear,
-  groupByYear,
-} from "@/lib/year-group";
+import { filterByYear, groupByYear } from "@/lib/year-group";
 import {
   createInlineSupplierAction,
   createPurchaseOrderAction,
@@ -152,7 +146,7 @@ export function PurchasingView({
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
-  const [yearFilter, setYearFilter] = useState<string>("ALL");
+  const { selectedYear: yearFilter } = useGlobalYear();
   const [collapsedYears, setCollapsedYears] = useState<Record<string, boolean>>(
     {},
   );
@@ -294,10 +288,6 @@ export function PurchasingView({
     });
   }
 
-  const yearOptions = useMemo(
-    () => buildYearOptions(orders, (po) => po.orderDate),
-    [orders],
-  );
   const yearScopedOrders = useMemo(
     () => filterByYear(orders, yearFilter, (po) => po.orderDate),
     [orders, yearFilter],
@@ -913,16 +903,6 @@ export function PurchasingView({
                   </button>
                 ) : null}
               </div>
-              {yearOptions.length > 1 ? (
-                <YearFilterPills
-                  value={yearFilter}
-                  onValueChange={(next) => {
-                    setYearFilter(next);
-                    setPage(1);
-                  }}
-                  options={yearOptions}
-                />
-              ) : null}
             </div>
           </>
         }

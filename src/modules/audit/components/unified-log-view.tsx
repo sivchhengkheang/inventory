@@ -26,10 +26,8 @@ import {
   DEFAULT_PAGE_SIZE,
   TablePagination,
 } from "@/components/shared/table-pagination";
-import {
-  YearFilterPills,
-  YearGroupHeaderRow,
-} from "@/components/shared/year-group";
+import { YearGroupHeaderRow } from "@/components/shared/year-group";
+import { useGlobalYear } from "@/components/layout/global-year-provider";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -42,11 +40,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn, formatDateTime } from "@/lib/utils";
-import {
-  buildYearOptions,
-  filterByYear,
-  groupByYear,
-} from "@/lib/year-group";
+import { filterByYear, groupByYear } from "@/lib/year-group";
 
 export interface MovementLogRow {
   id: string;
@@ -152,10 +146,12 @@ export function UnifiedLogView({
     initialTab === "audit" ? "audit" : "movements",
   );
 
+  const { selectedYear } = useGlobalYear();
+
   // Stock Movements tab state
   const [movQuery, setMovQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
-  const [movYearFilter, setMovYearFilter] = useState("ALL");
+  const movYearFilter = selectedYear;
   const [movCollapsedYears, setMovCollapsedYears] = useState<
     Record<string, boolean>
   >({});
@@ -169,7 +165,7 @@ export function UnifiedLogView({
   // Activity Audit tab state
   const [auditQuery, setAuditQuery] = useState(initialQuery);
   const [entityFilter, setEntityFilter] = useState(initialEntity || "ALL");
-  const [auditYearFilter, setAuditYearFilter] = useState("ALL");
+  const auditYearFilter = selectedYear;
   const [auditCollapsedYears, setAuditCollapsedYears] = useState<
     Record<string, boolean>
   >({});
@@ -191,15 +187,6 @@ export function UnifiedLogView({
   const exportHref = qs
     ? `/api/export?type=movements&${qs}`
     : "/api/export?type=movements";
-
-  const movYearOptions = useMemo(
-    () => buildYearOptions(movements, (m) => m.createdAt),
-    [movements],
-  );
-  const auditYearOptions = useMemo(
-    () => buildYearOptions(logs, (log) => log.createdAt),
-    [logs],
-  );
 
   const yearScopedMovements = useMemo(
     () => filterByYear(movements, movYearFilter, (m) => m.createdAt),
@@ -415,16 +402,6 @@ export function UnifiedLogView({
                       className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
                     />
                   </div>
-                  {movYearOptions.length > 1 ? (
-                    <YearFilterPills
-                      value={movYearFilter}
-                      onValueChange={(next) => {
-                        setMovYearFilter(next);
-                        setMovPage(1);
-                      }}
-                      options={movYearOptions}
-                    />
-                  ) : null}
                 </div>
               </>
             }
@@ -616,16 +593,6 @@ export function UnifiedLogView({
                       className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
                     />
                   </div>
-                  {auditYearOptions.length > 1 ? (
-                    <YearFilterPills
-                      value={auditYearFilter}
-                      onValueChange={(next) => {
-                        setAuditYearFilter(next);
-                        setAuditPage(1);
-                      }}
-                      options={auditYearOptions}
-                    />
-                  ) : null}
                 </div>
               </>
             }

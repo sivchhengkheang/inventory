@@ -2,8 +2,10 @@
 
 import { useTransition } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  CalendarRange,
+  Check,
   ChevronDown,
   ChevronRight,
   LogOut,
@@ -13,6 +15,7 @@ import {
   Search,
 } from "lucide-react";
 import { signOutAction } from "@/app/auth/actions";
+import { useGlobalYear } from "@/components/layout/global-year-provider";
 import { resolveHeaderContext } from "@/components/layout/nav-config";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -27,6 +30,13 @@ import {
 import type { SessionStaff } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
+const URL_RANGE_PATHS = new Set([
+  "/",
+  "/deployments",
+  "/service",
+  "/audit-log",
+]);
+
 interface TopHeaderProps {
   staff: SessionStaff;
   onOpenSearch: () => void;
@@ -40,8 +50,30 @@ export function TopHeader({
 }: TopHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [, startTransition] = useTransition();
+  const { selectedYear, setSelectedYear, yearChoices } = useGlobalYear();
   const ctx = resolveHeaderContext(pathname);
+
+  function handleYearSelect(next: string) {
+    setSelectedYear(next);
+    if (!URL_RANGE_PATHS.has(pathname)) return;
+    const params = new URLSearchParams(searchParams.toString());
+    if (next === "ALL") {
+      if ((params.get("range") ?? "").startsWith("year_")) {
+        params.delete("range");
+        params.delete("from");
+        params.delete("to");
+        const qs = params.toString();
+        router.push(qs ? `${pathname}?${qs}` : pathname);
+      }
+    } else if (/^\d{4}$/.test(next)) {
+      params.set("range", `year_${next}`);
+      params.delete("from");
+      params.delete("to");
+      router.push(`${pathname}?${params.toString()}`);
+    }
+  }
 
   function handleSignOut() {
     if (staff.isDevBypass) {
@@ -113,6 +145,54 @@ export function TopHeader({
         >
           <Search className="h-4 w-4" />
         </Button>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label="Filter app by year"
+            className={cn(
+              "clay-pill inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-white/85 px-2.5 text-xs font-medium text-slate-700 transition-all hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              selectedYear !== "ALL" && "border-sky-200 bg-sky-50/90 text-sky-800",
+            )}
+          >
+            <CalendarRange className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+            <span className="font-mono text-[11.5px] font-semibold tabular-nums">
+              {selectedYear === "ALL" ? "All Years" : selectedYear}
+            </span>
+            <ChevronDown className="h-3 w-3 shrink-0 text-slate-400" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-36">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">
+                Year Filter
+              </DropdownMenuLabel>
+              <DropdownMenuItem
+                onClick={() => handleYearSelect("ALL")}
+                className="flex items-center justify-between text-xs"
+              >
+                <span>All Years</span>
+                {selectedYear === "ALL" ? (
+                  <Check className="h-3.5 w-3.5 text-sky-600" />
+                ) : null}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {yearChoices.map((y) => {
+                const val = String(y);
+                return (
+                  <DropdownMenuItem
+                    key={y}
+                    onClick={() => handleYearSelect(val)}
+                    className="flex items-center justify-between font-mono text-xs tabular-nums"
+                  >
+                    <span>{y}</span>
+                    {selectedYear === val ? (
+                      <Check className="h-3.5 w-3.5 text-sky-600" />
+                    ) : null}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         {ctx.actionLabel && ctx.actionHref ? (
           <Link

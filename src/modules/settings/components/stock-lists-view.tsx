@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { Fragment, useMemo, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useGlobalYear } from "@/components/layout/global-year-provider";
 import { CustomSegmentDialog } from "@/components/shared/custom-segment-dialog";
 import { EditProductPricesDialog } from "@/components/shared/edit-product-prices-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -37,6 +38,7 @@ import {
 import { SpecificationsEditor } from "@/components/shared/specifications-editor";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { StyledSelect } from "@/components/shared/styled-select";
+import { YearGroupHeaderRow } from "@/components/shared/year-group";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -58,6 +60,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCategoryLabel } from "@/lib/categories";
 import { buildItemSpecsValue, extractSpecMetaFields } from "@/lib/spec-lines";
 import { cn, computeProfitLoss, formatCurrency } from "@/lib/utils";
+import { filterByYear, groupByYear } from "@/lib/year-group";
 import {
   createCatalogItemAction,
   deleteCatalogItemAction,
@@ -95,6 +98,7 @@ export interface StockListItemRow {
   deployedProfitLoss: number | null;
   hasSerialUnits: boolean;
   canDelete: boolean;
+  createdAt?: Date | string;
 }
 
 type TabKey = "items" | "categories" | "brands" | "segments";
@@ -185,6 +189,7 @@ export function StockListsView({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const { selectedYear, setSelectedYear } = useGlobalYear();
 
   const resolvedTab: TabKey =
     initialTab && VALID_TABS.has(initialTab as TabKey)
@@ -195,6 +200,9 @@ export function StockListsView({
   // Items tab state
   const [itemQuery, setItemQuery] = useState("");
   const [itemCategoryFilter, setItemCategoryFilter] = useState("ALL");
+  const [collapsedYears, setCollapsedYears] = useState<Record<string, boolean>>(
+    {},
+  );
   const [itemSortField, setItemSortField] = useState<
     "name" | "price" | "cost" | "stock" | null
   >(null);
@@ -229,8 +237,13 @@ export function StockListsView({
     }
   }
 
-  // Filter & sort items
-  const filteredItems = items
+  // Filter & sort items (auto-bucketed by createdAt year)
+  const yearScopedItems = useMemo(
+    () => filterByYear(items, selectedYear, (item) => item.createdAt),
+    [items, selectedYear],
+  );
+
+  const filteredItems = yearScopedItems
     .filter((item) => {
       const itemCatKey = item.categoryLabel || item.category;
       if (
@@ -264,6 +277,11 @@ export function StockListsView({
       }
       return (a.hqQuantity - b.hqQuantity) * mult;
     });
+
+  const groupedItems = useMemo(
+    () => groupByYear(filteredItems, (item) => item.createdAt),
+    [filteredItems],
+  );
 
   const categorySelectOptions = (() => {
     const map = new Map<string, { value: string; label: string }>();
@@ -602,7 +620,27 @@ export function StockListsView({
             }
           >
             {filteredItems.length === 0 ? (
-              <EmptyState icon={Package} title="No matching items" />
+              <EmptyState
+                icon={Package}
+                title={
+                  selectedYear !== "ALL"
+                    ? `No items added in ${selectedYear}`
+                    : "No matching items"
+                }
+                action={
+                  selectedYear !== "ALL" && items.length > 0 ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-xs"
+                      onClick={() => setSelectedYear("ALL")}
+                    >
+                      Show All Years
+                    </Button>
+                  ) : undefined
+                }
+              />
             ) : (
               <Table compact className={gridTableDenseClassName}>
                     <TableHeader>
@@ -649,111 +687,169 @@ export function StockListsView({
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredItems.map((item) => {
-                        const specTags = getItemSpecTags(item);
-                        const modelBrand =
-                          [item.model, item.brand].filter(Boolean).join(" · ") ||
-                          "—";
-                        const selected = selectedItemSet.has(item.id);
-                        const hasDeployed = item.deployedQuantity > 0;
-                        const displayedCost = item.saleCost;
-                        const unitProfitLoss =
-                          hasDeployed && item.deployedProfitLoss !== null
-                            ? item.deployedProfitLoss
-                            : computeProfitLoss(item.unitPrice, displayedCost);
+                      {groupedItems.map((group) => {
+                        const isCollapsed = Boolean(collapsedYears[group.key]);
+                        const gStock = group.items.reduce(
+                          (sum, i) => sum + (i.hqQuantity || 0),
+                          0,
+                        );
+                        const gDeployed = group.items.reduce(
+                          (sum, i) => sum + (i.deployedQuantity || 0),
+                          0,
+                        );
+
                         return (
-                          <TableRow
-                            key={item.id}
-                            data-state={selected ? "selected" : undefined}
-                            onClick={(e) => {
-                              if (!selectionMode) return;
-                              if (
-                                (e.target as HTMLElement).closest(
-                                  "button, [role='menuitem']",
-                                )
-                              ) {
-                                return;
+                          <Fragment key={group.key}>
+                            <YearGroupHeaderRow
+                              colSpan={8}
+                              yearLabel={group.label}
+                              count={group.items.length}
+                              unitLabel="items"
+                              collapsed={isCollapsed}
+                              onToggle={() =>
+                                setCollapsedYears((prev) => ({
+                                  ...prev,
+                                  [group.key]: !prev[group.key],
+                                }))
                               }
-                              toggleItemSelection(item.id);
-                            }}
-                            className={cn(
-                              "text-xs",
-                              selectionMode &&
-                                "cursor-pointer select-none hover:bg-sky-50/70",
-                              selected &&
-                                "[&>td:first-child]:shadow-[inset_3px_0_0_var(--color-sky-600)]",
-                            )}
-                          >
-                            <TableCell>
-                              <div
-                                className="truncate font-semibold text-slate-900"
-                                title={item.name}
-                              >
-                                {item.name}
-                              </div>
-                              <div
-                                className="truncate text-[11px] text-slate-400"
-                                title={modelBrand}
-                              >
-                                {modelBrand}
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <StatusBadge
-                                value={item.category}
-                                label={
-                                  item.categoryLabel ||
-                                  formatCategoryLabel(item.category)
-                                }
-                              />
-                            </TableCell>
-                            <TableCell className="whitespace-normal">
-                              <SpecTags tags={specTags} />
-                            </TableCell>
-                            <TableCell className="font-mono font-medium tabular-nums text-slate-900">
-                              {item.unitPrice ? (
-                                formatCurrency(item.unitPrice)
-                              ) : (
-                                <span className="text-slate-400">—</span>
-                              )}
-                            </TableCell>
-                            <TableCell className="font-mono font-medium tabular-nums text-slate-900">
-                              {displayedCost ? (
-                                formatCurrency(displayedCost)
-                              ) : (
-                                <span className="text-slate-400">—</span>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              <ProfitLossPill diff={unitProfitLoss} />
-                            </TableCell>
-                            <TableCell className="font-mono tabular-nums text-slate-700">
-                              {item.hqQuantity}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <div className="flex items-center justify-end gap-1.5">
-                                <button
-                                  type="button"
-                                  className={rowActionClassName}
-                                  disabled={pending}
-                                  onClick={() => openEditItemDialog(item)}
-                                >
-                                  <Pencil className="h-3 w-3" />
-                                  Edit
-                                </button>
-                                <button
-                                  type="button"
-                                  aria-label={`Delete ${item.name}`}
-                                  title={`Delete ${item.name}`}
-                                  disabled={pending}
-                                  onClick={() => setDeletingItem(item)}
-                                  className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
+                              summary={
+                                <>
+                                  <span className="font-medium text-slate-700">
+                                    {gStock} in stock
+                                  </span>
+                                  {gDeployed > 0 ? (
+                                    <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10.5px] font-medium text-sky-700">
+                                      {gDeployed} out
+                                    </span>
+                                  ) : null}
+                                </>
+                              }
+                            />
+                            {isCollapsed
+                              ? null
+                              : group.items.map((item) => {
+                                  const specTags = getItemSpecTags(item);
+                                  const modelBrand =
+                                    [item.model, item.brand]
+                                      .filter(Boolean)
+                                      .join(" · ") || "—";
+                                  const selected = selectedItemSet.has(item.id);
+                                  const hasDeployed = item.deployedQuantity > 0;
+                                  const displayedCost = item.saleCost;
+                                  const unitProfitLoss =
+                                    hasDeployed &&
+                                    item.deployedProfitLoss !== null
+                                      ? item.deployedProfitLoss
+                                      : computeProfitLoss(
+                                          item.unitPrice,
+                                          displayedCost,
+                                        );
+                                  return (
+                                    <TableRow
+                                      key={item.id}
+                                      data-state={
+                                        selected ? "selected" : undefined
+                                      }
+                                      onClick={(e) => {
+                                        if (!selectionMode) return;
+                                        if (
+                                          (e.target as HTMLElement).closest(
+                                            "button, [role='menuitem']",
+                                          )
+                                        ) {
+                                          return;
+                                        }
+                                        toggleItemSelection(item.id);
+                                      }}
+                                      className={cn(
+                                        "text-xs",
+                                        selectionMode &&
+                                          "cursor-pointer select-none hover:bg-sky-50/70",
+                                        selected &&
+                                          "[&>td:first-child]:shadow-[inset_3px_0_0_var(--color-sky-600)]",
+                                      )}
+                                    >
+                                      <TableCell>
+                                        <div
+                                          className="truncate font-semibold text-slate-900"
+                                          title={item.name}
+                                        >
+                                          {item.name}
+                                        </div>
+                                        <div
+                                          className="truncate text-[11px] text-slate-400"
+                                          title={modelBrand}
+                                        >
+                                          {modelBrand}
+                                        </div>
+                                      </TableCell>
+                                      <TableCell>
+                                        <StatusBadge
+                                          value={item.category}
+                                          label={
+                                            item.categoryLabel ||
+                                            formatCategoryLabel(item.category)
+                                          }
+                                        />
+                                      </TableCell>
+                                      <TableCell className="whitespace-normal">
+                                        <SpecTags tags={specTags} />
+                                      </TableCell>
+                                      <TableCell className="font-mono font-medium tabular-nums text-slate-900">
+                                        {item.unitPrice ? (
+                                          formatCurrency(item.unitPrice)
+                                        ) : (
+                                          <span className="text-slate-400">
+                                            —
+                                          </span>
+                                        )}
+                                      </TableCell>
+                                      <TableCell className="font-mono font-medium tabular-nums text-slate-900">
+                                        {displayedCost ? (
+                                          formatCurrency(displayedCost)
+                                        ) : (
+                                          <span className="text-slate-400">
+                                            —
+                                          </span>
+                                        )}
+                                      </TableCell>
+                                      <TableCell>
+                                        <ProfitLossPill diff={unitProfitLoss} />
+                                      </TableCell>
+                                      <TableCell className="font-mono tabular-nums text-slate-700">
+                                        {item.hqQuantity}
+                                      </TableCell>
+                                      <TableCell className="text-right">
+                                        <div className="flex items-center justify-end gap-1.5">
+                                          <button
+                                            type="button"
+                                            className={rowActionClassName}
+                                            disabled={pending}
+                                            onClick={() =>
+                                              openEditItemDialog(item)
+                                            }
+                                          >
+                                            <Pencil className="h-3 w-3" />
+                                            Edit
+                                          </button>
+                                          <button
+                                            type="button"
+                                            aria-label={`Delete ${item.name}`}
+                                            title={`Delete ${item.name}`}
+                                            disabled={pending}
+                                            onClick={() =>
+                                              setDeletingItem(item)
+                                            }
+                                            className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                                          >
+                                            <Trash2 className="h-3.5 w-3.5" />
+                                          </button>
+                                        </div>
+                                      </TableCell>
+                                    </TableRow>
+                                  );
+                                })}
+                          </Fragment>
                         );
                       })}
                     </TableBody>

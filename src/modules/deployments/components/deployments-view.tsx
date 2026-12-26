@@ -38,10 +38,8 @@ import {
   type SortDirection,
 } from "@/components/shared/sortable-head";
 import { StatusBadge } from "@/components/shared/status-badge";
-import {
-  YearFilterPills,
-  YearGroupHeaderRow,
-} from "@/components/shared/year-group";
+import { YearGroupHeaderRow } from "@/components/shared/year-group";
+import { useGlobalYear } from "@/components/layout/global-year-provider";
 import { buildExportHref } from "@/lib/export-url";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -73,11 +71,7 @@ import {
 } from "@/modules/deployments/delivery-note-items";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { calculateWarrantyEnd, formatWarrantySummary } from "@/lib/warranty";
-import {
-  buildYearOptions,
-  filterByYear,
-  groupByYear,
-} from "@/lib/year-group";
+import { filterByYear, groupByYear } from "@/lib/year-group";
 import {
   ALLOCATION_TYPES,
   getAllocationTypeMeta,
@@ -158,7 +152,7 @@ export function DeploymentsView({
   const searchParams = useSearchParams();
   const [pending, startTransition] = useTransition();
   const [typeFilter, setTypeFilter] = useState("ALL");
-  const [yearFilter, setYearFilter] = useState("ALL");
+  const { selectedYear: yearFilter } = useGlobalYear();
   const [collapsedYears, setCollapsedYears] = useState<Record<string, boolean>>(
     {},
   );
@@ -190,11 +184,6 @@ export function DeploymentsView({
   function toggleYearCollapse(key: string) {
     setCollapsedYears((prev) => ({ ...prev, [key]: !prev[key] }));
   }
-
-  const yearOptions = useMemo(
-    () => buildYearOptions(deployments, (d) => d.handoverDate),
-    [deployments],
-  );
 
   const yearScopedDeployments = useMemo(
     () => filterByYear(deployments, yearFilter, (d) => d.handoverDate),
@@ -713,14 +702,6 @@ export function DeploymentsView({
               ) : null}
             </div>
           </div>
-          {yearOptions.length > 1 ? (
-            <YearFilterPills
-              value={yearFilter}
-              onValueChange={setYearFilter}
-              options={yearOptions}
-              className="w-fit"
-            />
-          ) : null}
         </div>
 
         {filtered.length === 0 ? (
