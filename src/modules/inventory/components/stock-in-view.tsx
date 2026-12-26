@@ -966,6 +966,7 @@ export function StockInView({
           onRemoveSerial={(serial) => {
             setSerialList((prev) => prev.filter((item) => item !== serial));
           }}
+          onClearAll={() => setSerialList([])}
           onFinalAddAll={() => {
             setScannerOpen(false);
             submitStockIn(false);

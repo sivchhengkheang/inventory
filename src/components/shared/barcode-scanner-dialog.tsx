@@ -10,12 +10,13 @@ import {
 } from "react";
 import {
   AlertCircle,
-  Camera,
+  CameraOff,
   Check,
   Flashlight,
   FlashlightOff,
   ImageUp,
   Loader2,
+  RefreshCw,
   RotateCcw,
   ScanBarcode,
   X,
@@ -44,6 +45,7 @@ interface BarcodeScannerDialogProps {
   queuedSerials: string[];
   onQueueSerial: (serial: string) => void;
   onRemoveSerial: (serial: string) => void;
+  onClearAll?: () => void;
   onFinalAddAll: () => void;
   submitting?: boolean;
 }
@@ -191,6 +193,7 @@ export function BarcodeScannerDialog({
   queuedSerials,
   onQueueSerial,
   onRemoveSerial,
+  onClearAll,
   onFinalAddAll,
   submitting = false,
 }: BarcodeScannerDialogProps) {
@@ -198,6 +201,7 @@ export function BarcodeScannerDialog({
     "starting" | "ready" | "error"
   >("starting");
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraRetryKey, setCameraRetryKey] = useState(0);
   const [pendingCode, setPendingCode] = useState<string | null>(null);
   const [draftCode, setDraftCode] = useState("");
   const [pendingMultiCodes, setPendingMultiCodes] = useState<string[]>([]);
@@ -221,6 +225,7 @@ export function BarcodeScannerDialog({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const detectorRef = useRef<DetectorLike | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const queueEndRef = useRef<HTMLDivElement | null>(null);
   const pausedRef = useRef(false);
   const lastCodeRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -237,6 +242,12 @@ export function BarcodeScannerDialog({
       });
     }
   }, [hasConfirmOverlay, pendingCode]);
+
+  // Keep the latest scanned serial visible in the compact batch list
+  useEffect(() => {
+    if (!open || queuedSerials.length === 0) return;
+    queueEndRef.current?.scrollIntoView({ block: "nearest" });
+  }, [open, queuedSerials.length]);
 
   function handleDialogOpenChange(nextOpen: boolean) {
     if (!nextOpen) {
@@ -277,9 +288,7 @@ export function BarcodeScannerDialog({
         typeof navigator === "undefined" ||
         !navigator.mediaDevices?.getUserMedia
       ) {
-        setCameraError(
-          "Camera API unavailable. Make sure you opened this page over HTTPS.",
-        );
+        setCameraError("Open this page over HTTPS to use the camera.");
         setCameraState("error");
         return;
       }
@@ -436,12 +445,12 @@ export function BarcodeScannerDialog({
         const message =
           err instanceof Error
             ? err.message
-            : "Could not access camera. Check browser permissions.";
+            : "Check browser camera permissions.";
         setCameraError(
           /permission|notallowed|denied/i.test(message)
-            ? "Camera permission denied. Allow camera access in your browser settings and try again."
+            ? "Camera permission denied."
             : /notfound|no camera|device/i.test(message)
-              ? "No rear camera found on this device."
+              ? "No camera detected on this device."
               : message,
         );
         setCameraState("error");
@@ -468,7 +477,7 @@ export function BarcodeScannerDialog({
         mountedVideo.srcObject = null;
       }
     };
-  }, [open]);
+  }, [open, cameraRetryKey]);
 
   const check = useMemo(
     () =>
@@ -489,7 +498,7 @@ export function BarcodeScannerDialog({
       });
       setTorchOn(next);
     } catch {
-      toast.error("Flashlight is not available on this camera");
+      toast.error("Flash unavailable");
     }
   }
 
@@ -504,7 +513,7 @@ export function BarcodeScannerDialog({
       });
       setZoomLevel(next);
     } catch {
-      toast.error("Zoom is not supported on this camera");
+      toast.error("Zoom unavailable");
     }
   }
 
@@ -550,11 +559,11 @@ export function BarcodeScannerDialog({
 
   function handleConfirmAddToBatch() {
     if (!check.canAdd) {
-      toast.error(check.message ?? "Cannot add serial");
+      toast.error(check.message ?? "Invalid serial");
       return;
     }
     onQueueSerial(check.code);
-    toast.success(`Queued ${check.code} (${queuedSerials.length + 1} ready)`);
+    toast.success(`Queued ${check.code}`);
     setPendingCode(null);
     setDraftCode("");
     lastCodeRef.current = { code: "", at: 0 };
@@ -595,7 +604,7 @@ export function BarcodeScannerDialog({
       }
 
       if (found.length === 0) {
-        toast.error("No barcode or QR code found in the selected image");
+        toast.error("No barcode or QR code found");
         return;
       }
 
@@ -624,9 +633,7 @@ export function BarcodeScannerDialog({
       setSelectedMultiCodes(initialSelected);
     } catch (err) {
       toast.error(
-        err instanceof Error
-          ? err.message
-          : "Could not scan the uploaded image",
+        err instanceof Error ? err.message : "Could not read image",
       );
     } finally {
       setUploadingImage(false);
@@ -682,7 +689,7 @@ export function BarcodeScannerDialog({
       onQueueSerial(code);
     }
     toast.success(
-      `Queued ${toAdd.length} ${toAdd.length === 1 ? "serial" : "serials"} (${queuedSerials.length + toAdd.length} ready)`,
+      `Queued ${toAdd.length} ${toAdd.length === 1 ? "serial" : "serials"}`,
     );
     setPendingMultiCodes([]);
     setSelectedMultiCodes(new Set());
@@ -697,9 +704,21 @@ export function BarcodeScannerDialog({
     pausedRef.current = false;
   }
 
+  const existingSerialsUpper = useMemo(() => {
+    const set = new Set<string>();
+    for (const sn of existingSerials) {
+      const clean = sn.trim().toUpperCase();
+      if (clean) set.add(clean);
+    }
+    return set;
+  }, [existingSerials]);
+
   const hasStockConflict = useMemo(
-    () => queuedSerials.some((sn) => existingSerials.has(sn.trim())),
-    [queuedSerials, existingSerials],
+    () =>
+      queuedSerials.some((sn) =>
+        existingSerialsUpper.has(sn.trim().toUpperCase()),
+      ),
+    [queuedSerials, existingSerialsUpper],
   );
 
   const multiCodeEntries = useMemo(
@@ -714,22 +733,48 @@ export function BarcodeScannerDialog({
     [pendingMultiCodes, existingSerials, queuedSerials],
   );
 
+  const validMultiEntries = useMemo(
+    () => multiCodeEntries.filter((entry) => entry.status.canAdd),
+    [multiCodeEntries],
+  );
+
   const selectedValidMultiCount = useMemo(
     () =>
-      multiCodeEntries.filter(
-        (entry) => entry.status.canAdd && selectedMultiCodes.has(entry.code),
-      ).length,
-    [multiCodeEntries, selectedMultiCodes],
+      validMultiEntries.filter((entry) => selectedMultiCodes.has(entry.code))
+        .length,
+    [validMultiEntries, selectedMultiCodes],
   );
+
+  const allValidSelected =
+    validMultiEntries.length > 0 &&
+    selectedValidMultiCount === validMultiEntries.length;
+
+  function handleToggleSelectAllMulti() {
+    if (allValidSelected) {
+      setSelectedMultiCodes(new Set());
+    } else {
+      setSelectedMultiCodes(new Set(validMultiEntries.map((e) => e.code)));
+    }
+  }
 
   function openImagePicker() {
     fileInputRef.current?.click();
   }
 
+  const singleStatusText = !draftCode.trim()
+    ? "Enter serial number"
+    : check.status === "DUPLICATE_IN_BATCH"
+      ? "Already in batch"
+      : check.status === "ALREADY_IN_STOCK"
+        ? "Already in stock"
+        : check.canAdd
+          ? "Ready"
+          : (check.message ?? "Invalid serial");
+
   return (
     <Dialog open={open} onOpenChange={handleDialogOpenChange}>
       <DialogContent
-        className="max-w-lg gap-0 overflow-hidden p-0 sm:max-w-md"
+        className="w-full gap-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-0 shadow-2xl sm:max-w-[440px]"
         showCloseButton={false}
       >
         <input
@@ -739,90 +784,39 @@ export function BarcodeScannerDialog({
           multiple
           onChange={handleFileInputChange}
           className="hidden"
-          aria-label="Upload barcode or QR image"
+          aria-label="Upload image"
         />
 
-        {/* Header */}
-        <DialogHeader className="flex-row items-center justify-between gap-2 border-b border-slate-100 bg-white px-4 py-3">
-          <div className="min-w-0 space-y-0.5 text-left">
-            <DialogTitle className="flex items-center gap-1.5 truncate text-sm font-semibold text-slate-900">
-              <ScanBarcode className="h-4 w-4 shrink-0 text-sky-600" />
-              <span className="truncate">{itemName}</span>
-            </DialogTitle>
-            <p className="truncate text-[11px] text-slate-500">
-              {locationName ? `To ${locationName} · ` : ""}
-              Queued:{" "}
-              <strong className="font-mono text-slate-800">
-                {queuedSerials.length}
-              </strong>
-            </p>
+        {/* 1. Header — Item identity & dismiss */}
+        <DialogHeader className="flex-row items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2.5 text-left">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[#021C3C]">
+              <ScanBarcode className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <DialogTitle className="truncate text-sm font-semibold leading-tight text-slate-900">
+                {itemName}
+              </DialogTitle>
+              <p className="truncate text-[11px] leading-snug text-slate-500">
+                Stock In{locationName ? ` · ${locationName}` : ""}
+              </p>
+            </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {zoomSupported && cameraState === "ready" ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={handleToggleZoom}
-                aria-label={`Zoom ${zoomLevel}x`}
-                className={cn(
-                  "h-7 rounded-md px-2 font-mono text-[11px] font-semibold tabular-nums",
-                  zoomLevel === 2
-                    ? "border-sky-300 bg-sky-50 text-sky-700"
-                    : "text-slate-700",
-                )}
-              >
-                {zoomLevel}×
-              </Button>
-            ) : null}
-            {torchSupported && cameraState === "ready" ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={handleToggleTorch}
-                aria-label={torchOn ? "Turn off flash" : "Turn on flash"}
-                className="text-slate-600"
-              >
-                {torchOn ? (
-                  <FlashlightOff className="h-4 w-4 text-amber-600" />
-                ) : (
-                  <Flashlight className="h-4 w-4" />
-                )}
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={openImagePicker}
-              disabled={uploadingImage || submitting}
-              aria-label="Upload image to scan"
-              title="Upload barcode or QR image"
-              className="text-slate-600"
-            >
-              {uploadingImage ? (
-                <Loader2 className="h-4 w-4 animate-spin text-sky-600" />
-              ) : (
-                <ImageUp className="h-4 w-4" />
-              )}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => handleDialogOpenChange(false)}
-              aria-label="Close scanner"
-              className="text-slate-500"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => handleDialogOpenChange(false)}
+            aria-label="Close scanner"
+            className="shrink-0 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          >
+            <X className="h-4 w-4" />
+          </Button>
         </DialogHeader>
 
-        {/* Camera Viewport */}
+        {/* 2. Viewfinder — Camera feed + floating hardware controls */}
         <div
-          className="relative h-[320px] overflow-hidden bg-slate-950 sm:h-[360px]"
+          className="relative h-[244px] overflow-hidden bg-[#021C3C] sm:h-[268px]"
           onClick={handleTapToFocus}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
@@ -836,131 +830,185 @@ export function BarcodeScannerDialog({
             className="h-full w-full object-cover"
           />
 
-          {/* Crisp Visual Aim Frame (decoding scans the full sharp frame so nothing is missed) */}
+          {/* Precision Reticle (full frame is still decoded) */}
           {cameraState === "ready" && !hasConfirmOverlay ? (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-              <div className="relative h-28 w-full max-w-[320px] rounded-xl shadow-[0_0_0_9999px_rgba(2,6,23,0.42)]">
-                <span className="absolute top-0 left-0 h-5 w-5 rounded-tl-xl border-t-[3px] border-l-[3px] border-white" />
-                <span className="absolute top-0 right-0 h-5 w-5 rounded-tr-xl border-t-[3px] border-r-[3px] border-white" />
-                <span className="absolute bottom-0 left-0 h-5 w-5 rounded-bl-xl border-b-[3px] border-l-[3px] border-white" />
-                <span className="absolute right-0 bottom-0 h-5 w-5 rounded-br-xl border-r-[3px] border-b-[3px] border-white" />
-                <span className="absolute inset-x-4 top-1/2 h-px -translate-y-1/2 bg-sky-400/75 shadow-[0_0_8px_rgba(56,189,248,0.8)]" />
+              <div className="relative h-24 w-full max-w-[290px] rounded-xl shadow-[0_0_0_9999px_rgba(2,28,60,0.48)]">
+                <span className="absolute top-0 left-0 h-4 w-4 rounded-tl-lg border-t-2 border-l-2 border-white/95" />
+                <span className="absolute top-0 right-0 h-4 w-4 rounded-tr-lg border-t-2 border-r-2 border-white/95" />
+                <span className="absolute bottom-0 left-0 h-4 w-4 rounded-bl-lg border-b-2 border-l-2 border-white/95" />
+                <span className="absolute right-0 bottom-0 h-4 w-4 rounded-br-lg border-r-2 border-b-2 border-white/95" />
+                <span className="absolute inset-x-3.5 top-1/2 h-[1.5px] -translate-y-1/2 bg-[#38A7C8] shadow-[0_0_8px_rgba(56,167,200,0.9)]" />
               </div>
             </div>
           ) : null}
 
           {focusPulse ? (
             <span
-              className="pointer-events-none absolute h-12 w-12 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full border-2 border-amber-300/90"
+              className="pointer-events-none absolute h-11 w-11 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full border-2 border-[#FDE24A]"
               style={{ left: focusPulse.x, top: focusPulse.y }}
             />
           ) : null}
 
+          {/* Floating Viewfinder HUD */}
+          {cameraState === "ready" && !hasConfirmOverlay ? (
+            <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2">
+              <span className="pointer-events-none inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/60 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                Align barcode · Tap to focus
+              </span>
+
+              {(zoomSupported || torchSupported) ? (
+                <div
+                  className="flex items-center gap-1 rounded-full border border-white/15 bg-slate-950/60 p-0.5 backdrop-blur-md"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {zoomSupported ? (
+                    <button
+                      type="button"
+                      onClick={handleToggleZoom}
+                      aria-label={`Zoom ${zoomLevel}x`}
+                      className={cn(
+                        "h-6 rounded-full px-2 font-mono text-[11px] font-semibold tabular-nums transition-colors",
+                        zoomLevel === 2
+                          ? "bg-white text-[#021C3C]"
+                          : "text-white hover:bg-white/15",
+                      )}
+                    >
+                      {zoomLevel}×
+                    </button>
+                  ) : null}
+                  {torchSupported ? (
+                    <button
+                      type="button"
+                      onClick={handleToggleTorch}
+                      aria-label={torchOn ? "Flash off" : "Flash on"}
+                      className={cn(
+                        "flex h-6 w-6 items-center justify-center rounded-full transition-colors",
+                        torchOn
+                          ? "bg-[#FDE24A] text-[#021C3C]"
+                          : "text-white hover:bg-white/15",
+                      )}
+                    >
+                      {torchOn ? (
+                        <FlashlightOff className="h-3.5 w-3.5" />
+                      ) : (
+                        <Flashlight className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* Camera Starting State */}
           {cameraState === "starting" && !hasConfirmOverlay ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/90 text-xs text-slate-200">
-              <Loader2 className="h-5 w-5 animate-spin text-sky-400" />
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#021C3C]/95 text-xs text-slate-200">
+              <Loader2 className="h-5 w-5 animate-spin text-[#38A7C8]" />
               <span>Starting camera…</span>
             </div>
           ) : null}
 
+          {/* Camera Unavailable State */}
           {cameraState === "error" && !hasConfirmOverlay ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950 p-6 text-center text-xs text-slate-200">
-              <AlertCircle className="h-6 w-6 text-rose-400" />
-              <p className="max-w-xs leading-relaxed">
-                {cameraError ?? "Camera unavailable."}
-              </p>
-              <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#021C3C] p-6 text-center">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-slate-200">
+                <CameraOff className="h-5 w-5" />
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium text-white">
+                  Camera unavailable
+                </p>
+                <p className="max-w-[260px] text-xs text-slate-300">
+                  {cameraError ?? "Check camera permissions."}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
                 <Button
                   type="button"
                   size="sm"
-                  className="h-8 gap-1.5 text-xs"
+                  className="h-8 gap-1.5 bg-white px-3 text-xs font-medium text-[#021C3C] hover:bg-slate-100"
                   onClick={openImagePicker}
                   disabled={uploadingImage || submitting}
                 >
                   <ImageUp className="h-3.5 w-3.5" />
-                  Upload Image
+                  Upload image
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-8 border-slate-700 bg-slate-900 text-xs text-white hover:bg-slate-800 hover:text-white"
-                  onClick={() => handleDialogOpenChange(false)}
+                  className="h-8 gap-1.5 border-white/25 bg-transparent px-3 text-xs text-white hover:bg-white/10 hover:text-white"
+                  onClick={() => setCameraRetryKey((k) => k + 1)}
                 >
-                  Close & Type Manually
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Retry
                 </Button>
               </div>
             </div>
           ) : null}
 
-          {cameraState === "ready" && !hasConfirmOverlay ? (
-            <div className="pointer-events-none absolute inset-x-0 bottom-2.5 flex justify-center px-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/75 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
-                <Camera className="h-3 w-3 text-sky-400" />
-                Hold barcode inside frame · Tap to focus
-              </span>
-            </div>
-          ) : null}
-
-          {/* Drag-and-drop highlight overlay */}
+          {/* Drag-and-drop Highlight Overlay */}
           {dragActive ? (
-            <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 border-2 border-dashed border-sky-400 bg-sky-950/80 text-xs font-medium text-sky-100 backdrop-blur-[2px]">
-              <ImageUp className="h-7 w-7 text-sky-300" />
-              <span>Drop image to scan barcode or QR</span>
+            <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 border-2 border-dashed border-[#38A7C8] bg-[#021C3C]/85 text-xs font-medium text-white backdrop-blur-xs">
+              <ImageUp className="h-6 w-6 text-[#38A7C8]" />
+              <span>Drop image to scan</span>
             </div>
           ) : null}
 
-          {/* Confirm Pop-up Overlay (single code — keeps camera stream live underneath) */}
+          {/* Single Serial Confirm Overlay */}
           {pendingCode !== null ? (
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-[2px]">
-              <div className="w-full max-w-sm space-y-3 rounded-2xl border border-white/80 bg-white p-4 shadow-xl">
-                <div className="space-y-0.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-sky-700">
-                    Confirm Scanned Serial
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#021C3C]/70 p-4 backdrop-blur-xs">
+              <div className="w-full max-w-[340px] space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xl">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-slate-900">
+                    Confirm serial
                   </p>
-                  <p className="truncate text-xs text-slate-500">
-                    Adds to batch queue — nothing saved to stock yet
-                  </p>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Input
-                    ref={inputRef}
-                    value={draftCode}
-                    onChange={(e) => setDraftCode(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleConfirmAddToBatch();
-                      }
-                    }}
-                    placeholder="Serial number"
+                  <span
                     className={cn(
-                      "h-10 font-mono text-sm font-semibold",
-                      !check.canAdd &&
-                        draftCode.trim() &&
-                        "border-rose-300 bg-rose-50/50 focus-visible:ring-rose-200",
+                      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium",
+                      check.canAdd
+                        ? "bg-emerald-50 text-emerald-700"
+                        : draftCode.trim()
+                          ? "bg-rose-50 text-rose-700"
+                          : "bg-slate-100 text-slate-500",
                     )}
-                  />
-                  {!check.canAdd && check.message ? (
-                    <p className="flex items-center gap-1 text-[11px] font-medium text-rose-600">
-                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                      {check.message}
-                    </p>
-                  ) : (
-                    <p className="flex items-center gap-1 text-[11px] font-medium text-emerald-700">
-                      <Check className="h-3.5 w-3.5 shrink-0" />
-                      Ready to add to batch
-                    </p>
-                  )}
+                  >
+                    {check.canAdd ? (
+                      <Check className="h-3 w-3" />
+                    ) : draftCode.trim() ? (
+                      <AlertCircle className="h-3 w-3" />
+                    ) : null}
+                    {singleStatusText}
+                  </span>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-1">
+                <Input
+                  ref={inputRef}
+                  value={draftCode}
+                  onChange={(e) => setDraftCode(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleConfirmAddToBatch();
+                    }
+                  }}
+                  placeholder="Serial number"
+                  className={cn(
+                    "h-10 font-mono text-sm font-semibold tracking-wide",
+                    !check.canAdd &&
+                      draftCode.trim() &&
+                      "border-rose-300 bg-rose-50/40 focus-visible:ring-rose-200",
+                  )}
+                />
+
+                <div className="flex items-center justify-end gap-2">
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-9 gap-1 text-xs"
+                    className="h-8 gap-1.5 text-xs"
                     onClick={handleRescan}
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
@@ -969,32 +1017,43 @@ export function BarcodeScannerDialog({
                   <Button
                     type="button"
                     size="sm"
-                    className="h-9 gap-1 px-4 text-xs"
+                    className="h-8 gap-1.5 px-3.5 text-xs"
                     disabled={!check.canAdd}
                     onClick={handleConfirmAddToBatch}
                   >
                     <Check className="h-3.5 w-3.5" />
-                    Add & Keep Scanning
+                    Add to batch
                   </Button>
                 </div>
               </div>
             </div>
           ) : null}
 
-          {/* Multi-code Confirm Checklist Overlay (multiple barcodes or multiple uploaded images) */}
+          {/* Multiple Serials Confirm Overlay */}
           {pendingMultiCodes.length > 0 ? (
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-[2px]">
-              <div className="flex max-h-full w-full max-w-sm flex-col space-y-3 rounded-2xl border border-white/80 bg-white p-4 shadow-xl">
-                <div className="space-y-0.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-sky-700">
-                    Confirm Detected Serials ({pendingMultiCodes.length})
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Select which serials to queue into this batch
-                  </p>
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#021C3C]/75 p-3 backdrop-blur-xs">
+              <div className="flex max-h-full w-full max-w-[360px] flex-col space-y-2.5 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xl">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <p className="text-xs font-semibold text-slate-900">
+                      Select serials
+                    </p>
+                    <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-slate-700 tabular-nums">
+                      {pendingMultiCodes.length}
+                    </span>
+                  </div>
+                  {validMultiEntries.length > 1 ? (
+                    <button
+                      type="button"
+                      onClick={handleToggleSelectAllMulti}
+                      className="text-[11px] font-medium text-[#185E74] hover:underline"
+                    >
+                      {allValidSelected ? "None" : "Select all"}
+                    </button>
+                  ) : null}
                 </div>
 
-                <div className="max-h-44 space-y-1.5 overflow-y-auto pr-0.5">
+                <div className="max-h-[128px] divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
                   {multiCodeEntries.map(({ code, status }) => {
                     const checked =
                       status.canAdd && selectedMultiCodes.has(code);
@@ -1002,51 +1061,52 @@ export function BarcodeScannerDialog({
                       <label
                         key={code}
                         className={cn(
-                          "flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-xs transition-colors",
+                          "flex items-center gap-2.5 px-2.5 py-1.5 text-xs transition-colors",
                           status.canAdd
                             ? checked
-                              ? "cursor-pointer border-sky-200 bg-sky-50/70"
-                              : "cursor-pointer border-slate-200 bg-white hover:bg-slate-50"
-                            : "cursor-not-allowed border-rose-200 bg-rose-50/60 opacity-80",
+                              ? "cursor-pointer bg-sky-50/60"
+                              : "cursor-pointer bg-white hover:bg-slate-50"
+                            : "cursor-not-allowed bg-rose-50/40 opacity-80",
                         )}
                       >
                         <input
                           type="checkbox"
-                          className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                          className="h-3.5 w-3.5 rounded border-slate-300 text-[#021C3C] focus:ring-[#38A7C8]"
                           disabled={!status.canAdd}
                           checked={checked}
                           onChange={() => toggleMultiCodeSelection(code)}
                         />
-                        <span className="min-w-0 flex-1 truncate font-mono font-semibold text-slate-900">
+                        <span className="min-w-0 flex-1 truncate font-mono font-medium text-slate-900">
                           {code}
                         </span>
-                        {status.canAdd ? (
-                          <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
-                            Ready
-                          </span>
-                        ) : (
-                          <span
-                            className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-medium text-rose-700"
-                            title={status.message}
-                          >
-                            {status.status === "DUPLICATE_IN_BATCH"
+                        <span
+                          className={cn(
+                            "shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+                            status.canAdd
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-rose-50 text-rose-700",
+                          )}
+                          title={status.message}
+                        >
+                          {status.canAdd
+                            ? "Ready"
+                            : status.status === "DUPLICATE_IN_BATCH"
                               ? "In batch"
                               : status.status === "ALREADY_IN_STOCK"
                                 ? "In stock"
                                 : "Invalid"}
-                          </span>
-                        )}
+                        </span>
                       </label>
                     );
                   })}
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-0.5">
+                <div className="flex items-center justify-end gap-2">
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-9 text-xs"
+                    className="h-8 text-xs"
                     onClick={handleCancelMultiOverlay}
                   >
                     Cancel
@@ -1054,91 +1114,161 @@ export function BarcodeScannerDialog({
                   <Button
                     type="button"
                     size="sm"
-                    className="h-9 gap-1 px-4 text-xs"
+                    className="h-8 gap-1.5 px-3.5 text-xs"
                     disabled={selectedValidMultiCount === 0}
                     onClick={handleConfirmMultiAddToBatch}
                   >
                     <Check className="h-3.5 w-3.5" />
-                    Add Selected ({selectedValidMultiCount})
+                    Add selected ({selectedValidMultiCount})
                   </Button>
                 </div>
               </div>
             </div>
           ) : null}
 
-          {/* Image Upload Scanning Spinner Overlay */}
+          {/* Image Decoding Spinner */}
           {uploadingImage ? (
-            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-slate-950/80 text-xs font-medium text-slate-100 backdrop-blur-[2px]">
-              <Loader2 className="h-5 w-5 animate-spin text-sky-400" />
-              <span>Scanning image…</span>
+            <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#021C3C]/75 backdrop-blur-xs">
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-slate-950/75 px-3.5 py-1.5 text-xs font-medium text-white shadow-lg">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#38A7C8]" />
+                Scanning image…
+              </span>
             </div>
           ) : null}
         </div>
 
-        {/* Queued Batch Tray + Final Add Action */}
-        <div className="space-y-3 border-t border-slate-100 bg-white px-4 py-3">
-          {queuedSerials.length > 0 ? (
-            <div className="flex max-h-20 flex-wrap gap-1.5 overflow-y-auto">
-              {queuedSerials.map((sn) => {
-                const exists = existingSerials.has(sn.trim());
-                return (
-                  <span
-                    key={sn}
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-[11px] font-medium",
-                      exists
-                        ? "border-rose-200 bg-rose-50 text-rose-700"
-                        : "border-slate-200 bg-slate-50 text-slate-800",
-                    )}
-                  >
-                    {sn}
-                    <button
-                      type="button"
-                      onClick={() => onRemoveSerial(sn)}
-                      aria-label={`Remove ${sn}`}
-                      className="rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-rose-600"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="text-center text-[11px] text-slate-400">
-              No items queued yet. Scan barcodes or upload images to group them
-              into one Stock In.
-            </p>
-          )}
-
-          <div className="flex items-center justify-between gap-2">
+        {/* 3. Source & Queue Summary Bar */}
+        <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 bg-slate-50/80 px-4 py-2">
+          <div className="flex min-w-0 items-center gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="h-9 text-xs"
-              disabled={submitting}
-              onClick={() => handleDialogOpenChange(false)}
+              onClick={openImagePicker}
+              disabled={uploadingImage || submitting}
+              className="h-7 gap-1.5 border-slate-200 bg-white px-2.5 text-[11.5px] font-medium text-slate-700 hover:bg-slate-50"
             >
-              Done
+              <ImageUp className="h-3.5 w-3.5 text-[#185E74]" />
+              Upload image
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="h-9 px-4 text-xs"
-              disabled={
-                submitting || queuedSerials.length === 0 || hasStockConflict
-              }
-              onClick={onFinalAddAll}
-            >
-              {submitting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Check className="h-3.5 w-3.5" />
-              )}
-              Final Add ({queuedSerials.length})
-            </Button>
+            <span className="hidden truncate text-[11px] text-slate-400 sm:inline">
+              or drop file
+            </span>
           </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600">
+              Batch
+              <span
+                className={cn(
+                  "rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums",
+                  queuedSerials.length > 0
+                    ? "bg-[#021C3C] text-white"
+                    : "bg-slate-200/80 text-slate-600",
+                )}
+              >
+                {queuedSerials.length}
+              </span>
+            </span>
+            {queuedSerials.length > 0 && onClearAll ? (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={onClearAll}
+                className="text-[11px] font-medium text-rose-600 hover:underline disabled:opacity-50"
+              >
+                Clear
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        {/* 4. Structured Scanned Serial List */}
+        <div className="bg-white px-4 py-2.5">
+          {queuedSerials.length > 0 ? (
+            <div className="space-y-2">
+              {hasStockConflict ? (
+                <div className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-medium text-rose-700">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  <span>Remove duplicates already in stock</span>
+                </div>
+              ) : null}
+
+              <div className="max-h-[132px] divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200/90">
+                {queuedSerials.map((sn, index) => {
+                  const exists = existingSerialsUpper.has(
+                    sn.trim().toUpperCase(),
+                  );
+                  return (
+                    <div
+                      key={sn}
+                      className={cn(
+                        "flex items-center gap-2.5 px-3 py-1.5 text-xs",
+                        exists ? "bg-rose-50/60" : "bg-white",
+                      )}
+                    >
+                      <span className="w-5 shrink-0 font-mono text-[10.5px] text-slate-400 tabular-nums">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-mono font-medium text-slate-900">
+                        {sn}
+                      </span>
+                      {exists ? (
+                        <span className="shrink-0 rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-700">
+                          In stock
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => onRemoveSerial(sn)}
+                        aria-label={`Remove ${sn}`}
+                        className="shrink-0 rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-rose-600"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+                <div ref={queueEndRef} />
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/50 px-3 py-3 text-center">
+              <p className="text-[11.5px] text-slate-500">
+                No serials queued yet
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* 5. Footer — Commit Batch or Close */}
+        <div className="flex items-center justify-between gap-2 border-t border-slate-200/80 bg-slate-50/80 px-4 py-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-9 border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            disabled={submitting}
+            onClick={() => handleDialogOpenChange(false)}
+          >
+            Close
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            className="h-9 gap-1.5 px-4 text-xs font-medium"
+            disabled={
+              submitting || queuedSerials.length === 0 || hasStockConflict
+            }
+            onClick={onFinalAddAll}
+          >
+            {submitting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Check className="h-3.5 w-3.5" />
+            )}
+            Add to stock ({queuedSerials.length})
+          </Button>
         </div>
       </DialogContent>
     </Dialog>
