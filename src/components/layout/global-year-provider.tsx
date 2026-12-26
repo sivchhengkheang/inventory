@@ -9,12 +9,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { getRecordYear } from "@/lib/year-group";
 
 const STORAGE_KEY = "koompi-global-year";
 
 export function getDefaultYearChoices(now: Date = new Date()): number[] {
-  const currentYear = now.getFullYear();
-  return [currentYear + 1, currentYear, currentYear - 1, currentYear - 2];
+  const currentYear = getRecordYear(now) ?? now.getFullYear();
+  return [currentYear];
 }
 
 interface GlobalYearContextValue {
@@ -37,21 +38,41 @@ function isValidYearKey(value: string | null): value is string {
   return /^\d{4}$/.test(value);
 }
 
-export function GlobalYearProvider({ children }: { children: ReactNode }) {
+export function GlobalYearProvider({
+  availableYears,
+  children,
+}: {
+  availableYears?: number[];
+  children: ReactNode;
+}) {
+  const yearChoices = useMemo(() => {
+    if (availableYears && availableYears.length > 0) {
+      return Array.from(new Set(availableYears)).sort((a, b) => b - a);
+    }
+    return getDefaultYearChoices();
+  }, [availableYears]);
+
+  const validYearSet = useMemo(
+    () => new Set(yearChoices.map(String)),
+    [yearChoices],
+  );
+
   const [selectedYear, setSelectedYearState] = useState<string>("ALL");
 
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (isValidYearKey(saved)) {
+      if (isValidYearKey(saved) && (saved === "ALL" || saved === "UNKNOWN" || validYearSet.has(saved))) {
         // Sync persisted preference on client mount without blocking SSR hydration
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setSelectedYearState(saved);
+      } else if (saved) {
+        window.localStorage.removeItem(STORAGE_KEY);
       }
     } catch {
       // Ignore storage access errors in restricted browser contexts
     }
-  }, []);
+  }, [validYearSet]);
 
   const setSelectedYear = useCallback((next: string) => {
     const normalized = isValidYearKey(next) ? next : "ALL";
@@ -66,8 +87,6 @@ export function GlobalYearProvider({ children }: { children: ReactNode }) {
       // Ignore storage access errors
     }
   }, []);
-
-  const yearChoices = useMemo(() => getDefaultYearChoices(), []);
 
   const value = useMemo(
     () => ({ selectedYear, setSelectedYear, yearChoices }),

@@ -12,12 +12,14 @@ import type { SessionStaff } from "@/lib/auth";
 interface AppShellProps {
   staff: SessionStaff;
   openTicketsCount: number;
+  availableYears?: number[];
   children: ReactNode;
 }
 
 export function AppShell({
   staff,
   openTicketsCount,
+  availableYears,
   children,
 }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
@@ -25,7 +27,7 @@ export function AppShell({
   const [searchOpen, setSearchOpen] = useState(false);
 
   return (
-    <GlobalYearProvider>
+    <GlobalYearProvider availableYears={availableYears}>
       <div className="ui-canvas flex h-dvh overflow-hidden print:h-auto print:overflow-visible print:bg-white">
         <div className="hidden h-full md:block print:hidden">
           <AppSidebar

@@ -68,6 +68,28 @@ export function extractAvailableYears<T>(
 }
 
 /**
+ * Returns sorted descending list containing the current calendar year (Cambodia timezone)
+ * plus only years that actually appear in the provided record dates.
+ */
+export function collectAvailableYears(
+  dates: ReadonlyArray<Date | string | null | undefined>,
+  now: Date = new Date(),
+): number[] {
+  const years = new Set<number>();
+  const currentYear = getRecordYear(now);
+  if (currentYear !== null) {
+    years.add(currentYear);
+  }
+  for (const date of dates) {
+    const year = getRecordYear(date);
+    if (year !== null) {
+      years.add(year);
+    }
+  }
+  return Array.from(years).sort((a, b) => b - a);
+}
+
+/**
  * Builds pill filter options (`All Years`, `2027`, `2026`, ...) with counts.
  */
 export function buildYearOptions<T>(
