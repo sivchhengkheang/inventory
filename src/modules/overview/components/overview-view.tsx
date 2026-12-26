@@ -15,7 +15,6 @@ import {
   Send,
   Wrench,
 } from "lucide-react";
-import { DateRangeFilter } from "@/components/shared/date-range-filter";
 import { PageHeader } from "@/components/shared/page-palette";
 import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -208,7 +207,6 @@ export function OverviewView({
         title="Overview"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <DateRangeFilter />
             <DropdownMenu>
               <DropdownMenuTrigger
                 className={cn(

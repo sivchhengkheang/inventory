@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { InlineCopyIcon } from "@/components/shared/copy-button";
-import { DateRangeFilter } from "@/components/shared/date-range-filter";
 import {
   CancellationNoteSheet,
   DeliveryNoteSheet,
@@ -550,7 +549,6 @@ export function DeploymentsView({
         title="Deployments"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <DateRangeFilter />
             <a
               href={buildExportHref("allocations", searchParams)}
               className={cn(

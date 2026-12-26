@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Download, Search, ShieldCheck, X } from "lucide-react";
-import { DateRangeFilter } from "@/components/shared/date-range-filter";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   CodePill,
@@ -130,7 +129,6 @@ export function LedgerView({ movements }: { movements: MovementRow[] }) {
         title="Movement Log"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <DateRangeFilter />
             <a
               href={exportHref}
               className={cn(

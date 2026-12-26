@@ -14,7 +14,6 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { DateRangeFilter } from "@/components/shared/date-range-filter";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   CodePill,
@@ -272,7 +271,6 @@ export function ServiceBoard({
         title="Service"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <DateRangeFilter />
             <a
               href={buildExportHref("service", searchParams)}
               className={cn(

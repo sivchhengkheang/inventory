@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 
 interface DateRangeFilterProps {
   preserveParams?: Record<string, string | undefined>;
+  align?: "start" | "end";
   className?: string;
 }
 
@@ -74,12 +75,13 @@ function sameDay(a: Date | undefined, b: Date | undefined): boolean {
 
 export function DateRangeFilter({
   preserveParams,
+  align = "start",
   className,
 }: DateRangeFilterProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { yearChoices } = useGlobalYear();
+  const { setSelectedYear, yearChoices } = useGlobalYear();
 
   const active = resolveDateRange({
     range: searchParams.get("range") ?? undefined,
@@ -157,6 +159,17 @@ export function DateRangeFilter({
       }
     }
 
+    const yearMatch = /^year_(\d{4})$/.exec(draftPreset);
+    if (yearMatch) {
+      setSelectedYear(yearMatch[1]);
+    } else if (draftPreset === "this_year") {
+      setSelectedYear(String(new Date().getFullYear()));
+    } else if (draftPreset === "last_year") {
+      setSelectedYear(String(new Date().getFullYear() - 1));
+    } else {
+      setSelectedYear("ALL");
+    }
+
     if (draftPreset === "all") {
       params.delete("range");
       params.delete("from");
@@ -207,19 +220,31 @@ export function DateRangeFilter({
   return (
     <Popover.Root open={open} onOpenChange={handleOpenChange}>
       <Popover.Trigger
+        aria-label="Filter by date or year"
         className={cn(
-          "clay-pill inline-flex h-8.5 items-center gap-2 rounded-full border border-white/85 px-3 text-xs text-slate-700 transition-all hover:text-slate-900 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "clay-pill inline-flex h-8.5 items-center gap-1.5 rounded-full border border-white/85 px-2.5 text-xs text-slate-700 transition-all hover:text-slate-900 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2 sm:px-3",
+          active.preset !== "all" && "border-sky-200 bg-sky-50/90 text-sky-900",
           className
         )}
       >
-        <CalendarDays className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-        <span className="font-medium text-zinc-900">
+        <CalendarDays
+          className={cn(
+            "h-3.5 w-3.5 shrink-0",
+            active.preset !== "all" ? "text-sky-600" : "text-zinc-500"
+          )}
+        />
+        <span
+          className={cn(
+            "font-medium whitespace-nowrap",
+            active.preset !== "all" ? "text-sky-900" : "text-zinc-900"
+          )}
+        >
           {active.preset === "custom" ? "Custom" : active.label}
         </span>
-        {active.preset !== "all" ? (
+        {active.preset !== "all" && !active.preset.startsWith("year_") ? (
           <>
-            <span className="h-3.5 w-px bg-zinc-200" />
-            <span className="font-mono text-[11px] text-zinc-500">
+            <span className="hidden h-3.5 w-px bg-sky-200/80 xl:inline-block" />
+            <span className="hidden font-mono text-[11px] whitespace-nowrap text-sky-700/85 xl:inline-block">
               {active.displayRange}
             </span>
           </>
@@ -229,7 +254,7 @@ export function DateRangeFilter({
 
       <Popover.Portal>
         <Popover.Positioner
-          align="start"
+          align={align}
           side="bottom"
           sideOffset={6}
           className="z-50"

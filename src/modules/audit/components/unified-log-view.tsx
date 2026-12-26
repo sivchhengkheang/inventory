@@ -8,7 +8,6 @@ import {
   Search,
   ShieldCheck,
 } from "lucide-react";
-import { DateRangeFilter } from "@/components/shared/date-range-filter";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   CodePill,
@@ -336,7 +335,6 @@ export function UnifiedLogView({
         actions={
           activeTab === "movements" ? (
             <div className="flex flex-wrap items-center gap-2">
-              <DateRangeFilter />
               <a
                 href={exportHref}
                 className={cn(
