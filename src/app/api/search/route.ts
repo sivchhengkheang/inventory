@@ -70,14 +70,16 @@ export async function GET(request: NextRequest) {
       type: "component" as const,
       id: c.id,
       label: c.serialNumber,
-      sublabel: `${c.item.name} · ${c.status}`,
+      sublabel: c.item.name,
+      status: c.status,
       href: `/inventory/units/${encodeURIComponent(c.serialNumber)}`,
     })),
     ...tickets.map((t) => ({
       type: "ticket" as const,
       id: t.id,
       label: t.ticketNo,
-      sublabel: `${t.school?.name ?? t.recipientName ?? "External"} · ${t.status}`,
+      sublabel: t.school?.name ?? t.recipientName ?? "External",
+      status: t.status,
       href: `/service/${t.id}`,
     })),
     ...schools.map((s) => ({

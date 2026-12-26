@@ -10,6 +10,7 @@ import {
   Menu,
   Palette,
   Plus,
+  ScanBarcode,
   Search,
 } from "lucide-react";
 import { signOutAction } from "@/app/auth/actions";
@@ -31,12 +32,14 @@ import { cn } from "@/lib/utils";
 interface TopHeaderProps {
   staff: SessionStaff;
   onOpenSearch: () => void;
+  onOpenScan?: () => void;
   onOpenMobileMenu: () => void;
 }
 
 export function TopHeader({
   staff,
   onOpenSearch,
+  onOpenScan,
   onOpenMobileMenu,
 }: TopHeaderProps) {
   const pathname = usePathname();
@@ -90,19 +93,30 @@ export function TopHeader({
         </nav>
       </div>
 
-      <button
-        type="button"
-        onClick={onOpenSearch}
-        className="clay-inset hidden h-9 w-64 shrink-0 items-center justify-between gap-2 border px-3 text-[13px] text-slate-400 transition-colors hover:border-slate-300 hover:text-slate-600 md:flex lg:w-80"
-      >
-        <span className="flex min-w-0 items-center gap-2">
+      <div className="clay-inset hidden h-9 w-64 shrink-0 items-center gap-1 border pr-1.5 pl-3 transition-colors hover:border-slate-300 md:flex lg:w-80">
+        <button
+          type="button"
+          onClick={onOpenSearch}
+          className="flex min-w-0 flex-1 items-center gap-2 text-left text-[13px] text-slate-400 transition-colors hover:text-slate-600"
+        >
           <Search className="h-4 w-4 shrink-0" />
           <span className="truncate">Search serial, ticket, school…</span>
-        </span>
-        <kbd className="rounded-md border border-slate-200 bg-white px-1.5 py-px font-sans text-[10.5px] font-medium text-slate-500">
+        </button>
+        {onOpenScan ? (
+          <button
+            type="button"
+            onClick={onOpenScan}
+            aria-label="Scan barcode or QR to search"
+            title="Scan barcode or QR"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-[#021C3C]"
+          >
+            <ScanBarcode className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
+        <kbd className="shrink-0 rounded-md border border-slate-200 bg-white px-1.5 py-px font-sans text-[10.5px] font-medium text-slate-500">
           Ctrl K
         </kbd>
-      </button>
+      </div>
 
       <div className="flex flex-1 items-center justify-end gap-2">
         <Button

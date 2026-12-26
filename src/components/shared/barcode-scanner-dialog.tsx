@@ -31,6 +31,16 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
+  createBestBarcodeDetector,
+  decodeCodesFromImageFile,
+  DECODE_INTERVAL_MS,
+  formatCameraError,
+  isImageFile,
+  MAX_DECODE_WIDTH,
+  type DetectorLike,
+  type TrackCapabilitiesWithExtras,
+} from "@/lib/barcode-detector";
+import {
   normalizeScannedSerial,
   validateScannedSerial,
 } from "@/lib/barcode-scan";
@@ -48,140 +58,6 @@ interface BarcodeScannerDialogProps {
   onClearAll?: () => void;
   onFinalAddAll: () => void;
   submitting?: boolean;
-}
-
-interface DetectorLike {
-  detect: (
-    image: ImageBitmapSource,
-  ) => Promise<Array<{ rawValue?: string }>>;
-}
-
-interface TrackCapabilitiesWithExtras extends MediaTrackCapabilities {
-  torch?: boolean;
-  zoom?: { min: number; max: number; step?: number };
-  focusMode?: string[];
-}
-
-const TARGET_FORMATS = [
-  "code_128",
-  "code_39",
-  "ean_13",
-  "ean_8",
-  "upc_a",
-  "upc_e",
-  "qr_code",
-] as const;
-
-const MAX_DECODE_WIDTH = 1280;
-const DECODE_INTERVAL_MS = 80;
-
-async function createBestBarcodeDetector(): Promise<{
-  detector: DetectorLike;
-  engine: "native" | "wasm";
-}> {
-  // Prefer hardware-accelerated native BarcodeDetector when it supports 1D barcodes (e.g. Android Chrome)
-  const nativeCtor = (
-    window as unknown as {
-      BarcodeDetector?: {
-        getSupportedFormats?: () => Promise<string[]>;
-        new (opts?: { formats?: string[] }): DetectorLike;
-      };
-    }
-  ).BarcodeDetector;
-
-  if (nativeCtor && typeof nativeCtor.getSupportedFormats === "function") {
-    try {
-      const supported = await nativeCtor.getSupportedFormats();
-      if (supported.includes("code_128") && supported.includes("ean_13")) {
-        const usable = TARGET_FORMATS.filter((fmt) => supported.includes(fmt));
-        return {
-          detector: new nativeCtor({ formats: usable }),
-          engine: "native",
-        };
-      }
-    } catch {
-      // Fall through to self-hosted ZXing-CPP WASM
-    }
-  }
-
-  // Self-hosted C++ ZXing-CPP WebAssembly (works on iOS Safari / Brave without CDN blocks)
-  const { BarcodeDetector, prepareZXingModule } = await import(
-    "barcode-detector/ponyfill"
-  );
-  prepareZXingModule({
-    overrides: {
-      locateFile: (path: string, prefix: string) =>
-        path.endsWith(".wasm") ? "/wasm/zxing_reader.wasm" : prefix + path,
-    },
-  });
-
-  return {
-    detector: new BarcodeDetector({ formats: [...TARGET_FORMATS] }),
-    engine: "wasm",
-  };
-}
-
-const MAX_IMAGE_DECODE_SIDE = 2000;
-
-async function decodeCodesFromImageFile(
-  file: File,
-  detector: DetectorLike,
-): Promise<string[]> {
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return [];
-
-  let width = 0;
-  let height = 0;
-  let drawSource: CanvasImageSource | null = null;
-  let bitmap: ImageBitmap | null = null;
-  let objectUrl: string | null = null;
-
-  try {
-    if (typeof createImageBitmap === "function") {
-      bitmap = await createImageBitmap(file);
-      width = bitmap.width;
-      height = bitmap.height;
-      drawSource = bitmap;
-    } else {
-      objectUrl = URL.createObjectURL(file);
-      const img = new Image();
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error("Could not load selected image"));
-        img.src = objectUrl!;
-      });
-      width = img.naturalWidth || img.width;
-      height = img.naturalHeight || img.height;
-      drawSource = img;
-    }
-
-    if (!drawSource || width <= 0 || height <= 0) return [];
-
-    const maxSide = Math.max(width, height);
-    const scale = maxSide > MAX_IMAGE_DECODE_SIDE ? MAX_IMAGE_DECODE_SIDE / maxSide : 1;
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-    ctx.drawImage(drawSource, 0, 0, canvas.width, canvas.height);
-
-    const results = await detector.detect(canvas);
-    const seen = new Set<string>();
-    const codes: string[] = [];
-    for (const item of results) {
-      const clean = normalizeScannedSerial(item.rawValue);
-      if (!clean) continue;
-      const key = clean.toUpperCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      codes.push(clean);
-    }
-    return codes;
-  } finally {
-    bitmap?.close();
-    if (objectUrl) {
-      URL.revokeObjectURL(objectUrl);
-    }
-  }
 }
 
 export function BarcodeScannerDialog({
@@ -442,17 +318,7 @@ export function BarcodeScannerDialog({
         void tick();
       } catch (err) {
         if (cancelled) return;
-        const message =
-          err instanceof Error
-            ? err.message
-            : "Check browser camera permissions.";
-        setCameraError(
-          /permission|notallowed|denied/i.test(message)
-            ? "Camera permission denied."
-            : /notfound|no camera|device/i.test(message)
-              ? "No camera detected on this device."
-              : message,
-        );
+        setCameraError(formatCameraError(err));
         setCameraState("error");
       }
     }
@@ -571,11 +437,7 @@ export function BarcodeScannerDialog({
   }
 
   async function handleScanImageFiles(files: File[]) {
-    const imageFiles = files.filter(
-      (f) =>
-        f.type.startsWith("image/") ||
-        /\.(png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(f.name),
-    );
+    const imageFiles = files.filter(isImageFile);
     if (imageFiles.length === 0) {
       toast.error("Select an image file (JPG, PNG, HEIC, WebP)");
       return;

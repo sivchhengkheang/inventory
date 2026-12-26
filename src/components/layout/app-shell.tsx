@@ -25,6 +25,7 @@ export function AppShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
 
   return (
     <GlobalYearProvider availableYears={availableYears}>
@@ -57,6 +58,7 @@ export function AppShell({
             <TopHeader
               staff={staff}
               onOpenSearch={() => setSearchOpen(true)}
+              onOpenScan={() => setScanOpen(true)}
               onOpenMobileMenu={() => setMobileOpen(true)}
             />
           </div>
@@ -65,7 +67,12 @@ export function AppShell({
           </main>
         </div>
 
-        <CommandSearch open={searchOpen} onOpenChange={setSearchOpen} />
+        <CommandSearch
+          open={searchOpen}
+          onOpenChange={setSearchOpen}
+          scanOpen={scanOpen}
+          onScanOpenChange={setScanOpen}
+        />
         <SessionKeepAlive enabled={!staff.isDevBypass} />
       </div>
     </GlobalYearProvider>
