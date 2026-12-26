@@ -128,7 +128,7 @@ describe("year-group helpers", () => {
     ]);
   });
 
-  it("collectAvailableYears shows only current year and years with data", () => {
+  it("collectAvailableYears shows only current year and past years with data (hides future years)", () => {
     const now2026 = new Date("2026-12-26T02:00:00.000Z");
     // No data yet: only current year (no empty 2024/2025/2027)
     expect(collectAvailableYears([], now2026)).toEqual([2026]);
@@ -136,12 +136,16 @@ describe("year-group helpers", () => {
     expect(collectAvailableYears(["2026-03-10", "2026-11-01"], now2026)).toEqual([
       2026,
     ]);
-    // Record dated in 2027 adds 2027 automatically
+    // Future 2027 record stays hidden while still in 2026
     expect(collectAvailableYears(["2026-03-10", "2027-01-15"], now2026)).toEqual([
-      2027,
       2026,
     ]);
-    // Moving to 2027 automatically adds 2027 while keeping 2026 (which has data)
+    // Past 2025 record with real data IS shown
+    expect(collectAvailableYears(["2025-09-01", "2026-03-10"], now2026)).toEqual([
+      2026,
+      2025,
+    ]);
+    // Moving to 2027 automatically shows 2027 while keeping 2026 (which has data)
     const now2027 = new Date("2027-01-02T02:00:00.000Z");
     expect(collectAvailableYears(["2026-03-10"], now2027)).toEqual([2027, 2026]);
   });

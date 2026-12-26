@@ -45,21 +45,16 @@ const MONTH_NAMES = [
   "December",
 ];
 
-interface CalendarCell {
-  date: Date;
-  inMonth: boolean;
-}
-
-function buildMonthCells(year: number, month: number): CalendarCell[] {
+function buildMonthCells(year: number, month: number): Array<Date | null> {
   const firstDay = new Date(year, month, 1);
   const startOffset = firstDay.getDay();
-  const cells: CalendarCell[] = [];
-  for (let i = 0; i < 42; i++) {
-    const d = new Date(year, month, 1 - startOffset + i);
-    cells.push({
-      date: d,
-      inMonth: d.getMonth() === month && d.getFullYear() === year,
-    });
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const cells: Array<Date | null> = [];
+  for (let i = 0; i < startOffset; i++) {
+    cells.push(null);
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    cells.push(new Date(year, month, day));
   }
   return cells;
 }
@@ -239,7 +234,13 @@ export function DateRangeFilter({
             active.preset !== "all" ? "text-sky-900" : "text-zinc-900"
           )}
         >
-          {active.preset === "custom" ? "Custom" : active.label}
+          {active.preset === "custom"
+            ? "Custom"
+            : active.preset === "this_year"
+              ? String(today.getFullYear())
+              : active.preset === "last_year"
+                ? String(today.getFullYear() - 1)
+                : active.label}
         </span>
         {active.preset !== "all" && !active.preset.startsWith("year_") ? (
           <>
@@ -284,44 +285,54 @@ export function DateRangeFilter({
                     </button>
                   );
                 })}
-                {yearChoices.length > 0 ? (
-                  <div className="mt-1 hidden border-t border-slate-200/70 pt-2 sm:block">
-                    <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                      By Year
-                    </p>
-                    <div className="flex flex-wrap gap-1 px-1">
-                      {yearChoices.map((y) => {
-                        const presetKey = `year_${y}` as Exclude<
-                          DateRangePreset,
-                          "custom"
-                        >;
-                        const isSelected = draftPreset === presetKey;
-                        return (
-                          <button
-                            key={y}
-                            type="button"
-                            onClick={() => selectPreset(presetKey)}
-                            className={cn(
-                              "flex h-7 min-w-12 flex-1 items-center justify-center rounded-lg px-2 font-mono text-[11px] font-medium tabular-nums transition-all",
-                              isSelected
-                                ? "clay-pill ui-nav-active border border-white/85 font-semibold text-slate-900"
-                                : "text-slate-600 hover:bg-slate-200/50 hover:text-slate-900"
-                            )}
-                          >
-                            {y}
-                          </button>
-                        );
-                      })}
+                {(() => {
+                  const visibleYears = yearChoices.filter(
+                    (y) => y <= today.getFullYear(),
+                  );
+                  if (visibleYears.length === 0) return null;
+                  return (
+                    <div className="flex w-full flex-wrap items-center gap-1 border-t border-slate-200/70 pt-1.5 sm:mt-1 sm:block sm:pt-2">
+                      <p className="hidden px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400 sm:block">
+                        Year
+                      </p>
+                      <div className="flex flex-wrap gap-1 sm:px-1">
+                        {visibleYears.map((y) => {
+                          const presetKey = `year_${y}` as Exclude<
+                            DateRangePreset,
+                            "custom"
+                          >;
+                          const isSelected = draftPreset === presetKey;
+                          return (
+                            <button
+                              key={y}
+                              type="button"
+                              onClick={() => selectPreset(presetKey)}
+                              className={cn(
+                                "flex h-7.5 min-w-14 items-center justify-center rounded-xl px-2.5 font-mono text-xs font-medium tabular-nums transition-all sm:h-7 sm:flex-1 sm:rounded-lg sm:text-[11px]",
+                                isSelected
+                                  ? "clay-pill ui-nav-active border border-white/85 font-semibold text-slate-900"
+                                  : "text-slate-600 hover:bg-slate-200/50 hover:text-slate-900"
+                              )}
+                            >
+                              {y}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                ) : null}
+                  );
+                })()}
               </div>
 
               {/* Right Dual-Month Calendar + Footer */}
               <div className="flex flex-1 flex-col justify-between">
-                <div className="grid grid-cols-1 gap-5 p-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 p-3 sm:grid-cols-2 sm:gap-5 sm:p-4">
                   {months.map((m) => {
                     const cells = buildMonthCells(m.year, m.month);
+                    const isAtCurrentMonth =
+                      m.year > today.getFullYear() ||
+                      (m.year === today.getFullYear() &&
+                        m.month >= today.getMonth());
                     return (
                       <div key={`${m.year}-${m.month}`} className="space-y-2.5">
                         <div className="flex items-center justify-between">
@@ -345,9 +356,10 @@ export function DateRangeFilter({
                           {m.side === "right" ? (
                             <button
                               type="button"
+                              disabled={isAtCurrentMonth}
                               onClick={() => shiftMonths(1)}
                               aria-label="Next month"
-                              className="flex h-6 w-6 items-center justify-center rounded text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                              className="flex h-6 w-6 items-center justify-center rounded text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
                             >
                               <ChevronRight className="h-3.5 w-3.5" />
                             </button>
@@ -366,8 +378,17 @@ export function DateRangeFilter({
                             </span>
                           ))}
 
-                          {cells.map((cell) => {
-                            const dayStart = startOfDay(cell.date);
+                          {cells.map((cell, idx) => {
+                            if (!cell) {
+                              return (
+                                <div
+                                  key={`empty-${m.year}-${m.month}-${idx}`}
+                                  className="h-7"
+                                />
+                              );
+                            }
+
+                            const dayStart = startOfDay(cell);
                             const isFuture =
                               dayStart.getTime() > today.getTime();
                             const rangeStart = draftFrom
@@ -404,21 +425,19 @@ export function DateRangeFilter({
                                 <button
                                   type="button"
                                   disabled={isFuture}
-                                  onClick={() => handleDayClick(cell.date)}
+                                  onClick={() => handleDayClick(cell)}
                                   className={cn(
                                     "relative z-10 flex h-7 w-7 items-center justify-center rounded-full font-mono text-[11px] tabular-nums transition-colors",
                                     isEdge
                                       ? "bg-blue-600 font-semibold text-white"
                                       : isFuture
-                                        ? "cursor-not-allowed text-zinc-300 line-through"
-                                        : cell.inMonth
-                                          ? inRange
-                                            ? "font-medium text-blue-900 hover:bg-blue-100"
-                                            : "text-zinc-800 hover:bg-zinc-100"
-                                          : "text-zinc-300 hover:bg-zinc-50"
+                                        ? "cursor-not-allowed text-zinc-300"
+                                        : inRange
+                                          ? "font-medium text-blue-900 hover:bg-blue-100"
+                                          : "text-zinc-800 hover:bg-zinc-100"
                                   )}
                                 >
-                                  {cell.date.getDate()}
+                                  {cell.getDate()}
                                 </button>
                               </div>
                             );

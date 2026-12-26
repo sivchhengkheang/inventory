@@ -69,7 +69,8 @@ export function extractAvailableYears<T>(
 
 /**
  * Returns sorted descending list containing the current calendar year (Cambodia timezone)
- * plus only years that actually appear in the provided record dates.
+ * plus past years that actually appear in the provided record dates.
+ * Future years are hidden until the calendar reaches them.
  */
 export function collectAvailableYears(
   dates: ReadonlyArray<Date | string | null | undefined>,
@@ -82,7 +83,7 @@ export function collectAvailableYears(
   }
   for (const date of dates) {
     const year = getRecordYear(date);
-    if (year !== null) {
+    if (year !== null && (currentYear === null || year <= currentYear)) {
       years.add(year);
     }
   }

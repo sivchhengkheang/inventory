@@ -41,8 +41,6 @@ export const DATE_RANGE_PRESETS: Array<{
   { value: "90d", label: "Last 90 days" },
   { value: "this_month", label: "This month" },
   { value: "last_month", label: "Last month" },
-  { value: "this_year", label: "This year" },
-  { value: "last_year", label: "Last year" },
   { value: "12m", label: "Last 12 months" },
 ];
 
