@@ -62,11 +62,18 @@ export function BarcodeScannerDialog({
   const [draftCode, setDraftCode] = useState("");
   const [torchSupported, setTorchSupported] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
+  const [zoomSupported, setZoomSupported] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState<1 | 2>(1);
+  const [zoomMax, setZoomMax] = useState(2);
+  const [focusPulse, setFocusPulse] = useState<{ x: number; y: number } | null>(
+    null,
+  );
 
   const scannerRef = useRef<{
     stop: () => Promise<void>;
     clear: () => void;
     applyVideoConstraints?: (constraints: MediaTrackConstraints) => Promise<void>;
+    getRunningTrackSettings?: () => MediaTrackSettings;
   } | null>(null);
   const pausedRef = useRef(false);
   const lastCodeRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
@@ -88,6 +95,9 @@ export function BarcodeScannerDialog({
       setDraftCode("");
       setTorchOn(false);
       setTorchSupported(false);
+      setZoomSupported(false);
+      setZoomLevel(1);
+      setFocusPulse(null);
       setCameraError(null);
       setCameraState("starting");
       lastCodeRef.current = { code: "", at: 0 };
@@ -107,10 +117,16 @@ export function BarcodeScannerDialog({
       clear: () => void;
       isScanning?: boolean;
       applyVideoConstraints?: (constraints: MediaTrackConstraints) => Promise<void>;
+      getRunningTrackSettings?: () => MediaTrackSettings;
       getRunningTrackCameraCapabilities?: () => {
         torchFeature?: () => {
           isSupported?: () => boolean;
           apply?: (val: boolean) => Promise<void>;
+        };
+        zoomFeature?: () => {
+          isSupported?: () => boolean;
+          max?: () => number;
+          apply?: (val: number) => Promise<void>;
         };
       };
     } | null = null;
@@ -140,18 +156,18 @@ export function BarcodeScannerDialog({
 
         const qr = new Html5Qrcode(SCANNER_REGION_ID, {
           verbose: false,
+          // Use hardware-accelerated BarcodeDetector on Android Chrome; falls back to ZXing on iOS Safari
+          experimentalFeatures: {
+            useBarCodeDetectorIfSupported: true,
+          },
+          // Focused list of common hardware/retail formats for significantly faster decoding
           formatsToSupport: [
             Html5QrcodeSupportedFormats.CODE_128,
             Html5QrcodeSupportedFormats.CODE_39,
-            Html5QrcodeSupportedFormats.CODE_93,
             Html5QrcodeSupportedFormats.EAN_13,
             Html5QrcodeSupportedFormats.EAN_8,
             Html5QrcodeSupportedFormats.UPC_A,
-            Html5QrcodeSupportedFormats.UPC_E,
-            Html5QrcodeSupportedFormats.ITF,
-            Html5QrcodeSupportedFormats.CODABAR,
             Html5QrcodeSupportedFormats.QR_CODE,
-            Html5QrcodeSupportedFormats.DATA_MATRIX,
           ],
         });
         instance = qr;
@@ -160,13 +176,18 @@ export function BarcodeScannerDialog({
         await qr.start(
           { facingMode: "environment" },
           {
-            fps: 12,
-            qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
-              const w = Math.min(300, Math.floor(viewfinderWidth * 0.85));
-              const h = Math.min(180, Math.floor(viewfinderHeight * 0.45));
-              return { width: Math.max(160, w), height: Math.max(100, h) };
+            fps: 20,
+            disableFlip: true,
+            videoConstraints: {
+              facingMode: { ideal: "environment" },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
             },
-            aspectRatio: 1.333,
+            qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
+              const w = Math.min(340, Math.floor(viewfinderWidth * 0.9));
+              const h = Math.min(140, Math.floor(viewfinderHeight * 0.4));
+              return { width: Math.max(200, w), height: Math.max(96, h) };
+            },
           },
           (decodedText: string) => {
             if (cancelled || pausedRef.current) return;
@@ -205,12 +226,33 @@ export function BarcodeScannerDialog({
           return;
         }
 
+        // Request continuous autofocus for sharper close-up barcode reading
+        try {
+          await qr.applyVideoConstraints({
+            advanced: [
+              { focusMode: "continuous" } as unknown as MediaTrackConstraintSet,
+            ],
+          });
+        } catch {
+          // Ignore on browsers that don't expose focusMode (e.g. older Safari)
+        }
+
         try {
           const caps = qr.getRunningTrackCameraCapabilities?.();
           const torch = caps?.torchFeature?.();
           setTorchSupported(Boolean(torch?.isSupported?.()));
+
+          const zoom = caps?.zoomFeature?.();
+          if (zoom?.isSupported?.()) {
+            const max = typeof zoom.max === "function" ? zoom.max() : 2;
+            if (max >= 1.5) {
+              setZoomSupported(true);
+              setZoomMax(Math.min(2, max));
+            }
+          }
         } catch {
           setTorchSupported(false);
+          setZoomSupported(false);
         }
 
         setCameraState("ready");
@@ -280,6 +322,54 @@ export function BarcodeScannerDialog({
     }
   }
 
+  async function handleToggleZoom() {
+    const active = scannerRef.current;
+    if (!active?.applyVideoConstraints) return;
+    const next: 1 | 2 = zoomLevel === 1 ? 2 : 1;
+    const target = next === 2 ? zoomMax : 1;
+    try {
+      await active.applyVideoConstraints({
+        advanced: [{ zoom: target } as unknown as MediaTrackConstraintSet],
+      });
+      setZoomLevel(next);
+    } catch {
+      toast.error("Zoom is not supported on this camera");
+    }
+  }
+
+  async function handleTapToFocus(e: React.MouseEvent<HTMLDivElement>) {
+    if (cameraState !== "ready" || pendingCode !== null) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    setFocusPulse({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    });
+    window.setTimeout(() => {
+      setFocusPulse(null);
+    }, 600);
+
+    const active = scannerRef.current;
+    if (!active?.applyVideoConstraints) return;
+    try {
+      await active.applyVideoConstraints({
+        advanced: [
+          { focusMode: "single-shot" } as unknown as MediaTrackConstraintSet,
+        ],
+      });
+      window.setTimeout(() => {
+        void active
+          .applyVideoConstraints?.({
+            advanced: [
+              { focusMode: "continuous" } as unknown as MediaTrackConstraintSet,
+            ],
+          })
+          .catch(() => {});
+      }, 300);
+    } catch {
+      // Ignore on browsers that don't allow programmatic focus control
+    }
+  }
+
   function handleRescan() {
     setPendingCode(null);
     setDraftCode("");
@@ -327,6 +417,18 @@ export function BarcodeScannerDialog({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            {zoomSupported && cameraState === "ready" ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={handleToggleZoom}
+                aria-label={`Zoom ${zoomLevel}x`}
+                className="h-7 rounded-md px-2 font-mono text-[11px] font-semibold tabular-nums text-slate-700"
+              >
+                {zoomLevel}×
+              </Button>
+            ) : null}
             {torchSupported && cameraState === "ready" ? (
               <Button
                 type="button"
@@ -357,11 +459,21 @@ export function BarcodeScannerDialog({
         </DialogHeader>
 
         {/* Camera Viewport */}
-        <div className="relative bg-slate-950">
+        <div
+          className="relative h-[320px] overflow-hidden bg-slate-950 sm:h-[360px]"
+          onClick={handleTapToFocus}
+        >
           <div
             id={SCANNER_REGION_ID}
-            className="min-h-[270px] w-full overflow-hidden [&_video]:h-full [&_video]:w-full [&_video]:object-cover"
+            className="h-full w-full overflow-hidden [&_video]:h-full [&_video]:w-full [&_video]:object-cover"
           />
+
+          {focusPulse ? (
+            <span
+              className="pointer-events-none absolute h-12 w-12 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full border-2 border-amber-300/90"
+              style={{ left: focusPulse.x, top: focusPulse.y }}
+            />
+          ) : null}
 
           {cameraState === "starting" ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/90 text-xs text-slate-200">
@@ -389,10 +501,10 @@ export function BarcodeScannerDialog({
           ) : null}
 
           {cameraState === "ready" && pendingCode === null ? (
-            <div className="pointer-events-none absolute inset-x-0 bottom-2.5 flex justify-center">
+            <div className="pointer-events-none absolute inset-x-0 bottom-2.5 flex justify-center px-3">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/75 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
                 <Camera className="h-3 w-3 text-sky-400" />
-                Point camera at barcode
+                Hold barcode inside frame · Tap to focus
               </span>
             </div>
           ) : null}
