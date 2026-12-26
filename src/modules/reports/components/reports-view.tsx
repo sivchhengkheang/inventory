@@ -37,12 +37,14 @@ import {
 } from "@/components/ui/table";
 import { formatCategoryLabel } from "@/lib/categories";
 import { cn, formatCurrency, formatSignedCurrency } from "@/lib/utils";
+import type { YearlyDeploymentSummary } from "@/lib/year-group";
 import type { ReconciledSummary } from "@/modules/inventory/components/stock-levels-view";
 
 export function ReportsView({
   reconciled,
   skuMatrix,
   funderImpact,
+  yearlyDeployments = [],
   auditCount,
 }: {
   reconciled: ReconciledSummary;
@@ -70,6 +72,7 @@ export function ReportsView({
     activeOut: number;
     totalValue: number;
   }>;
+  yearlyDeployments?: YearlyDeploymentSummary[];
   auditCount: number;
 }) {
   return (
@@ -277,6 +280,79 @@ export function ReportsView({
           </TableBody>
         </Table>
       </TableSection>
+
+      {yearlyDeployments.length > 0 ? (
+        <TableSection
+          title="Deployments by Year"
+          count={yearlyDeployments.length}
+        >
+          <Table className={gridTableClassName}>
+            <TableHeader>
+              <TableRow className="h-8.5 bg-transparent">
+                <TableHead className="w-[12%]">Year</TableHead>
+                <TableHead className="w-[11%]">Orders</TableHead>
+                <TableHead className="w-[11%]">School</TableHead>
+                <TableHead className="w-[10%]">Sale</TableHead>
+                <TableHead className="w-[10%]">Other</TableHead>
+                <TableHead className="w-[13%]">Desks / Sets</TableHead>
+                <TableHead className="w-[10%]">Items</TableHead>
+                <TableHead className="w-[13%]">Total Value</TableHead>
+                <TableHead className="w-[10%] text-right print:hidden">
+                  Actions
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {yearlyDeployments.map((yr) => (
+                <TableRow key={yr.year} className="text-xs">
+                  <TableCell className="font-mono font-semibold tabular-nums text-slate-900">
+                    {yr.year}
+                  </TableCell>
+                  <TableCell className="font-mono tabular-nums">
+                    {yr.orders}
+                  </TableCell>
+                  <TableCell className="font-mono tabular-nums text-sky-700">
+                    {yr.schoolOrders}
+                  </TableCell>
+                  <TableCell className="font-mono tabular-nums text-violet-700">
+                    {yr.saleOrders}
+                  </TableCell>
+                  <TableCell className="font-mono tabular-nums text-slate-500">
+                    {yr.otherOrders}
+                  </TableCell>
+                  <TableCell className="font-mono tabular-nums text-slate-700">
+                    {yr.stations}
+                    {yr.miniSets > 0 ? ` · ${yr.miniSets} mini` : ""}
+                  </TableCell>
+                  <TableCell className="font-mono font-semibold tabular-nums text-slate-800">
+                    {yr.units}
+                  </TableCell>
+                  <TableCell className="font-semibold tabular-nums text-emerald-700">
+                    {formatCurrency(yr.totalValue)}
+                  </TableCell>
+                  <TableCell className="text-right print:hidden">
+                    <div className="inline-flex items-center gap-2">
+                      <a
+                        href={`/api/export?type=allocations&range=year_${yr.year}`}
+                        className="text-[11px] font-medium text-slate-500 hover:text-slate-900"
+                      >
+                        CSV
+                      </a>
+                      <Link
+                        href={`/deployments?range=year_${yr.year}`}
+                        className={rowActionClassName}
+                      >
+                        View
+                        <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                      </Link>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableSection>
+      ) : null}
     </div>
   );
 }

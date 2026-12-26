@@ -257,6 +257,39 @@ export function DateRangeFilter({
                     </button>
                   );
                 })}
+                <div className="mt-1 hidden border-t border-slate-200/70 pt-2 sm:block">
+                  <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    By Year
+                  </p>
+                  <div className="grid grid-cols-3 gap-1 px-1">
+                    {[
+                      today.getFullYear() + 1,
+                      today.getFullYear(),
+                      today.getFullYear() - 1,
+                    ].map((y) => {
+                      const presetKey = `year_${y}` as Exclude<
+                        DateRangePreset,
+                        "custom"
+                      >;
+                      const isSelected = draftPreset === presetKey;
+                      return (
+                        <button
+                          key={y}
+                          type="button"
+                          onClick={() => selectPreset(presetKey)}
+                          className={cn(
+                            "flex h-7 items-center justify-center rounded-lg font-mono text-[11px] font-medium tabular-nums transition-all",
+                            isSelected
+                              ? "clay-pill ui-nav-active border border-white/85 font-semibold text-slate-900"
+                              : "text-slate-600 hover:bg-slate-200/50 hover:text-slate-900"
+                          )}
+                        >
+                          {y}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
               {/* Right Dual-Month Calendar + Footer */}

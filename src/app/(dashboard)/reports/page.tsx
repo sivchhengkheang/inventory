@@ -16,6 +16,7 @@ export default async function ReportsPage() {
       reconciled={data.reconciled}
       skuMatrix={data.skuMatrix}
       funderImpact={data.funderImpact}
+      yearlyDeployments={data.yearlyDeployments}
       auditCount={data.auditCount}
     />
   );

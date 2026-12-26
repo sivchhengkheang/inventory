@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { Fragment, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -38,6 +38,10 @@ import {
   type SortDirection,
 } from "@/components/shared/sortable-head";
 import { StatusBadge } from "@/components/shared/status-badge";
+import {
+  YearFilterPills,
+  YearGroupHeaderRow,
+} from "@/components/shared/year-group";
 import { buildExportHref } from "@/lib/export-url";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -69,6 +73,11 @@ import {
 } from "@/modules/deployments/delivery-note-items";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { calculateWarrantyEnd, formatWarrantySummary } from "@/lib/warranty";
+import {
+  buildYearOptions,
+  filterByYear,
+  groupByYear,
+} from "@/lib/year-group";
 import {
   ALLOCATION_TYPES,
   getAllocationTypeMeta,
@@ -149,6 +158,10 @@ export function DeploymentsView({
   const searchParams = useSearchParams();
   const [pending, startTransition] = useTransition();
   const [typeFilter, setTypeFilter] = useState("ALL");
+  const [yearFilter, setYearFilter] = useState("ALL");
+  const [collapsedYears, setCollapsedYears] = useState<Record<string, boolean>>(
+    {},
+  );
   const [query, setQuery] = useState("");
   const [sortField, setSortField] = useState<
     "order" | "items" | "total" | null
@@ -174,23 +187,37 @@ export function DeploymentsView({
     }
   }
 
+  function toggleYearCollapse(key: string) {
+    setCollapsedYears((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
+
+  const yearOptions = useMemo(
+    () => buildYearOptions(deployments, (d) => d.handoverDate),
+    [deployments],
+  );
+
+  const yearScopedDeployments = useMemo(
+    () => filterByYear(deployments, yearFilter, (d) => d.handoverDate),
+    [deployments, yearFilter],
+  );
+
   const filterCounts = useMemo(() => {
     const counts: Record<string, number> = {
-      ALL: deployments.length,
+      ALL: yearScopedDeployments.length,
       RETURNED: 0,
       CANCELLED: 0,
     };
-    for (const d of deployments) {
+    for (const d of yearScopedDeployments) {
       counts[d.allocationType] = (counts[d.allocationType] ?? 0) + 1;
       if (d.returnedAt) counts.RETURNED += 1;
       if (d.cancelledAt) counts.CANCELLED += 1;
     }
     return counts;
-  }, [deployments]);
+  }, [yearScopedDeployments]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = deployments.filter((d) => {
+    const list = yearScopedDeployments.filter((d) => {
       if (typeFilter === "RETURNED") {
         if (!d.returnedAt) return false;
       } else if (typeFilter === "CANCELLED") {
@@ -225,7 +252,12 @@ export function DeploymentsView({
       const tb = b.totalAmount ? Number(b.totalAmount) : 0;
       return (ta - tb) * mult;
     });
-  }, [deployments, typeFilter, query, sortField, sortDirection]);
+  }, [yearScopedDeployments, typeFilter, query, sortField, sortDirection]);
+
+  const groupedByYear = useMemo(
+    () => groupByYear(filtered, (d) => d.handoverDate),
+    [filtered],
+  );
 
   const totalUnits = filtered.reduce(
     (sum, d) =>
@@ -246,13 +278,15 @@ export function DeploymentsView({
           : 0),
     0,
   );
-  const unsignedCount = deployments.filter(
+  const unsignedCount = yearScopedDeployments.filter(
     (d) => !d.handoverSignedBy && !d.returnedAt && !d.cancelledAt,
   ).length;
-  const activeTesting = deployments.filter(
+  const activeTesting = yearScopedDeployments.filter(
     (d) => d.allocationType === "TESTING" && !d.returnedAt && !d.cancelledAt,
   ).length;
-  const returnedCount = deployments.filter((d) => Boolean(d.returnedAt)).length;
+  const returnedCount = yearScopedDeployments.filter((d) =>
+    Boolean(d.returnedAt),
+  ).length;
 
   function openDeliveryNote(d: DeploymentRow) {
     setSlipDeployment(d);
@@ -644,39 +678,49 @@ export function DeploymentsView({
 
       {/* Unified Table Workspace */}
       <section className="overflow-hidden rounded-xl border border-slate-200/85 bg-white">
-        <div className="flex flex-col gap-2 border-b border-slate-100 px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5 sm:px-4">
-          <ResponsiveFilterTabs
-            value={typeFilter}
-            onValueChange={setTypeFilter}
-            mobilePrefix="Type"
-            ariaLabel="Filter deployment type"
-            options={ALLOCATION_FILTERS.filter((opt) => {
-              const count = filterCounts[opt.value] ?? 0;
-              return (
-                opt.value === "ALL" || count > 0 || typeFilter === opt.value
-              );
-            })}
-          />
-
-          <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search order, recipient, school..."
-              className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
+        <div className="flex flex-col gap-2 border-b border-slate-100 px-3 py-2.5 sm:px-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5">
+            <ResponsiveFilterTabs
+              value={typeFilter}
+              onValueChange={setTypeFilter}
+              mobilePrefix="Type"
+              ariaLabel="Filter deployment type"
+              options={ALLOCATION_FILTERS.filter((opt) => {
+                const count = filterCounts[opt.value] ?? 0;
+                return (
+                  opt.value === "ALL" || count > 0 || typeFilter === opt.value
+                );
+              })}
             />
-            {query ? (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                aria-label="Clear search"
-                className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            ) : null}
+
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search order, recipient, school..."
+                className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              ) : null}
+            </div>
           </div>
+          {yearOptions.length > 1 ? (
+            <YearFilterPills
+              value={yearFilter}
+              onValueChange={setYearFilter}
+              options={yearOptions}
+              className="w-fit"
+            />
+          ) : null}
         </div>
 
         {filtered.length === 0 ? (
@@ -684,7 +728,7 @@ export function DeploymentsView({
             <EmptyState
               icon={Send}
               title={
-                query.trim() || typeFilter !== "ALL"
+                query.trim() || typeFilter !== "ALL" || yearFilter !== "ALL"
                   ? "No deployments match this filter"
                   : "No deployments yet"
               }
@@ -757,178 +801,264 @@ export function DeploymentsView({
                   </TableRow>
                 </TableHeader>
                 <TableBody className="[&_tr:last-child]:border-b-0">
-                  {filtered.map((d) => {
-                    const warrantyEnd = calculateWarrantyEnd(
-                      new Date(d.handoverDate),
-                      d.warrantyMonths,
+                  {groupedByYear.map((group) => {
+                    const isCollapsed = Boolean(collapsedYears[group.key]);
+                    const gUnits = group.items.reduce(
+                      (sum, d) =>
+                        sum +
+                        (d.activeUnitsOut ??
+                          (d._count.components || d.stationCount)),
+                      0,
                     );
-                    const summary = formatWarrantySummary(warrantyEnd);
-                    const qty =
-                      d.activeUnitsOut ?? (d._count.components || d.stationCount);
-                    const recipient = d.recipientName ?? d.funder?.name ?? "—";
-                    const phone = d.recipientPhone ?? d.funder?.phone ?? null;
-                    const destinationPrimary = d.school
-                      ? d.school.name
-                      : (d.labLocation?.name ?? "External");
-                    const destinationSecondary =
-                      d.school && d.labLocation ? d.labLocation.name : null;
-                    const destinationTitle = destinationSecondary
-                      ? `${destinationPrimary} · ${destinationSecondary}`
-                      : destinationPrimary;
-                    const canReturn =
-                      !d.returnedAt &&
-                      !d.cancelledAt &&
-                      d.allocationType !== "SCHOOL" &&
-                      qty > 0;
-                    const canCancel =
-                      !d.handoverSignedBy && !d.returnedAt && !d.cancelledAt;
+                    const gValue = group.items.reduce(
+                      (sum, d) =>
+                        sum +
+                        (d.cancelledAt && typeFilter !== "CANCELLED"
+                          ? 0
+                          : d.totalAmount
+                            ? Number(d.totalAmount)
+                            : 0),
+                      0,
+                    );
+                    const gSchool = group.items.filter(
+                      (d) => !d.cancelledAt && d.allocationType === "SCHOOL",
+                    ).length;
+                    const gSale = group.items.filter(
+                      (d) => !d.cancelledAt && d.allocationType === "CUSTOMER",
+                    ).length;
+                    const gStations = group.items.reduce(
+                      (sum, d) => sum + (d.cancelledAt ? 0 : d.stationCount || 0),
+                      0,
+                    );
 
                     return (
-                      <TableRow
-                        key={d.id}
-                        className={cn(
-                          "border-b border-slate-100/90 bg-white text-xs transition-colors hover:bg-slate-50/75",
-                          d.cancelledAt ? "bg-slate-50/50 opacity-75" : undefined,
-                        )}
-                      >
-                        <TableCell className="py-3.5">
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => openPrintDialog(d)}
-                              className="truncate text-left font-mono text-[12px] font-semibold tracking-tight text-slate-800 transition-colors hover:text-sky-700"
-                              title="Open delivery note"
-                            >
-                              {d.deploymentNo}
-                            </button>
-                            <InlineCopyIcon
-                              value={d.deploymentNo}
-                              className="text-slate-400 opacity-35 transition-opacity group-hover/row:opacity-100 focus:opacity-100 hover:bg-slate-100 hover:text-slate-700"
-                            />
-                          </div>
-                          <div className="mt-0.5 text-[11px] tabular-nums text-slate-400">
-                            {formatDate(d.handoverDate)}
-                          </div>
-                        </TableCell>
-                        <TableCell className="py-3.5">
-                          <div
-                            className="truncate text-[12.5px] font-medium text-slate-800"
-                            title={recipient}
-                          >
-                            {recipient}
-                          </div>
-                          {phone ? (
-                            <div className="mt-0.5 truncate font-mono text-[11px] text-slate-400">
-                              {phone}
-                            </div>
-                          ) : null}
-                        </TableCell>
-                        <TableCell className="py-3.5" title={destinationTitle}>
-                          <div className="truncate text-[12.5px] font-medium text-slate-700">
-                            {destinationPrimary}
-                          </div>
-                          {destinationSecondary ? (
-                            <div className="mt-0.5 truncate text-[11px] text-slate-400">
-                              {destinationSecondary}
-                            </div>
-                          ) : null}
-                        </TableCell>
-                        <TableCell className="py-3.5">
-                          <StatusBadge value={d.allocationType} />
-                        </TableCell>
-                        <TableCell className="py-3.5 text-[12.5px] font-medium tabular-nums text-slate-700">
-                          <div>
-                            <span>
-                              {qty} {qty === 1 ? "item" : "items"}
-                            </span>
-                            {(d.scrappedUnits ?? 0) > 0 ? (
-                              <span className="ml-1 text-[11px] font-normal text-slate-400">
-                                (+{d.scrappedUnits} RMA)
+                      <Fragment key={group.key}>
+                        <YearGroupHeaderRow
+                          colSpan={10}
+                          yearLabel={group.label}
+                          count={group.items.length}
+                          unitLabel="orders"
+                          collapsed={isCollapsed}
+                          onToggle={() => toggleYearCollapse(group.key)}
+                          summary={
+                            <>
+                              {gSchool > 0 ? (
+                                <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10.5px] font-medium text-sky-700">
+                                  School: {gSchool}
+                                </span>
+                              ) : null}
+                              {gSale > 0 ? (
+                                <span className="rounded bg-violet-50 px-1.5 py-0.5 text-[10.5px] font-medium text-violet-700">
+                                  Sale: {gSale}
+                                </span>
+                              ) : null}
+                              {gStations > 0 ? (
+                                <span className="text-slate-500">
+                                  {gStations} desks/stations
+                                </span>
+                              ) : null}
+                              <span className="font-medium text-slate-700">
+                                {gUnits} {gUnits === 1 ? "item" : "items"}
                               </span>
-                            ) : null}
-                          </div>
-                          {d.setCount && d.setCount > 0 ? (
-                            <div className="truncate text-[11px] font-normal text-slate-400">
-                              {d.setCount} mini set{d.setCount === 1 ? "" : "s"}
-                            </div>
-                          ) : null}
-                          {d.serverSetCount && d.serverSetCount > 0 ? (
-                            <div className="truncate text-[11px] font-normal text-slate-400">
-                              {d.serverSetCount} server set
-                              {d.serverSetCount === 1 ? "" : "s"}
-                            </div>
-                          ) : null}
-                          {(d.customSegments ?? []).map((cs) => (
-                            <div
-                              key={cs.id}
-                              className="truncate text-[11px] font-normal text-slate-400"
-                            >
-                              {cs.setCount} {cs.title}
-                            </div>
-                          ))}
-                        </TableCell>
-                        <TableCell
-                          className={cn(
-                            "py-3.5 text-[12.5px] font-semibold tabular-nums",
-                            d.cancelledAt
-                              ? "text-slate-400 line-through"
-                              : "text-slate-900",
-                          )}
-                        >
-                          <div>
-                            {d.totalAmount
-                              ? formatCurrency(d.totalAmount)
-                              : "—"}
-                          </div>
-                          {!d.cancelledAt && d.setCount && d.setUnitPrice ? (
-                            <div className="truncate text-[11px] font-normal text-slate-400">
-                              {formatCurrency(d.setUnitPrice)}/set
-                            </div>
-                          ) : null}
-                          {!d.cancelledAt &&
-                          d.serverSetCount &&
-                          d.serverSetUnitPrice ? (
-                            <div className="truncate text-[11px] font-normal text-slate-400">
-                              {formatCurrency(d.serverSetUnitPrice)}/srv
-                            </div>
-                          ) : null}
-                          {!d.cancelledAt &&
-                          d.discountAmount &&
-                          Number(d.discountAmount) > 0 ? (
-                            <div className="truncate text-[11px] font-normal text-amber-600">
-                              -{formatCurrency(d.discountAmount)} off
-                            </div>
-                          ) : null}
-                        </TableCell>
-                        <TableCell className="py-3.5">
-                          {renderWarrantyCell(d, summary)}
-                        </TableCell>
-                        <TableCell className="py-3.5">
-                          {renderDeliveryStatusCell(d)}
-                        </TableCell>
-                        <TableCell className="py-3.5">
-                          {d.handoverProofImage ? (
-                            <ProofPhotoViewerButton
-                              src={d.handoverProofImage}
-                              deploymentNo={d.deploymentNo}
-                              signedBy={d.handoverSignedBy}
-                              compact
-                            />
-                          ) : d.handoverSignedBy ? (
-                            <span
-                              className="truncate text-[11px] text-slate-500"
-                              title={`Signed · ${d.handoverSignedBy}`}
-                            >
-                              {d.handoverSignedBy}
-                            </span>
-                          ) : (
-                            <span className="text-slate-400">—</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="py-3.5 text-right">
-                          {renderRowActions(d, canReturn, canCancel)}
-                        </TableCell>
-                      </TableRow>
+                              <span className="font-semibold text-emerald-700">
+                                {formatCurrency(gValue)}
+                              </span>
+                            </>
+                          }
+                        />
+                        {isCollapsed
+                          ? null
+                          : group.items.map((d) => {
+                              const warrantyEnd = calculateWarrantyEnd(
+                                new Date(d.handoverDate),
+                                d.warrantyMonths,
+                              );
+                              const summary = formatWarrantySummary(warrantyEnd);
+                              const qty =
+                                d.activeUnitsOut ??
+                                (d._count.components || d.stationCount);
+                              const recipient =
+                                d.recipientName ?? d.funder?.name ?? "—";
+                              const phone =
+                                d.recipientPhone ?? d.funder?.phone ?? null;
+                              const destinationPrimary = d.school
+                                ? d.school.name
+                                : (d.labLocation?.name ?? "External");
+                              const destinationSecondary =
+                                d.school && d.labLocation
+                                  ? d.labLocation.name
+                                  : null;
+                              const destinationTitle = destinationSecondary
+                                ? `${destinationPrimary} · ${destinationSecondary}`
+                                : destinationPrimary;
+                              const canReturn =
+                                !d.returnedAt &&
+                                !d.cancelledAt &&
+                                d.allocationType !== "SCHOOL" &&
+                                qty > 0;
+                              const canCancel =
+                                !d.handoverSignedBy &&
+                                !d.returnedAt &&
+                                !d.cancelledAt;
+
+                              return (
+                                <TableRow
+                                  key={d.id}
+                                  className={cn(
+                                    "border-b border-slate-100/90 bg-white text-xs transition-colors hover:bg-slate-50/75",
+                                    d.cancelledAt
+                                      ? "bg-slate-50/50 opacity-75"
+                                      : undefined,
+                                  )}
+                                >
+                                  <TableCell className="py-3.5">
+                                    <div className="flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => openPrintDialog(d)}
+                                        className="truncate text-left font-mono text-[12px] font-semibold tracking-tight text-slate-800 transition-colors hover:text-sky-700"
+                                        title="Open delivery note"
+                                      >
+                                        {d.deploymentNo}
+                                      </button>
+                                      <InlineCopyIcon
+                                        value={d.deploymentNo}
+                                        className="text-slate-400 opacity-35 transition-opacity group-hover/row:opacity-100 focus:opacity-100 hover:bg-slate-100 hover:text-slate-700"
+                                      />
+                                    </div>
+                                    <div className="mt-0.5 text-[11px] tabular-nums text-slate-400">
+                                      {formatDate(d.handoverDate)}
+                                    </div>
+                                  </TableCell>
+                                  <TableCell className="py-3.5">
+                                    <div
+                                      className="truncate text-[12.5px] font-medium text-slate-800"
+                                      title={recipient}
+                                    >
+                                      {recipient}
+                                    </div>
+                                    {phone ? (
+                                      <div className="mt-0.5 truncate font-mono text-[11px] text-slate-400">
+                                        {phone}
+                                      </div>
+                                    ) : null}
+                                  </TableCell>
+                                  <TableCell
+                                    className="py-3.5"
+                                    title={destinationTitle}
+                                  >
+                                    <div className="truncate text-[12.5px] font-medium text-slate-700">
+                                      {destinationPrimary}
+                                    </div>
+                                    {destinationSecondary ? (
+                                      <div className="mt-0.5 truncate text-[11px] text-slate-400">
+                                        {destinationSecondary}
+                                      </div>
+                                    ) : null}
+                                  </TableCell>
+                                  <TableCell className="py-3.5">
+                                    <StatusBadge value={d.allocationType} />
+                                  </TableCell>
+                                  <TableCell className="py-3.5 text-[12.5px] font-medium tabular-nums text-slate-700">
+                                    <div>
+                                      <span>
+                                        {qty} {qty === 1 ? "item" : "items"}
+                                      </span>
+                                      {(d.scrappedUnits ?? 0) > 0 ? (
+                                        <span className="ml-1 text-[11px] font-normal text-slate-400">
+                                          (+{d.scrappedUnits} RMA)
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                    {d.setCount && d.setCount > 0 ? (
+                                      <div className="truncate text-[11px] font-normal text-slate-400">
+                                        {d.setCount} mini set
+                                        {d.setCount === 1 ? "" : "s"}
+                                      </div>
+                                    ) : null}
+                                    {d.serverSetCount && d.serverSetCount > 0 ? (
+                                      <div className="truncate text-[11px] font-normal text-slate-400">
+                                        {d.serverSetCount} server set
+                                        {d.serverSetCount === 1 ? "" : "s"}
+                                      </div>
+                                    ) : null}
+                                    {(d.customSegments ?? []).map((cs) => (
+                                      <div
+                                        key={cs.id}
+                                        className="truncate text-[11px] font-normal text-slate-400"
+                                      >
+                                        {cs.setCount} {cs.title}
+                                      </div>
+                                    ))}
+                                  </TableCell>
+                                  <TableCell
+                                    className={cn(
+                                      "py-3.5 text-[12.5px] font-semibold tabular-nums",
+                                      d.cancelledAt
+                                        ? "text-slate-400 line-through"
+                                        : "text-slate-900",
+                                    )}
+                                  >
+                                    <div>
+                                      {d.totalAmount
+                                        ? formatCurrency(d.totalAmount)
+                                        : "—"}
+                                    </div>
+                                    {!d.cancelledAt &&
+                                    d.setCount &&
+                                    d.setUnitPrice ? (
+                                      <div className="truncate text-[11px] font-normal text-slate-400">
+                                        {formatCurrency(d.setUnitPrice)}/set
+                                      </div>
+                                    ) : null}
+                                    {!d.cancelledAt &&
+                                    d.serverSetCount &&
+                                    d.serverSetUnitPrice ? (
+                                      <div className="truncate text-[11px] font-normal text-slate-400">
+                                        {formatCurrency(d.serverSetUnitPrice)}
+                                        /srv
+                                      </div>
+                                    ) : null}
+                                    {!d.cancelledAt &&
+                                    d.discountAmount &&
+                                    Number(d.discountAmount) > 0 ? (
+                                      <div className="truncate text-[11px] font-normal text-amber-600">
+                                        -{formatCurrency(d.discountAmount)} off
+                                      </div>
+                                    ) : null}
+                                  </TableCell>
+                                  <TableCell className="py-3.5">
+                                    {renderWarrantyCell(d, summary)}
+                                  </TableCell>
+                                  <TableCell className="py-3.5">
+                                    {renderDeliveryStatusCell(d)}
+                                  </TableCell>
+                                  <TableCell className="py-3.5">
+                                    {d.handoverProofImage ? (
+                                      <ProofPhotoViewerButton
+                                        src={d.handoverProofImage}
+                                        deploymentNo={d.deploymentNo}
+                                        signedBy={d.handoverSignedBy}
+                                        compact
+                                      />
+                                    ) : d.handoverSignedBy ? (
+                                      <span
+                                        className="truncate text-[11px] text-slate-500"
+                                        title={`Signed · ${d.handoverSignedBy}`}
+                                      >
+                                        {d.handoverSignedBy}
+                                      </span>
+                                    ) : (
+                                      <span className="text-slate-400">—</span>
+                                    )}
+                                  </TableCell>
+                                  <TableCell className="py-3.5 text-right">
+                                    {renderRowActions(d, canReturn, canCancel)}
+                                  </TableCell>
+                                </TableRow>
+                              );
+                            })}
+                      </Fragment>
                     );
                   })}
                 </TableBody>

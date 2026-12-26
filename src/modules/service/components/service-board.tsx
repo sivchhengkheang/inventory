@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -28,6 +28,10 @@ import {
   type SortDirection,
 } from "@/components/shared/sortable-head";
 import { StatusBadge } from "@/components/shared/status-badge";
+import {
+  YearFilterPills,
+  YearGroupHeaderRow,
+} from "@/components/shared/year-group";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -41,6 +45,11 @@ import {
 import { buildExportHref } from "@/lib/export-url";
 import { cn, formatDate } from "@/lib/utils";
 import { formatWarrantySummary } from "@/lib/warranty";
+import {
+  buildYearOptions,
+  filterByYear,
+  groupByYear,
+} from "@/lib/year-group";
 import {
   resolveTicketStage,
   type ServiceStepCounts,
@@ -126,6 +135,10 @@ export function ServiceBoard({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [yearFilter, setYearFilter] = useState("ALL");
+  const [collapsedYears, setCollapsedYears] = useState<Record<string, boolean>>(
+    {},
+  );
   const [stageFilter, setStageFilter] = useState<StageFilterKey>("ALL");
   const [viewMode, setViewMode] = useState<"kanban" | "list">("kanban");
   const [query, setQuery] = useState("");
@@ -143,6 +156,10 @@ export function ServiceBoard({
     }
   }
 
+  function toggleYearCollapse(key: string) {
+    setCollapsedYears((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
+
   function toggleStageCard(stage: Exclude<StageFilterKey, "ALL">) {
     setStageFilter((prev) => {
       const next = prev === stage ? "ALL" : stage;
@@ -151,6 +168,16 @@ export function ServiceBoard({
       return next;
     });
   }
+
+  const yearOptions = useMemo(
+    () => buildYearOptions(tickets, (t) => t.collectedAt),
+    [tickets],
+  );
+
+  const yearScopedTickets = useMemo(
+    () => filterByYear(tickets, yearFilter, (t) => t.collectedAt),
+    [tickets, yearFilter],
+  );
 
   const counts = useMemo(() => {
     let inspect = 0;
@@ -161,7 +188,7 @@ export function ServiceBoard({
     let cancelled = 0;
     let open = 0;
 
-    for (const t of tickets) {
+    for (const t of yearScopedTickets) {
       if (t.cancelledAt) {
         cancelled += 1;
         continue;
@@ -179,7 +206,7 @@ export function ServiceBoard({
     }
 
     return {
-      ALL: tickets.length,
+      ALL: yearScopedTickets.length,
       OPEN: open,
       CLOSED: closed,
       CANCELLED: cancelled,
@@ -188,11 +215,11 @@ export function ServiceBoard({
       REPAIR: repair,
       RETURN: returnReady,
     };
-  }, [tickets]);
+  }, [yearScopedTickets]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = tickets.filter((t) => {
+    const list = yearScopedTickets.filter((t) => {
       const stage = resolveTicketStage(t);
       if (statusFilter === "OPEN" && (stage === "CLOSED" || t.cancelledAt)) {
         return false;
@@ -233,7 +260,12 @@ export function ServiceBoard({
         mult
       );
     });
-  }, [tickets, statusFilter, stageFilter, query, sortField, sortDirection]);
+  }, [yearScopedTickets, statusFilter, stageFilter, query, sortField, sortDirection]);
+
+  const groupedByYear = useMemo(
+    () => groupByYear(filtered, (t) => t.collectedAt),
+    [filtered],
+  );
 
   const stageLinks: Array<{
     key: Exclude<StageFilterKey, "ALL">;
@@ -357,6 +389,13 @@ export function ServiceBoard({
                   </button>
                 ) : null}
               </div>
+              {yearOptions.length > 1 ? (
+                <YearFilterPills
+                  value={yearFilter}
+                  onValueChange={setYearFilter}
+                  options={yearOptions}
+                />
+              ) : null}
             </div>
           </>
         }
@@ -512,84 +551,124 @@ export function ServiceBoard({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((t) => {
-                const warranty = formatWarrantySummary(
-                  t.componentUnit.warrantyEnd
-                    ? new Date(t.componentUnit.warrantyEnd)
-                    : null,
-                );
-                const holder = getTicketHolder(t);
+              {groupedByYear.map((group) => {
+                const isCollapsed = Boolean(collapsedYears[group.key]);
+                const gOpen = group.items.filter(
+                  (t) => !t.cancelledAt && resolveTicketStage(t) !== "CLOSED",
+                ).length;
+
                 return (
-                  <TableRow
-                    key={t.id}
-                    onClick={() => router.push(`/service/${t.id}`)}
-                    className={cn(
-                      "cursor-pointer text-xs transition-colors hover:bg-slate-50/75",
-                      t.cancelledAt ? "bg-slate-50/70 opacity-75" : undefined,
-                    )}
-                  >
-                    <TableCell onClick={(e) => e.stopPropagation()}>
-                      <CodePill
-                        href={`/service/${t.id}`}
-                        className="text-[11px]"
-                      >
-                        {t.ticketNo}
-                      </CodePill>
-                    </TableCell>
-                    <TableCell>
-                      <div className="truncate font-medium text-slate-900">
-                        {t.componentUnit.item.name}
-                      </div>
-                      <div
-                        className="mt-0.5 truncate"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <CodePill
-                          href={`/inventory/units/${encodeURIComponent(t.componentUnit.serialNumber)}`}
-                          className="text-[10.5px]"
-                        >
-                          {t.componentUnit.serialNumber}
-                        </CodePill>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="truncate text-slate-700" title={holder}>
-                        {holder}
-                      </div>
-                      {t.componentUnit.deployment ? (
-                        <div className="mt-0.5">
-                          <StatusBadge
-                            value={t.componentUnit.deployment.allocationType}
-                          />
-                        </div>
-                      ) : null}
-                    </TableCell>
-                    <TableCell>
-                      {t.componentUnit.warrantyEnd ? (
-                        <StatusBadge
-                          value={warranty.valid ? "VALID" : "EXPIRED"}
-                          label={warranty.label}
-                          tone={warranty.valid ? "green" : "red"}
-                        />
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge
-                        value={t.cancelledAt ? "CANCELLED" : t.status}
-                      />
-                    </TableCell>
-                    <TableCell className="truncate text-slate-500">
-                      {t.technician?.name ?? "Unassigned"}
-                    </TableCell>
-                    <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-slate-500">
-                      {formatDate(t.collectedAt)}
-                    </TableCell>
-                    <TableCell className="text-right text-slate-400">
-                      <ChevronRight className="inline-block h-3.5 w-3.5" />
-                    </TableCell>
-                  </TableRow>
+                  <Fragment key={group.key}>
+                    <YearGroupHeaderRow
+                      colSpan={8}
+                      yearLabel={group.label}
+                      count={group.items.length}
+                      unitLabel="tickets"
+                      collapsed={isCollapsed}
+                      onToggle={() => toggleYearCollapse(group.key)}
+                      summary={
+                        gOpen > 0 ? (
+                          <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-medium text-amber-700">
+                            {gOpen} open
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">All closed</span>
+                        )
+                      }
+                    />
+                    {isCollapsed
+                      ? null
+                      : group.items.map((t) => {
+                          const warranty = formatWarrantySummary(
+                            t.componentUnit.warrantyEnd
+                              ? new Date(t.componentUnit.warrantyEnd)
+                              : null,
+                          );
+                          const holder = getTicketHolder(t);
+                          return (
+                            <TableRow
+                              key={t.id}
+                              onClick={() => router.push(`/service/${t.id}`)}
+                              className={cn(
+                                "cursor-pointer text-xs transition-colors hover:bg-slate-50/75",
+                                t.cancelledAt
+                                  ? "bg-slate-50/70 opacity-75"
+                                  : undefined,
+                              )}
+                            >
+                              <TableCell onClick={(e) => e.stopPropagation()}>
+                                <CodePill
+                                  href={`/service/${t.id}`}
+                                  className="text-[11px]"
+                                >
+                                  {t.ticketNo}
+                                </CodePill>
+                              </TableCell>
+                              <TableCell>
+                                <div className="truncate font-medium text-slate-900">
+                                  {t.componentUnit.item.name}
+                                </div>
+                                <div
+                                  className="mt-0.5 truncate"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <CodePill
+                                    href={`/inventory/units/${encodeURIComponent(t.componentUnit.serialNumber)}`}
+                                    className="text-[10.5px]"
+                                  >
+                                    {t.componentUnit.serialNumber}
+                                  </CodePill>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <div
+                                  className="truncate text-slate-700"
+                                  title={holder}
+                                >
+                                  {holder}
+                                </div>
+                                {t.componentUnit.deployment ? (
+                                  <div className="mt-0.5">
+                                    <StatusBadge
+                                      value={
+                                        t.componentUnit.deployment
+                                          .allocationType
+                                      }
+                                    />
+                                  </div>
+                                ) : null}
+                              </TableCell>
+                              <TableCell>
+                                {t.componentUnit.warrantyEnd ? (
+                                  <StatusBadge
+                                    value={warranty.valid ? "VALID" : "EXPIRED"}
+                                    label={warranty.label}
+                                    tone={warranty.valid ? "green" : "red"}
+                                  />
+                                ) : (
+                                  <span className="text-muted-foreground">
+                                    —
+                                  </span>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                <StatusBadge
+                                  value={t.cancelledAt ? "CANCELLED" : t.status}
+                                />
+                              </TableCell>
+                              <TableCell className="truncate text-slate-500">
+                                {t.technician?.name ?? "Unassigned"}
+                              </TableCell>
+                              <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-slate-500">
+                                {formatDate(t.collectedAt)}
+                              </TableCell>
+                              <TableCell className="text-right text-slate-400">
+                                <ChevronRight className="inline-block h-3.5 w-3.5" />
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                  </Fragment>
                 );
               })}
             </TableBody>

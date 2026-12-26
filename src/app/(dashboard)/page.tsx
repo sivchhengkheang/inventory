@@ -32,6 +32,7 @@ export default async function OverviewPage({
       schoolHealth={data.schoolHealth}
       categoryBreakdown={data.categoryBreakdown}
       movementTrend={data.movementTrend}
+      yearlyDeployments={data.yearlyDeployments}
     />
   );
 }

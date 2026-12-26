@@ -1,6 +1,7 @@
 import { getStockLevelsData } from "@/modules/inventory/ledger.service";
 import { listFunders } from "@/modules/parties/parties.service";
 import { prisma } from "@/lib/prisma";
+import { summarizeDeploymentsByYear } from "@/lib/year-group";
 
 export async function getReportsData() {
   const [stockData, funders, deployments, auditCount] = await Promise.all([
@@ -19,6 +20,19 @@ export async function getReportsData() {
     }),
     prisma.auditLog.count(),
   ]);
+
+  const yearlyDeployments = summarizeDeploymentsByYear(
+    deployments.map((d) => ({
+      handoverDate: d.handoverDate,
+      allocationType: d.allocationType,
+      stationCount: d.stationCount,
+      setCount: d.setCount,
+      serverSetCount: d.serverSetCount,
+      componentsCount: d.components.length,
+      totalAmount: d.totalAmount,
+      cancelledAt: d.cancelledAt,
+    })),
+  );
 
   const funderImpact = funders.map((f) => {
     const fDeps = deployments.filter((d) => d.funderId === f.id);
@@ -88,6 +102,7 @@ export async function getReportsData() {
       };
     }),
     funderImpact,
+    yearlyDeployments,
     auditCount,
   };
 }

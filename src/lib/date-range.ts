@@ -8,7 +8,9 @@ export type DateRangePreset =
   | "this_month"
   | "last_month"
   | "this_year"
+  | "last_year"
   | "12m"
+  | `year_${number}`
   | "custom";
 
 export interface DateRangeInput {
@@ -28,7 +30,7 @@ export interface ResolvedDateRange {
 }
 
 export const DATE_RANGE_PRESETS: Array<{
-  value: Exclude<DateRangePreset, "custom">;
+  value: Exclude<DateRangePreset, "custom" | `year_${number}`>;
   label: string;
 }> = [
   { value: "all", label: "All time" },
@@ -40,6 +42,7 @@ export const DATE_RANGE_PRESETS: Array<{
   { value: "this_month", label: "This month" },
   { value: "last_month", label: "Last month" },
   { value: "this_year", label: "This year" },
+  { value: "last_year", label: "Last year" },
   { value: "12m", label: "Last 12 months" },
 ];
 
@@ -183,6 +186,28 @@ export function resolveDateRange(
   if (raw === "this_year") {
     const first = new Date(now.getFullYear(), 0, 1);
     return build("this_year", "This year", startOfDay(first), endOfDay(now));
+  }
+
+  if (raw === "last_year") {
+    const y = now.getFullYear() - 1;
+    const first = new Date(y, 0, 1);
+    const last = new Date(y, 11, 31);
+    return build("last_year", "Last year", startOfDay(first), endOfDay(last));
+  }
+
+  const yearMatch = /^year_(\d{4})$/.exec(raw);
+  if (yearMatch) {
+    const y = Number(yearMatch[1]);
+    if (y >= 2000 && y <= 2100) {
+      const first = new Date(y, 0, 1);
+      const last = new Date(y, 11, 31);
+      return build(
+        `year_${y}` as DateRangePreset,
+        String(y),
+        startOfDay(first),
+        endOfDay(last),
+      );
+    }
   }
 
   if (raw === "12m") {

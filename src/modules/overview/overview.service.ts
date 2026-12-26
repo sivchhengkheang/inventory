@@ -9,6 +9,7 @@ import {
 import { formatCategoryLabel } from "@/lib/categories";
 import { startOfDay, type ResolvedDateRange } from "@/lib/date-range";
 import { prisma } from "@/lib/prisma";
+import { summarizeDeploymentsByYear } from "@/lib/year-group";
 import { buildMovementTrendSeries } from "@/modules/overview/overview-helpers";
 
 export interface CategoryStockBreakdown {
@@ -46,6 +47,7 @@ export async function getOverviewData(
     ticketsThisWeek,
     openPoItems,
     trendMovements,
+    deploymentsForYearSummary,
   ] = await Promise.all([
     prisma.componentUnit.count({
       where: {
@@ -216,6 +218,20 @@ export async function getOverviewData(
       },
       orderBy: { createdAt: "asc" },
     }),
+    prisma.deployment.findMany({
+      where: { cancelledAt: null },
+      select: {
+        handoverDate: true,
+        allocationType: true,
+        stationCount: true,
+        setCount: true,
+        serverSetCount: true,
+        totalAmount: true,
+        cancelledAt: true,
+        _count: { select: { components: true } },
+      },
+      orderBy: { handoverDate: "desc" },
+    }),
   ]);
 
   const inStockBulk = bulkHqBalances._sum.quantity ?? 0;
@@ -327,6 +343,19 @@ export async function getOverviewData(
     now,
   );
 
+  const yearlyDeployments = summarizeDeploymentsByYear(
+    deploymentsForYearSummary.map((d) => ({
+      handoverDate: d.handoverDate,
+      allocationType: d.allocationType,
+      stationCount: d.stationCount,
+      setCount: d.setCount,
+      serverSetCount: d.serverSetCount,
+      totalAmount: d.totalAmount,
+      cancelledAt: d.cancelledAt,
+      _count: d._count,
+    })),
+  );
+
   return {
     serverNow: now.toISOString(),
     stats: {
@@ -349,5 +378,6 @@ export async function getOverviewData(
     schoolHealth,
     categoryBreakdown,
     movementTrend,
+    yearlyDeployments,
   };
 }

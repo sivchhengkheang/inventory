@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition, type FormEvent } from "react";
+import { Fragment, useMemo, useState, useTransition, type FormEvent } from "react";
 import {
   ChevronRight,
   Clock,
@@ -30,6 +30,10 @@ import {
 } from "@/components/shared/sortable-head";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { TablePagination } from "@/components/shared/table-pagination";
+import {
+  YearFilterPills,
+  YearGroupHeaderRow,
+} from "@/components/shared/year-group";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -56,6 +60,11 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import {
+  buildYearOptions,
+  filterByYear,
+  groupByYear,
+} from "@/lib/year-group";
 import {
   createInlineSupplierAction,
   createPurchaseOrderAction,
@@ -143,6 +152,10 @@ export function PurchasingView({
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [yearFilter, setYearFilter] = useState<string>("ALL");
+  const [collapsedYears, setCollapsedYears] = useState<Record<string, boolean>>(
+    {},
+  );
   const [sortField, setSortField] = useState<"order" | "received" | "total" | "status">("order");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [page, setPage] = useState(1);
@@ -281,8 +294,19 @@ export function PurchasingView({
     });
   }
 
-  const openOrders = orders.filter((o) => o.status !== "RECEIVED").length;
-  const totalValue = orders.reduce(
+  const yearOptions = useMemo(
+    () => buildYearOptions(orders, (po) => po.orderDate),
+    [orders],
+  );
+  const yearScopedOrders = useMemo(
+    () => filterByYear(orders, yearFilter, (po) => po.orderDate),
+    [orders, yearFilter],
+  );
+
+  const openOrders = yearScopedOrders.filter(
+    (o) => o.status !== "RECEIVED",
+  ).length;
+  const totalValue = yearScopedOrders.reduce(
     (sum, po) =>
       sum +
       po.items.reduce(
@@ -299,7 +323,7 @@ export function PurchasingView({
 
   const q = query.trim().toLowerCase();
   const filteredOrders = useMemo(() => {
-    return orders.filter((po) => {
+    return yearScopedOrders.filter((po) => {
       if (statusFilter !== "ALL" && po.status !== statusFilter) {
         return false;
       }
@@ -312,7 +336,7 @@ export function PurchasingView({
         po.items.some((l) => l.item.name.toLowerCase().includes(q))
       );
     });
-  }, [orders, statusFilter, q]);
+  }, [yearScopedOrders, statusFilter, q]);
 
   function toggleSort(field: "order" | "received" | "total" | "status") {
     if (sortField === field) {
@@ -322,6 +346,10 @@ export function PurchasingView({
       setSortDirection(field === "order" ? "desc" : "asc");
     }
     setPage(1);
+  }
+
+  function toggleYearCollapse(key: string) {
+    setCollapsedYears((prev) => ({ ...prev, [key]: !prev[key] }));
   }
 
   const sortedOrders = useMemo(() => {
@@ -359,6 +387,10 @@ export function PurchasingView({
   const safePage = Math.min(page, totalPages);
   const startIdx = (safePage - 1) * pageSize;
   const pagedOrders = sortedOrders.slice(startIdx, startIdx + pageSize);
+  const groupedOrders = useMemo(
+    () => groupByYear(pagedOrders, (po) => po.orderDate),
+    [pagedOrders],
+  );
 
   return (
     <div className="space-y-4">
@@ -382,7 +414,7 @@ export function PurchasingView({
         items={[
           {
             label: "Orders",
-            value: orders.length,
+            value: yearScopedOrders.length,
             icon: <ShoppingCart className="h-3.5 w-3.5" />,
             tone: "slate",
           },
@@ -855,29 +887,41 @@ export function PurchasingView({
               options={ORDER_STATUS_FILTERS}
             />
 
-            <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <Input
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Search order #, item, staff..."
-                className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
-              />
-              {query ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery("");
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <Input
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
                     setPage(1);
                   }}
-                  aria-label="Clear search"
-                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
-                >
-                  <X className="h-3 w-3" />
-                </button>
+                  placeholder="Search order #, item, staff..."
+                  className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
+                />
+                {query ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery("");
+                      setPage(1);
+                    }}
+                    aria-label="Clear search"
+                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                ) : null}
+              </div>
+              {yearOptions.length > 1 ? (
+                <YearFilterPills
+                  value={yearFilter}
+                  onValueChange={(next) => {
+                    setYearFilter(next);
+                    setPage(1);
+                  }}
+                  options={yearOptions}
+                />
               ) : null}
             </div>
           </>
@@ -888,7 +932,7 @@ export function PurchasingView({
             <EmptyState
               icon={ShoppingCart}
               title={
-                q || statusFilter !== "ALL"
+                q || statusFilter !== "ALL" || yearFilter !== "ALL"
                   ? "No orders match your filter"
                   : "No orders yet"
               }
@@ -952,124 +996,176 @@ export function PurchasingView({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {pagedOrders.map((po) => {
-                    const poTotal = po.items.reduce(
-                      (s, l) => s + l.orderedQty * Number(l.unitCost),
-                      0
+                  {groupedOrders.map((group) => {
+                    const isCollapsed = Boolean(collapsedYears[group.key]);
+                    const gCost = group.items.reduce(
+                      (sum, po) =>
+                        sum +
+                        po.items.reduce(
+                          (s, l) => s + l.orderedQty * Number(l.unitCost),
+                          0,
+                        ),
+                      0,
                     );
-                    const hasNotes = Boolean(po.notes?.trim());
+                    const gWaiting = group.items.filter(
+                      (po) => po.status !== "RECEIVED",
+                    ).length;
+
                     return (
-                      <TableRow
-                        key={po.id}
-                        className="group/row align-top text-xs transition-colors hover:bg-slate-50/75"
-                      >
-                        <TableCell className="py-3">
-                          <CodePill>{po.poNumber}</CodePill>
-                          <div className="mt-0.5 text-[11px] tabular-nums text-slate-400">
-                            {formatDate(po.orderDate)}
-                          </div>
-                        </TableCell>
-                        <TableCell className="py-3">
-                          <div className="space-y-1.5">
-                            {po.items.map((line) => (
-                              <div key={line.id} className="min-w-0 leading-5">
-                                <span className="block truncate font-medium text-slate-800">
-                                  {line.item.name}
+                      <Fragment key={group.key}>
+                        <YearGroupHeaderRow
+                          colSpan={7}
+                          yearLabel={group.label}
+                          count={group.items.length}
+                          unitLabel="orders"
+                          collapsed={isCollapsed}
+                          onToggle={() => toggleYearCollapse(group.key)}
+                          summary={
+                            <>
+                              {gWaiting > 0 ? (
+                                <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10.5px] font-medium text-sky-700">
+                                  {gWaiting} waiting
                                 </span>
-                                {Number(line.unitCost) > 0 ? (
-                                  <span className="text-[11px] tabular-nums text-slate-400">
-                                    {formatCurrency(line.unitCost)} / {line.item.uom}
-                                  </span>
-                                ) : null}
-                              </div>
-                            ))}
-                          </div>
-                          {hasNotes ? (
-                            <p
-                              title={po.notes ?? undefined}
-                              className="mt-1 truncate text-[11px] text-slate-400"
-                            >
-                              {po.notes}
-                            </p>
-                          ) : null}
-                        </TableCell>
-                        <TableCell className="py-3">
-                          <div className="space-y-1.5">
-                            {po.items.map((line) => {
-                              const done = line.receivedQty >= line.orderedQty;
-                              const partial =
-                                line.receivedQty > 0 &&
-                                line.receivedQty < line.orderedQty;
+                              ) : null}
+                              <span className="font-semibold text-emerald-700">
+                                {formatCurrency(gCost)}
+                              </span>
+                            </>
+                          }
+                        />
+                        {isCollapsed
+                          ? null
+                          : group.items.map((po) => {
+                              const poTotal = po.items.reduce(
+                                (s, l) => s + l.orderedQty * Number(l.unitCost),
+                                0,
+                              );
+                              const hasNotes = Boolean(po.notes?.trim());
                               return (
-                                <div
-                                  key={line.id}
-                                  className="leading-5 tabular-nums"
+                                <TableRow
+                                  key={po.id}
+                                  className="group/row align-top text-xs transition-colors hover:bg-slate-50/75"
                                 >
-                                  <span
-                                    className={
-                                      done
-                                        ? "font-medium text-emerald-700"
-                                        : partial
-                                          ? "font-medium text-amber-700"
-                                          : "font-medium text-slate-700"
-                                    }
-                                  >
-                                    {line.receivedQty}/{line.orderedQty}
-                                  </span>{" "}
-                                  <span className="text-[11px] text-slate-400">
-                                    {line.item.uom}
-                                  </span>
-                                </div>
+                                  <TableCell className="py-3">
+                                    <CodePill>{po.poNumber}</CodePill>
+                                    <div className="mt-0.5 text-[11px] tabular-nums text-slate-400">
+                                      {formatDate(po.orderDate)}
+                                    </div>
+                                  </TableCell>
+                                  <TableCell className="py-3">
+                                    <div className="space-y-1.5">
+                                      {po.items.map((line) => (
+                                        <div
+                                          key={line.id}
+                                          className="min-w-0 leading-5"
+                                        >
+                                          <span className="block truncate font-medium text-slate-800">
+                                            {line.item.name}
+                                          </span>
+                                          {Number(line.unitCost) > 0 ? (
+                                            <span className="text-[11px] tabular-nums text-slate-400">
+                                              {formatCurrency(line.unitCost)} /{" "}
+                                              {line.item.uom}
+                                            </span>
+                                          ) : null}
+                                        </div>
+                                      ))}
+                                    </div>
+                                    {hasNotes ? (
+                                      <p
+                                        title={po.notes ?? undefined}
+                                        className="mt-1 truncate text-[11px] text-slate-400"
+                                      >
+                                        {po.notes}
+                                      </p>
+                                    ) : null}
+                                  </TableCell>
+                                  <TableCell className="py-3">
+                                    <div className="space-y-1.5">
+                                      {po.items.map((line) => {
+                                        const done =
+                                          line.receivedQty >= line.orderedQty;
+                                        const partial =
+                                          line.receivedQty > 0 &&
+                                          line.receivedQty < line.orderedQty;
+                                        return (
+                                          <div
+                                            key={line.id}
+                                            className="leading-5 tabular-nums"
+                                          >
+                                            <span
+                                              className={
+                                                done
+                                                  ? "font-medium text-emerald-700"
+                                                  : partial
+                                                    ? "font-medium text-amber-700"
+                                                    : "font-medium text-slate-700"
+                                              }
+                                            >
+                                              {line.receivedQty}/
+                                              {line.orderedQty}
+                                            </span>{" "}
+                                            <span className="text-[11px] text-slate-400">
+                                              {line.item.uom}
+                                            </span>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </TableCell>
+                                  <TableCell className="py-3 font-semibold tabular-nums text-slate-900">
+                                    {formatCurrency(poTotal)}
+                                  </TableCell>
+                                  <TableCell className="py-3">
+                                    <div className="truncate font-medium text-slate-800">
+                                      {po.supplier?.name ?? "Direct Purchase"}
+                                    </div>
+                                    <div className="mt-0.5 truncate text-[11px] text-slate-400">
+                                      {po.createdBy.name}
+                                      {po.expectedDate
+                                        ? ` · ETA ${formatDate(po.expectedDate)}`
+                                        : ""}
+                                    </div>
+                                  </TableCell>
+                                  <TableCell className="py-3">
+                                    <StatusBadge value={po.status} />
+                                  </TableCell>
+                                  <TableCell className="py-3 text-right">
+                                    <div className="flex flex-col items-end gap-1.5">
+                                      {po.items.map((line) => {
+                                        const remaining =
+                                          line.orderedQty - line.receivedQty;
+                                        return remaining > 0 ? (
+                                          <button
+                                            key={line.id}
+                                            type="button"
+                                            onClick={() =>
+                                              openReceiveModal(
+                                                po.id,
+                                                po.poNumber,
+                                                line,
+                                              )
+                                            }
+                                            className={rowActionClassName}
+                                          >
+                                            <span>Receive ({remaining})</span>
+                                            <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                                          </button>
+                                        ) : (
+                                          <span
+                                            key={line.id}
+                                            className="text-[11px] leading-5 font-medium text-emerald-600"
+                                          >
+                                            Complete
+                                          </span>
+                                        );
+                                      })}
+                                    </div>
+                                  </TableCell>
+                                </TableRow>
                               );
                             })}
-                          </div>
-                        </TableCell>
-                        <TableCell className="py-3 font-semibold tabular-nums text-slate-900">
-                          {formatCurrency(poTotal)}
-                        </TableCell>
-                        <TableCell className="py-3">
-                          <div className="truncate font-medium text-slate-800">
-                            {po.supplier?.name ?? "Direct Purchase"}
-                          </div>
-                          <div className="mt-0.5 truncate text-[11px] text-slate-400">
-                            {po.createdBy.name}
-                            {po.expectedDate
-                              ? ` · ETA ${formatDate(po.expectedDate)}`
-                              : ""}
-                          </div>
-                        </TableCell>
-                        <TableCell className="py-3">
-                          <StatusBadge value={po.status} />
-                        </TableCell>
-                        <TableCell className="py-3 text-right">
-                          <div className="flex flex-col items-end gap-1.5">
-                            {po.items.map((line) => {
-                              const remaining =
-                                line.orderedQty - line.receivedQty;
-                              return remaining > 0 ? (
-                                <button
-                                  key={line.id}
-                                  type="button"
-                                  onClick={() =>
-                                    openReceiveModal(po.id, po.poNumber, line)
-                                  }
-                                  className={rowActionClassName}
-                                >
-                                  <span>Receive ({remaining})</span>
-                                  <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-                                </button>
-                              ) : (
-                                <span
-                                  key={line.id}
-                                  className="text-[11px] leading-5 font-medium text-emerald-600"
-                                >
-                                  Complete
-                                </span>
-                              );
-                            })}
-                          </div>
-                        </TableCell>
-                      </TableRow>
+                      </Fragment>
                     );
                   })}
                 </TableBody>

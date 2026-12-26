@@ -61,4 +61,18 @@ describe("date range helpers", () => {
     expect(res.displayRange).toBe("All time");
     expect(toPrismaDateFilter(res)).toBeUndefined();
   });
+
+  it("resolves last_year and dynamic year_YYYY presets", () => {
+    const ly = resolveDateRange({ range: "last_year" }, ref);
+    expect(ly.preset).toBe("last_year");
+    expect(ly.label).toBe("Last year");
+    expect(ly.fromParam).toBe("2025-01-01");
+    expect(ly.toParam).toBe("2025-12-31");
+
+    const y2027 = resolveDateRange({ range: "year_2027" }, ref);
+    expect(y2027.preset).toBe("year_2027");
+    expect(y2027.label).toBe("2027");
+    expect(y2027.fromParam).toBe("2027-01-01");
+    expect(y2027.toParam).toBe("2027-12-31");
+  });
 });
