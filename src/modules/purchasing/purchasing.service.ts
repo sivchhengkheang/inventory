@@ -11,6 +11,7 @@ import { computeNextYearlyCode, getPurchaseOrderYearPrefix } from "@/lib/yearly-
 import { recordAuditLog } from "@/modules/audit/audit.service";
 import { applyStockDelta, recordMovement } from "@/modules/inventory/ledger.service";
 import type {
+  cancelPurchaseOrderSchema,
   createPurchaseOrderSchema,
   receivePurchaseOrderSchema,
 } from "@/modules/purchasing/purchasing.schema";
@@ -220,6 +221,9 @@ export async function receivePurchaseOrderItem(
       },
     });
     if (!po) throw new Error("Purchase order not found");
+    if (po.status === PurchaseOrderStatus.CANCELLED) {
+      throw new Error("Cannot receive items on a cancelled purchase order");
+    }
 
     const line = po.items.find((i) => i.id === input.poItemId);
     if (!line) throw new Error("PO line item not found");
@@ -347,5 +351,45 @@ export async function receivePurchaseOrderItem(
     });
 
     return { poNumber: po.poNumber, received: qtyToReceive, status: nextStatus };
+  });
+}
+
+export async function cancelPurchaseOrder(
+  input: z.infer<typeof cancelPurchaseOrderSchema>,
+  performedById: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    const po = await tx.purchaseOrder.findUnique({
+      where: { id: input.poId },
+      include: { items: { select: { receivedQty: true } } },
+    });
+    if (!po) throw new Error("Purchase order not found");
+    if (po.status === PurchaseOrderStatus.CANCELLED) {
+      throw new Error("Purchase order is already cancelled");
+    }
+    const anyReceived = po.items.some((i) => i.receivedQty > 0);
+    if (anyReceived || po.status === PurchaseOrderStatus.RECEIVED) {
+      throw new Error(
+        "Cannot cancel a purchase order that already has received items",
+      );
+    }
+
+    const updated = await tx.purchaseOrder.update({
+      where: { id: po.id },
+      data: { status: PurchaseOrderStatus.CANCELLED },
+    });
+
+    await recordAuditLog(tx, {
+      entityType: "PurchaseOrder",
+      entityId: po.id,
+      action: "PO_CANCELLED",
+      summary: `Cancelled purchase order ${po.poNumber}`,
+      beforeData: { status: po.status },
+      afterData: { status: PurchaseOrderStatus.CANCELLED },
+      reason: input.reason?.trim() || null,
+      performedById,
+    });
+
+    return { poNumber: updated.poNumber, status: updated.status };
   });
 }

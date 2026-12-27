@@ -1,17 +1,16 @@
 "use client";
 
 import {
+  Suspense,
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
+import { useSearchParams } from "next/navigation";
 import { getRecordYear } from "@/lib/year-group";
-
-const STORAGE_KEY = "koompi-global-year";
 
 export function getDefaultYearChoices(now: Date = new Date()): number[] {
   const currentYear = getRecordYear(now) ?? now.getFullYear();
@@ -38,13 +37,29 @@ function isValidYearKey(value: string | null): value is string {
   return /^\d{4}$/.test(value);
 }
 
-export function GlobalYearProvider({
+function yearFromRangeParam(range: string | null): string | null {
+  if (!range) return "ALL";
+  const match = /^year_(\d{4})$/.exec(range);
+  if (match) return match[1];
+  if (range === "this_year") return String(new Date().getFullYear());
+  if (range === "last_year") return String(new Date().getFullYear() - 1);
+  return "ALL";
+}
+
+function GlobalYearSearchSync({
   availableYears,
   children,
 }: {
   availableYears?: number[];
   children: ReactNode;
 }) {
+  const searchParams = useSearchParams();
+  const rangeParam = searchParams.get("range");
+  const [overrideYear, setOverrideYear] = useState<{
+    range: string | null;
+    year: string;
+  } | null>(null);
+
   const yearChoices = useMemo(() => {
     if (availableYears && availableYears.length > 0) {
       return Array.from(new Set(availableYears)).sort((a, b) => b - a);
@@ -57,36 +72,27 @@ export function GlobalYearProvider({
     [yearChoices],
   );
 
-  const [selectedYear, setSelectedYearState] = useState<string>("ALL");
+  // Derive active year strictly from the URL `?range=` parameter so navigating
+  // to another page without `?range=` never silently shadows "All time".
+  const urlYear = yearFromRangeParam(rangeParam) ?? "ALL";
+  const rawSelected =
+    overrideYear && overrideYear.range === rangeParam
+      ? overrideYear.year
+      : urlYear;
+  const selectedYear =
+    rawSelected === "ALL" ||
+    rawSelected === "UNKNOWN" ||
+    validYearSet.has(rawSelected)
+      ? rawSelected
+      : "ALL";
 
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (isValidYearKey(saved) && (saved === "ALL" || saved === "UNKNOWN" || validYearSet.has(saved))) {
-        // Sync persisted preference on client mount without blocking SSR hydration
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setSelectedYearState(saved);
-      } else if (saved) {
-        window.localStorage.removeItem(STORAGE_KEY);
-      }
-    } catch {
-      // Ignore storage access errors in restricted browser contexts
-    }
-  }, [validYearSet]);
-
-  const setSelectedYear = useCallback((next: string) => {
-    const normalized = isValidYearKey(next) ? next : "ALL";
-    setSelectedYearState(normalized);
-    try {
-      if (normalized === "ALL") {
-        window.localStorage.removeItem(STORAGE_KEY);
-      } else {
-        window.localStorage.setItem(STORAGE_KEY, normalized);
-      }
-    } catch {
-      // Ignore storage access errors
-    }
-  }, []);
+  const setSelectedYear = useCallback(
+    (next: string) => {
+      const normalized = isValidYearKey(next) ? next : "ALL";
+      setOverrideYear({ range: rangeParam, year: normalized });
+    },
+    [rangeParam, setOverrideYear],
+  );
 
   const value = useMemo(
     () => ({ selectedYear, setSelectedYear, yearChoices }),
@@ -97,6 +103,40 @@ export function GlobalYearProvider({
     <GlobalYearContext.Provider value={value}>
       {children}
     </GlobalYearContext.Provider>
+  );
+}
+
+export function GlobalYearProvider({
+  availableYears,
+  children,
+}: {
+  availableYears?: number[];
+  children: ReactNode;
+}) {
+  const fallbackValue = useMemo<GlobalYearContextValue>(() => {
+    const yearChoices =
+      availableYears && availableYears.length > 0
+        ? Array.from(new Set(availableYears)).sort((a, b) => b - a)
+        : getDefaultYearChoices();
+    return {
+      selectedYear: "ALL",
+      setSelectedYear: () => {},
+      yearChoices,
+    };
+  }, [availableYears]);
+
+  return (
+    <Suspense
+      fallback={
+        <GlobalYearContext.Provider value={fallbackValue}>
+          {children}
+        </GlobalYearContext.Provider>
+      }
+    >
+      <GlobalYearSearchSync availableYears={availableYears}>
+        {children}
+      </GlobalYearSearchSync>
+    </Suspense>
   );
 }
 

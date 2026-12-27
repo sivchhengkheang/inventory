@@ -513,7 +513,7 @@ export function DeploymentsView({
                 className="text-xs"
               >
                 <FileCheck2 className="h-3.5 w-3.5" />
-                Confirm Deliver
+                Confirm Delivery
               </DropdownMenuItem>
             ) : null}
             {canReturn || canCancel ? (
@@ -1106,7 +1106,7 @@ export function DeploymentsView({
                 <div className="flex flex-wrap items-end gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 print:hidden">
                   <div className="min-w-[180px] flex-1 space-y-1">
                     <span className="block text-[11px] font-semibold text-amber-900">
-                      Confirm Deliver ·{" "}
+                      Confirm Delivery ·{" "}
                       {
                         getAllocationTypeMeta(slipDeployment.allocationType)
                           .signStepTitle
@@ -1158,7 +1158,7 @@ export function DeploymentsView({
                     onClick={handleConfirmSign}
                   >
                     <FileCheck2 className="h-3.5 w-3.5" />
-                    {pending ? "Confirming..." : "Confirm Deliver"}
+                    {pending ? "Confirming..." : "Confirm Delivery"}
                   </Button>
                 </div>
               ) : slipDeployment.handoverSignedBy &&

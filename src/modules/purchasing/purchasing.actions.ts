@@ -6,6 +6,7 @@ import { actionErr, actionOk, type ActionResult } from "@/lib/action-result";
 import { requireStaffAction } from "@/lib/auth";
 import { notifyTelegramEvent } from "@/lib/telegram-events";
 import {
+  cancelPurchaseOrderSchema,
   createInlineSupplierSchema,
   createPurchaseOrderSchema,
   receivePurchaseOrderSchema,
@@ -95,8 +96,6 @@ export async function receivePurchaseOrderItemAction(
     );
     revalidatePath("/purchasing");
     revalidatePath("/inventory");
-    revalidatePath("/inventory/ledger");
-    revalidatePath("/components");
     revalidatePath("/reports");
     revalidatePath("/audit-log");
     revalidatePath("/");
@@ -118,6 +117,43 @@ export async function receivePurchaseOrderItemAction(
         },
         { label: "Status", value: statusText },
       ],
+      actor: staff,
+      path: "/purchasing",
+    });
+    return actionOk(res);
+  } catch (err) {
+    return actionErr(err);
+  }
+}
+
+export async function cancelPurchaseOrderAction(
+  raw: unknown,
+): Promise<ActionResult<{ poNumber: string; status: string }>> {
+  try {
+    const staff = await requireStaffAction([
+      StaffRole.ADMIN,
+      StaffRole.WAREHOUSE,
+    ]);
+    const parsed = cancelPurchaseOrderSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(
+        parsed.error.issues[0]?.message ?? "Invalid cancel request",
+      );
+    }
+    const res = await purchasingService.cancelPurchaseOrder(
+      parsed.data,
+      staff.id,
+    );
+    revalidatePath("/purchasing");
+    revalidatePath("/audit-log");
+    notifyTelegramEvent({
+      category: "Purchasing",
+      action: "Purchase Order Cancelled",
+      code: res.poNumber,
+      summary: `Cancelled order ${res.poNumber}`,
+      fields: parsed.data.reason
+        ? [{ label: "Reason", value: parsed.data.reason }]
+        : [],
       actor: staff,
       path: "/purchasing",
     });

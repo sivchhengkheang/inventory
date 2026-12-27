@@ -116,9 +116,38 @@ function formatMovementLabel(type: string): string {
   );
 }
 
-function formatAuditDiff(value: unknown): string {
-  if (!value || typeof value !== "object") return "—";
-  const entries = Object.entries(value as Record<string, unknown>);
+function resolveAuditValue(
+  value: unknown,
+  entityNames: Record<string, string>,
+): unknown {
+  if (typeof value === "string") {
+    return entityNames[value] ? `${entityNames[value]}` : value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => resolveAuditValue(item, entityNames));
+  }
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (typeof v === "string" && entityNames[v] && k.endsWith("Id")) {
+        const cleanKey = k.replace(/Id$/, "");
+        out[cleanKey] = entityNames[v];
+      } else {
+        out[k] = resolveAuditValue(v, entityNames);
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
+function formatAuditDiff(
+  value: unknown,
+  entityNames: Record<string, string> = {},
+): string {
+  const resolved = resolveAuditValue(value, entityNames);
+  if (!resolved || typeof resolved !== "object") return "—";
+  const entries = Object.entries(resolved as Record<string, unknown>);
   if (entries.length === 0) return "—";
   return entries
     .slice(0, 3)
@@ -136,12 +165,14 @@ type LogTabKey = "movements" | "audit";
 export function UnifiedLogView({
   movements,
   logs,
+  entityNames = {},
   initialTab,
   initialQuery = "",
   initialEntity = "ALL",
 }: {
   movements: MovementLogRow[];
   logs: AuditLogRow[];
+  entityNames?: Record<string, string>;
   initialTab?: string;
   initialQuery?: string;
   initialEntity?: string;
@@ -738,7 +769,7 @@ export function UnifiedLogView({
                                           <span className="font-semibold text-slate-600">
                                             Before:
                                           </span>{" "}
-                                          {formatAuditDiff(log.beforeData)}
+                                          {formatAuditDiff(log.beforeData, entityNames)}
                                         </div>
                                       ) : null}
                                       {log.afterData ? (
@@ -749,7 +780,7 @@ export function UnifiedLogView({
                                           <span className="font-semibold text-emerald-700">
                                             After:
                                           </span>{" "}
-                                          {formatAuditDiff(log.afterData)}
+                                          {formatAuditDiff(log.afterData, entityNames)}
                                         </div>
                                       ) : !log.beforeData ? (
                                         "—"
@@ -865,7 +896,11 @@ export function UnifiedLogView({
                     Before
                   </span>
                   <pre className="max-h-40 overflow-auto rounded-lg border border-slate-200/80 bg-slate-50 p-2.5 font-mono text-[11px] whitespace-pre-wrap text-slate-700">
-                    {JSON.stringify(selectedAuditLog.beforeData, null, 2)}
+                    {JSON.stringify(
+                      resolveAuditValue(selectedAuditLog.beforeData, entityNames),
+                      null,
+                      2,
+                    )}
                   </pre>
                 </div>
               ) : null}
@@ -876,7 +911,11 @@ export function UnifiedLogView({
                     After
                   </span>
                   <pre className="max-h-40 overflow-auto rounded-lg border border-emerald-200/80 bg-emerald-50/40 p-2.5 font-mono text-[11px] whitespace-pre-wrap text-slate-800">
-                    {JSON.stringify(selectedAuditLog.afterData, null, 2)}
+                    {JSON.stringify(
+                      resolveAuditValue(selectedAuditLog.afterData, entityNames),
+                      null,
+                      2,
+                    )}
                   </pre>
                 </div>
               ) : null}

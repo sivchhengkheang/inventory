@@ -111,7 +111,7 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
         title="Schools & Labs"
         actions={
           <Link
-            href="/locations"
+            href="/locations?create=school"
             className="inline-flex h-8.5 items-center gap-1.5 rounded-lg bg-[#021C3C] px-3.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#021C3C]/90"
           >
             + Add School

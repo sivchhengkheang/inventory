@@ -22,7 +22,6 @@ function revalidateDeploymentRoutes(schoolId?: string | null) {
   }
   revalidatePath("/funders");
   revalidatePath("/inventory");
-  revalidatePath("/components");
   revalidatePath("/product");
   revalidatePath("/audit-log");
   revalidatePath("/reports");
@@ -127,7 +126,6 @@ export async function confirmDeploymentDeliveryAction(
       staff.id,
     );
     revalidateDeploymentRoutes(updated.schoolId);
-    revalidatePath("/inventory/ledger");
     notifyAuditEvent({
       category: "Deployments",
       action: "Delivery Signed",
@@ -178,7 +176,6 @@ export async function cancelDeploymentAction(
       staff.id,
     );
     revalidateDeploymentRoutes(cancelled.schoolId);
-    revalidatePath("/inventory/ledger");
     notifyAuditEvent({
       category: "Deployments",
       action: "Cancelled",
@@ -209,7 +206,6 @@ export async function markDeploymentReturnedAction(
       staff.id,
     );
     revalidateDeploymentRoutes(updated.schoolId);
-    revalidatePath("/inventory/ledger");
     notifyAuditEvent({
       category: "Deployments",
       action: "Returned",

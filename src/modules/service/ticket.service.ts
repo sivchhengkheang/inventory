@@ -558,11 +558,15 @@ async function getRepairSupplies(itemIds: string[]) {
   };
 }
 
-export async function getServiceStepCounts() {
+export async function getServiceStepCounts(dateFilter?: {
+  gte?: Date;
+  lte?: Date;
+}) {
   const openRows = await prisma.serviceTicket.findMany({
     where: {
       status: { not: TicketStatus.CLOSED },
       cancelledAt: null,
+      ...(dateFilter ? { collectedAt: dateFilter } : {}),
     },
     select: {
       status: true,

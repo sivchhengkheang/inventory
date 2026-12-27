@@ -27,7 +27,6 @@ function revalidateServicePaths(ticketId?: string) {
   revalidatePath("/service");
   if (ticketId) revalidatePath(`/service/${ticketId}`);
   revalidatePath("/schools");
-  revalidatePath("/components");
   revalidatePath("/inventory");
   revalidatePath("/audit-log");
   revalidatePath("/");

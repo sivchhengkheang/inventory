@@ -34,7 +34,6 @@ export async function createLookupOptionAction(
     const created = await ledgerService.createCatalogLookup(parsed.data);
     revalidatePath("/inventory/stock-in");
     revalidatePath("/inventory");
-    revalidatePath("/catalog");
     revalidatePath("/product");
     return actionOk({ id: created.id, code: created.code, label: created.label });
   } catch (err) {
@@ -95,7 +94,6 @@ export async function createInlineCatalogItemAction(
     const created = await ledgerService.createInlineCatalogItem(parsed.data);
     revalidatePath("/inventory/stock-in");
     revalidatePath("/inventory");
-    revalidatePath("/catalog");
     revalidatePath("/product");
     notifyTelegramEvent({
       category: "Catalog",
@@ -148,10 +146,7 @@ export async function returnComponentToStockAction(
     ]);
     await ledgerService.returnComponentToStock(componentUnitId, note, staff.id);
     revalidatePath("/inventory");
-    revalidatePath("/components");
-    revalidatePath(`/components/${componentUnitId}`);
     revalidatePath("/deployments");
-    revalidatePath("/inventory/ledger");
     revalidatePath("/audit-log");
     revalidatePath("/");
     notifyAuditEvent({
@@ -185,10 +180,7 @@ export async function stockInAction(
     const result = await ledgerService.stockIn(parsed.data, staff.id);
     revalidatePath("/inventory");
     revalidatePath("/inventory/stock-in");
-    revalidatePath("/inventory/ledger");
     revalidatePath("/audit-log");
-    revalidatePath("/components");
-    revalidatePath("/catalog");
     revalidatePath("/deployments");
     revalidatePath("/deployments/new");
     revalidatePath("/");
@@ -248,9 +240,7 @@ export async function adjustBulkStockAction(
     await ledgerService.adjustBulkStock(parsed.data, staff.id);
     revalidatePath("/inventory");
     revalidatePath("/inventory/adjust");
-    revalidatePath("/inventory/ledger");
     revalidatePath("/audit-log");
-    revalidatePath("/catalog");
     revalidatePath("/");
     const [item, location] = await Promise.all([
       prisma.itemCatalog
@@ -298,7 +288,6 @@ export async function saveStocktakeAction(
     const res = await stocktakeService.saveStocktakeSession(parsed.data, staff.id);
     revalidatePath("/inventory");
     revalidatePath("/inventory/stocktake");
-    revalidatePath("/inventory/ledger");
     revalidatePath("/audit-log");
     revalidatePath("/reports");
     revalidatePath("/");
@@ -346,8 +335,6 @@ export async function batchUpdateUnitsAction(
     }
     const res = await ledgerService.batchUpdateUnits(parsed.data, staff.id);
     revalidatePath("/inventory");
-    revalidatePath("/inventory/ledger");
-    revalidatePath("/components");
     revalidatePath("/schools");
     revalidatePath("/audit-log");
     revalidatePath("/");
@@ -394,9 +381,7 @@ export async function updateStockUnitAction(
     }
     const updated = await ledgerService.updateStockUnit(parsed.data, staff.id);
     revalidatePath("/inventory");
-    revalidatePath("/inventory/ledger");
     revalidatePath("/inventory/stock-in");
-    revalidatePath("/components");
     revalidatePath("/schools");
     revalidatePath("/product");
     revalidatePath("/audit-log");
@@ -431,9 +416,7 @@ export async function deleteStockUnitsAction(
     }
     const res = await ledgerService.deleteStockUnits(parsed.data, staff.id);
     revalidatePath("/inventory");
-    revalidatePath("/inventory/ledger");
     revalidatePath("/inventory/stock-in");
-    revalidatePath("/components");
     revalidatePath("/schools");
     revalidatePath("/service");
     revalidatePath("/product");
@@ -467,7 +450,6 @@ export async function clearBulkStockAction(
     }
     const res = await ledgerService.clearBulkStock(parsed.data, staff.id);
     revalidatePath("/inventory");
-    revalidatePath("/inventory/ledger");
     revalidatePath("/product");
     revalidatePath("/audit-log");
     revalidatePath("/reports");

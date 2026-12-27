@@ -406,8 +406,11 @@ export function LookupTabPanel({
           </DialogHeader>
           <form onSubmit={handleAdd} className="space-y-3">
             <div className="space-y-1">
-              <Label className="text-xs">{singularLabel} Name</Label>
+              <Label htmlFor={`new-lookup-${kind}`} className="text-xs">
+                {singularLabel} Name *
+              </Label>
               <Input
+                id={`new-lookup-${kind}`}
                 autoFocus
                 required
                 value={newLabel}

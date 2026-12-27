@@ -15,11 +15,8 @@ import {
 import * as catalogService from "@/modules/catalog/catalog.service";
 
 function revalidateCatalogPages() {
-  revalidatePath("/catalog");
   revalidatePath("/inventory");
   revalidatePath("/inventory/stock-in");
-  revalidatePath("/inventory/ledger");
-  revalidatePath("/components");
   revalidatePath("/deployments");
   revalidatePath("/service");
   revalidatePath("/reports");

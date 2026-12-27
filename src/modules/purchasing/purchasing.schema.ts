@@ -29,3 +29,8 @@ export const receivePurchaseOrderSchema = z.object({
   serialNumbers: z.array(z.string().trim().min(1)).optional(),
   note: z.string().trim().max(240).optional(),
 });
+
+export const cancelPurchaseOrderSchema = z.object({
+  poId: z.string().min(1),
+  reason: z.string().trim().max(240).optional(),
+});

@@ -22,7 +22,7 @@ export default async function ServicePage({
   const dateFilter = toPrismaDateFilter(resolveDateRange(params));
   const [tickets, stepCounts] = await Promise.all([
     listServiceTickets(dateFilter),
-    getServiceStepCounts(),
+    getServiceStepCounts(dateFilter),
   ]);
   return <ServiceBoard tickets={tickets} stepCounts={stepCounts} />;
 }

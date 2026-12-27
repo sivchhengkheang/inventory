@@ -64,7 +64,16 @@ export function triggerDeliveryNotePrint(inModal = false) {
     document.body.classList.add("print-delivery-note-modal");
   }
 
+  let cleanedUp = false;
+  const mediaQuery =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("print")
+      : null;
+
   const cleanup = () => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    window.clearTimeout(fallbackTimer);
     document.title = previousTitle;
     document.body.classList.remove("print-delivery-note");
     document.body.classList.remove("print-delivery-note-modal");
@@ -72,8 +81,17 @@ export function triggerDeliveryNotePrint(inModal = false) {
     document.getElementById(PRINT_ROOT_ID)?.remove();
     document.getElementById(PRINT_PAGE_STYLE_ID)?.remove();
     window.removeEventListener("afterprint", cleanup);
+    mediaQuery?.removeEventListener?.("change", handleMediaChange);
   };
+
+  const handleMediaChange = (event: MediaQueryListEvent) => {
+    if (!event.matches) cleanup();
+  };
+
   window.addEventListener("afterprint", cleanup);
+  mediaQuery?.addEventListener?.("change", handleMediaChange);
+  // Fallback for browsers (e.g. mobile Safari) where afterprint may be skipped
+  const fallbackTimer = window.setTimeout(cleanup, 60_000);
   window.print();
 }
 

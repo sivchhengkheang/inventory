@@ -11,6 +11,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import {
   BookmarkCheck,
   Check,
@@ -101,6 +102,7 @@ export function StockInView({
   initialCategory?: string;
 }) {
   const router = useRouter();
+  const { canManageInventory } = useStaffRole();
   const [pending, startTransition] = useTransition();
   const firstFieldRef = useRef<HTMLButtonElement | null>(null);
 
@@ -1142,28 +1144,34 @@ export function StockInView({
           </div>
 
           {/* Footer Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+          <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="h-9 text-xs"
+              className="h-9 w-full text-xs sm:w-auto"
               onClick={() => router.push("/inventory")}
             >
               Cancel
             </Button>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-9 text-xs"
+                className="h-9 w-full text-xs sm:w-auto"
                 disabled={
                   pending ||
+                  !canManageInventory ||
                   !selectedItem ||
                   conflictingSerials.length > 0 ||
                   incomingCount < 1
+                }
+                title={
+                  !canManageInventory
+                    ? "Admin or Warehouse role required"
+                    : undefined
                 }
                 onClick={() => submitStockIn(true)}
               >
@@ -1172,12 +1180,18 @@ export function StockInView({
               <Button
                 type="button"
                 size="sm"
-                className="h-9 text-xs"
+                className="h-9 w-full text-xs sm:w-auto"
                 disabled={
                   pending ||
+                  !canManageInventory ||
                   !selectedItem ||
                   conflictingSerials.length > 0 ||
                   incomingCount < 1
+                }
+                title={
+                  !canManageInventory
+                    ? "Admin or Warehouse role required"
+                    : undefined
                 }
                 onClick={() => submitStockIn(false)}
               >

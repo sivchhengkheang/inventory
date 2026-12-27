@@ -222,8 +222,11 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-3">
             <div className="space-y-1">
-              <Label className="text-xs">Name *</Label>
+              <Label htmlFor="add-staff-name" className="text-xs">
+                Name *
+              </Label>
               <Input
+                id="add-staff-name"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -232,8 +235,11 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Email *</Label>
+              <Label htmlFor="add-staff-email" className="text-xs">
+                Email *
+              </Label>
               <Input
+                id="add-staff-email"
                 type="email"
                 required
                 value={email}

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useGlobalYear } from "@/components/layout/global-year-provider";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { CustomSegmentDialog } from "@/components/shared/custom-segment-dialog";
 import { EditProductPricesDialog } from "@/components/shared/edit-product-prices-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -188,6 +189,7 @@ export function StockListsView({
   initialTab?: string;
 }) {
   const router = useRouter();
+  const { canManageInventory } = useStaffRole();
   const [pending, startTransition] = useTransition();
   const { selectedYear, setSelectedYear } = useGlobalYear();
 
@@ -529,6 +531,12 @@ export function StockListsView({
                     type="button"
                     size="sm"
                     className="h-8 w-full rounded-lg px-3 text-xs font-medium shadow-xs sm:w-auto"
+                    disabled={!canManageInventory}
+                    title={
+                      !canManageInventory
+                        ? "Admin or Warehouse role required"
+                        : undefined
+                    }
                     onClick={openNewItemDialog}
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -1022,8 +1030,11 @@ export function StockListsView({
           <form onSubmit={handleSaveItem} className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label className="text-xs">Item Name</Label>
+                <Label htmlFor="product-item-name" className="text-xs">
+                  Item Name *
+                </Label>
                 <Input
+                  id="product-item-name"
                   required
                   value={itemForm.name}
                   onChange={(e) =>

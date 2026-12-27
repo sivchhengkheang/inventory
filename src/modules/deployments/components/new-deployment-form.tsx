@@ -3680,7 +3680,7 @@ export function NewDeploymentForm({
                         createdReceipt ? "text-slate-900" : "text-slate-500",
                       )}
                     >
-                      Confirm Deliver · {sendTypeMeta.signStepTitle}
+                      Confirm Delivery · {sendTypeMeta.signStepTitle}
                       {createdReceipt?.signedBy ? (
                         <span className="ml-2 font-normal text-emerald-700">
                           · Signed by {createdReceipt.signedBy}
@@ -3754,7 +3754,7 @@ export function NewDeploymentForm({
                       onClick={handleConfirmDeliverySign}
                     >
                       <FileCheck2 className="h-3.5 w-3.5" />
-                      {pending ? "Confirming..." : "Confirm Deliver"}
+                      {pending ? "Confirming..." : "Confirm Delivery"}
                     </Button>
                   </div>
                 ) : null}

@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState, useTransition, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import {
   ChevronRight,
   Clock,
@@ -62,6 +63,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { filterByYear, groupByYear } from "@/lib/year-group";
 import {
+  cancelPurchaseOrderAction,
   createInlineSupplierAction,
   createPurchaseOrderAction,
   receivePurchaseOrderItemAction,
@@ -116,6 +118,7 @@ const ORDER_STATUS_FILTERS = [
   { value: "ORDERED", label: "Ordered" },
   { value: "PARTIAL", label: "Partial" },
   { value: "RECEIVED", label: "Received" },
+  { value: "CANCELLED", label: "Cancelled" },
 ] as const;
 
 export function PurchasingView({
@@ -131,6 +134,7 @@ export function PurchasingView({
   suppliers: SupplierRow[];
   initialSkuId?: string;
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const { canManageInventory } = useStaffRole();
   const [createOpen, setCreateOpen] = useState(Boolean(initialSkuId));
@@ -1144,7 +1148,14 @@ export function PurchasingView({
                                       {po.items.map((line) => {
                                         const remaining =
                                           line.orderedQty - line.receivedQty;
-                                        return remaining > 0 ? (
+                                        return po.status === "CANCELLED" ? (
+                                          <span
+                                            key={line.id}
+                                            className="text-[11px] leading-5 font-medium text-slate-400"
+                                          >
+                                            Cancelled
+                                          </span>
+                                        ) : remaining > 0 ? (
                                           <button
                                             key={line.id}
                                             type="button"
@@ -1303,9 +1314,14 @@ export function PurchasingView({
                             {line.receivedQty}/{line.orderedQty}
                           </TableCell>
                           <TableCell className="text-right">
-                            {remaining > 0 ? (
+                            {detailOrder.status === "CANCELLED" ? (
+                              <span className="text-[11px] font-medium text-slate-400">
+                                Cancelled
+                              </span>
+                            ) : remaining > 0 ? (
                               <button
                                 type="button"
+                                disabled={!canManageInventory}
                                 onClick={() => {
                                   const po = detailOrder;
                                   setDetailOrder(null);
@@ -1331,6 +1347,58 @@ export function PurchasingView({
                     })}
                   </TableBody>
                 </Table>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                {detailOrder.status !== "CANCELLED" &&
+                detailOrder.items.every((l) => l.receivedQty === 0) ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={pending || !canManageInventory}
+                    title={
+                      !canManageInventory
+                        ? "Admin or Warehouse role required"
+                        : undefined
+                    }
+                    className="h-8 border-rose-200 text-xs text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                    onClick={() => {
+                      const target = detailOrder;
+                      const reason = window.prompt(
+                        `Cancel purchase order ${target.poNumber}? Optional reason:`,
+                        "",
+                      );
+                      if (reason === null) return;
+                      startTransition(async () => {
+                        const res = await cancelPurchaseOrderAction({
+                          poId: target.id,
+                          reason: reason.trim() || undefined,
+                        });
+                        if (!res.ok) {
+                          toast.error(res.error);
+                          return;
+                        }
+                        toast.success(`Cancelled ${res.data.poNumber}`);
+                        setDetailOrder(null);
+                        router.refresh();
+                      });
+                    }}
+                  >
+                    Cancel PO
+                  </Button>
+                ) : (
+                  <span />
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 text-xs"
+                  onClick={() => setDetailOrder(null)}
+                >
+                  Close
+                </Button>
               </div>
             </div>
           ) : null}
