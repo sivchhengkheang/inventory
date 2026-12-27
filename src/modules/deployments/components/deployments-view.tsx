@@ -736,7 +736,7 @@ export function DeploymentsView({
           </div>
         ) : (
           <>
-            <Table className="w-full min-w-[1020px] xl:min-w-0 xl:table-fixed [&_td]:px-2 xl:[&_td]:px-3 [&_td:first-child]:pl-4 xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 xl:[&_td:last-child]:pr-5 [&_th]:px-2 xl:[&_th]:px-3 [&_th:first-child]:pl-4 xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 xl:[&_th:last-child]:pr-5">
+            <Table className="w-full min-w-[1100px] 2xl:min-w-0 2xl:table-fixed [&_td]:px-2.5 2xl:[&_td]:px-3 [&_td:first-child]:pl-4 2xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 2xl:[&_td:last-child]:pr-5 [&_th]:px-2.5 2xl:[&_th]:px-3 [&_th:first-child]:pl-4 2xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 2xl:[&_th:last-child]:pr-5">
                 <TableHeader className="bg-slate-50/90 [&_tr]:border-b [&_tr]:border-slate-200/75">
                   <TableRow className="h-8.5 bg-transparent">
                     <SortableTableHead

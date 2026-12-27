@@ -3,6 +3,7 @@ import { ComponentStatus } from "@/generated/prisma/client";
 import { getCurrentStaff } from "@/lib/auth";
 import {
   formatAllocationsCsv,
+  formatAuditLogsCsv,
   formatComponentUnitsCsv,
   formatLabsCsv,
   formatMovementsCsv,
@@ -173,6 +174,22 @@ export async function GET(request: NextRequest) {
     return csvResponse(
       formatComponentUnitsCsv(units),
       "koompi-serialized-units.csv",
+    );
+  }
+
+  if (type === "audit") {
+    const logs = await prisma.auditLog.findMany({
+      where: dateFilter ? { createdAt: dateFilter } : undefined,
+      include: {
+        performedBy: { select: { name: true, role: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 1000,
+    });
+
+    return csvResponse(
+      formatAuditLogsCsv(logs),
+      "koompi-activity-audit.csv",
     );
   }
 

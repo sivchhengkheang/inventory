@@ -785,15 +785,21 @@ export function OverviewView({
 
               <button
                 type="button"
+                aria-pressed={collapseSameMinuteIn}
+                title={
+                  collapseSameMinuteIn
+                    ? "Same-minute stock-in entries are grouped — click to expand all rows"
+                    : "Showing every entry — click to group same-minute stock-ins"
+                }
                 onClick={() => setCollapseSameMinuteIn((prev) => !prev)}
                 className={cn(
-                  "text-[11px] font-medium transition-colors",
+                  "rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors",
                   collapseSameMinuteIn
-                    ? "text-sky-700"
-                    : "text-slate-400 hover:text-slate-600",
+                    ? "border-sky-200 bg-sky-50 text-sky-700"
+                    : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700",
                 )}
               >
-                {collapseSameMinuteIn ? "Grouped" : "Ungrouped"}
+                {collapseSameMinuteIn ? "Compact" : "All rows"}
               </button>
             </div>
 

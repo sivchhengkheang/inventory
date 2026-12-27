@@ -211,6 +211,15 @@ function formatUnitSpecs(item: StockItemRow, unit: SerialUnitSummary): string {
 }
 
 function formatUnitLocation(unit: SerialUnitSummary): string {
+  // Always show the physical location clearly for units currently in warehouse/repair
+  if (
+    unit.status === "IN_STOCK" ||
+    unit.status === "IN_REPAIR" ||
+    unit.status === "INSPECTING"
+  ) {
+    return unit.locationName;
+  }
+
   const schoolLabLabel =
     unit.schoolName &&
     unit.schoolName.toLowerCase() === unit.locationName.toLowerCase()
@@ -1607,11 +1616,27 @@ export function StockLevelsView({
               {/* Key-Value Details */}
               <div className="divide-y divide-slate-100 rounded-xl border border-slate-200/85 bg-white">
                 <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
-                  <span className="shrink-0 text-slate-400">Location</span>
+                  <span className="shrink-0 text-slate-400">
+                    Current Location
+                  </span>
                   <span className="truncate font-medium text-slate-800">
                     {formatUnitLocation(detailEntry.unit)}
                   </span>
                 </div>
+                {detailEntry.unit.schoolName &&
+                detailEntry.unit.schoolName.toLowerCase() !==
+                  detailEntry.unit.locationName.toLowerCase() &&
+                (detailEntry.unit.status === "IN_REPAIR" ||
+                  detailEntry.unit.status === "INSPECTING") ? (
+                  <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+                    <span className="shrink-0 text-slate-400">
+                      Assigned School
+                    </span>
+                    <span className="truncate font-medium text-slate-800">
+                      {detailEntry.unit.schoolName}
+                    </span>
+                  </div>
+                ) : null}
                 {detailEntry.unit.barcode ? (
                   <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
                     <span className="shrink-0 text-slate-400">Barcode</span>

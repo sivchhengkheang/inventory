@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { toFriendlyErrorMessage } from "@/lib/action-result";
 import { EmptyState } from "@/components/shared/empty-state";
 import { InitialAvatar } from "@/components/shared/initial-avatar";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import {
   gridTableClassName,
   PageHeader,
@@ -63,6 +64,7 @@ const ASSIGNABLE_ROLE_OPTIONS = [
 
 export function TeamView({ staff }: { staff: StaffRow[] }) {
   const router = useRouter();
+  const { isAdmin } = useStaffRole();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -203,6 +205,8 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
             type="button"
             size="sm"
             className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
+            disabled={!isAdmin}
+            title={!isAdmin ? "Admin role required" : undefined}
             onClick={() => setOpen(true)}
           >
             <Plus className="h-3.5 w-3.5" />
@@ -448,7 +452,7 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                       <TableCell>
                         <StyledSelect
                           value={member.role}
-                          disabled={pending}
+                          disabled={pending || !isAdmin}
                           onValueChange={(nextRole) =>
                             handleRoleChange(member, nextRole)
                           }
@@ -468,7 +472,8 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                           <button
                             type="button"
                             className={rowActionClassName}
-                            disabled={pending}
+                            disabled={pending || !isAdmin}
+                            title={!isAdmin ? "Admin role required" : undefined}
                             onClick={() => openEditMember(member)}
                           >
                             <Pencil className="h-3 w-3" />
@@ -477,7 +482,8 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                           <Button
                             variant="ghost"
                             size="xs"
-                            disabled={pending}
+                            disabled={pending || !isAdmin}
+                            title={!isAdmin ? "Admin role required" : undefined}
                             onClick={() => toggleActive(member)}
                           >
                             {member.active ? "Deactivate" : "Activate"}

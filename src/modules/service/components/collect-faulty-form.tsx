@@ -29,6 +29,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import { formatCategoryLabel } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 import { formatWarrantySummary } from "@/lib/warranty";
@@ -227,6 +228,13 @@ export function CollectFaultyForm({
     Boolean(collectedAt) &&
     Boolean(issueCategory) &&
     issueTrimmed.length >= 10;
+
+  useUnsavedChangesWarning(
+    Boolean(
+      componentUnitId &&
+        (issueCategory || issueTrimmed.length > 0 || intakePhoto),
+    ),
+  );
 
   function handleSelectUnit(unitId: string) {
     setComponentUnitId(unitId);

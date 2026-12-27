@@ -15,9 +15,9 @@ export const rowActionClassName =
 export const gridTableClassName =
   "w-full min-w-[760px] lg:min-w-0 lg:table-fixed [&_td]:min-w-0 [&_td]:px-2 xl:[&_td]:px-3.5 [&_td:first-child]:pl-4 xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 xl:[&_td:last-child]:pr-5 [&_th]:px-2 xl:[&_th]:px-3.5 [&_th:first-child]:pl-4 xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 xl:[&_th:last-child]:pr-5";
 
-/** Full-width proportional CSS-table grid for dense 9-10 column tables (xl+ fits 100%, smaller viewports scroll horizontally). */
+/** Full-width proportional CSS-table grid for dense 9-10 column tables (2xl+ fits 100%, smaller viewports scroll cleanly). */
 export const gridTableDenseClassName =
-  "w-full min-w-[980px] xl:min-w-0 xl:table-fixed [&_td]:min-w-0 [&_td]:px-2 xl:[&_td]:px-3 [&_td:first-child]:pl-4 xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 xl:[&_td:last-child]:pr-5 [&_th]:px-2 xl:[&_th]:px-3 [&_th:first-child]:pl-4 xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 xl:[&_th:last-child]:pr-5";
+  "w-full min-w-[1040px] 2xl:min-w-0 2xl:table-fixed [&_td]:min-w-0 [&_td]:px-2.5 2xl:[&_td]:px-3 [&_td:first-child]:pl-4 2xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 2xl:[&_td:last-child]:pr-5 [&_th]:px-2.5 2xl:[&_th]:px-3 [&_th:first-child]:pl-4 2xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 2xl:[&_th:last-child]:pr-5";
 
 /** Shared category/tab filter pill class matching the clean hairline aesthetic. */
 export function filterPillClassName(active: boolean): string {

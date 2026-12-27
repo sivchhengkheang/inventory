@@ -56,9 +56,16 @@ export function UnitDetailView({
     }),
   );
 
-  const displayPrice =
-    unit.deployment?.unitPrice?.toString() ??
+  const buyCost =
+    unit.purchasePrice?.toString() ??
+    unit.unitCost?.toString() ??
     unit.item.unitPrice?.toString() ??
+    null;
+
+  const salePrice =
+    unit.saleCost?.toString() ??
+    unit.deployment?.unitPrice?.toString() ??
+    unit.item.saleCost?.toString() ??
     null;
 
   const recipientLabel = unit.deployment
@@ -218,10 +225,12 @@ export function UnitDetailView({
 
             <div>
               <p className="text-[11px] font-medium text-slate-400">
-                Sale Price
+                Buy Cost / Sale Price
               </p>
               <p className="mt-0.5 font-mono font-medium tabular-nums text-slate-900">
-                {displayPrice ? formatCurrency(displayPrice) : "—"}
+                {buyCost ? formatCurrency(buyCost) : "—"}
+                <span className="mx-1 font-sans text-slate-300">/</span>
+                {salePrice ? formatCurrency(salePrice) : "—"}
                 {unit.returnedAt ? (
                   <span className="ml-1.5 font-sans text-[11px] font-normal text-slate-400">
                     · Returned {formatDate(unit.returnedAt)}

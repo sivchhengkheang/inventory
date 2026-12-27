@@ -438,3 +438,44 @@ export function formatComponentUnitsCsv(
     }),
   );
 }
+
+export interface AuditLogExportRecord {
+  createdAt: Date;
+  entityType: string;
+  entityId: string;
+  action: string;
+  summary: string;
+  reason: string | null;
+  beforeData: unknown;
+  afterData: unknown;
+  performedBy: { name: string; role: string };
+}
+
+export function formatAuditLogsCsv(logs: AuditLogExportRecord[]): string {
+  return toCsv(
+    [
+      "Time",
+      "User",
+      "Role",
+      "Entity",
+      "Entity ID",
+      "Action",
+      "Summary",
+      "Reason",
+      "Before",
+      "After",
+    ],
+    logs.map((log) => [
+      log.createdAt.toISOString(),
+      log.performedBy.name,
+      log.performedBy.role,
+      log.entityType,
+      log.entityId,
+      log.action,
+      log.summary,
+      log.reason ?? "",
+      log.beforeData ? JSON.stringify(log.beforeData) : "",
+      log.afterData ? JSON.stringify(log.afterData) : "",
+    ]),
+  );
+}

@@ -8,6 +8,8 @@ import { StyledSelect } from "@/components/shared/styled-select";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { cn } from "@/lib/utils";
 import { adjustBulkStockAction } from "@/modules/inventory/inventory.actions";
 
@@ -21,6 +23,7 @@ export function AdjustBulkView({
   balances: Array<{ itemId: string; locationId: string; quantity: number }>;
 }) {
   const [pending, startTransition] = useTransition();
+  const { canManageInventory } = useStaffRole();
   const defaultLoc =
     locations.find((l) => l.code === "STOCK" || l.code === "HQ-STOCK")?.id ??
     locations[0]?.id ??
@@ -30,6 +33,7 @@ export function AdjustBulkView({
   const [adjLocationId, setAdjLocationId] = useState(defaultLoc);
   const [adjDelta, setAdjDelta] = useState("-1");
   const [adjNote, setAdjNote] = useState("");
+  useUnsavedChangesWarning(adjNote.trim().length > 0);
 
   const currentQty = balances
     .filter((b) => b.itemId === adjItemId && b.locationId === adjLocationId)
@@ -45,6 +49,7 @@ export function AdjustBulkView({
   const goesNegative = isValidInteger && resultingQty < 0;
   const reasonMissing = adjNote.trim().length === 0;
   const canSubmit =
+    canManageInventory &&
     Boolean(adjItemId) &&
     Boolean(adjLocationId) &&
     isValidInteger &&

@@ -32,6 +32,8 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { TablePagination } from "@/components/shared/table-pagination";
 import { YearGroupHeaderRow } from "@/components/shared/year-group";
 import { useGlobalYear } from "@/components/layout/global-year-provider";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -130,6 +132,7 @@ export function PurchasingView({
   initialSkuId?: string;
 }) {
   const [pending, startTransition] = useTransition();
+  const { canManageInventory } = useStaffRole();
   const [createOpen, setCreateOpen] = useState(Boolean(initialSkuId));
   const [addedSuppliers, setAddedSuppliers] = useState<SupplierRow[]>([]);
   const localSuppliers = useMemo(() => {
@@ -187,6 +190,12 @@ export function PurchasingView({
   const [receiveQty, setReceiveQty] = useState("1");
   const [receiveSerials, setReceiveSerials] = useState("");
   const [receiveNote, setReceiveNote] = useState("");
+  const [detailOrder, setDetailOrder] = useState<PurchaseOrderRow | null>(null);
+
+  useUnsavedChangesWarning(
+    createOpen &&
+      (notes.trim().length > 0 || lines.some((l) => Boolean(l.itemId))),
+  );
 
   function handleAddLine() {
     setLines((prev) => [
@@ -391,6 +400,12 @@ export function PurchasingView({
             type="button"
             size="sm"
             className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
+            disabled={!canManageInventory}
+            title={
+              !canManageInventory
+                ? "Admin or Warehouse role required"
+                : undefined
+            }
             onClick={() => setCreateOpen(true)}
           >
             <Plus className="h-3.5 w-3.5" />
@@ -659,7 +674,14 @@ export function PurchasingView({
                 type="submit"
                 size="sm"
                 className="h-9 px-4 text-xs"
-                disabled={pending || lines.length === 0}
+                disabled={
+                  pending ||
+                  !orderDate ||
+                  lines.length === 0 ||
+                  lines.some(
+                    (l) => !l.itemId || (Number(l.orderedQty) || 0) < 1,
+                  )
+                }
               >
                 Create Order
               </Button>
@@ -922,6 +944,12 @@ export function PurchasingView({
                     type="button"
                     size="sm"
                     className="h-8 text-xs"
+                    disabled={!canManageInventory}
+                    title={
+                      !canManageInventory
+                        ? "Admin or Warehouse role required"
+                        : undefined
+                    }
                     onClick={() => setCreateOpen(true)}
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -1024,7 +1052,8 @@ export function PurchasingView({
                               return (
                                 <TableRow
                                   key={po.id}
-                                  className="group/row align-top text-xs transition-colors hover:bg-slate-50/75"
+                                  onClick={() => setDetailOrder(po)}
+                                  className="group/row cursor-pointer align-top text-xs transition-colors hover:bg-slate-50/75"
                                 >
                                   <TableCell className="py-3">
                                     <CodePill>{po.poNumber}</CodePill>
@@ -1119,14 +1148,15 @@ export function PurchasingView({
                                           <button
                                             key={line.id}
                                             type="button"
-                                            onClick={() =>
+                                            onClick={(e) => {
+                                              e.stopPropagation();
                                               openReceiveModal(
                                                 po.id,
                                                 po.poNumber,
                                                 line,
                                                 po.supplier?.name ?? null,
-                                              )
-                                            }
+                                              );
+                                            }}
                                             className={rowActionClassName}
                                           >
                                             <span>Receive ({remaining})</span>
@@ -1169,6 +1199,143 @@ export function PurchasingView({
           </>
         )}
       </TableSection>
+
+      <Dialog
+        open={Boolean(detailOrder)}
+        onOpenChange={(open) => {
+          if (!open) setDetailOrder(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="flex flex-wrap items-center gap-2 pr-8 text-sm font-semibold">
+              <span>{detailOrder?.poNumber ?? "Purchase Order"}</span>
+              {detailOrder ? (
+                <StatusBadge value={detailOrder.status} />
+              ) : null}
+            </DialogTitle>
+          </DialogHeader>
+          {detailOrder ? (
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200/80 bg-slate-50/70 p-3 sm:grid-cols-3">
+                <div>
+                  <span className="block text-[10.5px] text-slate-400">
+                    Supplier
+                  </span>
+                  <span className="font-medium text-slate-800">
+                    {detailOrder.supplier?.name ?? "—"}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[10.5px] text-slate-400">
+                    Order Date
+                  </span>
+                  <span className="tabular-nums font-medium text-slate-800">
+                    {formatDate(detailOrder.orderDate)}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[10.5px] text-slate-400">
+                    ETA
+                  </span>
+                  <span className="tabular-nums font-medium text-slate-800">
+                    {detailOrder.expectedDate
+                      ? formatDate(detailOrder.expectedDate)
+                      : "—"}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[10.5px] text-slate-400">
+                    Created By
+                  </span>
+                  <span className="font-medium text-slate-800">
+                    {detailOrder.createdBy.name}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[10.5px] text-slate-400">
+                    Total
+                  </span>
+                  <span className="font-semibold tabular-nums text-emerald-700">
+                    {formatCurrency(
+                      detailOrder.items.reduce(
+                        (s, l) => s + l.orderedQty * Number(l.unitCost),
+                        0,
+                      ),
+                    )}
+                  </span>
+                </div>
+              </div>
+
+              {detailOrder.notes ? (
+                <div className="space-y-1">
+                  <span className="block text-[10.5px] font-medium text-slate-500">
+                    Notes
+                  </span>
+                  <p className="rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-slate-700">
+                    {detailOrder.notes}
+                  </p>
+                </div>
+              ) : null}
+
+              <div className="overflow-hidden rounded-lg border border-slate-200/80">
+                <Table compact>
+                  <TableHeader>
+                    <TableRow className="h-8 bg-slate-50">
+                      <TableHead>Item</TableHead>
+                      <TableHead className="text-right">Unit Cost</TableHead>
+                      <TableHead className="text-right">Received</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {detailOrder.items.map((line) => {
+                      const remaining = line.orderedQty - line.receivedQty;
+                      return (
+                        <TableRow key={line.id} className="text-xs">
+                          <TableCell className="font-medium text-slate-900">
+                            {line.item.name}
+                          </TableCell>
+                          <TableCell className="text-right font-mono tabular-nums text-slate-600">
+                            {formatCurrency(line.unitCost)}
+                          </TableCell>
+                          <TableCell className="text-right font-mono tabular-nums">
+                            {line.receivedQty}/{line.orderedQty}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {remaining > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const po = detailOrder;
+                                  setDetailOrder(null);
+                                  openReceiveModal(
+                                    po.id,
+                                    po.poNumber,
+                                    line,
+                                    po.supplier?.name ?? null,
+                                  );
+                                }}
+                                className={rowActionClassName}
+                              >
+                                Receive ({remaining})
+                              </button>
+                            ) : (
+                              <span className="text-[11px] font-medium text-emerald-600">
+                                Complete
+                              </span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

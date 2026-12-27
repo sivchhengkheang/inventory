@@ -28,6 +28,12 @@ import {
 import { YearGroupHeaderRow } from "@/components/shared/year-group";
 import { useGlobalYear } from "@/components/layout/global-year-provider";
 import { buttonVariants } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -174,6 +180,9 @@ export function UnifiedLogView({
   const [auditSortDir, setAuditSortDir] = useState<SortDirection>("desc");
   const [auditPage, setAuditPage] = useState(1);
   const [auditPageSize, setAuditPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  const [selectedAuditLog, setSelectedAuditLog] = useState<AuditLogRow | null>(
+    null,
+  );
 
   const exportQuery = new URLSearchParams();
   const r = searchParams.get("range");
@@ -186,6 +195,9 @@ export function UnifiedLogView({
   const exportHref = qs
     ? `/api/export?type=movements&${qs}`
     : "/api/export?type=movements";
+  const auditExportHref = qs
+    ? `/api/export?type=audit&${qs}`
+    : "/api/export?type=audit";
 
   const yearScopedMovements = useMemo(
     () => filterByYear(movements, movYearFilter, (m) => m.createdAt),
@@ -599,6 +611,16 @@ export function UnifiedLogView({
                       className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
                     />
                   </div>
+                  <a
+                    href={auditExportHref}
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" }),
+                      "h-8 shrink-0 gap-1.5 rounded-lg border-slate-200/90 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+                    )}
+                  >
+                    <Download className="h-3.5 w-3.5 text-slate-500" />
+                    Export CSV
+                  </a>
                 </div>
               </>
             }
@@ -664,7 +686,11 @@ export function UnifiedLogView({
                             {isCollapsed
                               ? null
                               : group.items.map((log) => (
-                                  <TableRow key={log.id} className="text-xs">
+                                  <TableRow
+                                    key={log.id}
+                                    onClick={() => setSelectedAuditLog(log)}
+                                    className="cursor-pointer text-xs transition-colors hover:bg-sky-50/40"
+                                  >
                                     <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-slate-500">
                                       {formatDateTime(log.createdAt)}
                                     </TableCell>
@@ -759,6 +785,105 @@ export function UnifiedLogView({
           </TableSection>
         </TabsContent>
       </Tabs>
+
+      <Dialog
+        open={Boolean(selectedAuditLog)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedAuditLog(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="flex flex-wrap items-center gap-2 pr-8 text-sm font-semibold">
+              <span>Activity Detail</span>
+              {selectedAuditLog ? (
+                <StatusBadge value={selectedAuditLog.action} tone="gray" />
+              ) : null}
+            </DialogTitle>
+          </DialogHeader>
+          {selectedAuditLog ? (
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 p-3">
+                <div>
+                  <span className="block text-[10.5px] text-slate-400">
+                    Time
+                  </span>
+                  <span className="tabular-nums font-medium text-slate-800">
+                    {formatDateTime(selectedAuditLog.createdAt)}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[10.5px] text-slate-400">
+                    User
+                  </span>
+                  <span className="font-medium text-slate-800">
+                    {selectedAuditLog.performedBy.name} (
+                    {selectedAuditLog.performedBy.role})
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[10.5px] text-slate-400">
+                    Entity
+                  </span>
+                  <span className="font-mono text-slate-800">
+                    {selectedAuditLog.entityType}
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <span className="block text-[10.5px] text-slate-400">
+                    Entity ID
+                  </span>
+                  <span className="block truncate font-mono text-slate-700">
+                    {selectedAuditLog.entityId}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <span className="block text-[10.5px] font-medium text-slate-500">
+                  Summary
+                </span>
+                <p className="rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-slate-800">
+                  {selectedAuditLog.summary}
+                </p>
+              </div>
+
+              {selectedAuditLog.reason ? (
+                <div className="space-y-1">
+                  <span className="block text-[10.5px] font-medium text-slate-500">
+                    Reason
+                  </span>
+                  <p className="rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-slate-700">
+                    {selectedAuditLog.reason}
+                  </p>
+                </div>
+              ) : null}
+
+              {selectedAuditLog.beforeData ? (
+                <div className="space-y-1">
+                  <span className="block text-[10.5px] font-medium text-slate-500">
+                    Before
+                  </span>
+                  <pre className="max-h-40 overflow-auto rounded-lg border border-slate-200/80 bg-slate-50 p-2.5 font-mono text-[11px] whitespace-pre-wrap text-slate-700">
+                    {JSON.stringify(selectedAuditLog.beforeData, null, 2)}
+                  </pre>
+                </div>
+              ) : null}
+
+              {selectedAuditLog.afterData ? (
+                <div className="space-y-1">
+                  <span className="block text-[10.5px] font-medium text-emerald-700">
+                    After
+                  </span>
+                  <pre className="max-h-40 overflow-auto rounded-lg border border-emerald-200/80 bg-emerald-50/40 p-2.5 font-mono text-[11px] whitespace-pre-wrap text-slate-800">
+                    {JSON.stringify(selectedAuditLog.afterData, null, 2)}
+                  </pre>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -40,6 +40,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { cn, formatDateTime } from "@/lib/utils";
 import { saveStocktakeAction } from "@/modules/inventory/inventory.actions";
 
@@ -84,6 +86,7 @@ export function StocktakeView({
   recentSessions: SessionRow[];
 }) {
   const router = useRouter();
+  const { canManageInventory } = useStaffRole();
   const [pending, startTransition] = useTransition();
   const defaultLoc =
     locations.find((l) => l.code === "STOCK" || l.code === "HQ-STOCK")?.id ??
@@ -150,6 +153,7 @@ export function StocktakeView({
   );
   const hasInvalidBulk = bulkItems.some((item) => !parseBulkCount(item).valid);
   const hasAnyCountInput = scannedList.length > 0 || hasBulkEdits;
+  useUnsavedChangesWarning(hasAnyCountInput || notes.trim().length > 0);
   const bulkVarianceCount = bulkItems.filter((item) => {
     const { countedQty, valid } = parseBulkCount(item);
     return valid && countedQty !== expectedQtyFor(item);
@@ -217,7 +221,17 @@ export function StocktakeView({
             type="button"
             size="sm"
             onClick={handleSave}
-            disabled={pending || !hasAnyCountInput || hasInvalidBulk}
+            disabled={
+              pending ||
+              !canManageInventory ||
+              !hasAnyCountInput ||
+              hasInvalidBulk
+            }
+            title={
+              !canManageInventory
+                ? "Admin or Warehouse role required"
+                : undefined
+            }
             className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
           >
             <ClipboardCheck className="h-3.5 w-3.5" />

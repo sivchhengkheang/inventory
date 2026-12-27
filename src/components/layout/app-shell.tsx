@@ -5,6 +5,7 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { CommandSearch } from "@/components/layout/command-search";
 import { GlobalYearProvider } from "@/components/layout/global-year-provider";
 import { SessionKeepAlive } from "@/components/layout/session-keep-alive";
+import { StaffRoleProvider } from "@/components/layout/staff-role-provider";
 import { TopHeader } from "@/components/layout/top-header";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import type { SessionStaff } from "@/lib/auth";
@@ -56,7 +57,8 @@ export function AppShell({
   }
 
   return (
-    <GlobalYearProvider availableYears={availableYears}>
+    <StaffRoleProvider role={staff.role}>
+      <GlobalYearProvider availableYears={availableYears}>
       <div className="ui-canvas flex h-dvh overflow-hidden print:h-auto print:overflow-visible print:bg-white">
         <div className="hidden h-full md:block print:hidden">
           <AppSidebar
@@ -105,5 +107,6 @@ export function AppShell({
         <SessionKeepAlive enabled={!staff.isDevBypass} />
       </div>
     </GlobalYearProvider>
+    </StaffRoleProvider>
   );
 }
