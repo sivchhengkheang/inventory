@@ -44,7 +44,7 @@ function CountChip({ value, active }: { value: number; active: boolean }) {
   return (
     <span
       className={cn(
-        "ui-nav-count ml-auto rounded-full px-1.5 py-px text-[10.5px] font-semibold leading-4 tabular-nums",
+        "ml-auto rounded-full px-1.5 py-px text-[10.5px] font-semibold leading-4 tabular-nums",
         active ? "bg-sky-600 text-white" : "bg-amber-100 text-amber-800"
       )}
     >
@@ -90,13 +90,13 @@ function NavLink({
       {active && !collapsed && !nested ? (
         <span
           aria-hidden="true"
-          className="ui-nav-indicator absolute top-1.5 bottom-1.5 -left-3 w-[3px] rounded-r-full bg-sky-600"
+          className="absolute top-1.5 bottom-1.5 -left-3 w-[3px] rounded-r-full bg-sky-600"
         />
       ) : null}
       {Icon ? (
         <Icon
           className={cn(
-            "ui-nav-icon shrink-0 transition-colors",
+            "shrink-0 transition-colors",
             nested ? "h-3.5 w-3.5" : "h-4 w-4",
             active ? "text-sky-600" : "text-slate-400 group-hover:text-slate-600",
           )}
@@ -226,7 +226,7 @@ export function AppSidebar({
     >
       <div
         className={cn(
-          "ui-sidebar-brand flex h-14 shrink-0 items-center px-3",
+          "flex h-14 shrink-0 items-center px-3",
           collapsed ? "justify-center" : "justify-between"
         )}
       >

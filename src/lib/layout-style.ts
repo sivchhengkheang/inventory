@@ -1,4 +1,4 @@
-export type LayoutStyle = "modern" | "flat" | "clay" | "classic" | "macos";
+export type LayoutStyle = "modern" | "flat" | "clay" | "classic";
 
 export const DEFAULT_LAYOUT_STYLE: LayoutStyle = "modern";
 
@@ -42,25 +42,6 @@ export const LAYOUT_STYLE_OPTIONS: LayoutStyleOption[] = [
       muted: "#d6f0f7",
       radiusClass: "rounded-lg",
       shadowClass: "shadow-sm",
-    },
-  },
-  {
-    id: "macos",
-    name: "macOS Light",
-    tagline: "Airy monochrome light studio",
-    badge: "New",
-    description:
-      "Pure white sidebar, soft light-gray workspace (#F5F5F7), crisp hairline-bordered cards, graphite actions (#18181B), and semantic mint/coral micro-pills.",
-    highlights: ["Airy monochrome light", "White sidebar & hairline cards", "Mint/coral micro-pills"],
-    preview: {
-      canvas: "#ebebef",
-      sidebar: "#ffffff",
-      surface: "#ffffff",
-      border: "#e6e6eb",
-      primary: "#18181b",
-      muted: "#f2f2f5",
-      radiusClass: "rounded-xl",
-      shadowClass: "shadow-2xs",
     },
   },
   {
@@ -120,13 +101,7 @@ export const LAYOUT_STYLE_OPTIONS: LayoutStyleOption[] = [
 ];
 
 export function parseLayoutStyle(value?: string | null): LayoutStyle {
-  if (
-    value === "modern" ||
-    value === "flat" ||
-    value === "clay" ||
-    value === "classic" ||
-    value === "macos"
-  ) {
+  if (value === "modern" || value === "flat" || value === "clay" || value === "classic") {
     return value;
   }
   return DEFAULT_LAYOUT_STYLE;

@@ -34,53 +34,6 @@ function StyleWireframePreview({
 }) {
   const { preview } = option;
 
-  if (option.id === "macos") {
-    return (
-      <div className="relative overflow-hidden rounded-xl border border-[#e2e2e8] bg-[#ebebef] p-2">
-        <div className="flex overflow-hidden rounded-lg border border-black/[0.06] bg-[#f5f5f7] shadow-[0_2px_8px_-4px_rgba(0,0,0,0.08)]">
-          <div className="w-16 shrink-0 space-y-1.5 border-r border-[#ececf0] bg-white p-2">
-            <div className="flex items-center gap-1 pb-0.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-[#18181b]" />
-              <span className="h-1.5 w-7 rounded-sm bg-zinc-300" />
-            </div>
-            <div className="h-3 w-full rounded-md bg-[#f2f2f5]" />
-            <div className="h-2 w-4/5 rounded-sm bg-zinc-200/70" />
-            <div className="h-2 w-3/4 rounded-sm bg-zinc-200/60" />
-          </div>
-          <div className="min-w-0 flex-1 space-y-1.5 p-2">
-            <div className="flex items-center justify-between gap-1.5 pb-0.5">
-              <span className="h-2.5 w-12 rounded-sm bg-zinc-800/85" />
-              <span className="h-3 w-9 rounded-md border border-[#e4e4e9] bg-white" />
-            </div>
-            <div className="grid grid-cols-2 gap-1">
-              <div className="space-y-1 rounded-md border border-[#e6e6eb] bg-white p-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="h-1.5 w-5 rounded-sm bg-zinc-300" />
-                  <span className="h-2 w-4 rounded-sm bg-[#e8f8ee]" />
-                </div>
-                <div className="h-2 w-8 rounded-sm bg-zinc-800/80" />
-              </div>
-              <div className="space-y-1 rounded-md border border-[#e6e6eb] bg-white p-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="h-1.5 w-5 rounded-sm bg-zinc-300" />
-                  <span className="h-2 w-4 rounded-sm bg-[#feecef]" />
-                </div>
-                <div className="h-2 w-7 rounded-sm bg-zinc-800/80" />
-              </div>
-            </div>
-            <div className="flex items-end gap-1 rounded-md border border-[#e6e6eb] bg-white p-1.5">
-              <span className="h-2 flex-1 rounded-xs bg-emerald-500/80" />
-              <span className="h-3.5 flex-1 rounded-xs bg-emerald-500/80" />
-              <span className="h-2.5 flex-1 rounded-xs bg-zinc-200" />
-              <span className="h-4 flex-1 rounded-xs bg-emerald-500/80" />
-              <span className="h-2 flex-1 rounded-xs bg-zinc-200" />
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div
       className={cn(
@@ -209,7 +162,7 @@ export function AppearanceView() {
         icon={<LayoutGrid className="h-4 w-4" />}
         count={LAYOUT_STYLE_OPTIONS.length}
       >
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {LAYOUT_STYLE_OPTIONS.map((option) => {
             const active = option.id === style;
             return (
