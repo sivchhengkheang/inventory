@@ -33,8 +33,11 @@ import {
   updateSchoolContactsSchema,
 } from "@/modules/parties/parties.schema";
 import {
+  createInlineSupplierSchema,
   createPurchaseOrderSchema,
+  deleteSupplierSchema,
   receivePurchaseOrderSchema,
+  updateSupplierSchema,
 } from "@/modules/purchasing/purchasing.schema";
 import {
   assignTechnicianSchema,
@@ -355,6 +358,38 @@ describe("domain validation schemas", () => {
         items: [{ itemId: "item_1", orderedQty: 5, unitCost: 120 }],
       }).success,
     ).toBe(true);
+
+    expect(
+      createInlineSupplierSchema.safeParse({
+        name: "Smart Cam",
+      }).success,
+    ).toBe(true);
+    expect(
+      createInlineSupplierSchema.safeParse({
+        name: "Smart Cam",
+        contactName: "Sokha",
+        phone: "012 345 678",
+        email: "sales@smartcam.example",
+        rmaTerms: "12 months warranty",
+        notes: "Phnom Penh HQ",
+      }).success,
+    ).toBe(true);
+    expect(
+      createInlineSupplierSchema.safeParse({
+        name: "Smart Cam",
+        email: "not-an-email",
+      }).success,
+    ).toBe(false);
+    expect(
+      updateSupplierSchema.safeParse({
+        id: "sup_1",
+        name: "Smart Cam Co., Ltd.",
+        email: "",
+        phone: "012 999 888",
+      }).success,
+    ).toBe(true);
+    expect(deleteSupplierSchema.safeParse({ id: "sup_1" }).success).toBe(true);
+    expect(deleteSupplierSchema.safeParse({ id: " " }).success).toBe(false);
 
     expect(
       createPurchaseOrderSchema.safeParse({

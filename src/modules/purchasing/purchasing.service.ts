@@ -7,14 +7,48 @@ import {
   TrackingMode,
 } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { computeNextYearlyCode, getPurchaseOrderYearPrefix } from "@/lib/yearly-code";
+import {
+  computeNextYearlyCode,
+  getPurchaseOrderYearPrefix,
+} from "@/lib/yearly-code";
 import { recordAuditLog } from "@/modules/audit/audit.service";
-import { applyStockDelta, recordMovement } from "@/modules/inventory/ledger.service";
+import {
+  applyStockDelta,
+  recordMovement,
+} from "@/modules/inventory/ledger.service";
 import type {
   cancelPurchaseOrderSchema,
+  createInlineSupplierSchema,
   createPurchaseOrderSchema,
   receivePurchaseOrderSchema,
+  updateSupplierSchema,
 } from "@/modules/purchasing/purchasing.schema";
+
+export const SUPPLIER_SELECT = {
+  id: true,
+  name: true,
+  contactName: true,
+  phone: true,
+  email: true,
+  rmaTerms: true,
+  notes: true,
+  _count: {
+    select: {
+      purchaseOrders: true,
+      catalogItems: true,
+      components: true,
+    },
+  },
+} satisfies Prisma.SupplierSelect;
+
+export type SupplierSummary = Prisma.SupplierGetPayload<{
+  select: typeof SUPPLIER_SELECT;
+}>;
+
+function cleanOptional(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
 
 export async function getPurchasingPageData() {
   const [orders, catalogItems, locations, suppliers] = await Promise.all([
@@ -22,7 +56,17 @@ export async function getPurchasingPageData() {
       orderBy: { createdAt: "desc" },
       include: {
         createdBy: { select: { name: true } },
-        supplier: { select: { id: true, name: true } },
+        supplier: {
+          select: {
+            id: true,
+            name: true,
+            contactName: true,
+            phone: true,
+            email: true,
+            rmaTerms: true,
+            notes: true,
+          },
+        },
         items: {
           include: {
             item: {
@@ -54,7 +98,7 @@ export async function getPurchasingPageData() {
       orderBy: { name: "asc" },
     }),
     prisma.supplier.findMany({
-      select: { id: true, name: true, phone: true },
+      select: SUPPLIER_SELECT,
       orderBy: { name: "asc" },
     }),
   ]);
@@ -76,7 +120,10 @@ export async function getPurchasingPageData() {
   };
 }
 
-function parsePoDateInput(raw: string | null | undefined, label: string): Date | null {
+function parsePoDateInput(
+  raw: string | null | undefined,
+  label: string,
+): Date | null {
   const trimmed = raw?.trim();
   if (!trimmed) return null;
   const iso = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
@@ -89,11 +136,23 @@ function parsePoDateInput(raw: string | null | undefined, label: string): Date |
   return parsed;
 }
 
-export async function createInlineSupplier(name: string, performedById: string) {
-  const cleanName = name.trim();
+export async function createInlineSupplier(
+  input: z.infer<typeof createInlineSupplierSchema>,
+  performedById: string,
+): Promise<SupplierSummary> {
+  const cleanName = input.name.trim();
   if (cleanName.length < 2) {
     throw new Error("Supplier name must be at least 2 characters");
   }
+
+  const data = {
+    name: cleanName,
+    contactName: cleanOptional(input.contactName),
+    phone: cleanOptional(input.phone),
+    email: cleanOptional(input.email),
+    rmaTerms: cleanOptional(input.rmaTerms),
+    notes: cleanOptional(input.notes),
+  };
 
   return prisma.$transaction(async (tx) => {
     const existing = await tx.supplier.findFirst({
@@ -105,8 +164,8 @@ export async function createInlineSupplier(name: string, performedById: string) 
     }
 
     const created = await tx.supplier.create({
-      data: { name: cleanName },
-      select: { id: true, name: true, phone: true },
+      data,
+      select: SUPPLIER_SELECT,
     });
 
     await recordAuditLog(tx, {
@@ -114,7 +173,7 @@ export async function createInlineSupplier(name: string, performedById: string) 
       entityId: created.id,
       action: "SUPPLIER_CREATED",
       summary: `Added supplier ${created.name}`,
-      afterData: { name: created.name },
+      afterData: data,
       performedById,
     });
 
@@ -122,12 +181,146 @@ export async function createInlineSupplier(name: string, performedById: string) 
   });
 }
 
+export async function updateSupplier(
+  input: z.infer<typeof updateSupplierSchema>,
+  performedById: string,
+): Promise<SupplierSummary> {
+  const cleanName = input.name.trim();
+  if (cleanName.length < 2) {
+    throw new Error("Supplier name must be at least 2 characters");
+  }
+
+  const data = {
+    name: cleanName,
+    contactName: cleanOptional(input.contactName),
+    phone: cleanOptional(input.phone),
+    email: cleanOptional(input.email),
+    rmaTerms: cleanOptional(input.rmaTerms),
+    notes: cleanOptional(input.notes),
+  };
+
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.supplier.findUnique({
+      where: { id: input.id },
+      select: {
+        id: true,
+        name: true,
+        contactName: true,
+        phone: true,
+        email: true,
+        rmaTerms: true,
+        notes: true,
+      },
+    });
+    if (!existing) {
+      throw new Error("Supplier not found");
+    }
+
+    const duplicate = await tx.supplier.findFirst({
+      where: {
+        id: { not: existing.id },
+        name: { equals: cleanName, mode: "insensitive" },
+      },
+      select: { id: true, name: true },
+    });
+    if (duplicate) {
+      throw new Error(`Supplier "${duplicate.name}" already exists`);
+    }
+
+    const updated = await tx.supplier.update({
+      where: { id: existing.id },
+      data,
+      select: SUPPLIER_SELECT,
+    });
+
+    await recordAuditLog(tx, {
+      entityType: "Supplier",
+      entityId: updated.id,
+      action: "SUPPLIER_UPDATED",
+      summary: `Updated supplier ${updated.name}`,
+      beforeData: {
+        name: existing.name,
+        contactName: existing.contactName,
+        phone: existing.phone,
+        email: existing.email,
+        rmaTerms: existing.rmaTerms,
+        notes: existing.notes,
+      },
+      afterData: data,
+      performedById,
+    });
+
+    return updated;
+  });
+}
+
+export async function deleteSupplier(
+  id: string,
+  performedById: string,
+): Promise<{ id: string; name: string }> {
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.supplier.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        _count: {
+          select: {
+            purchaseOrders: true,
+            catalogItems: true,
+            components: true,
+          },
+        },
+      },
+    });
+    if (!existing) {
+      throw new Error("Supplier not found");
+    }
+
+    const reasons: string[] = [];
+    if (existing._count.purchaseOrders > 0) {
+      reasons.push(
+        `${existing._count.purchaseOrders} purchase ${existing._count.purchaseOrders === 1 ? "order" : "orders"}`,
+      );
+    }
+    if (existing._count.catalogItems > 0) {
+      reasons.push(
+        `${existing._count.catalogItems} catalog ${existing._count.catalogItems === 1 ? "item" : "items"}`,
+      );
+    }
+    if (existing._count.components > 0) {
+      reasons.push(
+        `${existing._count.components} serialized ${existing._count.components === 1 ? "unit" : "units"}`,
+      );
+    }
+    if (reasons.length > 0) {
+      throw new Error(
+        `Cannot remove "${existing.name}" because it is linked to ${reasons.join(", ")}`,
+      );
+    }
+
+    await tx.supplier.delete({ where: { id: existing.id } });
+
+    await recordAuditLog(tx, {
+      entityType: "Supplier",
+      entityId: existing.id,
+      action: "SUPPLIER_DELETED",
+      summary: `Deleted supplier ${existing.name}`,
+      beforeData: { name: existing.name },
+      performedById,
+    });
+
+    return { id: existing.id, name: existing.name };
+  });
+}
+
 export async function createPurchaseOrder(
   input: z.infer<typeof createPurchaseOrderSchema>,
-  performedById: string
+  performedById: string,
 ) {
   return prisma.$transaction(async (tx) => {
-    const orderDate = parsePoDateInput(input.orderDate, "purchase date") ?? new Date();
+    const orderDate =
+      parsePoDateInput(input.orderDate, "purchase date") ?? new Date();
     const expectedDate = parsePoDateInput(input.expectedDate, "arrival date");
 
     const supplierId = input.supplierId?.trim() || null;
@@ -194,7 +387,7 @@ export async function createPurchaseOrder(
 
 export async function receivePurchaseOrderItem(
   input: z.infer<typeof receivePurchaseOrderSchema>,
-  performedById: string
+  performedById: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const po = await tx.purchaseOrder.findUnique({
@@ -235,7 +428,7 @@ export async function receivePurchaseOrderItem(
 
     const isSerialized = line.item.trackingMode === TrackingMode.SERIALIZED;
     const serials = Array.from(
-      new Set((input.serialNumbers ?? []).map((s) => s.trim()).filter(Boolean))
+      new Set((input.serialNumbers ?? []).map((s) => s.trim()).filter(Boolean)),
     );
     const qtyToReceive = isSerialized ? serials.length : input.receivedQty ?? 0;
 
@@ -243,12 +436,12 @@ export async function receivePurchaseOrderItem(
       throw new Error(
         isSerialized
           ? "Enter at least one serial number to receive"
-          : "Enter a receive quantity >= 1"
+          : "Enter a receive quantity >= 1",
       );
     }
     if (qtyToReceive > remaining) {
       throw new Error(
-        `Cannot receive ${qtyToReceive}; only ${remaining} remaining on ${po.poNumber}`
+        `Cannot receive ${qtyToReceive}; only ${remaining} remaining on ${po.poNumber}`,
       );
     }
 
@@ -259,7 +452,7 @@ export async function receivePurchaseOrderItem(
       });
       if (existing.length > 0) {
         throw new Error(
-          `Serial already exists: ${existing.map((e) => e.serialNumber).join(", ")}`
+          `Serial already exists: ${existing.map((e) => e.serialNumber).join(", ")}`,
         );
       }
 

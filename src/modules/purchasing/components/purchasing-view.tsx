@@ -3,10 +3,14 @@
 import { Fragment, useMemo, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Building2,
   ChevronRight,
   Clock,
   DollarSign,
+  Mail,
   PackageCheck,
+  Pencil,
+  Phone,
   Plus,
   Search,
   ShoppingCart,
@@ -66,10 +70,14 @@ import {
   cancelPurchaseOrderAction,
   createInlineSupplierAction,
   createPurchaseOrderAction,
+  deleteSupplierAction,
   receivePurchaseOrderItemAction,
 } from "@/modules/purchasing/purchasing.actions";
-
-type SupplierRow = { id: string; name: string; phone: string | null };
+import {
+  SupplierDialog,
+  type SupplierRow,
+} from "@/modules/purchasing/components/supplier-dialog";
+import { ConfirmDeleteDialog } from "@/modules/settings/components/stock-list-shared";
 
 function getTodayInputDate(): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -101,6 +109,16 @@ type OrderLineRow = {
     trackingMode: string;
   };
 };
+type OrderSupplierSummary = {
+  id: string;
+  name: string;
+  contactName: string | null;
+  phone: string | null;
+  email: string | null;
+  rmaTerms: string | null;
+  notes: string | null;
+};
+
 type PurchaseOrderRow = {
   id: string;
   poNumber: string;
@@ -108,7 +126,7 @@ type PurchaseOrderRow = {
   orderDate: Date | string;
   expectedDate: Date | string | null;
   notes: string | null;
-  supplier: { id: string; name: string } | null;
+  supplier: OrderSupplierSummary | null;
   createdBy: { name: string };
   items: OrderLineRow[];
 };
@@ -127,24 +145,61 @@ export function PurchasingView({
   locations,
   suppliers,
   initialSkuId,
+  initialTab = "orders",
 }: {
   orders: PurchaseOrderRow[];
   catalogItems: CatalogRow[];
   locations: LocationRow[];
   suppliers: SupplierRow[];
   initialSkuId?: string;
+  initialTab?: "orders" | "suppliers";
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const { canManageInventory } = useStaffRole();
+  const [activeTab, setActiveTab] = useState<"orders" | "suppliers">(initialTab);
   const [createOpen, setCreateOpen] = useState(Boolean(initialSkuId));
-  const [addedSuppliers, setAddedSuppliers] = useState<SupplierRow[]>([]);
+  const [supplierOverrides, setSupplierOverrides] = useState<
+    Record<string, SupplierRow>
+  >({});
+  const [removedSupplierIds, setRemovedSupplierIds] = useState<
+    Record<string, true>
+  >({});
+  const [supplierDialogState, setSupplierDialogState] = useState<{
+    open: boolean;
+    supplier: SupplierRow | null;
+    selectAfterCreate?: boolean;
+  }>({ open: false, supplier: null });
+  const [deletingSupplier, setDeletingSupplier] = useState<SupplierRow | null>(
+    null,
+  );
+  const [supplierQuery, setSupplierQuery] = useState("");
+
   const localSuppliers = useMemo(() => {
     const byId = new Map<string, SupplierRow>();
-    for (const s of suppliers) byId.set(s.id, s);
-    for (const s of addedSuppliers) byId.set(s.id, s);
-    return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name));
-  }, [suppliers, addedSuppliers]);
+    for (const s of suppliers) {
+      if (!removedSupplierIds[s.id]) byId.set(s.id, s);
+    }
+    for (const [id, s] of Object.entries(supplierOverrides)) {
+      if (!removedSupplierIds[id]) byId.set(id, s);
+    }
+    return Array.from(byId.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+  }, [suppliers, supplierOverrides, removedSupplierIds]);
+
+  function handleTabChange(next: string) {
+    const nextTab = next === "suppliers" ? "suppliers" : "orders";
+    setActiveTab(nextTab);
+    const params = new URLSearchParams(window.location.search);
+    if (nextTab === "suppliers") {
+      params.set("tab", "suppliers");
+    } else {
+      params.delete("tab");
+    }
+    const qs = params.toString();
+    router.replace(qs ? `/purchasing?${qs}` : "/purchasing", { scroll: false });
+  }
 
   const [supplierId, setSupplierId] = useState("");
   const [orderDate, setOrderDate] = useState(getTodayInputDate);
@@ -213,14 +268,59 @@ export function PurchasingView({
     if (!res.ok) {
       throw new Error(res.error);
     }
-    const created: SupplierRow = {
-      id: res.data.id,
-      name: res.data.name,
-      phone: res.data.phone,
-    };
-    setAddedSuppliers((prev) => [...prev, created]);
+    const created = res.data;
+    setSupplierOverrides((prev) => ({ ...prev, [created.id]: created }));
     toast.success(`Added supplier "${created.name}"`);
     return { value: created.id, label: created.name };
+  }
+
+  function handleSupplierSaved(saved: SupplierRow, mode: "created" | "updated") {
+    setSupplierOverrides((prev) => ({ ...prev, [saved.id]: saved }));
+    setRemovedSupplierIds((prev) => {
+      if (!prev[saved.id]) return prev;
+      const next = { ...prev };
+      delete next[saved.id];
+      return next;
+    });
+    if (mode === "created" && supplierDialogState.selectAfterCreate) {
+      setSupplierId(saved.id);
+    }
+    if (detailOrder?.supplier?.id === saved.id) {
+      setDetailOrder((prev) =>
+        prev
+          ? {
+              ...prev,
+              supplier: {
+                id: saved.id,
+                name: saved.name,
+                contactName: saved.contactName,
+                phone: saved.phone,
+                email: saved.email,
+                rmaTerms: saved.rmaTerms,
+                notes: saved.notes,
+              },
+            }
+          : null,
+      );
+    }
+    router.refresh();
+  }
+
+  function handleConfirmDeleteSupplier() {
+    if (!deletingSupplier) return;
+    const target = deletingSupplier;
+    startTransition(async () => {
+      const res = await deleteSupplierAction({ id: target.id });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      setRemovedSupplierIds((prev) => ({ ...prev, [target.id]: true }));
+      if (supplierId === target.id) setSupplierId("");
+      toast.success(`Removed supplier "${res.data.name}"`);
+      setDeletingSupplier(null);
+      router.refresh();
+    });
   }
 
   function handleCreatePo(e: FormEvent) {
@@ -386,6 +486,25 @@ export function PurchasingView({
     });
   }, [filteredOrders, sortField, sortDirection]);
 
+  const selectedSupplier = useMemo(
+    () => localSuppliers.find((s) => s.id === supplierId) ?? null,
+    [localSuppliers, supplierId],
+  );
+
+  const sq = supplierQuery.trim().toLowerCase();
+  const filteredSuppliers = useMemo(() => {
+    if (!sq) return localSuppliers;
+    return localSuppliers.filter(
+      (s) =>
+        s.name.toLowerCase().includes(sq) ||
+        (s.contactName ?? "").toLowerCase().includes(sq) ||
+        (s.phone ?? "").toLowerCase().includes(sq) ||
+        (s.email ?? "").toLowerCase().includes(sq) ||
+        (s.rmaTerms ?? "").toLowerCase().includes(sq) ||
+        (s.notes ?? "").toLowerCase().includes(sq),
+    );
+  }, [localSuppliers, sq]);
+
   const totalPages = Math.max(1, Math.ceil(sortedOrders.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const startIdx = (safePage - 1) * pageSize;
@@ -400,22 +519,58 @@ export function PurchasingView({
       <PageHeader
         title="Purchasing"
         actions={
-          <Button
-            type="button"
-            size="sm"
-            className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
-            disabled={!canManageInventory}
-            title={
-              !canManageInventory
-                ? "Admin or Warehouse role required"
-                : undefined
-            }
-            onClick={() => setCreateOpen(true)}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Order
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant={activeTab === "suppliers" ? "default" : "outline"}
+              size="sm"
+              className="h-8.5 rounded-lg px-3 text-xs font-medium shadow-xs"
+              disabled={!canManageInventory}
+              title={
+                !canManageInventory
+                  ? "Admin or Warehouse role required"
+                  : undefined
+              }
+              onClick={() =>
+                setSupplierDialogState({
+                  open: true,
+                  supplier: null,
+                  selectAfterCreate: activeTab === "orders" && createOpen,
+                })
+              }
+            >
+              <Building2 className="h-3.5 w-3.5" />
+              Add Supplier
+            </Button>
+            <Button
+              type="button"
+              variant={activeTab === "orders" ? "default" : "outline"}
+              size="sm"
+              className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
+              disabled={!canManageInventory}
+              title={
+                !canManageInventory
+                  ? "Admin or Warehouse role required"
+                  : undefined
+              }
+              onClick={() => setCreateOpen(true)}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              New Order
+            </Button>
+          </div>
         }
+      />
+
+      <ResponsiveFilterTabs
+        value={activeTab}
+        onValueChange={handleTabChange}
+        mobilePrefix="View"
+        ariaLabel="Purchasing section"
+        options={[
+          { value: "orders", label: `Orders (${orders.length})` },
+          { value: "suppliers", label: `Suppliers (${localSuppliers.length})` },
+        ]}
       />
 
       <OverviewStrip
@@ -467,13 +622,57 @@ export function PurchasingView({
                 options={localSuppliers.map((s) => ({
                   value: s.id,
                   label: s.name,
-                  sublabel: s.phone ?? undefined,
+                  sublabel:
+                    [s.contactName, s.phone].filter(Boolean).join(" · ") ||
+                    undefined,
                 }))}
                 fieldLabel="Supplier"
                 placeholder="Select supplier (optional)"
                 searchPlaceholder="Search supplier or type to add..."
                 onCreateNew={handleCreateSupplier}
               />
+              {selectedSupplier ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 px-2.5 py-1.5 text-[11px] text-slate-600">
+                  <div className="min-w-0 space-y-0.5">
+                    {selectedSupplier.contactName ||
+                    selectedSupplier.phone ||
+                    selectedSupplier.email ? (
+                      <p className="truncate">
+                        {[
+                          selectedSupplier.contactName,
+                          selectedSupplier.phone,
+                          selectedSupplier.email,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    ) : (
+                      <p className="text-slate-400">
+                        No contact details saved yet.
+                      </p>
+                    )}
+                    {selectedSupplier.rmaTerms ? (
+                      <p className="truncate text-[10.5px] text-slate-500">
+                        Warranty / RMA: {selectedSupplier.rmaTerms}
+                      </p>
+                    ) : null}
+                  </div>
+                  {canManageInventory ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSupplierDialogState({
+                          open: true,
+                          supplier: selectedSupplier,
+                        })
+                      }
+                      className="shrink-0 font-medium text-sky-700 hover:underline"
+                    >
+                      Edit details
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -889,6 +1088,200 @@ export function PurchasingView({
         </DialogContent>
       </Dialog>
 
+      {activeTab === "suppliers" ? (
+        <TableSection
+          commandBar={
+            <>
+              <span className="text-xs font-semibold text-slate-700">
+                Suppliers ({filteredSuppliers.length})
+              </span>
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <Input
+                  value={supplierQuery}
+                  onChange={(e) => setSupplierQuery(e.target.value)}
+                  placeholder="Search name, contact, phone..."
+                  className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
+                />
+                {supplierQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setSupplierQuery("")}
+                    aria-label="Clear supplier search"
+                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                ) : null}
+              </div>
+            </>
+          }
+        >
+          {filteredSuppliers.length === 0 ? (
+            <div className="p-4">
+              <EmptyState
+                icon={Building2}
+                title={
+                  sq
+                    ? "No suppliers match your search"
+                    : "No suppliers added yet"
+                }
+                action={
+                  localSuppliers.length === 0 ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-8 text-xs"
+                      disabled={!canManageInventory}
+                      onClick={() =>
+                        setSupplierDialogState({ open: true, supplier: null })
+                      }
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add Supplier
+                    </Button>
+                  ) : undefined
+                }
+              />
+            </div>
+          ) : (
+            <Table className={gridTableClassName}>
+              <TableHeader>
+                <TableRow className="h-8.5 bg-transparent">
+                  <TableHead className="w-[22%]">Supplier</TableHead>
+                  <TableHead className="w-[22%]">Contact</TableHead>
+                  <TableHead className="w-[22%]">Warranty / RMA</TableHead>
+                  <TableHead className="w-[9%] text-right">Orders</TableHead>
+                  <TableHead className="w-[15%]">Notes</TableHead>
+                  <TableHead className="w-[10%] text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredSuppliers.map((sup) => {
+                  const linkCount =
+                    sup._count.purchaseOrders +
+                    sup._count.catalogItems +
+                    sup._count.components;
+                  return (
+                    <TableRow key={sup.id} className="align-top text-xs">
+                      <TableCell className="py-3">
+                        <div className="font-semibold text-slate-900">
+                          {sup.name}
+                        </div>
+                        {sup.contactName ? (
+                          <div className="mt-0.5 text-[11px] text-slate-500">
+                            {sup.contactName}
+                          </div>
+                        ) : (
+                          <div className="mt-0.5 text-[11px] text-slate-400">
+                            No contact person
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="py-3">
+                        {sup.phone || sup.email ? (
+                          <div className="space-y-1">
+                            {sup.phone ? (
+                              <a
+                                href={`tel:${sup.phone.replace(/\s+/g, "")}`}
+                                className="inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-700 hover:text-sky-700 hover:underline"
+                              >
+                                <Phone className="h-3 w-3 shrink-0 text-slate-400" />
+                                <span>{sup.phone}</span>
+                              </a>
+                            ) : null}
+                            {sup.email ? (
+                              <a
+                                href={`mailto:${sup.email}`}
+                                className="flex items-center gap-1.5 truncate text-[11px] text-slate-600 hover:text-sky-700 hover:underline"
+                              >
+                                <Mail className="h-3 w-3 shrink-0 text-slate-400" />
+                                <span className="truncate">{sup.email}</span>
+                              </a>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="py-3">
+                        {sup.rmaTerms ? (
+                          <p
+                            title={sup.rmaTerms}
+                            className="line-clamp-2 text-[11px] text-slate-700"
+                          >
+                            {sup.rmaTerms}
+                          </p>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="py-3 text-right font-mono tabular-nums text-slate-700">
+                        {sup._count.purchaseOrders}
+                      </TableCell>
+                      <TableCell className="py-3">
+                        {sup.notes ? (
+                          <p
+                            title={sup.notes}
+                            className="line-clamp-2 text-[11px] text-slate-500"
+                          >
+                            {sup.notes}
+                          </p>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="py-3 text-right">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            className="h-7 px-2 text-[11px]"
+                            disabled={!canManageInventory}
+                            title={
+                              !canManageInventory
+                                ? "Admin or Warehouse role required"
+                                : `Edit ${sup.name}`
+                            }
+                            onClick={() =>
+                              setSupplierDialogState({
+                                open: true,
+                                supplier: sup,
+                              })
+                            }
+                          >
+                            <Pencil className="h-3 w-3" />
+                            Edit
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            className="h-7 w-7 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                            disabled={!canManageInventory || linkCount > 0}
+                            title={
+                              !canManageInventory
+                                ? "Admin or Warehouse role required"
+                                : linkCount > 0
+                                  ? "Cannot delete supplier linked to orders or items"
+                                  : `Delete ${sup.name}`
+                            }
+                            aria-label={`Delete ${sup.name}`}
+                            onClick={() => setDeletingSupplier(sup)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </TableSection>
+      ) : (
       <TableSection
         commandBar={
           <>
@@ -1210,6 +1603,7 @@ export function PurchasingView({
           </>
         )}
       </TableSection>
+      )}
 
       <Dialog
         open={Boolean(detailOrder)}
@@ -1233,9 +1627,51 @@ export function PurchasingView({
                   <span className="block text-[10.5px] text-slate-400">
                     Supplier
                   </span>
-                  <span className="font-medium text-slate-800">
-                    {detailOrder.supplier?.name ?? "—"}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-medium text-slate-800">
+                      {detailOrder.supplier?.name ?? "—"}
+                    </span>
+                    {detailOrder.supplier && canManageInventory ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const match = localSuppliers.find(
+                            (s) => s.id === detailOrder.supplier?.id,
+                          );
+                          if (match) {
+                            setSupplierDialogState({
+                              open: true,
+                              supplier: match,
+                            });
+                          }
+                        }}
+                        className="text-[10.5px] font-medium text-sky-700 hover:underline"
+                      >
+                        Edit
+                      </button>
+                    ) : null}
+                  </div>
+                  {detailOrder.supplier?.contactName ? (
+                    <span className="block text-[11px] text-slate-500">
+                      {detailOrder.supplier.contactName}
+                    </span>
+                  ) : null}
+                  {detailOrder.supplier?.phone ? (
+                    <a
+                      href={`tel:${detailOrder.supplier.phone.replace(/\s+/g, "")}`}
+                      className="block font-mono text-[11px] text-slate-500 hover:text-sky-700 hover:underline"
+                    >
+                      {detailOrder.supplier.phone}
+                    </a>
+                  ) : null}
+                  {detailOrder.supplier?.email ? (
+                    <a
+                      href={`mailto:${detailOrder.supplier.email}`}
+                      className="block truncate text-[11px] text-slate-500 hover:text-sky-700 hover:underline"
+                    >
+                      {detailOrder.supplier.email}
+                    </a>
+                  ) : null}
                 </div>
                 <div>
                   <span className="block text-[10.5px] text-slate-400">
@@ -1277,6 +1713,17 @@ export function PurchasingView({
                   </span>
                 </div>
               </div>
+
+              {detailOrder.supplier?.rmaTerms ? (
+                <div className="space-y-1">
+                  <span className="block text-[10.5px] font-medium text-slate-500">
+                    Supplier Warranty / RMA Terms
+                  </span>
+                  <p className="rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-slate-700">
+                    {detailOrder.supplier.rmaTerms}
+                  </p>
+                </div>
+              ) : null}
 
               {detailOrder.notes ? (
                 <div className="space-y-1">
@@ -1404,6 +1851,35 @@ export function PurchasingView({
           ) : null}
         </DialogContent>
       </Dialog>
+
+      <SupplierDialog
+        key={
+          supplierDialogState.open
+            ? (supplierDialogState.supplier?.id ?? "new-supplier")
+            : "closed"
+        }
+        open={supplierDialogState.open}
+        supplier={supplierDialogState.supplier}
+        onOpenChange={(open) =>
+          setSupplierDialogState((prev) => ({
+            ...prev,
+            open,
+            supplier: open ? prev.supplier : null,
+          }))
+        }
+        onSaved={handleSupplierSaved}
+      />
+
+      <ConfirmDeleteDialog
+        open={Boolean(deletingSupplier)}
+        title="Delete Supplier"
+        targetName={deletingSupplier?.name ?? ""}
+        warning="This supplier has no linked purchase orders, catalog items, or units."
+        confirmLabel="Delete Supplier"
+        pending={pending}
+        onClose={() => setDeletingSupplier(null)}
+        onConfirm={handleConfirmDeleteSupplier}
+      />
     </div>
   );
 }
