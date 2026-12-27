@@ -44,7 +44,7 @@ function CountChip({ value, active }: { value: number; active: boolean }) {
   return (
     <span
       className={cn(
-        "ml-auto rounded-full px-1.5 py-px text-[10.5px] font-semibold leading-4 tabular-nums",
+        "ui-nav-count ml-auto rounded-full px-1.5 py-px text-[10.5px] font-semibold leading-4 tabular-nums",
         active ? "bg-sky-600 text-white" : "bg-amber-100 text-amber-800"
       )}
     >
@@ -90,13 +90,13 @@ function NavLink({
       {active && !collapsed && !nested ? (
         <span
           aria-hidden="true"
-          className="absolute top-1.5 bottom-1.5 -left-3 w-[3px] rounded-r-full bg-sky-600"
+          className="ui-nav-indicator absolute top-1.5 bottom-1.5 -left-3 w-[3px] rounded-r-full bg-sky-600"
         />
       ) : null}
       {Icon ? (
         <Icon
           className={cn(
-            "shrink-0 transition-colors",
+            "ui-nav-icon shrink-0 transition-colors",
             nested ? "h-3.5 w-3.5" : "h-4 w-4",
             active ? "text-sky-600" : "text-slate-400 group-hover:text-slate-600",
           )}
@@ -224,9 +224,14 @@ export function AppSidebar({
         collapsed ? "w-[68px]" : "w-60"
       )}
     >
+      <div className="ui-mac-lights hidden shrink-0 items-center gap-2 px-4 pt-3.5 pb-1" aria-hidden="true">
+        <span className="h-3 w-3 rounded-full bg-[#ff5f57] ring-1 ring-inset ring-black/15" />
+        <span className="h-3 w-3 rounded-full bg-[#febc2e] ring-1 ring-inset ring-black/15" />
+        <span className="h-3 w-3 rounded-full bg-[#28c840] ring-1 ring-inset ring-black/15" />
+      </div>
       <div
         className={cn(
-          "flex h-14 shrink-0 items-center px-3",
+          "ui-sidebar-brand flex h-14 shrink-0 items-center px-3",
           collapsed ? "justify-center" : "justify-between"
         )}
       >

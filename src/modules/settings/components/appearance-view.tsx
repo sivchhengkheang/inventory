@@ -34,6 +34,45 @@ function StyleWireframePreview({
 }) {
   const { preview } = option;
 
+  if (option.id === "macos") {
+    return (
+      <div
+        className="relative overflow-hidden rounded-xl border border-slate-200/80 p-2.5 shadow-inner"
+        style={{
+          background:
+            "radial-gradient(ellipse at 18% 15%, rgba(90,169,255,0.65), transparent 62%), radial-gradient(ellipse at 85% 20%, rgba(124,108,255,0.5), transparent 60%), linear-gradient(135deg, #274472 0%, #4a6fa5 100%)",
+        }}
+      >
+        <div className="flex overflow-hidden rounded-lg border border-white/60 bg-[#f5f5f7] shadow-lg">
+          <div className="w-16 shrink-0 space-y-1.5 border-r border-black/10 bg-[#dfe5f1]/90 p-2">
+            <div className="flex items-center gap-1 pb-0.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#ff5f57]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#febc2e]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#28c840]" />
+            </div>
+            <div className="h-3 w-full rounded-md bg-[#007aff] shadow-xs" />
+            <div className="h-2 w-4/5 rounded-sm bg-slate-400/45" />
+            <div className="h-2 w-3/4 rounded-sm bg-slate-400/35" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-1.5 p-2">
+            <div className="flex items-center justify-between gap-1.5 border-b border-black/8 pb-1.5">
+              <span className="h-2 w-10 rounded-full bg-slate-300" />
+              <span className="h-3 w-12 rounded-full bg-slate-200/90" />
+            </div>
+            <div className="space-y-1 rounded-md border border-black/6 bg-white p-1.5 shadow-2xs">
+              <div className="flex items-center justify-between">
+                <span className="h-1.5 w-10 rounded-sm bg-slate-300" />
+                <span className="h-2 w-5 rounded-full bg-emerald-200" />
+              </div>
+              <div className="h-2 w-full rounded-sm bg-[#f4f4f7]" />
+              <div className="h-2 w-full rounded-sm bg-white" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(
@@ -58,21 +97,11 @@ function StyleWireframePreview({
           }}
         >
           <div className="flex items-center gap-1.5">
-            {option.id === "macos" ? (
-              <div className="flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              </div>
-            ) : (
-              <>
-                <span
-                  className="h-3.5 w-3.5 shrink-0 rounded-sm"
-                  style={{ backgroundColor: preview.primary }}
-                />
-                <span className="h-2 w-7 rounded-sm bg-slate-300" />
-              </>
-            )}
+            <span
+              className="h-3.5 w-3.5 shrink-0 rounded-sm"
+              style={{ backgroundColor: preview.primary }}
+            />
+            <span className="h-2 w-7 rounded-sm bg-slate-300" />
           </div>
           <div
             className={cn("h-3 w-full", preview.radiusClass)}
