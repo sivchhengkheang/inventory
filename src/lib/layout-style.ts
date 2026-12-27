@@ -1,4 +1,4 @@
-export type LayoutStyle = "modern" | "flat" | "clay" | "classic";
+export type LayoutStyle = "modern" | "flat" | "clay" | "classic" | "macos";
 
 export const DEFAULT_LAYOUT_STYLE: LayoutStyle = "modern";
 
@@ -42,6 +42,25 @@ export const LAYOUT_STYLE_OPTIONS: LayoutStyleOption[] = [
       muted: "#d6f0f7",
       radiusClass: "rounded-lg",
       shadowClass: "shadow-sm",
+    },
+  },
+  {
+    id: "macos",
+    name: "macOS Desktop",
+    tagline: "Frosted Finder & Sequoia feel",
+    badge: "New",
+    description:
+      "Translucent frosted sidebar and toolbar, hairline dividers, soft ambient window shadows, rounded segmented controls, and polished dialogs and drawers.",
+    highlights: ["Frosted glass chrome", "Hairline dividers & depth", "macOS dialogs & drawers"],
+    preview: {
+      canvas: "#f2f2f7",
+      sidebar: "#ececf1",
+      surface: "#ffffff",
+      border: "#dcdce4",
+      primary: "#021c3c",
+      muted: "#d6f0f7",
+      radiusClass: "rounded-xl",
+      shadowClass: "shadow-md",
     },
   },
   {
@@ -101,7 +120,13 @@ export const LAYOUT_STYLE_OPTIONS: LayoutStyleOption[] = [
 ];
 
 export function parseLayoutStyle(value?: string | null): LayoutStyle {
-  if (value === "modern" || value === "flat" || value === "clay" || value === "classic") {
+  if (
+    value === "modern" ||
+    value === "flat" ||
+    value === "clay" ||
+    value === "classic" ||
+    value === "macos"
+  ) {
     return value;
   }
   return DEFAULT_LAYOUT_STYLE;

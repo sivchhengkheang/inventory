@@ -58,11 +58,21 @@ function StyleWireframePreview({
           }}
         >
           <div className="flex items-center gap-1.5">
-            <span
-              className="h-3.5 w-3.5 shrink-0 rounded-sm"
-              style={{ backgroundColor: preview.primary }}
-            />
-            <span className="h-2 w-7 rounded-sm bg-slate-300" />
+            {option.id === "macos" ? (
+              <div className="flex items-center gap-1">
+                <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              </div>
+            ) : (
+              <>
+                <span
+                  className="h-3.5 w-3.5 shrink-0 rounded-sm"
+                  style={{ backgroundColor: preview.primary }}
+                />
+                <span className="h-2 w-7 rounded-sm bg-slate-300" />
+              </>
+            )}
           </div>
           <div
             className={cn("h-3 w-full", preview.radiusClass)}
@@ -162,7 +172,7 @@ export function AppearanceView() {
         icon={<LayoutGrid className="h-4 w-4" />}
         count={LAYOUT_STYLE_OPTIONS.length}
       >
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {LAYOUT_STYLE_OPTIONS.map((option) => {
             const active = option.id === style;
             return (
