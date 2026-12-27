@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -11,11 +12,13 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  BookmarkCheck,
   Check,
   ChevronDown,
   ChevronUp,
   Hash,
   Plus,
+  RotateCcw,
   ScanBarcode,
   SlidersHorizontal,
   X,
@@ -44,6 +47,13 @@ import {
   stockInAction,
   updateItemSerialPrefixAction,
 } from "@/modules/inventory/inventory.actions";
+import {
+  buildStockInDraftHash,
+  hasStockInDraftContent,
+  parseStockInDraft,
+  STOCK_IN_DRAFT_STORAGE_KEY,
+  type StockInDraftData,
+} from "@/modules/inventory/stock-in-draft";
 
 interface CatalogOption {
   id: string;
@@ -141,6 +151,192 @@ export function StockInView({
   const [serialDraft, setSerialDraft] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
   const serialInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Auto-saved browser draft state (mirrors /deployments/new)
+  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
+  const draftHydratedRef = useRef(false);
+  const lastSavedHashRef = useRef("");
+  const skipNextAutoSaveRef = useRef(false);
+  const submittedRef = useRef(false);
+
+  function buildDraftSnapshot(): StockInDraftData {
+    return {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      itemId,
+      categoryCode,
+      brand,
+      model,
+      unitPrice,
+      saleCost,
+      unitCost,
+      quantity,
+      locationId,
+      note,
+      specs,
+      showExtraDetails,
+      serialPrefix,
+      serialList,
+    };
+  }
+
+  function clearStoredDraft() {
+    try {
+      window.localStorage.removeItem(STOCK_IN_DRAFT_STORAGE_KEY);
+    } catch {
+      // Ignore storage access errors
+    }
+    setDraftSavedAt(null);
+    skipNextAutoSaveRef.current = true;
+  }
+
+  // Hydrate saved draft once on initial mount
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active || draftHydratedRef.current) return;
+      try {
+        const raw = window.localStorage.getItem(STOCK_IN_DRAFT_STORAGE_KEY);
+        const draft = parseStockInDraft(raw);
+        if (draft) {
+          const matchedDraftItem = draft.itemId
+            ? items.find((i) => i.id === draft.itemId)
+            : undefined;
+          const matchesExplicitCategory =
+            !initialCategory ||
+            matchedDraftItem?.category === initialCategory ||
+            draft.categoryCode === initialCategory;
+
+          if (matchesExplicitCategory) {
+            const nextItem = matchedDraftItem ?? matchedItem;
+            const nextLocationId =
+              draft.locationId &&
+              locations.some((l) => l.id === draft.locationId)
+                ? draft.locationId
+                : defaultLoc;
+
+            if (nextItem) {
+              setItemId(nextItem.id);
+            }
+            if (draft.categoryCode) setCategoryCode(draft.categoryCode);
+            setBrand(draft.brand);
+            setModel(draft.model);
+            setUnitPrice(draft.unitPrice);
+            setSaleCost(draft.saleCost);
+            setUnitCost(draft.unitCost);
+            setQuantity(draft.quantity || "1");
+            setLocationId(nextLocationId);
+            setNote(draft.note);
+            setSpecs(draft.specs);
+            setShowExtraDetails(draft.showExtraDetails);
+            setSerialPrefix(draft.serialPrefix);
+            setPrefixDraft(draft.serialPrefix);
+            setSerialList(draft.serialList);
+
+            const resolvedDraft: StockInDraftData = {
+              ...draft,
+              itemId: nextItem?.id ?? "",
+              locationId: nextLocationId,
+              quantity: draft.quantity || "1",
+            };
+            lastSavedHashRef.current = buildStockInDraftHash(resolvedDraft);
+            setDraftSavedAt(draft.updatedAt);
+
+            const existingUpper = new Set(
+              initialExistingSerials.map((s) => s.trim().toUpperCase()),
+            );
+            const conflictCount = draft.serialList.filter((sn) =>
+              existingUpper.has(sn.trim().toUpperCase()),
+            ).length;
+            if (conflictCount > 0) {
+              toast.warning(
+                `Restored draft with ${conflictCount} serial(s) already in stock`,
+              );
+            }
+            return;
+          }
+        }
+        lastSavedHashRef.current = buildStockInDraftHash(buildDraftSnapshot());
+      } catch {
+        // Ignore storage read errors
+      } finally {
+        draftHydratedRef.current = true;
+      }
+    });
+    return () => {
+      active = false;
+    };
+    // Hydrate saved draft once on initial mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Auto-save any changes before final save so navigating away never loses work
+  useEffect(() => {
+    if (!draftHydratedRef.current || submittedRef.current) return;
+    const payload = buildDraftSnapshot();
+    const contentHash = buildStockInDraftHash(payload);
+    if (skipNextAutoSaveRef.current) {
+      skipNextAutoSaveRef.current = false;
+      lastSavedHashRef.current = contentHash;
+      return;
+    }
+    if (contentHash === lastSavedHashRef.current) return;
+    lastSavedHashRef.current = contentHash;
+    try {
+      window.localStorage.setItem(
+        STOCK_IN_DRAFT_STORAGE_KEY,
+        JSON.stringify(payload),
+      );
+      queueMicrotask(() => {
+        setDraftSavedAt(payload.updatedAt);
+      });
+    } catch {
+      // Ignore storage quota errors
+    }
+  });
+
+  function handleSaveDraftNow() {
+    const payload = buildDraftSnapshot();
+    const contentHash = buildStockInDraftHash(payload);
+    try {
+      window.localStorage.setItem(
+        STOCK_IN_DRAFT_STORAGE_KEY,
+        JSON.stringify(payload),
+      );
+      lastSavedHashRef.current = contentHash;
+      setDraftSavedAt(payload.updatedAt);
+      toast.success("Saved stock-in draft");
+    } catch {
+      toast.error("Could not save draft in browser storage");
+    }
+  }
+
+  function handleClearDraft() {
+    clearStoredDraft();
+    setItemId(matchedItem?.id ?? "");
+    setCategoryCode(
+      matchedItem?.categoryLabel ||
+        matchedItem?.category ||
+        initialCategory ||
+        "MINI_PC",
+    );
+    setBrand(matchedItem?.brand ?? "KOOMPI");
+    setModel(matchedItem?.model ?? "");
+    setUnitPrice(matchedItem?.unitPrice ?? "");
+    setSaleCost(matchedItem?.saleCost ?? "");
+    setUnitCost(matchedItem?.unitCost ?? "");
+    setQuantity("1");
+    setLocationId(defaultLoc);
+    setNote("");
+    setSpecs(matchedItem ? buildItemSpecsValue(matchedItem) : "");
+    setShowExtraDetails(false);
+    setSerialPrefix(matchedItem?.serialPrefix ?? "");
+    setPrefixDraft(matchedItem?.serialPrefix ?? "");
+    setShowPrefixEditor(false);
+    setSerialList([]);
+    setSerialDraft("");
+    toast.success("Cleared saved draft");
+  }
 
   const existingSerialSet = useMemo(
     () => new Set(knownSerials.map((s) => s.trim())),
@@ -440,6 +636,7 @@ export function StockInView({
       }
 
       if (addAnother) {
+        clearStoredDraft();
         setSerialList([]);
         setSerialDraft("");
         setQuantity("1");
@@ -448,6 +645,8 @@ export function StockInView({
           firstFieldRef.current?.focus();
         });
       } else {
+        submittedRef.current = true;
+        clearStoredDraft();
         router.push("/inventory");
       }
     });
@@ -496,21 +695,65 @@ export function StockInView({
     [locations]
   );
 
+  const showClearDraft =
+    Boolean(draftSavedAt) ||
+    hasStockInDraftContent({
+      serialList,
+      quantity,
+      note,
+      unitCost,
+      showExtraDetails,
+    });
+
   return (
     <div className="mx-auto w-full max-w-7xl space-y-4">
       <PageHeader
         title="Stock In"
+        badge={
+          draftSavedAt ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/15">
+              <BookmarkCheck className="h-3 w-3" />
+              Saved
+            </span>
+          ) : null
+        }
         actions={
-          <Link
-            href="/product"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
-            )}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            Manage Lists
-          </Link>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-2.5 text-xs text-slate-700 hover:bg-slate-50"
+              onClick={handleSaveDraftNow}
+              disabled={pending}
+            >
+              <BookmarkCheck className="h-3.5 w-3.5 text-emerald-600" />
+              Save
+            </Button>
+            {showClearDraft ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8.5 gap-1 rounded-lg px-2 text-xs text-slate-500 hover:text-rose-600"
+                onClick={handleClearDraft}
+                disabled={pending}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Clear
+              </Button>
+            ) : null}
+            <Link
+              href="/product"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+              )}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Manage Lists
+            </Link>
+          </div>
         }
       />
 
