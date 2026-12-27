@@ -36,36 +36,44 @@ function StyleWireframePreview({
 
   if (option.id === "macos") {
     return (
-      <div
-        className="relative overflow-hidden rounded-xl border border-slate-200/80 p-2.5 shadow-inner"
-        style={{
-          background:
-            "radial-gradient(ellipse at 18% 15%, rgba(90,169,255,0.65), transparent 62%), radial-gradient(ellipse at 85% 20%, rgba(124,108,255,0.5), transparent 60%), linear-gradient(135deg, #274472 0%, #4a6fa5 100%)",
-        }}
-      >
-        <div className="flex overflow-hidden rounded-lg border border-white/60 bg-[#f5f5f7] shadow-lg">
-          <div className="w-16 shrink-0 space-y-1.5 border-r border-black/10 bg-[#dfe5f1]/90 p-2">
+      <div className="relative overflow-hidden rounded-xl border border-[#e2e2e8] bg-[#ebebef] p-2">
+        <div className="flex overflow-hidden rounded-lg border border-black/[0.06] bg-[#f5f5f7] shadow-[0_2px_8px_-4px_rgba(0,0,0,0.08)]">
+          <div className="w-16 shrink-0 space-y-1.5 border-r border-[#ececf0] bg-white p-2">
             <div className="flex items-center gap-1 pb-0.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#ff5f57]" />
-              <span className="h-1.5 w-1.5 rounded-full bg-[#febc2e]" />
-              <span className="h-1.5 w-1.5 rounded-full bg-[#28c840]" />
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#18181b]" />
+              <span className="h-1.5 w-7 rounded-sm bg-zinc-300" />
             </div>
-            <div className="h-3 w-full rounded-md bg-[#007aff] shadow-xs" />
-            <div className="h-2 w-4/5 rounded-sm bg-slate-400/45" />
-            <div className="h-2 w-3/4 rounded-sm bg-slate-400/35" />
+            <div className="h-3 w-full rounded-md bg-[#f2f2f5]" />
+            <div className="h-2 w-4/5 rounded-sm bg-zinc-200/70" />
+            <div className="h-2 w-3/4 rounded-sm bg-zinc-200/60" />
           </div>
           <div className="min-w-0 flex-1 space-y-1.5 p-2">
-            <div className="flex items-center justify-between gap-1.5 border-b border-black/8 pb-1.5">
-              <span className="h-2 w-10 rounded-full bg-slate-300" />
-              <span className="h-3 w-12 rounded-full bg-slate-200/90" />
+            <div className="flex items-center justify-between gap-1.5 pb-0.5">
+              <span className="h-2.5 w-12 rounded-sm bg-zinc-800/85" />
+              <span className="h-3 w-9 rounded-md border border-[#e4e4e9] bg-white" />
             </div>
-            <div className="space-y-1 rounded-md border border-black/6 bg-white p-1.5 shadow-2xs">
-              <div className="flex items-center justify-between">
-                <span className="h-1.5 w-10 rounded-sm bg-slate-300" />
-                <span className="h-2 w-5 rounded-full bg-emerald-200" />
+            <div className="grid grid-cols-2 gap-1">
+              <div className="space-y-1 rounded-md border border-[#e6e6eb] bg-white p-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="h-1.5 w-5 rounded-sm bg-zinc-300" />
+                  <span className="h-2 w-4 rounded-sm bg-[#e8f8ee]" />
+                </div>
+                <div className="h-2 w-8 rounded-sm bg-zinc-800/80" />
               </div>
-              <div className="h-2 w-full rounded-sm bg-[#f4f4f7]" />
-              <div className="h-2 w-full rounded-sm bg-white" />
+              <div className="space-y-1 rounded-md border border-[#e6e6eb] bg-white p-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="h-1.5 w-5 rounded-sm bg-zinc-300" />
+                  <span className="h-2 w-4 rounded-sm bg-[#feecef]" />
+                </div>
+                <div className="h-2 w-7 rounded-sm bg-zinc-800/80" />
+              </div>
+            </div>
+            <div className="flex items-end gap-1 rounded-md border border-[#e6e6eb] bg-white p-1.5">
+              <span className="h-2 flex-1 rounded-xs bg-emerald-500/80" />
+              <span className="h-3.5 flex-1 rounded-xs bg-emerald-500/80" />
+              <span className="h-2.5 flex-1 rounded-xs bg-zinc-200" />
+              <span className="h-4 flex-1 rounded-xs bg-emerald-500/80" />
+              <span className="h-2 flex-1 rounded-xs bg-zinc-200" />
             </div>
           </div>
         </div>

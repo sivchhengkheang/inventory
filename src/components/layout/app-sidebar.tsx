@@ -224,11 +224,6 @@ export function AppSidebar({
         collapsed ? "w-[68px]" : "w-60"
       )}
     >
-      <div className="ui-mac-lights hidden shrink-0 items-center gap-2 px-4 pt-3.5 pb-1" aria-hidden="true">
-        <span className="h-3 w-3 rounded-full bg-[#ff5f57] ring-1 ring-inset ring-black/15" />
-        <span className="h-3 w-3 rounded-full bg-[#febc2e] ring-1 ring-inset ring-black/15" />
-        <span className="h-3 w-3 rounded-full bg-[#28c840] ring-1 ring-inset ring-black/15" />
-      </div>
       <div
         className={cn(
           "ui-sidebar-brand flex h-14 shrink-0 items-center px-3",
