@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 const DASHBOARD_ROUTES: Array<{ path: string; heading: RegExp }> = [
   { path: "/", heading: /Overview/i },
   { path: "/purchasing", heading: /Purchasing/i },
-  { path: "/inventory", heading: /Stock Levels/i },
+  { path: "/inventory", heading: /Stock Lists/i },
   { path: "/inventory/stock-in", heading: /Stock In/i },
   { path: "/schools", heading: /Schools/i },
   { path: "/funders", heading: /Funders/i },
@@ -47,18 +47,19 @@ test.describe("Smoke navigation & API checks", () => {
     expect(typeof digestJson.message).toBe("string");
 
     for (const [type, expectedHeader] of [
-      ["stock", "SKU,Name,Model"],
-      ["units", "Serial,SKU,Item"],
-      ["labs", "School,Lab,Station"],
-      ["allocations", "Batch #,Date,Type"],
-      ["service", "Ticket #,Status,Stage"],
-      ["movements", "Time,Type,SKU"],
+      ["stock", "No.,Name,Model,Category,Mode,UOM,Unit Price,Total Value,Location,School,Quantity"],
+      ["units", "No.,Serial,Item,Category,Model"],
+      ["labs", "School,Lab,Station,Status,Funder,Serials"],
+      ["allocations", "No.,Batch #,Date,Type"],
+      ["service", "No.,Ticket #,Status,Stage"],
+      ["movements", "Time,Type,Product,Serial"],
+      ["audit", "Time,User,Role,Entity,Entity ID,Action,Summary"],
     ] as const) {
       const exportRes = await request.get(`/api/export?type=${type}`);
       expect(exportRes.status(), `export ${type} status`).toBe(200);
       expect(exportRes.headers()["content-type"]).toContain("text/csv");
       const csvText = await exportRes.text();
-      expect(csvText.split("\n")[0]).toContain(expectedHeader);
+      expect(csvText.replace(/^\uFEFF/, "").split("\n")[0]).toContain(expectedHeader);
     }
   });
 

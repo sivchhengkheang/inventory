@@ -1392,8 +1392,8 @@ export function StockLevelsView({
                       <TableHead className="w-[23%]">Item / Model</TableHead>
                       <TableHead className="w-[9%]">In Stock</TableHead>
                       <TableHead className="w-[7%]">Out</TableHead>
-                      <TableHead className="w-[9%]">Price</TableHead>
-                      <TableHead className="w-[9%]">Cost</TableHead>
+                      <TableHead className="w-[9%]">Buy Cost</TableHead>
+                      <TableHead className="w-[9%]">Sale Price</TableHead>
                       <TableHead className="w-[9%]">P/L</TableHead>
                       <TableHead className="w-[11%]">Stock Value</TableHead>
                       <TableHead className="w-[11%]">Status</TableHead>
