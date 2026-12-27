@@ -106,8 +106,8 @@ export function TopHeader({
           <button
             type="button"
             onClick={onOpenScan}
-            aria-label="Scan barcode or QR to search"
-            title="Scan barcode or QR"
+            aria-label="Scan barcode, QR, or upload image"
+            title="Scan or upload barcode / QR"
             className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-[#021C3C]"
           >
             <ScanBarcode className="h-3.5 w-3.5" />

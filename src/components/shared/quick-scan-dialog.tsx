@@ -8,6 +8,7 @@ import {
   type DragEvent,
 } from "react";
 import {
+  Camera,
   CameraOff,
   ChevronRight,
   Flashlight,
@@ -30,10 +31,16 @@ import {
   createBestBarcodeDetector,
   decodeCodesFromImageFile,
   DECODE_INTERVAL_MS,
+  detectCameraAvailability,
+  extractImageFilesFromClipboard,
   formatCameraError,
+  getPreferredScannerMode,
   isImageFile,
   MAX_DECODE_WIDTH,
+  openCameraStream,
+  type CameraAvailability,
   type DetectorLike,
+  type ScannerMode,
   type TrackCapabilitiesWithExtras,
 } from "@/lib/barcode-detector";
 import { normalizeScannedSerial } from "@/lib/barcode-scan";
@@ -54,6 +61,9 @@ export function QuickScanDialog({
   title = "Scan to search",
   subtitle = "Barcode or QR code",
 }: QuickScanDialogProps) {
+  const [mode, setMode] = useState<ScannerMode | null>(null);
+  const [cameraAvailability, setCameraAvailability] =
+    useState<CameraAvailability>("unknown");
   const [cameraState, setCameraState] = useState<
     "starting" | "ready" | "error"
   >("starting");
@@ -77,6 +87,9 @@ export function QuickScanDialog({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const detectorRef = useRef<DetectorLike | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const scanImageFileRef = useRef<(file: File | undefined) => Promise<void>>(
+    async () => {},
+  );
   const onDetectedRef = useRef(onDetected);
   const onOpenChangeRef = useRef(onOpenChange);
   const pausedRef = useRef(false);
@@ -94,6 +107,8 @@ export function QuickScanDialog({
   }, [hasOverlay]);
 
   function resetState() {
+    setMode(null);
+    setCameraAvailability("unknown");
     setMultiCodes([]);
     setUploadingImage(false);
     setDragActive(false);
@@ -131,8 +146,50 @@ export function QuickScanDialog({
     onDetectedRef.current(code);
   }
 
+  // Pick smart default mode on open (mobile -> camera, desktop -> upload/paste)
+  // and silently probe camera availability without triggering a permission prompt.
   useEffect(() => {
     if (!open) return;
+
+    let cancelled = false;
+    async function initMode() {
+      await Promise.resolve();
+      if (cancelled) return;
+      handledRef.current = false;
+      const preferred = getPreferredScannerMode();
+      const availability = await detectCameraAvailability();
+      if (cancelled) return;
+      setCameraAvailability(availability);
+      if (preferred === "camera" && availability === "unavailable") {
+        setMode("upload");
+      } else {
+        setMode(preferred);
+      }
+    }
+    void initMode();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
+  // Support Ctrl+V / Cmd+V pasting barcode screenshots while dialog is open
+  useEffect(() => {
+    if (!open) return;
+
+    function handlePaste(e: ClipboardEvent) {
+      const images = extractImageFilesFromClipboard(e.clipboardData);
+      if (images.length === 0) return;
+      e.preventDefault();
+      void scanImageFileRef.current(images[0]);
+    }
+
+    window.addEventListener("paste", handlePaste);
+    return () => window.removeEventListener("paste", handlePaste);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || mode !== "camera") return;
 
     let cancelled = false;
     let timerId: number | null = null;
@@ -146,25 +203,9 @@ export function QuickScanDialog({
       setCameraState("starting");
       setCameraError(null);
 
-      if (
-        typeof navigator === "undefined" ||
-        !navigator.mediaDevices?.getUserMedia
-      ) {
-        setCameraError("Open this page over HTTPS to use the camera.");
-        setCameraState("error");
-        return;
-      }
-
       try {
         const [stream, { detector }] = await Promise.all([
-          navigator.mediaDevices.getUserMedia({
-            video: {
-              facingMode: { ideal: "environment" },
-              width: { ideal: 1920 },
-              height: { ideal: 1080 },
-            },
-            audio: false,
-          }),
+          openCameraStream(),
           createBestBarcodeDetector(),
         ]);
 
@@ -308,7 +349,7 @@ export function QuickScanDialog({
     };
     // finishWithCode only reads refs and triggers props via refs
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, cameraRetryKey]);
+  }, [open, mode, cameraRetryKey]);
 
   async function handleToggleTorch() {
     const track = trackRef.current;
@@ -380,14 +421,10 @@ export function QuickScanDialog({
     setUploadingImage(true);
     pausedRef.current = true;
     try {
-      let detector = detectorRef.current;
-      if (!detector) {
-        const created = await createBestBarcodeDetector();
-        detector = created.detector;
-        detectorRef.current = detector;
-      }
-
-      const codes = await decodeCodesFromImageFile(file, detector);
+      const codes = await decodeCodesFromImageFile(
+        file,
+        detectorRef.current ?? undefined,
+      );
       if (codes.length === 0) {
         toast.error("No barcode or QR code found");
         return;
@@ -403,6 +440,10 @@ export function QuickScanDialog({
       setUploadingImage(false);
     }
   }
+
+  useEffect(() => {
+    scanImageFileRef.current = handleScanImageFile;
+  });
 
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -430,6 +471,25 @@ export function QuickScanDialog({
     fileInputRef.current?.click();
   }
 
+  const isCameraMode = mode === "camera";
+  const showModeToggle =
+    mode !== null && (cameraAvailability === "available" || isCameraMode);
+
+  function switchMode(next: ScannerMode) {
+    if (next === mode) return;
+    setDragActive(false);
+    setTorchOn(false);
+    setTorchSupported(false);
+    setZoomSupported(false);
+    setZoomLevel(1);
+    setFocusPulse(null);
+    if (next === "camera") {
+      setCameraError(null);
+      setCameraState("starting");
+    }
+    setMode(next);
+  }
+
   return (
     <Dialog open={open} onOpenChange={handleDialogOpenChange}>
       <DialogContent
@@ -446,7 +506,7 @@ export function QuickScanDialog({
         />
 
         {/* Header */}
-        <DialogHeader className="flex-row items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 py-3">
+        <DialogHeader className="flex-row items-center justify-between gap-2.5 border-b border-slate-200/80 bg-white px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5 text-left">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[#021C3C]">
               <ScanBarcode className="h-4 w-4" />
@@ -460,148 +520,231 @@ export function QuickScanDialog({
               </p>
             </div>
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => handleDialogOpenChange(false)}
-            aria-label="Close scanner"
-            className="shrink-0 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-          >
-            <X className="h-4 w-4" />
-          </Button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {showModeToggle ? (
+              <div
+                className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5"
+                role="tablist"
+                aria-label="Scan mode"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "upload"}
+                  onClick={() => switchMode("upload")}
+                  title="Upload or paste image"
+                  className={cn(
+                    "inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] font-medium transition-colors",
+                    mode === "upload"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800",
+                  )}
+                >
+                  <ImageUp className="h-3 w-3" />
+                  <span className="hidden sm:inline">Image</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isCameraMode}
+                  onClick={() => switchMode("camera")}
+                  title="Use camera"
+                  className={cn(
+                    "inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] font-medium transition-colors",
+                    isCameraMode
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800",
+                  )}
+                >
+                  <Camera className="h-3 w-3" />
+                  <span className="hidden sm:inline">Camera</span>
+                </button>
+              </div>
+            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => handleDialogOpenChange(false)}
+              aria-label="Close scanner"
+              className="shrink-0 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         </DialogHeader>
 
-        {/* Viewfinder */}
+        {/* Viewfinder / Upload dropzone */}
         <div
-          className="relative h-[260px] overflow-hidden bg-[#021C3C] sm:h-[280px]"
-          onClick={handleTapToFocus}
+          className={cn(
+            "relative h-[260px] overflow-hidden sm:h-[280px]",
+            isCameraMode ? "bg-[#021C3C]" : "bg-slate-50/70 p-4",
+          )}
+          onClick={isCameraMode ? handleTapToFocus : undefined}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
         >
-          <video
-            ref={videoRef}
-            muted
-            playsInline
-            autoPlay
-            className="h-full w-full object-cover"
-          />
+          {isCameraMode ? (
+            <>
+              <video
+                ref={videoRef}
+                muted
+                playsInline
+                autoPlay
+                className="h-full w-full object-cover"
+              />
 
-          {cameraState === "ready" && !hasOverlay ? (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-              <div className="relative h-28 w-full max-w-[280px] rounded-xl shadow-[0_0_0_9999px_rgba(2,28,60,0.48)]">
-                <span className="absolute top-0 left-0 h-4 w-4 rounded-tl-lg border-t-2 border-l-2 border-white/95" />
-                <span className="absolute top-0 right-0 h-4 w-4 rounded-tr-lg border-t-2 border-r-2 border-white/95" />
-                <span className="absolute bottom-0 left-0 h-4 w-4 rounded-bl-lg border-b-2 border-l-2 border-white/95" />
-                <span className="absolute right-0 bottom-0 h-4 w-4 rounded-br-lg border-r-2 border-b-2 border-white/95" />
-                <span className="absolute inset-x-3.5 top-1/2 h-[1.5px] -translate-y-1/2 bg-[#38A7C8] shadow-[0_0_8px_rgba(56,167,200,0.9)]" />
-              </div>
-            </div>
-          ) : null}
+              {cameraState === "ready" && !hasOverlay ? (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+                  <div className="relative h-28 w-full max-w-[280px] rounded-xl shadow-[0_0_0_9999px_rgba(2,28,60,0.48)]">
+                    <span className="absolute top-0 left-0 h-4 w-4 rounded-tl-lg border-t-2 border-l-2 border-white/95" />
+                    <span className="absolute top-0 right-0 h-4 w-4 rounded-tr-lg border-t-2 border-r-2 border-white/95" />
+                    <span className="absolute bottom-0 left-0 h-4 w-4 rounded-bl-lg border-b-2 border-l-2 border-white/95" />
+                    <span className="absolute right-0 bottom-0 h-4 w-4 rounded-br-lg border-r-2 border-b-2 border-white/95" />
+                    <span className="absolute inset-x-3.5 top-1/2 h-[1.5px] -translate-y-1/2 bg-[#38A7C8] shadow-[0_0_8px_rgba(56,167,200,0.9)]" />
+                  </div>
+                </div>
+              ) : null}
 
-          {focusPulse ? (
-            <span
-              className="pointer-events-none absolute h-11 w-11 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full border-2 border-[#FDE24A]"
-              style={{ left: focusPulse.x, top: focusPulse.y }}
-            />
-          ) : null}
+              {focusPulse ? (
+                <span
+                  className="pointer-events-none absolute h-11 w-11 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full border-2 border-[#FDE24A]"
+                  style={{ left: focusPulse.x, top: focusPulse.y }}
+                />
+              ) : null}
 
-          {cameraState === "ready" && !hasOverlay ? (
-            <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2">
-              <span className="pointer-events-none inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/60 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                Align code · Tap to focus
-              </span>
+              {cameraState === "ready" && !hasOverlay ? (
+                <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2">
+                  <span className="pointer-events-none inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/60 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    Align code · Tap to focus
+                  </span>
 
-              {zoomSupported || torchSupported ? (
-                <div
-                  className="flex items-center gap-1 rounded-full border border-white/15 bg-slate-950/60 p-0.5 backdrop-blur-md"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {zoomSupported ? (
-                    <button
-                      type="button"
-                      onClick={handleToggleZoom}
-                      aria-label={`Zoom ${zoomLevel}x`}
-                      className={cn(
-                        "h-6 rounded-full px-2 font-mono text-[11px] font-semibold tabular-nums transition-colors",
-                        zoomLevel === 2
-                          ? "bg-white text-[#021C3C]"
-                          : "text-white hover:bg-white/15",
-                      )}
+                  {zoomSupported || torchSupported ? (
+                    <div
+                      className="flex items-center gap-1 rounded-full border border-white/15 bg-slate-950/60 p-0.5 backdrop-blur-md"
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      {zoomLevel}×
-                    </button>
-                  ) : null}
-                  {torchSupported ? (
-                    <button
-                      type="button"
-                      onClick={handleToggleTorch}
-                      aria-label={torchOn ? "Flash off" : "Flash on"}
-                      className={cn(
-                        "flex h-6 w-6 items-center justify-center rounded-full transition-colors",
-                        torchOn
-                          ? "bg-[#FDE24A] text-[#021C3C]"
-                          : "text-white hover:bg-white/15",
-                      )}
-                    >
-                      {torchOn ? (
-                        <FlashlightOff className="h-3.5 w-3.5" />
-                      ) : (
-                        <Flashlight className="h-3.5 w-3.5" />
-                      )}
-                    </button>
+                      {zoomSupported ? (
+                        <button
+                          type="button"
+                          onClick={handleToggleZoom}
+                          aria-label={`Zoom ${zoomLevel}x`}
+                          className={cn(
+                            "h-6 rounded-full px-2 font-mono text-[11px] font-semibold tabular-nums transition-colors",
+                            zoomLevel === 2
+                              ? "bg-white text-[#021C3C]"
+                              : "text-white hover:bg-white/15",
+                          )}
+                        >
+                          {zoomLevel}×
+                        </button>
+                      ) : null}
+                      {torchSupported ? (
+                        <button
+                          type="button"
+                          onClick={handleToggleTorch}
+                          aria-label={torchOn ? "Flash off" : "Flash on"}
+                          className={cn(
+                            "flex h-6 w-6 items-center justify-center rounded-full transition-colors",
+                            torchOn
+                              ? "bg-[#FDE24A] text-[#021C3C]"
+                              : "text-white hover:bg-white/15",
+                          )}
+                        >
+                          {torchOn ? (
+                            <FlashlightOff className="h-3.5 w-3.5" />
+                          ) : (
+                            <Flashlight className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      ) : null}
+                    </div>
                   ) : null}
                 </div>
               ) : null}
-            </div>
-          ) : null}
 
-          {cameraState === "starting" && !hasOverlay ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#021C3C]/95 text-xs text-slate-200">
+              {cameraState === "starting" && !hasOverlay ? (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#021C3C]/95 text-xs text-slate-200">
+                  <Loader2 className="h-5 w-5 animate-spin text-[#38A7C8]" />
+                  <span>Starting camera…</span>
+                </div>
+              ) : null}
+
+              {cameraState === "error" && !hasOverlay ? (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#021C3C] p-6 text-center">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-slate-200">
+                    <CameraOff className="h-5 w-5" />
+                  </div>
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-medium text-white">
+                      Camera unavailable
+                    </p>
+                    <p className="max-w-[260px] text-xs text-slate-300">
+                      {cameraError ?? "Check camera permissions."}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-8 gap-1.5 bg-white px-3 text-xs font-medium text-[#021C3C] hover:bg-slate-100"
+                      onClick={() => {
+                        switchMode("upload");
+                        openImagePicker();
+                      }}
+                      disabled={uploadingImage}
+                    >
+                      <ImageUp className="h-3.5 w-3.5" />
+                      Upload image
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 gap-1.5 border-white/25 bg-transparent px-3 text-xs text-white hover:bg-white/10 hover:text-white"
+                      onClick={() => setCameraRetryKey((k) => k + 1)}
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Retry
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </>
+          ) : mode === "upload" ? (
+            <button
+              type="button"
+              onClick={openImagePicker}
+              disabled={uploadingImage}
+              className="flex h-full w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-slate-300/90 bg-white px-6 text-center transition-colors hover:border-[#38A7C8] hover:bg-sky-50/30 disabled:opacity-60"
+            >
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-50 text-[#185E74]">
+                <ImageUp className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-slate-900">
+                  Upload barcode image
+                </p>
+                <p className="text-xs text-slate-500">
+                  Drop a file, paste with{" "}
+                  <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-px font-sans text-[10px] font-medium text-slate-600">
+                    Ctrl V
+                  </kbd>
+                  , or click to browse
+                </p>
+              </div>
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#021C3C] px-3.5 text-xs font-medium text-white shadow-xs">
+                <ImageUp className="h-3.5 w-3.5" />
+                Choose image
+              </span>
+            </button>
+          ) : (
+            <div className="flex h-full w-full items-center justify-center">
               <Loader2 className="h-5 w-5 animate-spin text-[#38A7C8]" />
-              <span>Starting camera…</span>
             </div>
-          ) : null}
-
-          {cameraState === "error" && !hasOverlay ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#021C3C] p-6 text-center">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-slate-200">
-                <CameraOff className="h-5 w-5" />
-              </div>
-              <div className="space-y-0.5">
-                <p className="text-sm font-medium text-white">
-                  Camera unavailable
-                </p>
-                <p className="max-w-[260px] text-xs text-slate-300">
-                  {cameraError ?? "Check camera permissions."}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-8 gap-1.5 bg-white px-3 text-xs font-medium text-[#021C3C] hover:bg-slate-100"
-                  onClick={openImagePicker}
-                  disabled={uploadingImage}
-                >
-                  <ImageUp className="h-3.5 w-3.5" />
-                  Upload image
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-8 gap-1.5 border-white/25 bg-transparent px-3 text-xs text-white hover:bg-white/10 hover:text-white"
-                  onClick={() => setCameraRetryKey((k) => k + 1)}
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Retry
-                </Button>
-              </div>
-            </div>
-          ) : null}
+          )}
 
           {dragActive ? (
             <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 border-2 border-dashed border-[#38A7C8] bg-[#021C3C]/85 text-xs font-medium text-white backdrop-blur-xs">
@@ -654,29 +797,37 @@ export function QuickScanDialog({
           ) : null}
         </div>
 
-        {/* Footer — Upload fallback & Cancel */}
+        {/* Footer — Upload fallback / desktop hint & Cancel */}
         <div className="flex items-center justify-between gap-2 border-t border-slate-200/80 bg-slate-50/80 px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={openImagePicker}
-              disabled={uploadingImage}
-              className="h-8 gap-1.5 border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              <ImageUp className="h-3.5 w-3.5 text-[#185E74]" />
-              Upload image
-            </Button>
-            <span className="hidden text-[11px] text-slate-400 sm:inline">
-              or drop file
-            </span>
+          <div className="flex min-w-0 items-center gap-2">
+            {isCameraMode ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={openImagePicker}
+                  disabled={uploadingImage}
+                  className="h-8 gap-1.5 border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <ImageUp className="h-3.5 w-3.5 text-[#185E74]" />
+                  Upload image
+                </Button>
+                <span className="hidden text-[11px] text-slate-400 sm:inline">
+                  or drop file
+                </span>
+              </>
+            ) : (
+              <span className="truncate text-[11px] text-slate-500">
+                USB scanners also work directly in the search bar
+              </span>
+            )}
           </div>
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 px-3 text-xs text-slate-600 hover:text-slate-900"
+            className="h-8 shrink-0 px-3 text-xs text-slate-600 hover:text-slate-900"
             onClick={() => handleDialogOpenChange(false)}
           >
             Cancel

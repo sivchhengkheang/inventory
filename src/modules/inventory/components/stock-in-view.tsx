@@ -802,7 +802,8 @@ export function StockInView({
                     type="button"
                     variant="outline"
                     size="sm"
-                    aria-label="Scan barcode"
+                    aria-label="Scan barcode or upload image"
+                    title="Scan barcode or upload image"
                     className="h-9 shrink-0 gap-1.5 border-sky-200 bg-sky-50/70 px-3 text-xs font-medium text-sky-800 hover:bg-sky-100 hover:text-sky-900"
                     disabled={!selectedItem || !locationId || pending}
                     onClick={() => setScannerOpen(true)}
