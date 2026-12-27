@@ -538,8 +538,8 @@ export function StockLevelsView({
       "Item",
       "Model",
       "Specs",
-      "Price",
-      "Cost",
+      "Buy Cost",
+      "Sale Price",
       "Profit / Loss",
       "Status",
       "Location",
@@ -799,18 +799,30 @@ export function StockLevelsView({
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Stock Levels"
+        title="Stock Lists"
         actions={
-          <Link
-            href={stockInHref}
-            className={cn(
-              buttonVariants({ size: "sm" }),
-              "h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs",
-            )}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Stock In
-          </Link>
+          <div className="flex items-center gap-2">
+            <a
+              href="/api/export?type=stock"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+              )}
+            >
+              <Download className="h-3.5 w-3.5 text-slate-500" />
+              <span className="hidden sm:inline">Export CSV</span>
+            </a>
+            <Link
+              href={stockInHref}
+              className={cn(
+                buttonVariants({ size: "sm" }),
+                "h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs",
+              )}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Stock In
+            </Link>
+          </div>
         }
       />
 
@@ -1142,13 +1154,13 @@ export function StockLevelsView({
                             />
                             <TableHead className="w-[19%]">S/N</TableHead>
                             <SortableTableHead
-                              label="Price"
+                              label="Buy Cost"
                               active={sortField === "price"}
                               direction={sortDirection}
                               onSort={() => toggleSort("price")}
                               className="w-[9%]"
                             />
-                            <TableHead className="w-[9%]">Cost</TableHead>
+                            <TableHead className="w-[9%]">Sale Price</TableHead>
                             <TableHead className="w-[9%] whitespace-nowrap">
                               P/L
                             </TableHead>
@@ -1561,7 +1573,7 @@ export function StockLevelsView({
               {/* Pricing Strip */}
               <div className="grid grid-cols-3 divide-x divide-slate-200/70 rounded-xl border border-slate-200/85 bg-slate-50/50">
                 <div className="px-3.5 py-2.5">
-                  <p className="text-[11px] text-slate-400">Buy Price</p>
+                  <p className="text-[11px] text-slate-400">Buy Cost</p>
                   <p className="mt-0.5 font-semibold tabular-nums text-slate-900">
                     {detailEntry.unit.unitPrice
                       ? formatCurrency(detailEntry.unit.unitPrice)
@@ -1852,7 +1864,7 @@ export function StockLevelsView({
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <div className="space-y-1">
-                <Label className="text-xs">Price (Get In $)</Label>
+                <Label className="text-xs">Buy Cost ($)</Label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">
                     $
@@ -1869,7 +1881,7 @@ export function StockLevelsView({
                 </div>
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Cost (Sale $)</Label>
+                <Label className="text-xs">Sale Price ($)</Label>
                 <div className="relative">
                   <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">
                     $
@@ -2033,7 +2045,7 @@ export function StockLevelsView({
                   <strong className="font-semibold text-slate-900">
                     {deleteTarget.item.name}
                   </strong>{" "}
-                  from Stock Levels?
+                  from Stock Lists?
                 </>
               ) : (
                 <>

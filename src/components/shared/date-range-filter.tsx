@@ -148,6 +148,7 @@ export function DateRangeFilter({
 
   function handleApply() {
     const params = new URLSearchParams(searchParams.toString());
+    params.delete("page");
     if (preserveParams) {
       for (const [k, v] of Object.entries(preserveParams)) {
         if (v) params.set(k, v);

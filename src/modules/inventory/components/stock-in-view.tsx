@@ -346,8 +346,6 @@ export function StockInView({
   const selectedItem = items.find((i) => i.id === itemId);
   const isSerialized = selectedItem?.trackingMode === "SERIALIZED";
   const selectedLocation = locations.find((l) => l.id === locationId);
-  const hasPresetPrice = Boolean(selectedItem?.unitPrice?.trim());
-  const hasPresetCost = Boolean(selectedItem?.saleCost?.trim());
 
   const incomingCount = isSerialized
     ? serialList.length
@@ -728,7 +726,7 @@ export function StockInView({
               disabled={pending}
             >
               <BookmarkCheck className="h-3.5 w-3.5 text-emerald-600" />
-              Save
+              Save Draft
             </Button>
             {showClearDraft ? (
               <Button
@@ -820,19 +818,13 @@ export function StockInView({
               </div>
             </div>
 
-            <div
-              className={cn(
-                "grid gap-3",
-                !hasPresetPrice && !hasPresetCost
-                  ? "sm:grid-cols-3"
-                  : !hasPresetPrice || !hasPresetCost
-                    ? "sm:grid-cols-2"
-                    : "sm:grid-cols-3"
-              )}
-            >
+            <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1">
-                <Label className="text-xs font-medium">Model</Label>
+                <Label htmlFor="stock-in-model" className="text-xs font-medium">
+                  Model
+                </Label>
                 <Input
+                  id="stock-in-model"
                   value={model}
                   onChange={(e) => setModel(e.target.value)}
                   placeholder="Model / Variant"
@@ -840,35 +832,37 @@ export function StockInView({
                 />
               </div>
 
-              {!hasPresetPrice ? (
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium">Price (Get In $)</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={unitPrice}
-                    onChange={(e) => setUnitPrice(e.target.value)}
-                    placeholder="0.00"
-                    className="h-9 font-mono text-xs"
-                  />
-                </div>
-              ) : null}
+              <div className="space-y-1">
+                <Label htmlFor="stock-in-buy-cost" className="text-xs font-medium">
+                  Buy Cost ($)
+                </Label>
+                <Input
+                  id="stock-in-buy-cost"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={unitPrice}
+                  onChange={(e) => setUnitPrice(e.target.value)}
+                  placeholder="0.00"
+                  className="h-9 font-mono text-xs"
+                />
+              </div>
 
-              {!hasPresetCost ? (
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium">Cost (Sale $)</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={saleCost}
-                    onChange={(e) => setSaleCost(e.target.value)}
-                    placeholder="0.00"
-                    className="h-9 font-mono text-xs"
-                  />
-                </div>
-              ) : null}
+              <div className="space-y-1">
+                <Label htmlFor="stock-in-sale-price" className="text-xs font-medium">
+                  Sale Price ($)
+                </Label>
+                <Input
+                  id="stock-in-sale-price"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={saleCost}
+                  onChange={(e) => setSaleCost(e.target.value)}
+                  placeholder="0.00"
+                  className="h-9 font-mono text-xs"
+                />
+              </div>
             </div>
 
             <SpecificationsEditor

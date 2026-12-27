@@ -169,7 +169,7 @@ export function PurchasingView({
             unitCost: preselectedItem.unitCost ?? "0",
           },
         ]
-      : [{ itemId: "", orderedQty: "0", unitCost: "0" }]
+      : [{ itemId: "", orderedQty: "1", unitCost: "0" }]
   );
 
   // Receive modal state
@@ -191,7 +191,7 @@ export function PurchasingView({
   function handleAddLine() {
     setLines((prev) => [
       ...prev,
-      { itemId: "", orderedQty: "0", unitCost: "0" },
+      { itemId: "", orderedQty: "1", unitCost: "0" },
     ]);
   }
 
@@ -242,7 +242,7 @@ export function PurchasingView({
       setOrderDate(getTodayInputDate());
       setExpectedDate("");
       setNotes("");
-      setLines([{ itemId: "", orderedQty: "0", unitCost: "0" }]);
+      setLines([{ itemId: "", orderedQty: "1", unitCost: "0" }]);
     });
   }
 
@@ -943,7 +943,7 @@ export function PurchasingView({
                       onSort={() => toggleSort("order")}
                       className="h-8.5 w-[15%] py-1.5"
                     />
-                    <TableHead className="h-8.5 w-[25%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                    <TableHead className="w-[25%]">
                       Items
                     </TableHead>
                     <SortableTableHead
@@ -960,7 +960,7 @@ export function PurchasingView({
                       onSort={() => toggleSort("total")}
                       className="h-8.5 w-[11%] py-1.5"
                     />
-                    <TableHead className="h-8.5 w-[15%] py-1.5 text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                    <TableHead className="w-[15%]">
                       Supplier
                     </TableHead>
                     <SortableTableHead
@@ -970,7 +970,7 @@ export function PurchasingView({
                       onSort={() => toggleSort("status")}
                       className="h-8.5 w-[10%] py-1.5"
                     />
-                    <TableHead className="h-8.5 w-[11%] py-1.5 text-right text-[11px] font-medium normal-case tracking-normal text-slate-500">
+                    <TableHead className="w-[11%] text-right">
                       Actions
                     </TableHead>
                   </TableRow>
@@ -1124,6 +1124,7 @@ export function PurchasingView({
                                                 po.id,
                                                 po.poNumber,
                                                 line,
+                                                po.supplier?.name ?? null,
                                               )
                                             }
                                             className={rowActionClassName}

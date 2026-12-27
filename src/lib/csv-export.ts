@@ -1,17 +1,24 @@
 import { computeProfitLoss } from "@/lib/utils";
 import { resolveTicketStage } from "@/modules/service/service-workflow";
 
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+const NUMERIC_VALUE_RE = /^[+-]?\d+(\.\d+)?$/;
+
 export function csvEscape(val: unknown): string {
-  const s = String(val ?? "");
+  const raw = String(val ?? "");
+  const safe =
+    FORMULA_PREFIX_RE.test(raw) && !NUMERIC_VALUE_RE.test(raw)
+      ? `'${raw}`
+      : raw;
   if (
-    s.includes(",") ||
-    s.includes('"') ||
-    s.includes("\n") ||
-    s.includes("\r")
+    safe.includes(",") ||
+    safe.includes('"') ||
+    safe.includes("\n") ||
+    safe.includes("\r")
   ) {
-    return `"${s.replaceAll('"', '""')}"`;
+    return `"${safe.replaceAll('"', '""')}"`;
   }
-  return s;
+  return safe;
 }
 
 export function toCsv(headers: string[], rows: Array<Array<unknown>>): string {
@@ -391,8 +398,8 @@ export function formatComponentUnitsCsv(
       "Allocation Type",
       "Recipient",
       "Funder",
-      "Get In ($)",
-      "Cost Sale ($)",
+      "Buy Cost ($)",
+      "Sale Price ($)",
       "P/L ($)",
       "Warranty End",
       "Received At",

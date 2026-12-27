@@ -144,19 +144,31 @@ export function resolveHeaderContext(pathname: string): HeaderContext {
     return { title: "Manage / Audit Log" };
   }
   if (pathname === "/inventory/adjust") {
-    return { title: "Inventory / Adjust Qty" };
+    return { title: "Inventory / Adjust Quantity" };
   }
   if (pathname.startsWith("/inventory")) {
-    return { title: "Inventory / Stock Levels" };
+    return { title: "Inventory / Stock Lists" };
   }
   if (pathname.startsWith("/purchasing")) {
-    return { title: "Inventory / Purchasing" };
+    return { title: "Purchasing" };
+  }
+  if (pathname.startsWith("/funders/") && pathname !== "/funders/") {
+    return { title: "One Lab / Funders / Detail" };
   }
   if (pathname.startsWith("/funders")) {
     return { title: "One Lab / Funders" };
   }
+  if (pathname.includes("/stations/")) {
+    return { title: "One Lab / Schools & Labs / Station" };
+  }
+  if (pathname.startsWith("/schools/") && pathname !== "/schools/") {
+    return { title: "One Lab / Schools & Labs / Detail" };
+  }
   if (pathname.startsWith("/schools")) {
     return { title: "One Lab / Schools & Labs" };
+  }
+  if (pathname === "/deployments/new") {
+    return { title: "One Lab / Deployments / New Deployment" };
   }
   if (pathname.startsWith("/deployments")) {
     return { title: "One Lab / Deployments" };
@@ -175,6 +187,9 @@ export function resolveHeaderContext(pathname: string): HeaderContext {
   }
   if (pathname === "/service/return") {
     return { title: "Service / Return" };
+  }
+  if (pathname.startsWith("/service/") && pathname !== "/service/") {
+    return { title: "Service / Ticket Detail" };
   }
   if (pathname.startsWith("/service")) {
     return { title: "Service / Overview" };

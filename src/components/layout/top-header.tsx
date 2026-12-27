@@ -61,6 +61,13 @@ export function TopHeader({
   const crumbs = ctx.title.split(" / ");
   const current = crumbs[crumbs.length - 1];
   const parents = crumbs.slice(0, -1);
+  const mobileHeading = pathname === "/service" ? "Service" : current;
+  const showDateFilter =
+    pathname === "/" ||
+    pathname === "/deployments" ||
+    pathname === "/service" ||
+    pathname === "/audit-log" ||
+    pathname === "/inventory/ledger";
 
   return (
     <header className="ui-header sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b px-4 md:px-6">
@@ -88,7 +95,8 @@ export function TopHeader({
             </span>
           ))}
           <h1 className="truncate font-semibold tracking-tight text-slate-900">
-            {current}
+            <span className="sm:hidden">{mobileHeading}</span>
+            <span className="hidden sm:inline">{current}</span>
           </h1>
         </nav>
       </div>
@@ -118,7 +126,7 @@ export function TopHeader({
         </kbd>
       </div>
 
-      <div className="flex flex-1 items-center justify-end gap-2">
+      <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2 md:flex-1">
         <Button
           variant="ghost"
           size="icon-sm"
@@ -129,7 +137,21 @@ export function TopHeader({
           <Search className="h-4 w-4" />
         </Button>
 
-        <DateRangeFilter align="end" className="h-8 shrink-0" />
+        {onOpenScan ? (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-slate-500 md:hidden"
+            onClick={onOpenScan}
+            aria-label="Scan barcode or QR"
+          >
+            <ScanBarcode className="h-4 w-4" />
+          </Button>
+        ) : null}
+
+        {showDateFilter ? (
+          <DateRangeFilter align="end" className="h-8 shrink-0" />
+        ) : null}
 
         {ctx.actionLabel && ctx.actionHref ? (
           <Link
@@ -149,7 +171,8 @@ export function TopHeader({
             render={
               <button
                 type="button"
-                className="flex h-9 items-center gap-2 rounded-lg pr-2 pl-1 text-[13px] transition-colors hover:bg-slate-100/80"
+                aria-label={`Account menu for ${staff.name}`}
+                className="flex h-9 shrink-0 items-center gap-2 rounded-lg pr-1 pl-1 text-[13px] transition-colors hover:bg-slate-100/80 lg:pr-2"
               />
             }
           >
@@ -158,10 +181,10 @@ export function TopHeader({
               <img
                 src={staff.avatarUrl}
                 alt={staff.name}
-                className="h-7 w-7 rounded-full border border-white/80 object-cover"
+                className="h-7 w-7 shrink-0 rounded-full border border-white/80 object-cover"
               />
             ) : (
-              <span className="ui-avatar-circle flex h-7 w-7 items-center justify-center rounded-full text-[11.5px] font-semibold text-white">
+              <span className="ui-avatar-circle flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11.5px] font-semibold text-white">
                 {staff.name.slice(0, 1).toUpperCase()}
               </span>
             )}

@@ -28,7 +28,7 @@ export default async function AuditLogPage({
 
   const [movements, logs] = await Promise.all([
     listStockMovements(dateFilter),
-    listAuditLogs({ limit: 300 }),
+    listAuditLogs({ limit: 300, dateFilter }),
   ]);
 
   return (

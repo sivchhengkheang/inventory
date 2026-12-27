@@ -347,6 +347,13 @@ export function DeploymentsView({
   }
 
   function handleMarkReturned(id: string, no: string) {
+    if (
+      !window.confirm(
+        `Mark ${no} as returned? All items in this deployment will be restored to stock.`,
+      )
+    ) {
+      return;
+    }
     startTransition(async () => {
       const res = await markDeploymentReturnedAction(id);
       if (!res.ok) {

@@ -457,12 +457,30 @@ export function StockListsView({
 
       <Tabs
         value={activeTab}
-        onValueChange={(next) => setActiveTab(next as TabKey)}
+        onValueChange={(next) => {
+          const tab = next as TabKey;
+          setActiveTab(tab);
+          if (typeof window !== "undefined") {
+            const url = new URL(window.location.href);
+            if (tab === "items") url.searchParams.delete("tab");
+            else url.searchParams.set("tab", tab);
+            window.history.replaceState(null, "", url.toString());
+          }
+        }}
         className="space-y-3"
       >
         <ResponsiveFilterTabs
           value={activeTab}
-          onValueChange={(next) => setActiveTab(next as TabKey)}
+          onValueChange={(next) => {
+          const tab = next as TabKey;
+          setActiveTab(tab);
+          if (typeof window !== "undefined") {
+            const url = new URL(window.location.href);
+            if (tab === "items") url.searchParams.delete("tab");
+            else url.searchParams.set("tab", tab);
+            window.history.replaceState(null, "", url.toString());
+          }
+        }}
           mobilePrefix="Section"
           ariaLabel="Product section"
           className="sm:hidden"
@@ -655,14 +673,14 @@ export function StockListsView({
                         <TableHead className="w-[16%]">Category</TableHead>
                         <TableHead className="w-[9%]">Specs</TableHead>
                         <SortableTableHead
-                          label="Price"
+                          label="Buy Cost"
                           active={itemSortField === "price"}
                           direction={itemSortDir}
                           onSort={() => toggleItemSort("price")}
                           className="w-[10%]"
                         />
                         <SortableTableHead
-                          label="Cost"
+                          label="Sale Price"
                           active={itemSortField === "cost"}
                           direction={itemSortDir}
                           onSort={() => toggleItemSort("cost")}
@@ -670,7 +688,7 @@ export function StockListsView({
                         />
                         <TableHead
                           className="w-[10%] whitespace-nowrap"
-                          title="Profit / Loss (Cost - Price)"
+                          title="Profit / Loss (Sale Price - Buy Cost)"
                         >
                           P/L
                         </TableHead>
@@ -1048,7 +1066,7 @@ export function StockListsView({
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Price (Get In $)</Label>
+                <Label className="text-xs">Buy Cost ($)</Label>
                 <Input
                   type="number"
                   step="0.01"

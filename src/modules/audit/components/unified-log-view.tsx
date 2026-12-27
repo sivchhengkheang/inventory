@@ -352,7 +352,15 @@ export function UnifiedLogView({
 
       <Tabs
         value={activeTab}
-        onValueChange={(next) => setActiveTab(next as LogTabKey)}
+        onValueChange={(next) => {
+          const tab = next as LogTabKey;
+          setActiveTab(tab);
+          if (typeof window !== "undefined") {
+            const url = new URL(window.location.href);
+            url.searchParams.set("tab", tab);
+            window.history.replaceState(null, "", url.toString());
+          }
+        }}
         className="space-y-3"
       >
         <TabsList>

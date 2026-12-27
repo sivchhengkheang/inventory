@@ -279,7 +279,7 @@ export function ServiceStepQueue({
                 <Input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search ticket, S/N, or owner..."
+                  placeholder="Search ticket or S/N..."
                   className="h-8 bg-white pl-8 pr-7 font-mono text-xs"
                 />
                 {query ? (

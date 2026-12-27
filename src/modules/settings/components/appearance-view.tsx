@@ -168,19 +168,10 @@ export function AppearanceView() {
             return (
               <div
                 key={option.id}
-                role="button"
-                tabIndex={0}
                 onClick={() => handleSelect(option.id, option.name)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    handleSelect(option.id, option.name);
-                  }
-                }}
-                aria-pressed={active}
                 data-style-option={option.id}
                 className={cn(
-                  "group flex cursor-pointer flex-col justify-between gap-4 rounded-xl border border-slate-200/85 bg-white p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "group flex cursor-pointer flex-col justify-between gap-4 rounded-xl border border-slate-200/85 bg-white p-4 text-left transition-all",
                   active
                     ? "border-sky-400 ring-2 ring-sky-500"
                     : "hover:border-slate-300",
@@ -190,7 +181,7 @@ export function AppearanceView() {
                   <StyleWireframePreview option={option} />
 
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <h4 className="text-sm font-semibold text-slate-900">
                           {option.name}
@@ -199,7 +190,7 @@ export function AppearanceView() {
                           <StatusBadge value={option.badge} tone="blue" />
                         ) : null}
                       </div>
-                      <p className="text-xs font-medium text-slate-500">
+                      <p className="text-xs leading-relaxed text-slate-500">
                         {option.tagline}
                       </p>
                     </div>
@@ -210,10 +201,6 @@ export function AppearanceView() {
                       </span>
                     ) : null}
                   </div>
-
-                  <p className="text-xs leading-relaxed text-slate-500">
-                    {option.tagline}
-                  </p>
                 </div>
 
                 <div className="pt-1">
@@ -222,6 +209,7 @@ export function AppearanceView() {
                     size="sm"
                     variant={active ? "default" : "outline"}
                     className="w-full"
+                    aria-pressed={active}
                     onClick={(e) => {
                       e.stopPropagation();
                       handleSelect(option.id, option.name);

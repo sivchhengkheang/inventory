@@ -146,6 +146,13 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
 
   function handleRoleChange(row: StaffRow, nextRole: string) {
     if (nextRole === row.role) return;
+    if (
+      !window.confirm(
+        `Change ${row.name}'s role from ${row.role} to ${nextRole}?`,
+      )
+    ) {
+      return;
+    }
     startTransition(async () => {
       const res = await updateStaffUserAction({
         id: row.id,
@@ -162,6 +169,16 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
   }
 
   function toggleActive(row: StaffRow) {
+    const actionLabel = row.active ? "Deactivate" : "Activate";
+    if (
+      !window.confirm(
+        `${actionLabel} ${row.name}?${
+          row.active ? " They will no longer be able to sign in." : ""
+        }`,
+      )
+    ) {
+      return;
+    }
     startTransition(async () => {
       const res = await updateStaffUserAction({
         id: row.id,

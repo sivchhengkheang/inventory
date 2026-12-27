@@ -741,14 +741,25 @@ export function CollectFaultyForm({
                     />
                   </div>
 
-                  <Button
-                    type="submit"
-                    size="sm"
-                    className="h-8 px-4 text-xs"
-                    disabled={pending || !formReady}
-                  >
-                    {pending ? "Saving..." : "Save & Move to Inspect →"}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href="/service"
+                      className={cn(
+                        buttonVariants({ variant: "ghost", size: "sm" }),
+                        "h-8 px-3 text-xs",
+                      )}
+                    >
+                      Cancel
+                    </Link>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      className="h-8 px-4 text-xs"
+                      disabled={pending || !formReady}
+                    >
+                      {pending ? "Saving..." : "Save & Move to Inspect →"}
+                    </Button>
+                  </div>
                 </div>
               </div>
             </>

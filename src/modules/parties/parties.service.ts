@@ -534,9 +534,11 @@ export async function updateFunderContacts(
     });
     if (!before) throw new Error("Funder not found");
 
+    const nextName = input.name?.trim() || before.name;
     const updated = await tx.funder.update({
       where: { id: input.funderId },
       data: {
+        name: nextName,
         organization: input.organization?.trim() || null,
         phone: input.phone?.trim() || null,
         email: input.email?.trim() || null,
@@ -548,13 +550,15 @@ export async function updateFunderContacts(
       entityType: "Funder",
       entityId: before.id,
       action: "FUNDER_CONTACTS_UPDATED",
-      summary: `Updated contacts for ${before.name}`,
+      summary: `Updated contacts for ${updated.name}`,
       beforeData: {
+        name: before.name,
         organization: before.organization,
         phone: before.phone,
         email: before.email,
       },
       afterData: {
+        name: updated.name,
         organization: updated.organization,
         phone: updated.phone,
         email: updated.email,

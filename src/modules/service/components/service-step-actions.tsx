@@ -818,6 +818,13 @@ export function RepairBenchActionPanel({
   }
 
   function handleRemovePart(partUsageId: string) {
+    if (
+      !window.confirm(
+        "Remove this repair part and restore its quantity back to stock?",
+      )
+    ) {
+      return;
+    }
     startTransition(async () => {
       const res = await removeRepairPartAction({
         ticketId: ticket.id,

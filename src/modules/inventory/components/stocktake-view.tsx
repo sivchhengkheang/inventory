@@ -91,7 +91,7 @@ export function StocktakeView({
     "";
   const [locationId, setLocationId] = useState(defaultLoc);
   const [scanInput, setScanInput] = useState("");
-  const [notes, setNotes] = useState("Monthly physical warehouse cycle count");
+  const [notes, setNotes] = useState("");
   const [applyAdjustments, setApplyAdjustments] = useState(true);
 
   const locationSerials = expectedSerials.filter(
@@ -129,22 +129,66 @@ export function StocktakeView({
     setScanInput(locationSerials.map((s) => s.serialNumber).join("\n"));
   }
 
+  function parseBulkCount(item: BulkItemRow): {
+    countedQty: number;
+    valid: boolean;
+  } {
+    const expected = expectedQtyFor(item);
+    const rawVal = countedMap[item.id];
+    if (rawVal === undefined || rawVal === "") {
+      return { countedQty: expected, valid: true };
+    }
+    const parsed = Number(rawVal);
+    if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < 0) {
+      return { countedQty: expected, valid: false };
+    }
+    return { countedQty: parsed, valid: true };
+  }
+
+  const hasBulkEdits = Object.keys(countedMap).some(
+    (id) => countedMap[id] !== undefined && countedMap[id] !== "",
+  );
+  const hasInvalidBulk = bulkItems.some((item) => !parseBulkCount(item).valid);
+  const hasAnyCountInput = scannedList.length > 0 || hasBulkEdits;
+  const bulkVarianceCount = bulkItems.filter((item) => {
+    const { countedQty, valid } = parseBulkCount(item);
+    return valid && countedQty !== expectedQtyFor(item);
+  }).length;
+
   function handleSave() {
     if (!notes.trim()) {
       toast.error("Enter count note / reason before saving");
       return;
     }
+    if (!hasAnyCountInput) {
+      toast.error("Scan at least one serial or enter a bulk count before saving");
+      return;
+    }
+    if (hasInvalidBulk) {
+      toast.error("Bulk counts must be non-negative whole numbers");
+      return;
+    }
+    if (
+      (missingSerials.length > 0 ||
+        (applyAdjustments && bulkVarianceCount > 0)) &&
+      !window.confirm(
+        `Save count with ${missingSerials.length} missing serial(s)${
+          applyAdjustments && bulkVarianceCount > 0
+            ? ` and apply ${bulkVarianceCount} bulk adjustment(s)`
+            : ""
+        }?`,
+      )
+    ) {
+      return;
+    }
     startTransition(async () => {
-      const bulkCounts = bulkItems.map((item) => {
-        const expected = expectedQtyFor(item);
-        const rawVal = countedMap[item.id];
-        const countedQty =
-          rawVal === undefined || rawVal === "" ? expected : Number(rawVal);
-        return { itemId: item.id, countedQty };
-      });
+      const bulkCounts = bulkItems.map((item) => ({
+        itemId: item.id,
+        countedQty: parseBulkCount(item).countedQty,
+      }));
       const res = await saveStocktakeAction({
         locationId,
-        notes,
+        notes: notes.trim(),
         scannedSerials: scannedList,
         bulkCounts,
         applyBulkAdjustments: applyAdjustments,
@@ -156,6 +200,9 @@ export function StocktakeView({
       toast.success(
         `Saved stock count (${res.data.bulkAdjustmentsCount} bulk variance adjustments applied)`
       );
+      setScanInput("");
+      setCountedMap({});
+      setNotes("");
       router.refresh();
     });
   }
@@ -164,12 +211,13 @@ export function StocktakeView({
     <div className="space-y-4">
       <PageHeader
         title="Stock Count"
+        backHref="/inventory"
         actions={
           <Button
             type="button"
             size="sm"
             onClick={handleSave}
-            disabled={pending}
+            disabled={pending || !hasAnyCountInput || hasInvalidBulk}
             className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
           >
             <ClipboardCheck className="h-3.5 w-3.5" />
@@ -212,20 +260,31 @@ export function StocktakeView({
         ]}
       />
 
-      <SurfaceSection title="Serial Count" bodyClassName="space-y-4">
+      <SurfaceSection title="Step 1: Count Serialized Units" bodyClassName="space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-1.5">
-            <Label className="text-xs">Location</Label>
+            <Label htmlFor="stocktake-location" className="text-xs">
+              Location
+            </Label>
             <Select
               value={locationId}
               onValueChange={(v) => {
-                if (v) {
+                if (v && v !== locationId) {
+                  if (
+                    (scanInput.trim() || hasBulkEdits) &&
+                    !window.confirm(
+                      "Switch location and clear entered counts for the current location?",
+                    )
+                  ) {
+                    return;
+                  }
                   setLocationId(v);
                   setCountedMap({});
+                  setScanInput("");
                 }
               }}
             >
-              <SelectTrigger className="h-9 text-xs">
+              <SelectTrigger id="stocktake-location" className="h-9 text-xs">
                 <SelectValue>
                   {locations.find((l) => l.id === locationId)?.name ??
                     "Select location"}
@@ -241,11 +300,14 @@ export function StocktakeView({
             </Select>
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label className="text-xs">Note *</Label>
+            <Label htmlFor="stocktake-note" className="text-xs">
+              Note *
+            </Label>
             <Input
+              id="stocktake-note"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. Monthly shelf check"
+              placeholder="e.g. Monthly physical warehouse cycle count"
               className="h-9 text-xs"
             />
           </div>
@@ -380,9 +442,8 @@ export function StocktakeView({
               {bulkItems.map((item) => {
                 const expected = expectedQtyFor(item);
                 const rawVal = countedMap[item.id];
-                const counted =
-                  rawVal === undefined || rawVal === "" ? expected : Number(rawVal);
-                const variance = counted - expected;
+                const { countedQty, valid } = parseBulkCount(item);
+                const variance = valid ? countedQty - expected : null;
                 return (
                   <TableRow key={item.id} className="text-xs">
                     <TableCell className="truncate font-medium text-slate-900">
@@ -395,6 +456,7 @@ export function StocktakeView({
                       <Input
                         type="number"
                         min={0}
+                        step={1}
                         value={rawVal ?? String(expected)}
                         onChange={(e) =>
                           setCountedMap((prev) => ({
@@ -402,20 +464,29 @@ export function StocktakeView({
                             [item.id]: e.target.value,
                           }))
                         }
-                        className="h-7 w-24 text-left font-mono text-xs"
+                        className={cn(
+                          "h-7 w-24 text-left font-mono text-xs",
+                          !valid && "border-rose-300 bg-rose-50/40",
+                        )}
                       />
                     </TableCell>
                     <TableCell
                       className={cn(
                         "text-right font-mono font-semibold tabular-nums",
-                        variance === 0
-                          ? "text-slate-400"
-                          : variance > 0
-                            ? "text-emerald-700"
-                            : "text-rose-700"
+                        !valid
+                          ? "text-rose-600"
+                          : variance === 0
+                            ? "text-slate-400"
+                            : (variance ?? 0) > 0
+                              ? "text-emerald-700"
+                              : "text-rose-700"
                       )}
                     >
-                      {variance > 0 ? `+${variance}` : variance}
+                      {!valid
+                        ? "Invalid"
+                        : (variance ?? 0) > 0
+                          ? `+${variance}`
+                          : variance}
                     </TableCell>
                   </TableRow>
                 );

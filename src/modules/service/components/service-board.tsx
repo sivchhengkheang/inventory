@@ -362,7 +362,7 @@ export function ServiceBoard({
                 <Input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search serial, ticket, owner..."
+                  placeholder="Search ticket or S/N..."
                   className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
                 />
                 {query ? (

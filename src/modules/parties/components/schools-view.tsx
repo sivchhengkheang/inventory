@@ -107,7 +107,17 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Schools & Labs" />
+      <PageHeader
+        title="Schools & Labs"
+        actions={
+          <Link
+            href="/locations"
+            className="inline-flex h-8.5 items-center gap-1.5 rounded-lg bg-[#021C3C] px-3.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#021C3C]/90"
+          >
+            + Add School
+          </Link>
+        }
+      />
 
       <OverviewStrip
         columns={3}
@@ -154,7 +164,7 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search school, province, contact..."
+                placeholder="Search schools..."
                 className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
               />
               {query ? (

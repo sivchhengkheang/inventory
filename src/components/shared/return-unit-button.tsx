@@ -16,6 +16,13 @@ export function ReturnUnitButton({
   const [pending, startTransition] = useTransition();
 
   function handleReturn() {
+    if (
+      !window.confirm(
+        `Return ${serialNumber} back to available stock?`,
+      )
+    ) {
+      return;
+    }
     startTransition(async () => {
       const res = await returnComponentToStockAction(componentUnitId);
       if (!res.ok) {

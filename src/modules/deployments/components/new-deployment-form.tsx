@@ -117,7 +117,7 @@ import { createSchoolLabAction } from "@/modules/parties/parties.actions";
 const WIZARD_STEPS = [
   { id: 1, title: "Send To" },
   { id: 2, title: "Pick Items" },
-  { id: 3, title: "Check List" },
+  { id: 3, title: "Pricing & Total" },
   { id: 4, title: "Sign & Save" },
 ];
 
@@ -1675,7 +1675,7 @@ export function NewDeploymentForm({
       for (const { row } of individualProductRows) {
         const check = normalizePriceDraft(getRowSaleCostDraft(row));
         if (!check.valid) {
-          toast.error(`Invalid Sale Cost for "${row.name}"`);
+          toast.error(`Invalid Sale Price for "${row.name}"`);
           return;
         }
       }
@@ -1782,7 +1782,7 @@ export function NewDeploymentForm({
     for (const { row } of individualProductRows) {
       const check = normalizePriceDraft(getRowSaleCostDraft(row));
       if (!check.valid) {
-        toast.error(`Invalid Sale Cost for "${row.name}"`);
+        toast.error(`Invalid Sale Price for "${row.name}"`);
         return;
       }
       if (check.normalized !== null || row.defaultSaleCost !== null) {
@@ -3203,7 +3203,7 @@ export function NewDeploymentForm({
                 </div>
               </div>
               <div className="border-l border-slate-200/75 px-4 py-3 lg:border-l-0">
-                <p className="text-[11px] font-medium text-slate-500">Get In</p>
+                <p className="text-[11px] font-medium text-slate-500">Buy Cost</p>
                 <p className="mt-0.5 text-base font-semibold tabular-nums text-slate-900">
                   {totalBuyValue > 0 ? formatCurrency(totalBuyValue) : "—"}
                 </p>
@@ -3242,7 +3242,7 @@ export function NewDeploymentForm({
                   <TableRow className="h-8.5 bg-transparent">
                     <TableHead className="w-[34%]">Product</TableHead>
                     <TableHead className="w-[9%]">Qty</TableHead>
-                    <TableHead className="w-[13%]">Get In</TableHead>
+                    <TableHead className="w-[13%]">Buy Cost</TableHead>
                     <TableHead className="w-[16%]">Sale $</TableHead>
                     <TableHead className="w-[13%]">P / L</TableHead>
                     <TableHead className="w-[15%] text-right">Total</TableHead>

@@ -13,7 +13,7 @@ import { resolveDateRange, toPrismaDateFilter } from "@/lib/date-range";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
 function csvResponse(csv: string, filename: string) {
-  return new NextResponse(csv, {
+  return new NextResponse(`\uFEFF${csv}`, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="${filename}"`,
@@ -173,6 +173,13 @@ export async function GET(request: NextRequest) {
     return csvResponse(
       formatComponentUnitsCsv(units),
       "koompi-serialized-units.csv",
+    );
+  }
+
+  if (type !== "stock") {
+    return NextResponse.json(
+      { error: `Unknown export type: ${type}` },
+      { status: 400 },
     );
   }
 

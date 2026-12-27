@@ -365,8 +365,17 @@ export function LookupTabPanel({
                                   ? "text-slate-400 hover:bg-red-50 hover:text-red-600"
                                   : "text-slate-300 hover:bg-slate-100 hover:text-slate-500",
                               )}
-                              disabled={pending}
-                              onClick={() => handleDelete(row)}
+                              disabled={pending || !row.canDelete}
+                              onClick={() => {
+                                if (!row.canDelete) return;
+                                if (
+                                  window.confirm(
+                                    `Delete "${row.label}"? This cannot be undone.`,
+                                  )
+                                ) {
+                                  handleDelete(row);
+                                }
+                              }}
                               aria-label={`Delete ${row.label}`}
                               title={
                                 row.isCore

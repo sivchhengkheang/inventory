@@ -204,7 +204,10 @@ export function UnitDetailView({
               <p className="text-[11px] font-medium text-slate-400">Order</p>
               <div className="mt-0.5">
                 {unit.deployment ? (
-                  <CodePill className="text-[11.5px]">
+                  <CodePill
+                    href={`/deployments?q=${encodeURIComponent(unit.deployment.deploymentNo)}`}
+                    className="text-[11.5px]"
+                  >
                     {unit.deployment.deploymentNo}
                   </CodePill>
                 ) : (
@@ -214,7 +217,9 @@ export function UnitDetailView({
             </div>
 
             <div>
-              <p className="text-[11px] font-medium text-slate-400">Price</p>
+              <p className="text-[11px] font-medium text-slate-400">
+                Sale Price
+              </p>
               <p className="mt-0.5 font-mono font-medium tabular-nums text-slate-900">
                 {displayPrice ? formatCurrency(displayPrice) : "—"}
                 {unit.returnedAt ? (

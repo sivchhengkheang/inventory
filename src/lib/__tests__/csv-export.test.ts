@@ -8,11 +8,15 @@ import {
 import { buildExportHref } from "@/lib/export-url";
 
 describe("csv-export utilities", () => {
-  it("escapes commas, quotes, and newlines safely", () => {
+  it("escapes commas, quotes, newlines, and formula prefixes safely", () => {
     expect(csvEscape('Hello, "World"\nLine2')).toBe(
       '"Hello, ""World""\nLine2"',
     );
     expect(csvEscape(null)).toBe("");
+    expect(csvEscape("=SUM(A1:A2)")).toBe("'=SUM(A1:A2)");
+    expect(csvEscape("+cmd|' /C calc'!A0")).toBe("'+cmd|' /C calc'!A0");
+    expect(csvEscape("@malicious")).toBe("'@malicious");
+    expect(csvEscape("-12.50")).toBe("-12.50");
     expect(toCsv(["Col A", "Col B"], [["x,1", 42]])).toBe(
       'Col A,Col B\n"x,1",42',
     );
