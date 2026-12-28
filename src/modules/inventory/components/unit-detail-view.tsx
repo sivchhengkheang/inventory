@@ -80,6 +80,9 @@ export function UnitDetailView({
     ? `${unit.location.school.name} · ${unit.location.name}`
     : unit.location.name;
 
+  const supplier = unit.supplier ?? unit.item.supplier ?? null;
+  const supplierFromItemDefault = !unit.supplier && Boolean(unit.item.supplier);
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 items-start gap-2 min-[1740px]:grid-cols-[1fr_minmax(0,80rem)_1fr] min-[1740px]:gap-4">
@@ -240,6 +243,35 @@ export function UnitDetailView({
             </div>
 
             <div className="min-w-0">
+              <p className="text-[11px] font-medium text-slate-400">Supplier</p>
+              {supplier ? (
+                <div className="mt-0.5 space-y-0.5">
+                  <Link
+                    href="/purchasing?tab=suppliers"
+                    className="block truncate font-medium text-sky-700 hover:underline"
+                    title={
+                      supplierFromItemDefault
+                        ? `${supplier.name} (default catalog supplier)`
+                        : supplier.name
+                    }
+                  >
+                    {supplier.name}
+                  </Link>
+                  {supplier.phone ? (
+                    <a
+                      href={`tel:${supplier.phone.replace(/\s+/g, "")}`}
+                      className="block truncate font-mono text-[11px] text-slate-500 hover:text-sky-700 hover:underline"
+                    >
+                      {supplier.phone}
+                    </a>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="mt-0.5 text-slate-400">—</p>
+              )}
+            </div>
+
+            <div className="min-w-0">
               <p className="text-[11px] font-medium text-slate-400">Note</p>
               <p
                 className="mt-0.5 truncate text-slate-600"
@@ -249,6 +281,15 @@ export function UnitDetailView({
               </p>
             </div>
           </div>
+
+          {supplier?.rmaTerms ? (
+            <div className="space-y-1 border-t border-slate-100 pt-3">
+              <p className="text-[11px] font-medium text-slate-400">
+                Supplier Warranty / RMA Terms
+              </p>
+              <p className="text-slate-700">{supplier.rmaTerms}</p>
+            </div>
+          ) : null}
 
           {specTags.length > 0 ? (
             <div className="space-y-1.5 border-t border-slate-100 pt-3">

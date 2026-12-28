@@ -5,6 +5,7 @@ import { unitPriceFieldSchema } from "@/modules/catalog/catalog.schema";
 export const stockInSchema = z.object({
   itemId: z.string().min(1, "Select an item"),
   locationId: z.string().min(1, "Select target location"),
+  supplierId: z.string().trim().max(64).optional().nullable(),
   unitCost: z.string().trim().optional().nullable(),
   unitPrice: z.string().trim().optional().nullable(),
   saleCost: unitPriceFieldSchema.optional(),

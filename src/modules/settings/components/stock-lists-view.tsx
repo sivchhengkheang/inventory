@@ -94,6 +94,8 @@ export interface StockListItemRow {
   os: string | null;
   specs: string | null;
   serialPrefix: string | null;
+  supplierId?: string | null;
+  supplierName?: string | null;
   hqQuantity: number;
   deployedQuantity: number;
   deployedProfitLoss: number | null;
@@ -135,6 +137,7 @@ interface ItemFormState {
   minStockLevel: string;
   specs: string;
   serialPrefix: string;
+  supplierId: string;
 }
 
 function createInitialItemForm(
@@ -157,6 +160,7 @@ function createInitialItemForm(
       minStockLevel: "5",
       specs: "",
       serialPrefix: "",
+      supplierId: "",
     };
   }
   return {
@@ -171,6 +175,7 @@ function createInitialItemForm(
     minStockLevel: String(item.minStockLevel ?? 5),
     specs: buildItemSpecsValue(item),
     serialPrefix: item.serialPrefix ?? "",
+    supplierId: item.supplierId ?? "",
   };
 }
 
@@ -179,6 +184,7 @@ export function StockListsView({
   categories,
   brands,
   segments = [],
+  suppliers = [],
   initialTab,
 }: {
   items: StockListItemRow[];
@@ -186,6 +192,7 @@ export function StockListsView({
   brands: StockListLookupRow[];
   units?: StockListLookupRow[];
   segments?: DeploymentSegmentRecord[];
+  suppliers?: Array<{ id: string; name: string; phone: string | null }>;
   initialTab?: string;
 }) {
   const router = useRouter();
@@ -365,6 +372,7 @@ export function StockListsView({
         itemForm.trackingMode === "SERIALIZED"
           ? itemForm.serialPrefix || null
           : null,
+      supplierId: itemForm.supplierId || null,
     };
 
     startTransition(async () => {
@@ -1159,6 +1167,26 @@ export function StockListsView({
                   />
                 </div>
               ) : null}
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs">
+                Default Supplier{" "}
+                <span className="font-normal text-slate-400">(optional)</span>
+              </Label>
+              <StyledSelect
+                value={itemForm.supplierId}
+                onValueChange={(val) =>
+                  setItemForm((f) => ({ ...f, supplierId: val }))
+                }
+                options={[
+                  { value: "", label: "No default supplier" },
+                  ...suppliers.map((s) => ({
+                    value: s.id,
+                    label: s.phone ? `${s.name} (${s.phone})` : s.name,
+                  })),
+                ]}
+              />
             </div>
 
             <div className="flex justify-end gap-2 pt-1">

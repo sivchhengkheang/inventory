@@ -430,8 +430,33 @@ const TICKET_DETAIL_INCLUDE = {
       status: true,
       warrantyStart: true,
       warrantyEnd: true,
-      item: { select: { id: true, name: true } },
+      item: {
+        select: {
+          id: true,
+          name: true,
+          supplier: {
+            select: {
+              id: true,
+              name: true,
+              contactName: true,
+              phone: true,
+              email: true,
+              rmaTerms: true,
+            },
+          },
+        },
+      },
       funder: { select: { name: true, phone: true } },
+      supplier: {
+        select: {
+          id: true,
+          name: true,
+          contactName: true,
+          phone: true,
+          email: true,
+          rmaTerms: true,
+        },
+      },
       deployment: {
         select: {
           id: true,

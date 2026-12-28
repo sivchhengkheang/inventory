@@ -134,6 +134,7 @@ export function resolveCatalogCategory(
 export async function listCatalogItems() {
   const items = await prisma.itemCatalog.findMany({
     include: {
+      supplier: { select: { id: true, name: true } },
       balances: {
         select: { quantity: true, location: { select: { type: true } } },
       },
@@ -267,6 +268,8 @@ export async function listCatalogItems() {
         os: item.os,
         specs: item.specs,
         serialPrefix: item.serialPrefix,
+        supplierId: item.supplierId,
+        supplierName: item.supplier?.name ?? null,
         hqQuantity,
         deployedQuantity,
         deployedProfitLoss: totalDeployedProfitLoss,
@@ -307,6 +310,7 @@ export async function createCatalogItem(
       unitCost: input.unitCost?.trim() || null,
       unitPrice: normalizeUnitPrice(input.unitPrice),
       saleCost: normalizeUnitPrice(input.saleCost),
+      supplierId: input.supplierId?.trim() || null,
       model: input.model?.trim() || null,
       cpu: input.cpu?.trim() || null,
       ram: input.ram?.trim() || null,
@@ -375,6 +379,9 @@ export async function updateCatalogItem(
         unitCost: input.unitCost?.trim() || null,
         unitPrice: nextPrice,
         saleCost: nextSaleCost,
+        ...(input.supplierId !== undefined
+          ? { supplierId: input.supplierId?.trim() || null }
+          : {}),
         model: input.model?.trim() || null,
         cpu: input.cpu?.trim() || null,
         ram: input.ram?.trim() || null,

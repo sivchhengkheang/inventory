@@ -24,6 +24,7 @@ export default async function StockInPage({
       balances={data.balances}
       items={data.items}
       locations={data.locations}
+      suppliers={data.suppliers}
       existingSerials={data.existingSerials}
       lookups={data.lookups}
       initialCategory={category}

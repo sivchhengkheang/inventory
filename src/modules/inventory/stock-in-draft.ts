@@ -12,6 +12,7 @@ export interface StockInDraftData {
   unitCost: string;
   quantity: string;
   locationId: string;
+  supplierId: string;
   note: string;
   specs: string;
   showExtraDetails: boolean;
@@ -71,6 +72,7 @@ export function parseStockInDraft(
       unitCost: asString(parsed.unitCost),
       quantity: asString(parsed.quantity, "1"),
       locationId: asString(parsed.locationId),
+      supplierId: asString(parsed.supplierId),
       note: asString(parsed.note),
       specs: asString(parsed.specs),
       showExtraDetails: asBoolean(parsed.showExtraDetails, false),

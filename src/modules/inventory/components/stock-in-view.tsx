@@ -75,6 +75,14 @@ interface CatalogOption {
   os: string | null;
   specs: string | null;
   serialPrefix: string | null;
+  supplierId?: string | null;
+}
+
+interface SupplierOption {
+  id: string;
+  name: string;
+  contactName: string | null;
+  phone: string | null;
 }
 
 interface LookupRecord {
@@ -86,6 +94,7 @@ interface LookupRecord {
 export function StockInView({
   items: initialItems,
   locations: initialLocations,
+  suppliers = [],
   existingSerials: initialExistingSerials = [],
   lookups: initialLookups,
   initialCategory,
@@ -93,6 +102,7 @@ export function StockInView({
   balances?: Array<{ itemId: string; locationId: string; quantity: number }>;
   items: CatalogOption[];
   locations: Array<{ id: string; code: string; name: string }>;
+  suppliers?: SupplierOption[];
   existingSerials?: string[];
   lookups: {
     categories: LookupRecord[];
@@ -138,6 +148,7 @@ export function StockInView({
   const [saleCost, setSaleCost] = useState(matchedItem?.saleCost ?? "");
   const [quantity, setQuantity] = useState("1");
   const [locationId, setLocationId] = useState(defaultLoc);
+  const [supplierId, setSupplierId] = useState(matchedItem?.supplierId ?? "");
   const [note, setNote] = useState("");
   const [specs, setSpecs] = useState(() =>
     matchedItem ? buildItemSpecsValue(matchedItem) : "",
@@ -174,6 +185,7 @@ export function StockInView({
       unitCost,
       quantity,
       locationId,
+      supplierId,
       note,
       specs,
       showExtraDetails,
@@ -228,6 +240,14 @@ export function StockInView({
             setUnitCost(draft.unitCost);
             setQuantity(draft.quantity || "1");
             setLocationId(nextLocationId);
+            if (
+              draft.supplierId &&
+              suppliers.some((s) => s.id === draft.supplierId)
+            ) {
+              setSupplierId(draft.supplierId);
+            } else {
+              setSupplierId(nextItem?.supplierId ?? "");
+            }
             setNote(draft.note);
             setSpecs(draft.specs);
             setShowExtraDetails(draft.showExtraDetails);
@@ -329,6 +349,7 @@ export function StockInView({
     setUnitCost(matchedItem?.unitCost ?? "");
     setQuantity("1");
     setLocationId(defaultLoc);
+    setSupplierId(matchedItem?.supplierId ?? "");
     setNote("");
     setSpecs(matchedItem ? buildItemSpecsValue(matchedItem) : "");
     setShowExtraDetails(false);
@@ -369,6 +390,7 @@ export function StockInView({
       setSaleCost(found.saleCost ?? "");
       setUnitCost(found.unitCost ?? "");
       setSpecs(buildItemSpecsValue(found));
+      setSupplierId(found.supplierId ?? "");
       const savedPrefix = found.serialPrefix ?? "";
       setSerialPrefix(savedPrefix);
       setPrefixDraft(savedPrefix);
@@ -591,6 +613,7 @@ export function StockInView({
       const res = await stockInAction({
         itemId: selectedItem.id,
         locationId,
+        supplierId: supplierId || null,
         unitCost: unitCost || null,
         unitPrice: unitPrice || null,
         saleCost: saleCost || null,
@@ -885,7 +908,7 @@ export function StockInView({
             <div
               className={cn(
                 "grid gap-3",
-                isSerialized ? "sm:grid-cols-1" : "sm:grid-cols-2"
+                isSerialized ? "sm:grid-cols-2" : "sm:grid-cols-3",
               )}
             >
               {!isSerialized ? (
@@ -913,6 +936,38 @@ export function StockInView({
                   placeholder="Select location..."
                   onCreateNew={handleCreateLocation}
                   testId="stock-in-location-combobox"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-medium">
+                    Supplier{" "}
+                    <span className="font-normal text-slate-400">(optional)</span>
+                  </Label>
+                  {supplierId ? (
+                    <button
+                      type="button"
+                      onClick={() => setSupplierId("")}
+                      className="text-[11px] font-medium text-slate-400 hover:text-slate-700"
+                    >
+                      Clear
+                    </button>
+                  ) : null}
+                </div>
+                <CatalogCombobox
+                  value={supplierId}
+                  onValueChange={setSupplierId}
+                  options={suppliers.map((s) => ({
+                    value: s.id,
+                    label: s.name,
+                    sublabel:
+                      [s.contactName, s.phone].filter(Boolean).join(" · ") ||
+                      undefined,
+                  }))}
+                  fieldLabel="Supplier"
+                  placeholder="Direct / no supplier"
+                  searchPlaceholder="Search supplier..."
                 />
               </div>
             </div>

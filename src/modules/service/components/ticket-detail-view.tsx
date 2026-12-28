@@ -106,6 +106,8 @@ export function TicketDetailView({
       ? new Date(ticket.componentUnit.warrantyEnd)
       : null,
   );
+  const unitSupplier =
+    ticket.componentUnit.supplier ?? ticket.componentUnit.item.supplier ?? null;
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [slipOpen, setSlipOpen] = useState(false);
@@ -281,12 +283,40 @@ export function TicketDetailView({
           ) : null}
         </div>
         <div className="flex flex-wrap items-start justify-between gap-2 border-t pt-2 sm:col-span-4">
-          <div>
-            <p className="text-muted-foreground">
-              Problem · Received {formatDateTime(ticket.collectedAt)}
-              {ticket.createdBy ? ` by ${ticket.createdBy.name}` : ""}
-            </p>
-            <p className="mt-0.5 text-zinc-900">{ticket.reportedIssue}</p>
+          <div className="min-w-0 space-y-1.5">
+            <div>
+              <p className="text-muted-foreground">
+                Problem · Received {formatDateTime(ticket.collectedAt)}
+                {ticket.createdBy ? ` by ${ticket.createdBy.name}` : ""}
+              </p>
+              <p className="mt-0.5 text-zinc-900">{ticket.reportedIssue}</p>
+            </div>
+            {unitSupplier ? (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600">
+                <span>
+                  <span className="text-slate-400">Supplier:</span>{" "}
+                  <Link
+                    href="/purchasing?tab=suppliers"
+                    className="font-medium text-sky-700 hover:underline"
+                  >
+                    {unitSupplier.name}
+                  </Link>
+                </span>
+                {unitSupplier.phone ? (
+                  <a
+                    href={`tel:${unitSupplier.phone.replace(/\s+/g, "")}`}
+                    className="font-mono text-slate-600 hover:text-sky-700 hover:underline"
+                  >
+                    {unitSupplier.phone}
+                  </a>
+                ) : null}
+                {unitSupplier.rmaTerms ? (
+                  <span className="text-slate-500">
+                    RMA: {unitSupplier.rmaTerms}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
           </div>
           {ticket.intakePhoto ? (
             <ProofPhotoViewerButton

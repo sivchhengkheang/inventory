@@ -135,13 +135,17 @@ export async function listLocations() {
 }
 
 export async function listStockListsData() {
-  const [catalog, lookups, locations, segments] = await Promise.all([
+  const [catalog, lookups, locations, segments, suppliers] = await Promise.all([
     listCatalogItems(),
     prisma.catalogLookup.findMany({
       orderBy: [{ kind: "asc" }, { label: "asc" }],
     }),
     listLocations(),
     listDeploymentSegments(false),
+    prisma.supplier.findMany({
+      select: { id: true, name: true, phone: true },
+      orderBy: { name: "asc" },
+    }),
   ]);
 
   const enrichLookup = (row: (typeof lookups)[number]) => {
@@ -199,6 +203,7 @@ export async function listStockListsData() {
     locationTypes: enriched.filter((l) => l.kind === LookupKind.LOCATION_TYPE),
     locations,
     segments,
+    suppliers,
   };
 }
 
