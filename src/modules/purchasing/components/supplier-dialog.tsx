@@ -35,6 +35,7 @@ export interface SupplierRow {
 interface SupplierDialogProps {
   open: boolean;
   supplier: SupplierRow | null;
+  initialName?: string;
   onOpenChange: (open: boolean) => void;
   onSaved: (supplier: SupplierRow, mode: "created" | "updated") => void;
 }
@@ -42,11 +43,12 @@ interface SupplierDialogProps {
 export function SupplierDialog({
   open,
   supplier,
+  initialName,
   onOpenChange,
   onSaved,
 }: SupplierDialogProps) {
   const [pending, startTransition] = useTransition();
-  const [name, setName] = useState(supplier?.name ?? "");
+  const [name, setName] = useState(supplier?.name ?? initialName ?? "");
   const [contactName, setContactName] = useState(supplier?.contactName ?? "");
   const [phone, setPhone] = useState(supplier?.phone ?? "");
   const [email, setEmail] = useState(supplier?.email ?? "");

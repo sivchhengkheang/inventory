@@ -3,10 +3,12 @@
 import { Fragment, useMemo, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   Building2,
   ChevronRight,
   Clock,
   DollarSign,
+  Download,
   Mail,
   PackageCheck,
   Pencil,
@@ -68,7 +70,6 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import { filterByYear, groupByYear } from "@/lib/year-group";
 import {
   cancelPurchaseOrderAction,
-  createInlineSupplierAction,
   createPurchaseOrderAction,
   deleteSupplierAction,
   receivePurchaseOrderItemAction,
@@ -168,12 +169,17 @@ export function PurchasingView({
   const [supplierDialogState, setSupplierDialogState] = useState<{
     open: boolean;
     supplier: SupplierRow | null;
+    initialName?: string;
     selectAfterCreate?: boolean;
   }>({ open: false, supplier: null });
+  const [detailSupplier, setDetailSupplier] = useState<SupplierRow | null>(
+    null,
+  );
   const [deletingSupplier, setDeletingSupplier] = useState<SupplierRow | null>(
     null,
   );
   const [supplierQuery, setSupplierQuery] = useState("");
+  const [supplierFilterId, setSupplierFilterId] = useState("");
 
   const localSuppliers = useMemo(() => {
     const byId = new Map<string, SupplierRow>();
@@ -263,15 +269,17 @@ export function PurchasingView({
     ]);
   }
 
-  async function handleCreateSupplier(label: string) {
-    const res = await createInlineSupplierAction({ name: label });
-    if (!res.ok) {
-      throw new Error(res.error);
-    }
-    const created = res.data;
-    setSupplierOverrides((prev) => ({ ...prev, [created.id]: created }));
-    toast.success(`Added supplier "${created.name}"`);
-    return { value: created.id, label: created.name };
+  function openOrdersForSupplier(id: string) {
+    setSupplierFilterId(id);
+    setStatusFilter("ALL");
+    setPage(1);
+    handleTabChange("orders");
+  }
+
+  function startNewOrderForSupplier(id: string) {
+    setSupplierId(id);
+    setDetailSupplier(null);
+    setCreateOpen(true);
   }
 
   function handleSupplierSaved(saved: SupplierRow, mode: "created" | "updated") {
@@ -284,6 +292,9 @@ export function PurchasingView({
     });
     if (mode === "created" && supplierDialogState.selectAfterCreate) {
       setSupplierId(saved.id);
+    }
+    if (detailSupplier?.id === saved.id) {
+      setDetailSupplier(saved);
     }
     if (detailOrder?.supplier?.id === saved.id) {
       setDetailOrder((prev) =>
@@ -407,16 +418,25 @@ export function PurchasingView({
   );
 
   const openOrders = yearScopedOrders.filter(
-    (o) => o.status !== "RECEIVED",
+    (o) => o.status !== "RECEIVED" && o.status !== "CANCELLED",
   ).length;
-  const totalValue = yearScopedOrders.reduce(
-    (sum, po) =>
-      sum +
-      po.items.reduce(
-        (s, l) => s + l.orderedQty * Number(l.unitCost),
-        0
-      ),
-    0
+  const totalValue = yearScopedOrders
+    .filter((o) => o.status !== "CANCELLED")
+    .reduce(
+      (sum, po) =>
+        sum +
+        po.items.reduce((s, l) => s + l.orderedQty * Number(l.unitCost), 0),
+      0,
+    );
+
+  const activeSuppliersCount = useMemo(
+    () => localSuppliers.filter((s) => s._count.purchaseOrders > 0).length,
+    [localSuppliers],
+  );
+  const missingContactCount = useMemo(
+    () =>
+      localSuppliers.filter((s) => !s.phone?.trim() && !s.email?.trim()).length,
+    [localSuppliers],
   );
 
   const draftOrderTotal = lines.reduce(
@@ -424,9 +444,17 @@ export function PurchasingView({
     0
   );
 
+  const filteredSupplierName = useMemo(
+    () => localSuppliers.find((s) => s.id === supplierFilterId)?.name ?? null,
+    [localSuppliers, supplierFilterId],
+  );
+
   const q = query.trim().toLowerCase();
   const filteredOrders = useMemo(() => {
     return yearScopedOrders.filter((po) => {
+      if (supplierFilterId && po.supplier?.id !== supplierFilterId) {
+        return false;
+      }
       if (statusFilter !== "ALL" && po.status !== statusFilter) {
         return false;
       }
@@ -439,7 +467,7 @@ export function PurchasingView({
         po.items.some((l) => l.item.name.toLowerCase().includes(q))
       );
     });
-  }, [yearScopedOrders, statusFilter, q]);
+  }, [yearScopedOrders, supplierFilterId, statusFilter, q]);
 
   function toggleSort(field: "order" | "received" | "total" | "status") {
     if (sortField === field) {
@@ -575,26 +603,49 @@ export function PurchasingView({
 
       <OverviewStrip
         columns={3}
-        items={[
-          {
-            label: "Orders",
-            value: yearScopedOrders.length,
-            icon: <ShoppingCart className="h-3.5 w-3.5" />,
-            tone: "slate",
-          },
-          {
-            label: "Waiting Delivery",
-            value: openOrders,
-            icon: <Clock className="h-3.5 w-3.5" />,
-            tone: "sky",
-          },
-          {
-            label: "Total Cost",
-            value: formatCurrency(totalValue),
-            icon: <DollarSign className="h-3.5 w-3.5" />,
-            tone: "emerald",
-          },
-        ]}
+        items={
+          activeTab === "suppliers"
+            ? [
+                {
+                  label: "Suppliers",
+                  value: localSuppliers.length,
+                  icon: <Building2 className="h-3.5 w-3.5" />,
+                  tone: "slate",
+                },
+                {
+                  label: "With Orders",
+                  value: activeSuppliersCount,
+                  icon: <ShoppingCart className="h-3.5 w-3.5" />,
+                  tone: "emerald",
+                },
+                {
+                  label: "Missing Contact",
+                  value: missingContactCount,
+                  icon: <AlertCircle className="h-3.5 w-3.5" />,
+                  tone: missingContactCount > 0 ? "amber" : "sky",
+                },
+              ]
+            : [
+                {
+                  label: "Orders",
+                  value: yearScopedOrders.length,
+                  icon: <ShoppingCart className="h-3.5 w-3.5" />,
+                  tone: "slate",
+                },
+                {
+                  label: "Waiting Delivery",
+                  value: openOrders,
+                  icon: <Clock className="h-3.5 w-3.5" />,
+                  tone: "sky",
+                },
+                {
+                  label: "Total Cost",
+                  value: formatCurrency(totalValue),
+                  icon: <DollarSign className="h-3.5 w-3.5" />,
+                  tone: "emerald",
+                },
+              ]
+        }
       />
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
@@ -629,7 +680,18 @@ export function PurchasingView({
                 fieldLabel="Supplier"
                 placeholder="Select supplier (optional)"
                 searchPlaceholder="Search supplier or type to add..."
-                onCreateNew={handleCreateSupplier}
+                disabled={!canManageInventory}
+                onOpenCreateModal={
+                  canManageInventory
+                    ? (prefill) =>
+                        setSupplierDialogState({
+                          open: true,
+                          supplier: null,
+                          initialName: prefill,
+                          selectAfterCreate: true,
+                        })
+                    : undefined
+                }
               />
               {selectedSupplier ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 px-2.5 py-1.5 text-[11px] text-slate-600">
@@ -1095,7 +1157,15 @@ export function PurchasingView({
               <span className="text-xs font-semibold text-slate-700">
                 Suppliers ({filteredSuppliers.length})
               </span>
-              <div className="relative w-full sm:w-64">
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href="/api/export?type=suppliers"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors hover:bg-slate-50"
+                >
+                  <Download className="h-3.5 w-3.5 text-slate-500" />
+                  Export CSV
+                </a>
+                <div className="relative w-full sm:w-64">
                 <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                 <Input
                   value={supplierQuery}
@@ -1113,6 +1183,7 @@ export function PurchasingView({
                     <X className="h-3 w-3" />
                   </button>
                 ) : null}
+                </div>
               </div>
             </>
           }
@@ -1148,12 +1219,12 @@ export function PurchasingView({
             <Table className={gridTableClassName}>
               <TableHeader>
                 <TableRow className="h-8.5 bg-transparent">
-                  <TableHead className="w-[22%]">Supplier</TableHead>
-                  <TableHead className="w-[22%]">Contact</TableHead>
-                  <TableHead className="w-[22%]">Warranty / RMA</TableHead>
-                  <TableHead className="w-[9%] text-right">Orders</TableHead>
-                  <TableHead className="w-[15%]">Notes</TableHead>
-                  <TableHead className="w-[10%] text-right">Actions</TableHead>
+                  <TableHead className="w-[19%]">Supplier</TableHead>
+                  <TableHead className="w-[19%]">Contact</TableHead>
+                  <TableHead className="w-[18%]">Warranty / RMA</TableHead>
+                  <TableHead className="w-[8%] text-right">Orders</TableHead>
+                  <TableHead className="w-[14%]">Notes</TableHead>
+                  <TableHead className="w-[22%] text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1163,7 +1234,11 @@ export function PurchasingView({
                     sup._count.catalogItems +
                     sup._count.components;
                   return (
-                    <TableRow key={sup.id} className="align-top text-xs">
+                    <TableRow
+                      key={sup.id}
+                      onClick={() => setDetailSupplier(sup)}
+                      className="cursor-pointer align-top text-xs transition-colors hover:bg-slate-50/75"
+                    >
                       <TableCell className="py-3">
                         <div className="font-semibold text-slate-900">
                           {sup.name}
@@ -1184,6 +1259,7 @@ export function PurchasingView({
                             {sup.phone ? (
                               <a
                                 href={`tel:${sup.phone.replace(/\s+/g, "")}`}
+                                onClick={(e) => e.stopPropagation()}
                                 className="inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-700 hover:text-sky-700 hover:underline"
                               >
                                 <Phone className="h-3 w-3 shrink-0 text-slate-400" />
@@ -1193,6 +1269,7 @@ export function PurchasingView({
                             {sup.email ? (
                               <a
                                 href={`mailto:${sup.email}`}
+                                onClick={(e) => e.stopPropagation()}
                                 className="flex items-center gap-1.5 truncate text-[11px] text-slate-600 hover:text-sky-700 hover:underline"
                               >
                                 <Mail className="h-3 w-3 shrink-0 text-slate-400" />
@@ -1217,7 +1294,21 @@ export function PurchasingView({
                         )}
                       </TableCell>
                       <TableCell className="py-3 text-right font-mono tabular-nums text-slate-700">
-                        {sup._count.purchaseOrders}
+                        {sup._count.purchaseOrders > 0 ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openOrdersForSupplier(sup.id);
+                            }}
+                            title={`View orders from ${sup.name}`}
+                            className="font-semibold text-sky-700 hover:underline"
+                          >
+                            {sup._count.purchaseOrders}
+                          </button>
+                        ) : (
+                          <span className="text-slate-400">0</span>
+                        )}
                       </TableCell>
                       <TableCell className="py-3">
                         {sup.notes ? (
@@ -1232,7 +1323,26 @@ export function PurchasingView({
                         )}
                       </TableCell>
                       <TableCell className="py-3 text-right">
-                        <div className="inline-flex items-center justify-end gap-1">
+                        <div
+                          className="inline-flex items-center justify-end gap-1"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            className="h-7 px-2 text-[11px]"
+                            disabled={!canManageInventory}
+                            title={
+                              !canManageInventory
+                                ? "Admin or Warehouse role required"
+                                : `New order from ${sup.name}`
+                            }
+                            onClick={() => startNewOrderForSupplier(sup.id)}
+                          >
+                            <Plus className="h-3 w-3" />
+                            Order
+                          </Button>
                           <Button
                             type="button"
                             variant="outline"
@@ -1297,6 +1407,19 @@ export function PurchasingView({
             />
 
             <div className="flex flex-wrap items-center gap-2">
+              {filteredSupplierName ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSupplierFilterId("");
+                    setPage(1);
+                  }}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 text-xs font-medium text-sky-800 hover:bg-sky-100"
+                >
+                  <span>Supplier: {filteredSupplierName}</span>
+                  <X className="h-3 w-3" />
+                </button>
+              ) : null}
               <div className="relative w-full sm:w-64">
                 <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                 <Input
@@ -1331,7 +1454,10 @@ export function PurchasingView({
             <EmptyState
               icon={ShoppingCart}
               title={
-                q || statusFilter !== "ALL" || yearFilter !== "ALL"
+                q ||
+                statusFilter !== "ALL" ||
+                yearFilter !== "ALL" ||
+                supplierFilterId
                   ? "No orders match your filter"
                   : "No orders yet"
               }
@@ -1368,7 +1494,7 @@ export function PurchasingView({
                       onSort={() => toggleSort("order")}
                       className="h-8.5 w-[15%] py-1.5"
                     />
-                    <TableHead className="w-[25%]">
+                    <TableHead className="w-[23%]">
                       Items
                     </TableHead>
                     <SortableTableHead
@@ -1393,7 +1519,7 @@ export function PurchasingView({
                       active={sortField === "status"}
                       direction={sortDirection}
                       onSort={() => toggleSort("status")}
-                      className="h-8.5 w-[10%] py-1.5"
+                      className="h-8.5 w-[12%] py-1.5"
                     />
                     <TableHead className="w-[11%] text-right">
                       Actions
@@ -1403,17 +1529,20 @@ export function PurchasingView({
                 <TableBody>
                   {groupedOrders.map((group) => {
                     const isCollapsed = Boolean(collapsedYears[group.key]);
-                    const gCost = group.items.reduce(
-                      (sum, po) =>
-                        sum +
-                        po.items.reduce(
-                          (s, l) => s + l.orderedQty * Number(l.unitCost),
-                          0,
-                        ),
-                      0,
-                    );
+                    const gCost = group.items
+                      .filter((po) => po.status !== "CANCELLED")
+                      .reduce(
+                        (sum, po) =>
+                          sum +
+                          po.items.reduce(
+                            (s, l) => s + l.orderedQty * Number(l.unitCost),
+                            0,
+                          ),
+                        0,
+                      );
                     const gWaiting = group.items.filter(
-                      (po) => po.status !== "RECEIVED",
+                      (po) =>
+                        po.status !== "RECEIVED" && po.status !== "CANCELLED",
                     ).length;
 
                     return (
@@ -1852,19 +1981,244 @@ export function PurchasingView({
         </DialogContent>
       </Dialog>
 
+      <Dialog
+        open={Boolean(detailSupplier)}
+        onOpenChange={(open) => {
+          if (!open) setDetailSupplier(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 pr-8 text-sm font-semibold">
+              <Building2 className="h-4 w-4 text-slate-500" />
+              <span>{detailSupplier?.name ?? "Supplier"}</span>
+            </DialogTitle>
+          </DialogHeader>
+          {detailSupplier ? (() => {
+            const supOrders = orders.filter(
+              (po) => po.supplier?.id === detailSupplier.id,
+            );
+            const supSpend = supOrders
+              .filter((po) => po.status !== "CANCELLED")
+              .reduce(
+                (sum, po) =>
+                  sum +
+                  po.items.reduce(
+                    (s, l) => s + l.orderedQty * Number(l.unitCost),
+                    0,
+                  ),
+                0,
+              );
+            return (
+              <div className="space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200/80 bg-slate-50/70 p-3 sm:grid-cols-3">
+                  <div>
+                    <span className="block text-[10.5px] text-slate-400">
+                      Contact Person
+                    </span>
+                    <span className="font-medium text-slate-800">
+                      {detailSupplier.contactName || "—"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10.5px] text-slate-400">
+                      Phone
+                    </span>
+                    {detailSupplier.phone ? (
+                      <a
+                        href={`tel:${detailSupplier.phone.replace(/\s+/g, "")}`}
+                        className="font-mono font-medium text-sky-700 hover:underline"
+                      >
+                        {detailSupplier.phone}
+                      </a>
+                    ) : (
+                      <span className="text-slate-400">—</span>
+                    )}
+                  </div>
+                  <div>
+                    <span className="block text-[10.5px] text-slate-400">
+                      Email
+                    </span>
+                    {detailSupplier.email ? (
+                      <a
+                        href={`mailto:${detailSupplier.email}`}
+                        className="block truncate font-medium text-sky-700 hover:underline"
+                      >
+                        {detailSupplier.email}
+                      </a>
+                    ) : (
+                      <span className="text-slate-400">—</span>
+                    )}
+                  </div>
+                  <div>
+                    <span className="block text-[10.5px] text-slate-400">
+                      Total Orders
+                    </span>
+                    <span className="font-semibold tabular-nums text-slate-900">
+                      {detailSupplier._count.purchaseOrders}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10.5px] text-slate-400">
+                      Active Spend
+                    </span>
+                    <span className="font-semibold tabular-nums text-emerald-700">
+                      {formatCurrency(supSpend)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10.5px] text-slate-400">
+                      Linked Items / Units
+                    </span>
+                    <span className="tabular-nums text-slate-800">
+                      {detailSupplier._count.catalogItems}{" "}
+                      {detailSupplier._count.catalogItems === 1
+                        ? "item"
+                        : "items"}{" "}
+                      · {detailSupplier._count.components}{" "}
+                      {detailSupplier._count.components === 1
+                        ? "unit"
+                        : "units"}
+                    </span>
+                  </div>
+                </div>
+
+                {detailSupplier.rmaTerms ? (
+                  <div className="space-y-1">
+                    <span className="block text-[10.5px] font-medium text-slate-500">
+                      Warranty / RMA Terms
+                    </span>
+                    <p className="rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-slate-700">
+                      {detailSupplier.rmaTerms}
+                    </p>
+                  </div>
+                ) : null}
+
+                {detailSupplier.notes ? (
+                  <div className="space-y-1">
+                    <span className="block text-[10.5px] font-medium text-slate-500">
+                      Notes / Address
+                    </span>
+                    <p className="whitespace-pre-wrap rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-slate-700">
+                      {detailSupplier.notes}
+                    </p>
+                  </div>
+                ) : null}
+
+                {supOrders.length > 0 ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10.5px] font-medium text-slate-500">
+                        Recent Orders ({supOrders.length})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const targetId = detailSupplier.id;
+                          setDetailSupplier(null);
+                          openOrdersForSupplier(targetId);
+                        }}
+                        className="text-[11px] font-medium text-sky-700 hover:underline"
+                      >
+                        View all in Orders
+                      </button>
+                    </div>
+                    <div className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200/80">
+                      {supOrders.slice(0, 4).map((po) => {
+                        const total = po.items.reduce(
+                          (s, l) => s + l.orderedQty * Number(l.unitCost),
+                          0,
+                        );
+                        return (
+                          <button
+                            key={po.id}
+                            type="button"
+                            onClick={() => {
+                              setDetailSupplier(null);
+                              setDetailOrder(po);
+                            }}
+                            className="flex w-full items-center justify-between gap-2 bg-white px-3 py-2 text-left transition-colors hover:bg-slate-50"
+                          >
+                            <div className="flex items-center gap-2">
+                              <CodePill>{po.poNumber}</CodePill>
+                              <span className="text-[11px] tabular-nums text-slate-400">
+                                {formatDate(po.orderDate)}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <StatusBadge value={po.status} />
+                              <span className="font-mono font-semibold tabular-nums text-slate-800">
+                                {formatCurrency(total)}
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-8 text-xs"
+                      disabled={!canManageInventory}
+                      onClick={() => startNewOrderForSupplier(detailSupplier.id)}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      New Order
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-xs"
+                      disabled={!canManageInventory}
+                      onClick={() =>
+                        setSupplierDialogState({
+                          open: true,
+                          supplier: detailSupplier,
+                        })
+                      }
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </Button>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 text-xs"
+                    onClick={() => setDetailSupplier(null)}
+                  >
+                    Close
+                  </Button>
+                </div>
+              </div>
+            );
+          })() : null}
+        </DialogContent>
+      </Dialog>
+
       <SupplierDialog
         key={
           supplierDialogState.open
-            ? (supplierDialogState.supplier?.id ?? "new-supplier")
+            ? (supplierDialogState.supplier?.id ??
+              `new-${supplierDialogState.initialName ?? ""}`)
             : "closed"
         }
         open={supplierDialogState.open}
         supplier={supplierDialogState.supplier}
+        initialName={supplierDialogState.initialName}
         onOpenChange={(open) =>
           setSupplierDialogState((prev) => ({
             ...prev,
             open,
             supplier: open ? prev.supplier : null,
+            initialName: open ? prev.initialName : undefined,
           }))
         }
         onSaved={handleSupplierSaved}

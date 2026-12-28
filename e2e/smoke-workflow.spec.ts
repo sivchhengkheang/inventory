@@ -96,7 +96,7 @@ test.describe("Core Stock -> Deploy -> Service lifecycle", () => {
   }) => {
     test.setTimeout(90_000);
     // 1. Stock In a uniquely prefixed Mini PC unit
-    await page.goto("/inventory/stock-in");
+    await page.goto("/inventory/stock-in", { waitUntil: "networkidle" });
     await page.getByTestId("stock-in-item-combobox").click();
     await page
       .locator('[role="dialog"], [data-base-ui-portal], body')
@@ -155,7 +155,7 @@ test.describe("Core Stock -> Deploy -> Service lifecycle", () => {
     ).toBeVisible();
 
     // 3. Receive into Service
-    await page.goto("/service/new");
+    await page.goto("/service/new", { waitUntil: "networkidle" });
     const searchInput = page.getByPlaceholder("Search S/N or school...");
     await searchInput.click();
     await searchInput.fill(fullSerial);

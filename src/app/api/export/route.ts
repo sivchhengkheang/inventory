@@ -9,6 +9,7 @@ import {
   formatMovementsCsv,
   formatServiceTicketsCsv,
   formatStockBalancesCsv,
+  formatSuppliersCsv,
 } from "@/lib/csv-export";
 import { resolveDateRange, toPrismaDateFilter } from "@/lib/date-range";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
@@ -191,6 +192,29 @@ export async function GET(request: NextRequest) {
       formatAuditLogsCsv(logs),
       "koompi-activity-audit.csv",
     );
+  }
+
+  if (type === "suppliers") {
+    const suppliers = await prisma.supplier.findMany({
+      select: {
+        name: true,
+        contactName: true,
+        phone: true,
+        email: true,
+        rmaTerms: true,
+        notes: true,
+        _count: {
+          select: {
+            purchaseOrders: true,
+            catalogItems: true,
+            components: true,
+          },
+        },
+      },
+      orderBy: { name: "asc" },
+    });
+
+    return csvResponse(formatSuppliersCsv(suppliers), "koompi-suppliers.csv");
   }
 
   if (type !== "stock") {

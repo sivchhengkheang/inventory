@@ -54,6 +54,7 @@ test.describe("Smoke navigation & API checks", () => {
       ["service", "No.,Ticket #,Status,Stage"],
       ["movements", "Time,Type,Product,Serial"],
       ["audit", "Time,User,Role,Entity,Entity ID,Action,Summary"],
+      ["suppliers", "No.,Supplier,Contact Person,Phone,Email,Warranty / RMA"],
     ] as const) {
       const exportRes = await request.get(`/api/export?type=${type}`);
       expect(exportRes.status(), `export ${type} status`).toBe(200);

@@ -479,3 +479,46 @@ export function formatAuditLogsCsv(logs: AuditLogExportRecord[]): string {
     ]),
   );
 }
+
+export interface SupplierExportRecord {
+  name: string;
+  contactName: string | null;
+  phone: string | null;
+  email: string | null;
+  rmaTerms: string | null;
+  notes: string | null;
+  _count: {
+    purchaseOrders: number;
+    catalogItems: number;
+    components: number;
+  };
+}
+
+export function formatSuppliersCsv(suppliers: SupplierExportRecord[]): string {
+  return toCsv(
+    [
+      "No.",
+      "Supplier",
+      "Contact Person",
+      "Phone",
+      "Email",
+      "Warranty / RMA",
+      "Orders",
+      "Catalog Items",
+      "Units",
+      "Notes",
+    ],
+    suppliers.map((s, idx) => [
+      idx + 1,
+      s.name,
+      s.contactName ?? "",
+      s.phone ?? "",
+      s.email ?? "",
+      s.rmaTerms ?? "",
+      s._count.purchaseOrders,
+      s._count.catalogItems,
+      s._count.components,
+      s.notes ?? "",
+    ]),
+  );
+}
