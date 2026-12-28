@@ -27,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import {
   EditProductPricesDialog,
   normalizePriceDraft,
@@ -279,6 +280,7 @@ export function StockLevelsView({
   reconciled?: ReconciledSummary;
 }) {
   const router = useRouter();
+  const { canManageInventory } = useStaffRole();
   const [pending, startTransition] = useTransition();
   const [filter, setFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<
@@ -1001,9 +1003,13 @@ export function StockLevelsView({
                       type="button"
                       variant="outline"
                       size="sm"
-                      title="Edit Price & Cost"
+                      title={
+                        !canManageInventory
+                          ? "Manager or Admin access required"
+                          : "Edit Price & Cost"
+                      }
                       className="h-8 gap-1 bg-white px-2.5 text-xs"
-                      disabled={pending}
+                      disabled={pending || !canManageInventory}
                       onClick={openSelectedPriceDialog}
                     >
                       <DollarSign className="h-3.5 w-3.5 text-slate-500" />
@@ -1025,7 +1031,12 @@ export function StockLevelsView({
                       variant="outline"
                       size="sm"
                       className="h-8 gap-1 border-red-200 bg-white px-2.5 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
-                      disabled={pending}
+                      disabled={pending || !canManageInventory}
+                      title={
+                        !canManageInventory
+                          ? "Manager or Admin access required"
+                          : undefined
+                      }
                       onClick={() =>
                         setDeleteTarget({
                           kind: "units",
@@ -1307,6 +1318,12 @@ export function StockLevelsView({
                                         className="w-40"
                                       >
                                         <DropdownMenuItem
+                                          disabled={!canManageInventory}
+                                          title={
+                                            !canManageInventory
+                                              ? "Manager or Admin access required"
+                                              : undefined
+                                          }
                                           onClick={() =>
                                             openEditUnitDialog(item, unit)
                                           }
@@ -1328,6 +1345,12 @@ export function StockLevelsView({
                                         <DropdownMenuSeparator />
                                         <DropdownMenuItem
                                           variant="destructive"
+                                          disabled={!canManageInventory}
+                                          title={
+                                            !canManageInventory
+                                              ? "Manager or Admin access required"
+                                              : undefined
+                                          }
                                           onClick={() =>
                                             setDeleteTarget({
                                               kind: "units",
@@ -1472,6 +1495,12 @@ export function StockLevelsView({
                             <div className="flex items-center justify-end gap-1">
                               <button
                                 type="button"
+                                disabled={!canManageInventory}
+                                title={
+                                  !canManageInventory
+                                    ? "Manager or Admin access required"
+                                    : undefined
+                                }
                                 onClick={() => setAdjustItem(row)}
                                 className={rowActionClassName}
                               >
@@ -1490,6 +1519,12 @@ export function StockLevelsView({
                                   className="w-40"
                                 >
                                   <DropdownMenuItem
+                                    disabled={!canManageInventory}
+                                    title={
+                                      !canManageInventory
+                                        ? "Manager or Admin access required"
+                                        : undefined
+                                    }
                                     onClick={() =>
                                       setPriceEditProducts([
                                         {
@@ -1510,6 +1545,12 @@ export function StockLevelsView({
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem
                                     variant="destructive"
+                                    disabled={!canManageInventory}
+                                    title={
+                                      !canManageInventory
+                                        ? "Manager or Admin access required"
+                                        : undefined
+                                    }
                                     onClick={() =>
                                       setDeleteTarget({
                                         kind: "bulk",
@@ -1671,7 +1712,12 @@ export function StockLevelsView({
                     variant="outline"
                     size="sm"
                     className="h-8 gap-1.5 px-2.5 text-xs"
-                    disabled={pending}
+                    disabled={pending || !canManageInventory}
+                    title={
+                      !canManageInventory
+                        ? "Manager or Admin access required"
+                        : undefined
+                    }
                     onClick={() => {
                       const entry = detailEntry;
                       setDetailEntry(null);
@@ -1702,7 +1748,12 @@ export function StockLevelsView({
                     variant="ghost"
                     size="sm"
                     className="h-8 gap-1.5 px-2.5 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
-                    disabled={pending}
+                    disabled={pending || !canManageInventory}
+                    title={
+                      !canManageInventory
+                        ? "Manager or Admin access required"
+                        : undefined
+                    }
                     onClick={() => {
                       const entry = detailEntry;
                       setDetailEntry(null);
@@ -1844,7 +1895,7 @@ export function StockLevelsView({
                 type="submit"
                 size="sm"
                 className="h-9 px-4 text-xs"
-                disabled={pending}
+                disabled={pending || !canManageInventory}
               >
                 Save Adjustment
               </Button>
@@ -2038,7 +2089,7 @@ export function StockLevelsView({
                 type="submit"
                 size="sm"
                 className="h-9 px-4 text-xs"
-                disabled={pending}
+                disabled={pending || !canManageInventory}
               >
                 Save Changes
               </Button>
@@ -2098,7 +2149,7 @@ export function StockLevelsView({
                 variant="destructive"
                 size="sm"
                 className="h-9 px-4 text-xs"
-                disabled={pending}
+                disabled={pending || !canManageInventory}
                 onClick={handleConfirmDelete}
               >
                 <Trash2 className="h-3.5 w-3.5" />

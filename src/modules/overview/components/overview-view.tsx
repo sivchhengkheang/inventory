@@ -15,10 +15,11 @@ import {
   Send,
   Wrench,
 } from "lucide-react";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { PageHeader } from "@/components/shared/page-palette";
 import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -130,6 +131,7 @@ export function OverviewView({
   yearlyDeployments = [],
 }: OverviewProps) {
   const searchParams = useSearchParams();
+  const { canManageInventory } = useStaffRole();
   const [actionTab, setActionTab] = useState<"inspect" | "notify" | "low">(
     () =>
       pendingInspection.length > 0
@@ -258,16 +260,30 @@ export function OverviewView({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Link
-              href="/deployments/new"
-              className={cn(
-                buttonVariants({ variant: "outline", size: "sm" }),
-                "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
-              )}
-            >
-              <Send className="h-3.5 w-3.5 text-slate-500" />
-              Deploy
-            </Link>
+            {canManageInventory ? (
+              <Link
+                href="/deployments/new"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+                )}
+              >
+                <Send className="h-3.5 w-3.5 text-slate-500" />
+                Deploy
+              </Link>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled
+                title="Manager or Admin access required"
+                className="h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none"
+              >
+                <Send className="h-3.5 w-3.5 text-slate-500" />
+                Deploy
+              </Button>
+            )}
             <Link
               href="/purchasing"
               className={cn(
@@ -288,16 +304,29 @@ export function OverviewView({
               <Wrench className="h-3.5 w-3.5 text-slate-500" />
               Service
             </Link>
-            <Link
-              href="/inventory/stock-in"
-              className={cn(
-                buttonVariants({ size: "sm" }),
-                "h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs",
-              )}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Stock In
-            </Link>
+            {canManageInventory ? (
+              <Link
+                href="/inventory/stock-in"
+                className={cn(
+                  buttonVariants({ size: "sm" }),
+                  "h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs",
+                )}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Stock In
+              </Link>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                disabled
+                title="Manager or Admin access required"
+                className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Stock In
+              </Button>
+            )}
           </div>
         }
       />

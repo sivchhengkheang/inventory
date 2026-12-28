@@ -31,6 +31,7 @@ export interface NavItem {
   href: string;
   icon: LucideIcon;
   badgeKey?: "openTickets";
+  ownerOnly?: boolean;
   children?: NavChildItem[];
 }
 
@@ -103,6 +104,7 @@ export const SIDEBAR_GROUPS: NavGroup[] = [
         label: "Team",
         href: "/team",
         icon: UserCog,
+        ownerOnly: true,
       },
       {
         label: "Audit Log",

@@ -38,9 +38,9 @@ async function authorizeAlertRequest(
   if (!staff) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (staff.role !== StaffRole.ADMIN) {
+  if (staff.role !== StaffRole.ADMIN && staff.role !== StaffRole.MANAGER) {
     return NextResponse.json(
-      { error: "Forbidden: Admin access required" },
+      { error: "Forbidden: Manager or Admin access required" },
       { status: 403 },
     );
   }

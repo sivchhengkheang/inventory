@@ -13,9 +13,10 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsAppearancePage() {
   const staff = await getCurrentStaff();
-  const isAdmin = staff?.role === StaffRole.ADMIN;
+  const canManageAlerts =
+    staff?.role === StaffRole.ADMIN || staff?.role === StaffRole.MANAGER;
 
-  if (!isAdmin) {
+  if (!canManageAlerts) {
     return <AppearanceView />;
   }
 

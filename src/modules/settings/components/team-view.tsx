@@ -51,26 +51,38 @@ interface StaffRow {
 }
 
 const STAFF_ROLE_OPTIONS = [
-  { value: "ADMIN", label: "Admin" },
-  { value: "WAREHOUSE", label: "Warehouse" },
-  { value: "COORDINATOR", label: "Coordinator" },
+  { value: "MANAGER", label: "Manager" },
   { value: "TECHNICIAN", label: "Technician" },
 ];
 
 const ASSIGNABLE_ROLE_OPTIONS = [
+  { value: "ADMIN", label: "Admin" },
   ...STAFF_ROLE_OPTIONS,
-  { value: "USER", label: "User (Unassigned)" },
+  { value: "USER", label: "User (Pending)" },
 ];
 
-export function TeamView({ staff }: { staff: StaffRow[] }) {
+export function TeamView({
+  staff,
+  ownerEmail,
+}: {
+  staff: StaffRow[];
+  ownerEmail?: string | null;
+}) {
   const router = useRouter();
-  const { isAdmin } = useStaffRole();
+  const { canManageTeam } = useStaffRole();
+  const normalizedOwnerEmail = ownerEmail?.trim().toLowerCase() ?? null;
+  const isOwnerRow = (member: StaffRow) =>
+    Boolean(
+      normalizedOwnerEmail &&
+        member.email &&
+        member.email.trim().toLowerCase() === normalizedOwnerEmail,
+    );
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState("WAREHOUSE");
+  const [role, setRole] = useState("MANAGER");
   const [editingMember, setEditingMember] = useState<StaffRow | null>(null);
   const [editName, setEditName] = useState("");
   const [editAvatarUrl, setEditAvatarUrl] = useState<string | null>(null);
@@ -205,8 +217,8 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
             type="button"
             size="sm"
             className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
-            disabled={!isAdmin}
-            title={!isAdmin ? "Admin role required" : undefined}
+            disabled={!canManageTeam}
+            title={!canManageTeam ? "Admin owner access required" : undefined}
             onClick={() => setOpen(true)}
           >
             <Plus className="h-3.5 w-3.5" />
@@ -440,7 +452,9 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.map((member) => (
+                  {filtered.map((member) => {
+                    const lockedOwner = isOwnerRow(member);
+                    return (
                     <TableRow key={member.id} className="text-xs">
                       <TableCell className="font-medium">
                         <div className="flex min-w-0 items-center justify-start gap-2.5">
@@ -449,6 +463,11 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                             src={member.avatarUrl}
                           />
                           <span className="truncate">{member.name}</span>
+                          {lockedOwner ? (
+                            <span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-medium text-sky-700">
+                              Owner
+                            </span>
+                          ) : null}
                         </div>
                       </TableCell>
                       <TableCell className="truncate font-mono text-slate-500">
@@ -458,7 +477,7 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                       <TableCell>
                         <StyledSelect
                           value={member.role}
-                          disabled={pending || !isAdmin}
+                          disabled={pending || !canManageTeam || lockedOwner}
                           onValueChange={(nextRole) =>
                             handleRoleChange(member, nextRole)
                           }
@@ -478,8 +497,8 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                           <button
                             type="button"
                             className={rowActionClassName}
-                            disabled={pending || !isAdmin}
-                            title={!isAdmin ? "Admin role required" : undefined}
+                            disabled={pending || !canManageTeam}
+                            title={!canManageTeam ? "Admin owner access required" : undefined}
                             onClick={() => openEditMember(member)}
                           >
                             <Pencil className="h-3 w-3" />
@@ -488,8 +507,14 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                           <Button
                             variant="ghost"
                             size="xs"
-                            disabled={pending || !isAdmin}
-                            title={!isAdmin ? "Admin role required" : undefined}
+                            disabled={pending || !canManageTeam || lockedOwner}
+                            title={
+                              lockedOwner
+                                ? "The Admin owner account cannot be deactivated"
+                                : !canManageTeam
+                                  ? "Admin owner access required"
+                                  : undefined
+                            }
                             onClick={() => toggleActive(member)}
                           >
                             {member.active ? "Deactivate" : "Activate"}
@@ -497,7 +522,8 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))}
+                    );
+                  })}
                 </TableBody>
               </Table>
         )}

@@ -69,7 +69,7 @@ export async function assignTicketTechnicianAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.COORDINATOR,
+      StaffRole.MANAGER,
       StaffRole.TECHNICIAN,
     ]);
     const parsed = assignTechnicianSchema.safeParse(raw);
@@ -99,6 +99,7 @@ export async function inspectTicketAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
+      StaffRole.MANAGER,
       StaffRole.TECHNICIAN,
     ]);
     const parsed = inspectTicketSchema.safeParse(raw);
@@ -129,7 +130,7 @@ export async function notifySchoolAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.COORDINATOR,
+      StaffRole.MANAGER,
       StaffRole.TECHNICIAN,
     ]);
     const parsed = notifySchoolSchema.safeParse(raw);
@@ -162,7 +163,7 @@ export async function startOutOfWarrantyRepairAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.COORDINATOR,
+      StaffRole.MANAGER,
       StaffRole.TECHNICIAN,
     ]);
     const parsed = startOutOfWarrantyRepairSchema.safeParse(raw);
@@ -195,8 +196,8 @@ export async function consumeRepairPartAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
+      StaffRole.MANAGER,
       StaffRole.TECHNICIAN,
-      StaffRole.WAREHOUSE,
     ]);
     const parsed = consumeRepairPartSchema.safeParse(raw);
     if (!parsed.success) {
@@ -225,8 +226,8 @@ export async function removeRepairPartAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
+      StaffRole.MANAGER,
       StaffRole.TECHNICIAN,
-      StaffRole.WAREHOUSE,
     ]);
     const parsed = removeRepairPartSchema.safeParse(raw);
     if (!parsed.success) {
@@ -255,6 +256,7 @@ export async function passRepairQcAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
+      StaffRole.MANAGER,
       StaffRole.TECHNICIAN,
     ]);
     const parsed = passQcSchema.safeParse(raw);
@@ -290,9 +292,8 @@ export async function returnRepairedComponentAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.COORDINATOR,
+      StaffRole.MANAGER,
       StaffRole.TECHNICIAN,
-      StaffRole.WAREHOUSE,
     ]);
     const parsed = returnComponentSchema.safeParse(raw);
     if (!parsed.success) {
@@ -324,8 +325,7 @@ export async function replaceWithNewAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.COORDINATOR,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
       StaffRole.TECHNICIAN,
     ]);
     const parsed = replaceWithNewSchema.safeParse(raw);
@@ -358,7 +358,7 @@ export async function cancelServiceTicketAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.COORDINATOR,
+      StaffRole.MANAGER,
       StaffRole.TECHNICIAN,
     ]);
     const parsed = cancelServiceTicketSchema.safeParse(raw);

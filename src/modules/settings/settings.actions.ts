@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { StaffRole } from "@/generated/prisma/client";
 import { actionErr, actionOk, type ActionResult } from "@/lib/action-result";
-import { requireStaffAction } from "@/lib/auth";
+import { requireStaffAction, requireTeamOwnerAction } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { notifyTelegramEvent } from "@/lib/telegram-events";
 import {
@@ -35,7 +35,7 @@ export async function createLocationAction(
   raw: unknown
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    await requireStaffAction([StaffRole.ADMIN, StaffRole.MANAGER]);
     const parsed = createLocationSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -52,7 +52,7 @@ export async function updateLocationAction(
   raw: unknown
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    await requireStaffAction([StaffRole.ADMIN, StaffRole.MANAGER]);
     const parsed = updateLocationSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -69,7 +69,7 @@ export async function deleteLocationAction(
   raw: unknown
 ): Promise<ActionResult<void>> {
   try {
-    await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    await requireStaffAction([StaffRole.ADMIN, StaffRole.MANAGER]);
     const parsed = deleteLocationSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -86,7 +86,7 @@ export async function updateLookupAction(
   raw: unknown
 ): Promise<ActionResult<{ id: string; code: string; label: string }>> {
   try {
-    await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    await requireStaffAction([StaffRole.ADMIN, StaffRole.MANAGER]);
     const parsed = updateLookupSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -103,7 +103,7 @@ export async function deleteLookupAction(
   raw: unknown
 ): Promise<ActionResult<void>> {
   try {
-    await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    await requireStaffAction([StaffRole.ADMIN, StaffRole.MANAGER]);
     const parsed = deleteLookupSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -120,7 +120,7 @@ export async function createStaffUserAction(
   raw: unknown
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const staff = await requireStaffAction([StaffRole.ADMIN]);
+    const staff = await requireTeamOwnerAction();
     const parsed = createStaffSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -151,7 +151,7 @@ export async function updateStaffUserAction(
   raw: unknown
 ): Promise<ActionResult<void>> {
   try {
-    const staff = await requireStaffAction([StaffRole.ADMIN]);
+    const staff = await requireTeamOwnerAction();
     const parsed = updateStaffRoleSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -185,7 +185,7 @@ export async function updateStaffProfileAction(
   raw: unknown
 ): Promise<ActionResult<void>> {
   try {
-    await requireStaffAction([StaffRole.ADMIN]);
+    await requireTeamOwnerAction();
     const parsed = updateStaffProfileSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -203,7 +203,7 @@ export async function upsertDeploymentSegmentAction(
   raw: unknown,
 ): Promise<ActionResult<DeploymentSegmentRecord>> {
   try {
-    await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    await requireStaffAction([StaffRole.ADMIN, StaffRole.MANAGER]);
     const parsed = upsertDeploymentSegmentSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -220,7 +220,7 @@ export async function deleteDeploymentSegmentAction(
   raw: unknown,
 ): Promise<ActionResult<void>> {
   try {
-    await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    await requireStaffAction([StaffRole.ADMIN, StaffRole.MANAGER]);
     const parsed = deleteDeploymentSegmentSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");

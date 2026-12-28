@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { TicketStatus } from "@/generated/prisma/client";
-import { requireStaffPage } from "@/lib/auth";
+import { isTeamOwner, requireStaffPage } from "@/lib/auth";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import { collectAvailableYears } from "@/lib/year-group";
 
@@ -55,6 +55,7 @@ export default async function DashboardLayout({
   return (
     <AppShell
       staff={staff}
+      canManageTeam={isTeamOwner(staff)}
       openTicketsCount={openTicketsCount}
       availableYears={availableYears}
     >

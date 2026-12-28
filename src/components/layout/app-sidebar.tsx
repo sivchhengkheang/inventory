@@ -10,6 +10,7 @@ import {
   SIDEBAR_GROUPS,
   type NavItem,
 } from "@/components/layout/nav-config";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { cn } from "@/lib/utils";
 import logo from "../../../public/koompi-stock-logo.png";
 
@@ -215,7 +216,15 @@ export function AppSidebar({
   onNavigate,
 }: AppSidebarProps) {
   const pathname = usePathname();
-  const allItems = [...SIDEBAR_GROUPS.flatMap((g) => g.items), ...BOTTOM_NAV_ITEMS];
+  const { canManageTeam } = useStaffRole();
+  const visibleGroups = SIDEBAR_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => !item.ownerOnly || canManageTeam),
+  })).filter((group) => group.items.length > 0);
+  const allItems = [
+    ...visibleGroups.flatMap((g) => g.items),
+    ...BOTTOM_NAV_ITEMS.filter((item) => !item.ownerOnly || canManageTeam),
+  ];
 
   return (
     <aside
@@ -262,7 +271,7 @@ export function AppSidebar({
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 pt-2 pb-4" aria-label="Main">
-        {SIDEBAR_GROUPS.map((group, idx) => (
+        {visibleGroups.map((group, idx) => (
           <div
             key={group.title ?? `group-${idx}`}
             className={cn(idx > 0 && (collapsed ? "mt-2 border-t border-slate-100 pt-2" : "mt-5"))}

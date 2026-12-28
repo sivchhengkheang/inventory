@@ -28,7 +28,7 @@ export async function createCatalogItemAction(
   raw: unknown
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const staff = await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    const staff = await requireStaffAction([StaffRole.ADMIN, StaffRole.MANAGER]);
     const parsed = createCatalogItemSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -63,7 +63,7 @@ export async function updateCatalogItemAction(
   raw: unknown
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const staff = await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    const staff = await requireStaffAction([StaffRole.ADMIN, StaffRole.MANAGER]);
     const parsed = updateCatalogItemSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -80,7 +80,7 @@ export async function updateCatalogPricesAction(
   raw: unknown
 ): Promise<ActionResult<{ updatedCount: number }>> {
   try {
-    const staff = await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    const staff = await requireStaffAction([StaffRole.ADMIN, StaffRole.MANAGER]);
     const parsed = updateCatalogPricesSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid price input");
@@ -97,7 +97,7 @@ export async function deleteCatalogItemAction(
   raw: unknown
 ): Promise<ActionResult<void>> {
   try {
-    const staff = await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    const staff = await requireStaffAction([StaffRole.ADMIN, StaffRole.MANAGER]);
     const parsed = deleteCatalogItemSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");

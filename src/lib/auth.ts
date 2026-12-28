@@ -13,6 +13,34 @@ import {
 } from "@/lib/kid";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
+const DEFAULT_TEAM_OWNER_EMAIL = "kheangsivechheng@gmail.com";
+
+function getTeamOwnerEmails(): Set<string> {
+  const configured =
+    process.env.TEAM_OWNER_EMAILS ?? process.env.OWNER_EMAIL ?? "";
+  const list = configured
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  if (list.length === 0) {
+    return new Set([DEFAULT_TEAM_OWNER_EMAIL]);
+  }
+  return new Set(list);
+}
+
+/** Strict owner check: only the configured owner email(s) with ADMIN role can manage /team and roles. */
+export function isTeamOwnerEmail(email: string | null | undefined): boolean {
+  if (!email) return false;
+  return getTeamOwnerEmails().has(email.trim().toLowerCase());
+}
+
+export function isTeamOwner(
+  staff: Pick<SessionStaff, "role" | "email"> | null | undefined,
+): boolean {
+  if (!staff) return false;
+  return staff.role === StaffRole.ADMIN && isTeamOwnerEmail(staff.email);
+}
+
 export interface SessionStaff {
   id: string;
   sub?: string | null;
@@ -179,6 +207,28 @@ export async function requireStaffAction(
   }
   if (allowedRoles && !allowedRoles.includes(staff.role)) {
     throw new Error("Forbidden: Insufficient permissions.");
+  }
+  return staff;
+}
+
+export async function requireTeamOwnerPage(): Promise<SessionStaff> {
+  const staff = await getCurrentStaff();
+  if (!staff) {
+    redirect("/login");
+  }
+  if (!isTeamOwner(staff)) {
+    redirect("/");
+  }
+  return staff;
+}
+
+export async function requireTeamOwnerAction(): Promise<SessionStaff> {
+  const staff = await getCurrentStaff();
+  if (!staff) {
+    throw new Error("Unauthorized: Please sign in.");
+  }
+  if (!isTeamOwner(staff)) {
+    throw new Error("Forbidden: Only the Admin owner can manage team roles.");
   }
   return staff;
 }

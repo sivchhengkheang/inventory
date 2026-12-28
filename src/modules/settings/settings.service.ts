@@ -6,6 +6,7 @@ import {
 } from "@/generated/prisma/client";
 import { normalizeUnitPrice } from "@/modules/catalog/catalog.service";
 import type { DeploymentSegmentRecord } from "@/modules/deployments/custom-segments";
+import { isTeamOwnerEmail } from "@/lib/auth";
 import {
   formatCategoryLabel,
   generateInternalLocationCode,
@@ -737,6 +738,13 @@ export async function updateStaffUser(
   });
   if (!existing) {
     throw new Error("Staff user not found");
+  }
+
+  if (
+    isTeamOwnerEmail(existing.email) &&
+    (!input.active || input.role !== "ADMIN")
+  ) {
+    throw new Error("The Admin owner account cannot be demoted or deactivated.");
   }
 
   const losingActiveAdmin =

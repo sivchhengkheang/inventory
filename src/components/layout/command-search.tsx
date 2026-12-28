@@ -12,6 +12,7 @@ import {
   SearchX,
   Wrench,
 } from "lucide-react";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { QuickScanDialog } from "@/components/shared/quick-scan-dialog";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -34,7 +35,11 @@ interface SearchHit {
   href: string;
 }
 
-const QUICK_ROUTES: Array<{ label: string; href: string }> = [
+const QUICK_ROUTES: Array<{
+  label: string;
+  href: string;
+  ownerOnly?: boolean;
+}> = [
   { label: "Overview", href: "/" },
   { label: "Stock Lists", href: "/inventory" },
   { label: "Stock In", href: "/inventory/stock-in" },
@@ -50,7 +55,7 @@ const QUICK_ROUTES: Array<{ label: string; href: string }> = [
   { label: "Service · Return", href: "/service/return" },
   { label: "Manage · Product", href: "/product" },
   { label: "Manage · Locations", href: "/locations" },
-  { label: "Manage · Team", href: "/team" },
+  { label: "Manage · Team", href: "/team", ownerOnly: true },
   { label: "Manage · Audit Log", href: "/audit-log" },
   { label: "Settings · Appearance", href: "/settings/appearance" },
 ];
@@ -67,6 +72,10 @@ export function CommandSearch({
   onScanOpenChange?: (open: boolean) => void;
 }) {
   const router = useRouter();
+  const { canManageTeam } = useStaffRole();
+  const visibleQuickRoutes = QUICK_ROUTES.filter(
+    (route) => !route.ownerOnly || canManageTeam,
+  );
   const [internalScanOpen, setInternalScanOpen] = useState(false);
   const scanOpen = controlledScanOpen ?? internalScanOpen;
   const setScanOpen = useCallback(
@@ -333,7 +342,7 @@ export function CommandSearch({
 
             {showQuickRoutes ? (
               <CommandGroup heading="Go to">
-                {QUICK_ROUTES.map((route) => (
+                {visibleQuickRoutes.map((route) => (
                   <CommandItem
                     key={route.href}
                     value={route.label}

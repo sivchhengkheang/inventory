@@ -449,8 +449,14 @@ export function LocationsView({
                             ) : (
                               <button
                                 type="button"
+                                disabled={!canManageInventory}
+                                title={
+                                  !canManageInventory
+                                    ? "Manager or Admin access required"
+                                    : undefined
+                                }
                                 onClick={() => openEditLocationDialog(loc)}
-                                className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-slate-200 px-2.5 text-[11px] text-slate-400 hover:border-sky-300 hover:text-sky-700"
+                                className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-slate-200 px-2.5 text-[11px] text-slate-400 hover:border-sky-300 hover:text-sky-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-slate-200 disabled:hover:text-slate-400"
                               >
                                 <Plus className="h-3 w-3" />
                                 Add Map URL
@@ -468,7 +474,12 @@ export function LocationsView({
                               <button
                                 type="button"
                                 className={rowActionClassName}
-                                disabled={pending}
+                                disabled={pending || !canManageInventory}
+                                title={
+                                  !canManageInventory
+                                    ? "Manager or Admin access required"
+                                    : undefined
+                                }
                                 onClick={() => openEditLocationDialog(loc)}
                               >
                                 <Pencil className="h-3 w-3" />
@@ -498,6 +509,12 @@ export function LocationsView({
                                   ) : null}
                                   <DropdownMenuItem
                                     variant="destructive"
+                                    disabled={!canManageInventory}
+                                    title={
+                                      !canManageInventory
+                                        ? "Manager or Admin access required"
+                                        : undefined
+                                    }
                                     onClick={() => setDeletingLocation(loc)}
                                     className="text-xs"
                                   >

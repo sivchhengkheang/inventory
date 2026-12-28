@@ -34,8 +34,7 @@ export async function createDeploymentAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.COORDINATOR,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = createDeploymentSchema.safeParse(raw);
     if (!parsed.success) {
@@ -114,8 +113,7 @@ export async function confirmDeploymentDeliveryAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.COORDINATOR,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = confirmDeliverySchema.safeParse(raw);
     if (!parsed.success) {
@@ -164,8 +162,7 @@ export async function cancelDeploymentAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.COORDINATOR,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = cancelDeploymentSchema.safeParse(raw);
     if (!parsed.success) {
@@ -198,8 +195,7 @@ export async function markDeploymentReturnedAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.COORDINATOR,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const updated = await deployService.markDeploymentReturned(
       deploymentId,

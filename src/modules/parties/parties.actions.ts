@@ -23,8 +23,7 @@ export async function createFunderAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.COORDINATOR,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = createFunderSchema.safeParse(raw);
     if (!parsed.success) {
@@ -58,8 +57,7 @@ export async function createSchoolAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.COORDINATOR,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = createSchoolSchema.safeParse(raw);
     if (!parsed.success) {
@@ -94,8 +92,7 @@ export async function createSchoolLabAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.COORDINATOR,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = createSchoolLabSchema.safeParse(raw);
     if (!parsed.success) {
@@ -146,8 +143,7 @@ export async function attachComponentToStationAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.COORDINATOR,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
       StaffRole.TECHNICIAN,
     ]);
     const parsed = attachComponentToStationSchema.safeParse(raw);
@@ -197,8 +193,7 @@ export async function updateFunderContactsAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.COORDINATOR,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = updateFunderContactsSchema.safeParse(raw);
     if (!parsed.success) {
@@ -221,8 +216,7 @@ export async function updateSchoolContactsAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.COORDINATOR,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = updateSchoolContactsSchema.safeParse(raw);
     if (!parsed.success) {
