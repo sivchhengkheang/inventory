@@ -3,6 +3,7 @@
 import { useState, useTransition, type FormEvent } from "react";
 import { Check, Pencil, Plus, Search, Tag, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   gridTableClassName,
@@ -158,6 +159,7 @@ export function LookupTabPanel({
   rows: StockListLookupRow[];
   onMutated: () => void;
 }) {
+  const { canManageInventory } = useStaffRole();
   const [pending, startTransition] = useTransition();
   const [addOpen, setAddOpen] = useState(false);
   const [newLabel, setNewLabel] = useState("");
@@ -234,6 +236,12 @@ export function LookupTabPanel({
               type="button"
               size="sm"
               className="h-8 rounded-lg px-3 text-xs font-medium shadow-xs"
+              disabled={!canManageInventory}
+              title={
+                !canManageInventory
+                  ? "Manager or Admin access required"
+                  : undefined
+              }
               onClick={() => {
                 setNewLabel("");
                 setAddOpen(true);
@@ -346,7 +354,12 @@ export function LookupTabPanel({
                             <button
                               type="button"
                               className={rowActionClassName}
-                              disabled={pending}
+                              disabled={pending || !canManageInventory}
+                              title={
+                                !canManageInventory
+                                  ? "Manager or Admin access required"
+                                  : undefined
+                              }
                               onClick={() => {
                                 setEditingId(row.id);
                                 setEditingLabel(row.label);
@@ -365,7 +378,9 @@ export function LookupTabPanel({
                                   ? "text-slate-400 hover:bg-red-50 hover:text-red-600"
                                   : "text-slate-300 hover:bg-slate-100 hover:text-slate-500",
                               )}
-                              disabled={pending || !row.canDelete}
+                              disabled={
+                                pending || !canManageInventory || !row.canDelete
+                              }
                               onClick={() => {
                                 if (!row.canDelete) return;
                                 if (
@@ -378,11 +393,13 @@ export function LookupTabPanel({
                               }}
                               aria-label={`Delete ${row.label}`}
                               title={
-                                row.isCore
-                                  ? "Core category"
-                                  : row.usedCount > 0
-                                    ? `Used by ${row.usedCount} item(s)`
-                                    : `Delete ${row.label}`
+                                !canManageInventory
+                                  ? "Manager or Admin access required"
+                                  : row.isCore
+                                    ? "Core category"
+                                    : row.usedCount > 0
+                                      ? `Used by ${row.usedCount} item(s)`
+                                      : `Delete ${row.label}`
                               }
                             >
                               <Trash2 className="h-3.5 w-3.5" />

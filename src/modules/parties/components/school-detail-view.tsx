@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   CodePill,
@@ -137,6 +138,7 @@ type UnifiedLabItemRow =
 
 export function SchoolDetailView({ school }: SchoolDetailProps) {
   const router = useRouter();
+  const { canManageInventory } = useStaffRole();
   const [pending, startTransition] = useTransition();
   const [selectedLabId, setSelectedLabId] = useState(
     school.locations[0]?.id ?? "",
@@ -340,6 +342,12 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                   variant="outline"
                   size="sm"
                   className="h-8.5 rounded-lg text-xs"
+                  disabled={!canManageInventory}
+                  title={
+                    !canManageInventory
+                      ? "Manager or Admin access required"
+                      : undefined
+                  }
                   onClick={() => setContactOpen(true)}
                 >
                   <Pencil className="h-3.5 w-3.5" />
@@ -479,26 +487,45 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
           />
           <button
             type="button"
+            disabled={!canManageInventory}
+            title={
+              !canManageInventory
+                ? "Manager or Admin access required"
+                : undefined
+            }
             onClick={() => setLabOpen(true)}
-            className="inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white px-3 text-xs font-medium text-slate-600 transition-colors hover:border-sky-300 hover:bg-sky-50/60 hover:text-sky-700 sm:w-auto"
+            className="inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white px-3 text-xs font-medium text-slate-600 transition-colors hover:border-sky-300 hover:bg-sky-50/60 hover:text-sky-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-slate-300 disabled:hover:bg-white disabled:hover:text-slate-600 sm:w-auto"
           >
             <Plus className="h-3.5 w-3.5 text-sky-600" />
             <span>Add Lab</span>
           </button>
         </div>
 
-        <Link
-          href={`/deployments/new?schoolId=${school.id}${
-            activeLab ? `&labId=${activeLab.id}` : ""
-          }`}
-          className={cn(
-            buttonVariants({ size: "sm" }),
-            "h-8.5 w-full justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium shadow-xs sm:w-auto",
-          )}
-        >
-          <Send className="h-3.5 w-3.5" />
-          Send Items to Lab
-        </Link>
+        {canManageInventory ? (
+          <Link
+            href={`/deployments/new?schoolId=${school.id}${
+              activeLab ? `&labId=${activeLab.id}` : ""
+            }`}
+            className={cn(
+              buttonVariants({ size: "sm" }),
+              "h-8.5 w-full justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium shadow-xs sm:w-auto",
+            )}
+          >
+            <Send className="h-3.5 w-3.5" />
+            Send Items to Lab
+          </Link>
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            disabled
+            title="Manager or Admin access required"
+            className="h-8.5 w-full justify-center gap-1.5 rounded-lg px-3.5 text-xs font-medium shadow-xs sm:w-auto"
+          >
+            <Send className="h-3.5 w-3.5" />
+            Send Items to Lab
+          </Button>
+        )}
       </div>
 
       <TableSection
@@ -573,16 +600,29 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                       Send Mini PCs, monitors, keyboards, or spare parts from
                       stock to equip this lab.
                     </p>
-                    <Link
-                      href={`/deployments/new?schoolId=${school.id}&labId=${activeLab.id}`}
-                      className={cn(
-                        buttonVariants({ size: "sm" }),
-                        "h-8 gap-1.5 text-xs",
-                      )}
-                    >
-                      <Send className="h-3.5 w-3.5" />
-                      Send Items to {activeLab.name}
-                    </Link>
+                    {canManageInventory ? (
+                      <Link
+                        href={`/deployments/new?schoolId=${school.id}&labId=${activeLab.id}`}
+                        className={cn(
+                          buttonVariants({ size: "sm" }),
+                          "h-8 gap-1.5 text-xs",
+                        )}
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        Send Items to {activeLab.name}
+                      </Link>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled
+                        title="Manager or Admin access required"
+                        className="h-8 gap-1.5 text-xs"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        Send Items to {activeLab.name}
+                      </Button>
+                    )}
                   </div>
                 ) : undefined
               }

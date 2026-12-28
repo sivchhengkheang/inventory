@@ -18,6 +18,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import {
   CancellationNoteSheet,
   DeliveryNoteSheet,
@@ -208,6 +209,7 @@ export function NewDeploymentForm({
   initialLabId?: string;
 }) {
   const router = useRouter();
+  const { canManageInventory } = useStaffRole();
   const [pending, startTransition] = useTransition();
   const [step, setStep] = useState(1);
 
@@ -2209,9 +2211,13 @@ export function NewDeploymentForm({
                           setNewLabName(`Computer Lab ${nextNum}`);
                           setAddLabOpen(true);
                         }}
-                        disabled={!schoolId}
+                        disabled={!schoolId || !canManageInventory}
                         aria-label="Add new lab to school"
-                        title="Add another lab to this school"
+                        title={
+                          !canManageInventory
+                            ? "Manager or Admin access required"
+                            : "Add another lab to this school"
+                        }
                       >
                         <Plus className="h-4 w-4" />
                       </Button>
@@ -3604,7 +3610,12 @@ export function NewDeploymentForm({
                     type="button"
                     size="sm"
                     className="h-8 px-3.5 text-xs"
-                    disabled={pending}
+                    disabled={pending || !canManageInventory}
+                    title={
+                      !canManageInventory
+                        ? "Manager or Admin access required"
+                        : undefined
+                    }
                     onClick={handleSaveDeployment}
                   >
                     <Send className="h-3.5 w-3.5" />
@@ -3618,7 +3629,12 @@ export function NewDeploymentForm({
                         variant="outline"
                         size="sm"
                         className="h-8 border-rose-200 bg-white px-3 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                        disabled={pending}
+                        disabled={pending || !canManageInventory}
+                        title={
+                          !canManageInventory
+                            ? "Manager or Admin access required"
+                            : undefined
+                        }
                         onClick={() => {
                           setCancelReason("");
                           setCancelOpen(true);
@@ -3740,9 +3756,15 @@ export function NewDeploymentForm({
                       className="h-8 px-3.5 text-xs"
                       disabled={
                         pending ||
+                        !canManageInventory ||
                         !handoverSignedBy.trim() ||
                         !signContactPhone.trim() ||
                         !handoverProofImage
+                      }
+                      title={
+                        !canManageInventory
+                          ? "Manager or Admin access required"
+                          : undefined
                       }
                       onClick={handleConfirmDeliverySign}
                     >
@@ -3858,7 +3880,12 @@ export function NewDeploymentForm({
                 type="submit"
                 size="sm"
                 className="h-9 px-4 text-xs"
-                disabled={pending}
+                disabled={pending || !canManageInventory}
+                title={
+                  !canManageInventory
+                    ? "Manager or Admin access required"
+                    : undefined
+                }
               >
                 Create Lab
               </Button>
@@ -3916,7 +3943,12 @@ export function NewDeploymentForm({
                 variant="destructive"
                 size="sm"
                 className="h-8 text-xs"
-                disabled={pending}
+                disabled={pending || !canManageInventory}
+                title={
+                  !canManageInventory
+                    ? "Manager or Admin access required"
+                    : undefined
+                }
                 onClick={handleCancelCreatedDeployment}
               >
                 <XCircle className="h-3.5 w-3.5" />

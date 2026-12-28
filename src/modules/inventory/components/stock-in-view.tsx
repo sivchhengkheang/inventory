@@ -811,7 +811,7 @@ export function StockInView({
                   options={itemOptions}
                   fieldLabel="Item"
                   placeholder="Select or add item..."
-                  onCreateNew={handleCreateItem}
+                  onCreateNew={canManageInventory ? handleCreateItem : undefined}
                   testId="stock-in-item-combobox"
                 />
               </div>
@@ -824,7 +824,7 @@ export function StockInView({
                   options={categoryOptions}
                   fieldLabel="Category"
                   placeholder="Select category..."
-                  onCreateNew={handleCreateCategory}
+                  onCreateNew={canManageInventory ? handleCreateCategory : undefined}
                   testId="stock-in-category-combobox"
                 />
               </div>
@@ -837,7 +837,7 @@ export function StockInView({
                   options={brandOptions}
                   fieldLabel="Brand"
                   placeholder="Brand..."
-                  onCreateNew={handleCreateBrand}
+                  onCreateNew={canManageInventory ? handleCreateBrand : undefined}
                   testId="stock-in-brand-combobox"
                 />
               </div>
@@ -934,7 +934,7 @@ export function StockInView({
                   options={locationOptions}
                   fieldLabel="Location"
                   placeholder="Select location..."
-                  onCreateNew={handleCreateLocation}
+                  onCreateNew={canManageInventory ? handleCreateLocation : undefined}
                   testId="stock-in-location-combobox"
                 />
               </div>
@@ -1009,7 +1009,12 @@ export function StockInView({
                       setPrefixDraft(serialPrefix);
                       setShowPrefixEditor((v) => !v);
                     }}
-                    disabled={!selectedItem}
+                    disabled={!selectedItem || !canManageInventory}
+                    title={
+                      !canManageInventory
+                        ? "Manager or Admin access required"
+                        : undefined
+                    }
                   >
                     <Hash className="h-3 w-3" />
                     {serialPrefix.trim()
@@ -1043,7 +1048,7 @@ export function StockInView({
                     <Button
                       type="button"
                       size="xs"
-                      disabled={pending}
+                      disabled={pending || !canManageInventory}
                       onClick={handleSaveDefaultPrefix}
                     >
                       <Check className="h-3 w-3" />

@@ -632,7 +632,12 @@ export function StockListsView({
                         type="button"
                         size="sm"
                         className="h-8 px-3 text-xs"
-                        disabled={pending}
+                        disabled={pending || !canManageInventory}
+                        title={
+                          !canManageInventory
+                            ? "Manager or Admin access required"
+                            : undefined
+                        }
                         onClick={openBulkPriceDialog}
                       >
                         <DollarSign className="h-3.5 w-3.5" />
@@ -858,7 +863,12 @@ export function StockListsView({
                                           <button
                                             type="button"
                                             className={rowActionClassName}
-                                            disabled={pending}
+                                            disabled={pending || !canManageInventory}
+                                            title={
+                                              !canManageInventory
+                                                ? "Manager or Admin access required"
+                                                : undefined
+                                            }
                                             onClick={() =>
                                               openEditItemDialog(item)
                                             }
@@ -869,12 +879,16 @@ export function StockListsView({
                                           <button
                                             type="button"
                                             aria-label={`Delete ${item.name}`}
-                                            title={`Delete ${item.name}`}
-                                            disabled={pending}
+                                            title={
+                                              !canManageInventory
+                                                ? "Manager or Admin access required"
+                                                : `Delete ${item.name}`
+                                            }
+                                            disabled={pending || !canManageInventory}
                                             onClick={() =>
                                               setDeletingItem(item)
                                             }
-                                            className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                                            className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-slate-400"
                                           >
                                             <Trash2 className="h-3.5 w-3.5" />
                                           </button>
@@ -923,6 +937,12 @@ export function StockListsView({
                   type="button"
                   size="sm"
                   className="h-8 rounded-lg px-3 text-xs font-medium shadow-xs"
+                  disabled={!canManageInventory}
+                  title={
+                    !canManageInventory
+                      ? "Manager or Admin access required"
+                      : undefined
+                  }
                   onClick={() => {
                     setEditingSegment(null);
                     setSegmentDialogOpen(true);
@@ -999,6 +1019,12 @@ export function StockListsView({
                             <div className="flex items-center justify-end gap-2">
                               <button
                                 type="button"
+                                disabled={!canManageInventory}
+                                title={
+                                  !canManageInventory
+                                    ? "Manager or Admin access required"
+                                    : undefined
+                                }
                                 onClick={() => {
                                   setEditingSegment(seg);
                                   setSegmentDialogOpen(true);
@@ -1010,8 +1036,14 @@ export function StockListsView({
                               </button>
                               <button
                                 type="button"
+                                disabled={!canManageInventory}
+                                title={
+                                  !canManageInventory
+                                    ? "Manager or Admin access required"
+                                    : `Delete ${seg.name}`
+                                }
                                 onClick={() => setDeletingSegment(seg)}
-                                className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-full text-rose-500 transition-colors hover:bg-rose-50 hover:text-rose-700"
+                                className="inline-flex h-6.5 w-6.5 items-center justify-center rounded-full text-rose-500 transition-colors hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-rose-500"
                                 aria-label={`Delete ${seg.name}`}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />

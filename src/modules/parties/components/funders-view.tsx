@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   gridTableClassName,
@@ -70,6 +71,7 @@ interface FunderRow {
 
 export function FundersView({ funders }: { funders: FunderRow[] }) {
   const router = useRouter();
+  const { canManageInventory } = useStaffRole();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -190,6 +192,12 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
             type="button"
             size="sm"
             className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
+            disabled={!canManageInventory}
+            title={
+              !canManageInventory
+                ? "Manager or Admin access required"
+                : undefined
+            }
             onClick={() => setOpen(true)}
           >
             <Plus className="h-3.5 w-3.5" />
@@ -351,6 +359,12 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
                     type="button"
                     size="sm"
                     className="h-8 text-xs"
+                    disabled={!canManageInventory}
+                    title={
+                      !canManageInventory
+                        ? "Manager or Admin access required"
+                        : undefined
+                    }
                     onClick={() => setOpen(true)}
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -441,6 +455,12 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end" className="w-40">
                                 <DropdownMenuItem
+                                  disabled={!canManageInventory}
+                                  title={
+                                    !canManageInventory
+                                      ? "Manager or Admin access required"
+                                      : undefined
+                                  }
                                   onClick={() => openEditFunder(f)}
                                   className="text-xs"
                                 >

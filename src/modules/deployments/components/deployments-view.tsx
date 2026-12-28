@@ -19,6 +19,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { InlineCopyIcon } from "@/components/shared/copy-button";
 import {
   CancellationNoteSheet,
@@ -148,6 +149,7 @@ export function DeploymentsView({
   deployments: DeploymentRow[];
 }) {
   const router = useRouter();
+  const { canManageInventory } = useStaffRole();
   const searchParams = useSearchParams();
   const [pending, startTransition] = useTransition();
   const [typeFilter, setTypeFilter] = useState("ALL");
@@ -509,6 +511,12 @@ export function DeploymentsView({
             </DropdownMenuItem>
             {!d.handoverSignedBy && !d.returnedAt && !d.cancelledAt ? (
               <DropdownMenuItem
+                disabled={!canManageInventory}
+                title={
+                  !canManageInventory
+                    ? "Manager or Admin access required"
+                    : undefined
+                }
                 onClick={() => openDeliveryNote(d)}
                 className="text-xs"
               >
@@ -521,7 +529,12 @@ export function DeploymentsView({
                 <DropdownMenuSeparator />
                 {canReturn ? (
                   <DropdownMenuItem
-                    disabled={pending}
+                    disabled={pending || !canManageInventory}
+                    title={
+                      !canManageInventory
+                        ? "Manager or Admin access required"
+                        : undefined
+                    }
                     onClick={() => handleMarkReturned(d.id, d.deploymentNo)}
                     className="text-xs"
                   >
@@ -531,7 +544,12 @@ export function DeploymentsView({
                 ) : null}
                 {canCancel ? (
                   <DropdownMenuItem
-                    disabled={pending}
+                    disabled={pending || !canManageInventory}
+                    title={
+                      !canManageInventory
+                        ? "Manager or Admin access required"
+                        : undefined
+                    }
                     onClick={() => {
                       setCancelReason("");
                       setCancelTarget(d);
@@ -566,16 +584,29 @@ export function DeploymentsView({
               <Download className="h-3.5 w-3.5 text-slate-500" />
               Export
             </a>
-            <Link
-              href="/deployments/new"
-              className={cn(
-                buttonVariants({ size: "sm" }),
-                "h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs",
-              )}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              New Deployment
-            </Link>
+            {canManageInventory ? (
+              <Link
+                href="/deployments/new"
+                className={cn(
+                  buttonVariants({ size: "sm" }),
+                  "h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs",
+                )}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New Deployment
+              </Link>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                disabled
+                title="Manager or Admin access required"
+                className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New Deployment
+              </Button>
+            )}
           </div>
         }
       />
@@ -720,16 +751,29 @@ export function DeploymentsView({
               }
               action={
                 deployments.length === 0 ? (
-                  <Link
-                    href="/deployments/new"
-                    className={cn(
-                      buttonVariants({ size: "sm" }),
-                      "h-8 text-xs",
-                    )}
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    New Deployment
-                  </Link>
+                  canManageInventory ? (
+                    <Link
+                      href="/deployments/new"
+                      className={cn(
+                        buttonVariants({ size: "sm" }),
+                        "h-8 text-xs",
+                      )}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      New Deployment
+                    </Link>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled
+                      title="Manager or Admin access required"
+                      className="h-8 text-xs"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      New Deployment
+                    </Button>
+                  )
                 ) : undefined
               }
             />
@@ -1151,9 +1195,15 @@ export function DeploymentsView({
                     className="h-8 px-3 text-xs"
                     disabled={
                       pending ||
+                      !canManageInventory ||
                       !signName.trim() ||
                       !signPhone.trim() ||
                       !signProofImage
+                    }
+                    title={
+                      !canManageInventory
+                        ? "Manager or Admin access required"
+                        : undefined
                     }
                     onClick={handleConfirmSign}
                   >
@@ -1266,7 +1316,12 @@ export function DeploymentsView({
                 variant="destructive"
                 size="sm"
                 className="h-8 text-xs"
-                disabled={pending}
+                disabled={pending || !canManageInventory}
+                title={
+                  !canManageInventory
+                    ? "Manager or Admin access required"
+                    : undefined
+                }
                 onClick={handleConfirmCancel}
               >
                 <XCircle className="h-3.5 w-3.5" />
