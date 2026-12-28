@@ -483,9 +483,12 @@ export function NewDeploymentForm({
             }
           }
 
-          if (!hasExplicitSchoolParam || nextSchoolId === draft.schoolId) {
-            if (draft.recipientName) setRecipientName(draft.recipientName);
-            if (draft.recipientPhone) setRecipientPhone(draft.recipientPhone);
+          if (
+            draft.allocationType !== "SCHOOL" ||
+            nextSchoolId === draft.schoolId
+          ) {
+            setRecipientName(draft.recipientName ?? "");
+            setRecipientPhone(draft.recipientPhone ?? "");
           }
           if (draft.handoverDate) setHandoverDate(draft.handoverDate);
           if (draft.warrantyMonths) setWarrantyMonths(draft.warrantyMonths);
@@ -1691,10 +1694,7 @@ export function NewDeploymentForm({
     ? (selectedSchool?.name ?? "—")
     : recipientName.trim() || funderName;
   const deliveryContactPerson = isSchool
-    ? recipientName.trim() ||
-      createdReceipt?.signedBy ||
-      selectedSchool?.focalPerson ||
-      ""
+    ? recipientName.trim() || createdReceipt?.signedBy || ""
     : createdReceipt?.signedBy && createdReceipt.signedBy !== deliveryToName
       ? createdReceipt.signedBy
       : "";
@@ -1705,8 +1705,7 @@ export function NewDeploymentForm({
     date: handoverDate,
     toName: deliveryToName,
     contactPerson: deliveryContactPerson,
-    phoneNumber:
-      recipientPhone.trim() || (isSchool ? selectedSchool?.phone : "") || "",
+    phoneNumber: recipientPhone.trim(),
     province: (isSchool ? selectedSchool?.province : "") || "",
     address: (isSchool ? selectedSchool?.address : "") || "",
     items: buildDeliveryNoteItems({
@@ -1883,16 +1882,10 @@ export function NewDeploymentForm({
         `Deployment ${res.data.deploymentNo} saved (Pending Delivery). Ready to print Delivery Note or confirm signature.`,
       );
       if (!handoverSignedBy.trim()) {
-        setHandoverSignedBy(
-          recipientName.trim() ||
-            (isSchool ? selectedSchool?.focalPerson : "") ||
-            "",
-        );
+        setHandoverSignedBy(recipientName.trim());
       }
       if (!signContactPhone.trim()) {
-        setSignContactPhone(
-          recipientPhone.trim() || (isSchool ? selectedSchool?.phone : "") || "",
-        );
+        setSignContactPhone(recipientPhone.trim());
       }
       setCreatedReceipt({
         id: res.data.id,
