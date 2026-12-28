@@ -12,9 +12,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  BookmarkCheck,
   CheckCircle2,
   ChevronDown,
   Printer,
+  RotateCcw,
   Search,
   Wrench,
   X,
@@ -30,11 +32,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
+import { useServiceStepDraft } from "@/hooks/use-service-step-draft";
 import { formatCategoryLabel } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 import { formatWarrantySummary } from "@/lib/warranty";
 import { ALLOCATION_TYPES } from "@/modules/deployments/allocation-types";
 import { ServiceSlipDialog } from "@/modules/service/components/service-step-actions";
+import {
+  parseReceiveDraft,
+  sanitizeDraftImage,
+  SERVICE_RECEIVE_DRAFT_KEY,
+} from "@/modules/service/service-draft";
 import { collectFaultyAction } from "@/modules/service/service.actions";
 import {
   ISSUE_CATEGORIES,
@@ -166,6 +174,55 @@ export function CollectFaultyForm({
     slipData: ServiceTicketDetailData;
   } | null>(null);
   const [slipOpen, setSlipOpen] = useState(false);
+
+  const receiveDraftValue = useMemo(
+    () => ({
+      componentUnitId,
+      collectedAt,
+      issueCategory,
+      reportedIssue,
+      intakePhoto: sanitizeDraftImage(intakePhoto),
+    }),
+    [componentUnitId, collectedAt, issueCategory, reportedIssue, intakePhoto],
+  );
+  const { draftSavedAt, clearDraft } = useServiceStepDraft({
+    storageKey: SERVICE_RECEIVE_DRAFT_KEY,
+    value: receiveDraftValue,
+    parser: parseReceiveDraft,
+    disabled: Boolean(createdBanner),
+    onHydrate: (draft) => {
+      if (
+        !initialComponentId &&
+        draft.componentUnitId &&
+        components.some((c) => c.id === draft.componentUnitId)
+      ) {
+        setComponentUnitId(draft.componentUnitId);
+      }
+      if (draft.collectedAt) setCollectedAt(draft.collectedAt);
+      if (draft.issueCategory) setIssueCategory(draft.issueCategory);
+      if (draft.reportedIssue) setReportedIssue(draft.reportedIssue);
+      if (draft.intakePhoto) setIntakePhoto(draft.intakePhoto);
+    },
+  });
+
+  function handleClearReceiveDraft() {
+    const resetDate = getTodayDateInputValue();
+    setComponentUnitId(initialComponent?.id ?? "");
+    setCollectedAt(resetDate);
+    setIssueCategory("");
+    setReportedIssue("");
+    setIntakePhoto(null);
+    setSearchQuery("");
+    setDropdownOpen(false);
+    clearDraft({
+      componentUnitId: initialComponent?.id ?? "",
+      collectedAt: resetDate,
+      issueCategory: "",
+      reportedIssue: "",
+      intakePhoto: null,
+    });
+    toast.success("Cleared saved draft");
+  }
 
   useEffect(() => {
     function handleOutsideClick(e: MouseEvent) {
@@ -357,13 +414,21 @@ export function CollectFaultyForm({
         holder,
         slipData,
       });
+      const resetDate = getTodayDateInputValue();
       setComponentUnitId("");
-      setCollectedAt(getTodayDateInputValue());
+      setCollectedAt(resetDate);
       setIssueCategory("");
       setReportedIssue("");
       setIntakePhoto(null);
       setSearchQuery("");
       setDropdownOpen(false);
+      clearDraft({
+        componentUnitId: "",
+        collectedAt: resetDate,
+        issueCategory: "",
+        reportedIssue: "",
+        intakePhoto: null,
+      });
       toast.success(`Ticket ${res.data.ticketNo} created · queued for Inspect`);
       router.refresh();
     });
@@ -400,7 +465,31 @@ export function CollectFaultyForm({
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Receive" />
+      <PageHeader
+        title="Receive"
+        badge={
+          draftSavedAt ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/15">
+              <BookmarkCheck className="h-3 w-3" />
+              Saved
+            </span>
+          ) : null
+        }
+        actions={
+          draftSavedAt ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 gap-1 rounded-lg px-2 text-xs text-slate-500 hover:text-rose-600"
+              onClick={handleClearReceiveDraft}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Clear Draft
+            </Button>
+          ) : undefined
+        }
+      />
 
       {createdBanner ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/75 px-3.5 py-2.5 text-xs text-emerald-950">

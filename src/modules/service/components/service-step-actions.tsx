@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useMemo, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Printer, Trash2 } from "lucide-react";
+import { BookmarkCheck, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ProofPhotoUploadField } from "@/components/shared/proof-photo-field";
 import {
@@ -20,8 +20,18 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useServiceStepDraft } from "@/hooks/use-service-step-draft";
 import { formatCurrency } from "@/lib/utils";
 import { formatWarrantySummary } from "@/lib/warranty";
+import {
+  getServiceStepDraftKey,
+  parseInspectDraft,
+  parseNotifyDraft,
+  parseRepairDraft,
+  parseReplaceDraft,
+  parseReturnDraft,
+  sanitizeDraftImage,
+} from "@/modules/service/service-draft";
 import {
   cancelServiceTicketAction,
   consumeRepairPartAction,
@@ -144,6 +154,35 @@ function validateHandover(
   return true;
 }
 
+function ServiceDraftIndicator({
+  savedAt,
+  onClear,
+  disabled,
+}: {
+  savedAt: string | null;
+  onClear: () => void;
+  disabled?: boolean;
+}) {
+  if (!savedAt) return null;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/15">
+        <BookmarkCheck className="h-3 w-3" />
+        Saved
+      </span>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onClear}
+        className="inline-flex items-center gap-0.5 text-[11px] font-medium text-slate-400 hover:text-rose-600 disabled:opacity-50"
+      >
+        <RotateCcw className="h-3 w-3" />
+        Clear
+      </button>
+    </span>
+  );
+}
+
 export function InspectTicketActionPanel({
   ticket,
   onDone,
@@ -159,10 +198,31 @@ export function InspectTicketActionPanel({
       : null,
   );
   const warrantyEligible = warranty.valid;
-  const [decision, setDecision] = useState(
-    ticket.decision === "PENDING" ? "" : ticket.decision,
+  const defaultDecision = ticket.decision === "PENDING" ? "" : ticket.decision;
+  const defaultNotes = ticket.inspectionNotes ?? "";
+  const [decision, setDecision] = useState(defaultDecision);
+  const [notes, setNotes] = useState(defaultNotes);
+
+  const inspectDraftValue = useMemo(
+    () => ({ decision, notes }),
+    [decision, notes],
   );
-  const [notes, setNotes] = useState(ticket.inspectionNotes ?? "");
+  const { draftSavedAt, clearDraft } = useServiceStepDraft({
+    storageKey: getServiceStepDraftKey("inspect", ticket.id),
+    value: inspectDraftValue,
+    parser: parseInspectDraft,
+    onHydrate: (draft) => {
+      setDecision(draft.decision);
+      setNotes(draft.notes);
+    },
+  });
+
+  function handleClearDraft() {
+    setDecision(defaultDecision);
+    setNotes(defaultNotes);
+    clearDraft({ decision: defaultDecision, notes: defaultNotes });
+    toast.success("Cleared saved draft");
+  }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -182,6 +242,7 @@ export function InspectTicketActionPanel({
         toast.error(res.error);
         return;
       }
+      clearDraft();
       toast.success(`${ticket.ticketNo} checked · waiting in Notify`);
       onDone?.(
         buildAdvanceInfo(
@@ -225,7 +286,12 @@ export function InspectTicketActionPanel({
         />
       </div>
 
-      <div className="flex justify-end pt-0.5">
+      <div className="flex items-center justify-between gap-2 pt-0.5">
+        <ServiceDraftIndicator
+          savedAt={draftSavedAt}
+          onClear={handleClearDraft}
+          disabled={pending}
+        />
         <Button
           type="submit"
           size="sm"
@@ -248,11 +314,40 @@ export function NotifyTicketActionPanel({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const defaultRepairFee = ticket.repairFee ?? "";
+  const defaultNote = ticket.schoolNotificationNote ?? "";
   const [nextAction, setNextAction] = useState<
     "PROCEED_REPAIR" | "PROCEED_REPLACE" | "RETURN_UNREPAIRED" | "SCRAP"
   >("PROCEED_REPAIR");
-  const [repairFee, setRepairFee] = useState(ticket.repairFee ?? "");
-  const [note, setNote] = useState(ticket.schoolNotificationNote ?? "");
+  const [repairFee, setRepairFee] = useState(defaultRepairFee);
+  const [note, setNote] = useState(defaultNote);
+
+  const notifyDraftValue = useMemo(
+    () => ({ nextAction, repairFee, note }),
+    [nextAction, repairFee, note],
+  );
+  const { draftSavedAt, clearDraft } = useServiceStepDraft({
+    storageKey: getServiceStepDraftKey("notify", ticket.id),
+    value: notifyDraftValue,
+    parser: parseNotifyDraft,
+    onHydrate: (draft) => {
+      setNextAction(draft.nextAction);
+      setRepairFee(draft.repairFee);
+      setNote(draft.note);
+    },
+  });
+
+  function handleClearDraft() {
+    setNextAction("PROCEED_REPAIR");
+    setRepairFee(defaultRepairFee);
+    setNote(defaultNote);
+    clearDraft({
+      nextAction: "PROCEED_REPAIR",
+      repairFee: defaultRepairFee,
+      note: defaultNote,
+    });
+    toast.success("Cleared saved draft");
+  }
 
   const planHint =
     ticket.decision === "FIX"
@@ -289,6 +384,7 @@ export function NotifyTicketActionPanel({
         toast.error(res.error);
         return;
       }
+      clearDraft();
       toast.success(`${ticket.ticketNo} notified`);
       const nextStep =
         ticket.decision === "OUT_OF_WARRANTY" && nextAction === "SCRAP"
@@ -401,10 +497,19 @@ export function NotifyTicketActionPanel({
         </div>
       ) : null}
 
-      <div className="flex items-center justify-between gap-2 pt-0.5">
-        <span className="text-[11px] text-slate-400">
-          Saves call note and moves ticket forward
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <div className="flex items-center gap-2">
+          <ServiceDraftIndicator
+            savedAt={draftSavedAt}
+            onClear={handleClearDraft}
+            disabled={pending}
+          />
+          {!draftSavedAt ? (
+            <span className="text-[11px] text-slate-400">
+              Saves call note and moves ticket forward
+            </span>
+          ) : null}
+        </div>
         <Button
           type="submit"
           size="sm"
@@ -441,31 +546,91 @@ function UnrepairableOutcomeFields({
   );
   const [mode, setMode] = useState<"REPLACE" | "RETURN" | "SCRAP">("REPLACE");
   const [restoreParts, setRestoreParts] = useState(true);
-  const [newComponentId, setNewComponentId] = useState(
-    replacementCandidates[0]?.id ?? "",
-  );
-  const [replacementType, setReplacementType] = useState(
+  const defaultNewComponentId = replacementCandidates[0]?.id ?? "";
+  const defaultReplacementType =
     warranty.valid && ticket.decision !== "OUT_OF_WARRANTY"
       ? "FIRST_YEAR_WARRANTY"
-      : "PAID",
-  );
-  const [repairFee, setRepairFee] = useState(ticket.repairFee ?? "");
-  const [notes, setNotes] = useState("");
-  const [receiverName, setReceiverName] = useState(
+      : "PAID";
+  const defaultRepairFee = ticket.repairFee ?? "";
+  const defaultReceiverName =
     ticket.returnSignedBy ??
-      ticket.school?.focalPerson ??
-      ticket.recipientName ??
-      "",
-  );
-  const [contactPhone, setContactPhone] = useState(
+    ticket.school?.focalPerson ??
+    ticket.recipientName ??
+    "";
+  const defaultContactPhone =
     ticket.returnContactPhone ??
-      ticket.recipientPhone ??
-      ticket.school?.phone ??
-      "",
+    ticket.recipientPhone ??
+    ticket.school?.phone ??
+    "";
+  const defaultProofImage = ticket.returnProofImage ?? null;
+
+  const [newComponentId, setNewComponentId] = useState(defaultNewComponentId);
+  const [replacementType, setReplacementType] = useState(defaultReplacementType);
+  const [repairFee, setRepairFee] = useState(defaultRepairFee);
+  const [notes, setNotes] = useState("");
+  const [receiverName, setReceiverName] = useState(defaultReceiverName);
+  const [contactPhone, setContactPhone] = useState(defaultContactPhone);
+  const [proofImage, setProofImage] = useState<string | null>(defaultProofImage);
+
+  const replaceDraftValue = useMemo(
+    () => ({
+      newComponentId,
+      replacementType,
+      repairFee,
+      notes,
+      receiverName,
+      contactPhone,
+      proofImage: sanitizeDraftImage(proofImage),
+    }),
+    [
+      newComponentId,
+      replacementType,
+      repairFee,
+      notes,
+      receiverName,
+      contactPhone,
+      proofImage,
+    ],
   );
-  const [proofImage, setProofImage] = useState<string | null>(
-    ticket.returnProofImage ?? null,
-  );
+  const { draftSavedAt, clearDraft } = useServiceStepDraft({
+    storageKey: getServiceStepDraftKey("unrepairable", ticket.id),
+    value: replaceDraftValue,
+    parser: parseReplaceDraft,
+    onHydrate: (draft) => {
+      if (
+        draft.newComponentId &&
+        replacementCandidates.some((c) => c.id === draft.newComponentId)
+      ) {
+        setNewComponentId(draft.newComponentId);
+      }
+      if (draft.replacementType) setReplacementType(draft.replacementType);
+      setRepairFee(draft.repairFee);
+      setNotes(draft.notes);
+      setReceiverName(draft.receiverName);
+      setContactPhone(draft.contactPhone);
+      if (draft.proofImage) setProofImage(draft.proofImage);
+    },
+  });
+
+  function handleClearDraft() {
+    setNewComponentId(defaultNewComponentId);
+    setReplacementType(defaultReplacementType);
+    setRepairFee(defaultRepairFee);
+    setNotes("");
+    setReceiverName(defaultReceiverName);
+    setContactPhone(defaultContactPhone);
+    setProofImage(defaultProofImage);
+    clearDraft({
+      newComponentId: defaultNewComponentId,
+      replacementType: defaultReplacementType,
+      repairFee: defaultRepairFee,
+      notes: "",
+      receiverName: defaultReceiverName,
+      contactPhone: defaultContactPhone,
+      proofImage: sanitizeDraftImage(defaultProofImage),
+    });
+    toast.success("Cleared saved draft");
+  }
 
   const handoverReady =
     receiverName.trim().length >= 2 &&
@@ -490,6 +655,7 @@ function UnrepairableOutcomeFields({
         toast.error(res.error);
         return;
       }
+      clearDraft();
       toast.success("New unit given · ticket closed");
       onDone?.(
         buildAdvanceInfo(
@@ -536,6 +702,7 @@ function UnrepairableOutcomeFields({
         toast.error(res.error);
         return;
       }
+      clearDraft();
       toast.success(
         destination === "SCRAP"
           ? `${ticket.ticketNo} marked broken · closed`
@@ -592,19 +759,26 @@ function UnrepairableOutcomeFields({
           ))}
         </div>
 
-        {showRestoreParts && ticket.partUsages.length > 0 ? (
-          <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-700">
-            <input
-              type="checkbox"
-              checked={restoreParts}
-              onChange={(e) => setRestoreParts(e.target.checked)}
-              className="h-3.5 w-3.5 rounded accent-slate-900"
-            />
-            <span>
-              Return {ticket.partUsages.length} used part(s) back to stock
-            </span>
-          </label>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <ServiceDraftIndicator
+            savedAt={draftSavedAt}
+            onClear={handleClearDraft}
+            disabled={pending}
+          />
+          {showRestoreParts && ticket.partUsages.length > 0 ? (
+            <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-700">
+              <input
+                type="checkbox"
+                checked={restoreParts}
+                onChange={(e) => setRestoreParts(e.target.checked)}
+                className="h-3.5 w-3.5 rounded accent-slate-900"
+              />
+              <span>
+                Return {ticket.partUsages.length} used part(s) back to stock
+              </span>
+            </label>
+          ) : null}
+        </div>
       </div>
 
       {mode === "REPLACE" ? (
@@ -762,13 +936,36 @@ export function RepairBenchActionPanel({
     })),
   ];
 
+  const defaultQcNotes = ticket.qcNotes ?? "Tested & passed";
+  const defaultRepairFee = ticket.repairFee ?? "";
   const [selectedPartKey, setSelectedPartKey] = useState(
     partOptions[0]?.value ?? "",
   );
   const [partQty, setPartQty] = useState("1");
-  const [qcNotes, setQcNotes] = useState(ticket.qcNotes ?? "Tested & passed");
-  const [repairFee, setRepairFee] = useState(ticket.repairFee ?? "");
+  const [qcNotes, setQcNotes] = useState(defaultQcNotes);
+  const [repairFee, setRepairFee] = useState(defaultRepairFee);
   const [cannotFixOpen, setCannotFixOpen] = useState(false);
+
+  const repairDraftValue = useMemo(
+    () => ({ qcNotes, repairFee }),
+    [qcNotes, repairFee],
+  );
+  const { draftSavedAt, clearDraft } = useServiceStepDraft({
+    storageKey: getServiceStepDraftKey("repair", ticket.id),
+    value: repairDraftValue,
+    parser: parseRepairDraft,
+    onHydrate: (draft) => {
+      setQcNotes(draft.qcNotes);
+      setRepairFee(draft.repairFee);
+    },
+  });
+
+  function handleClearDraft() {
+    setQcNotes(defaultQcNotes);
+    setRepairFee(defaultRepairFee);
+    clearDraft({ qcNotes: defaultQcNotes, repairFee: defaultRepairFee });
+    toast.success("Cleared saved draft");
+  }
 
   const isSerializedSelection = selectedPartKey.startsWith("unit:");
   const selectedSerialized = isSerializedSelection
@@ -857,6 +1054,7 @@ export function RepairBenchActionPanel({
           : `${ticket.ticketNo} marked for more repair`,
       );
       if (outcome === "PASS") {
+        clearDraft();
         onDone?.(
           buildAdvanceInfo(
             ticket,
@@ -1001,17 +1199,24 @@ export function RepairBenchActionPanel({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
-          <button
-            type="button"
-            onClick={() => setCannotFixOpen((prev) => !prev)}
-            className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
-              cannotFixOpen
-                ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200"
-                : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-            }`}
-          >
-            {cannotFixOpen ? "Close Options ▴" : "Can't Fix? ▾"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCannotFixOpen((prev) => !prev)}
+              className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                cannotFixOpen
+                  ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200"
+                  : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+              }`}
+            >
+              {cannotFixOpen ? "Close Options ▴" : "Can't Fix? ▾"}
+            </button>
+            <ServiceDraftIndicator
+              savedAt={draftSavedAt}
+              onClear={handleClearDraft}
+              disabled={pending}
+            />
+          </div>
 
           <div className="flex flex-wrap gap-1.5">
             <Button
@@ -1070,31 +1275,91 @@ export function ReplaceTicketActionPanel({
       : null,
   );
 
-  const [newComponentId, setNewComponentId] = useState(
-    replacementCandidates[0]?.id ?? "",
-  );
-  const [replacementType, setReplacementType] = useState(
+  const defaultNewComponentId = replacementCandidates[0]?.id ?? "";
+  const defaultReplacementType =
     warranty.valid && ticket.decision !== "OUT_OF_WARRANTY"
       ? "FIRST_YEAR_WARRANTY"
-      : "PAID",
-  );
-  const [repairFee, setRepairFee] = useState(ticket.repairFee ?? "");
-  const [notes, setNotes] = useState("");
-  const [receiverName, setReceiverName] = useState(
+      : "PAID";
+  const defaultRepairFee = ticket.repairFee ?? "";
+  const defaultReceiverName =
     ticket.returnSignedBy ??
-      ticket.school?.focalPerson ??
-      ticket.recipientName ??
-      "",
-  );
-  const [contactPhone, setContactPhone] = useState(
+    ticket.school?.focalPerson ??
+    ticket.recipientName ??
+    "";
+  const defaultContactPhone =
     ticket.returnContactPhone ??
-      ticket.recipientPhone ??
-      ticket.school?.phone ??
-      "",
+    ticket.recipientPhone ??
+    ticket.school?.phone ??
+    "";
+  const defaultProofImage = ticket.returnProofImage ?? null;
+
+  const [newComponentId, setNewComponentId] = useState(defaultNewComponentId);
+  const [replacementType, setReplacementType] = useState(defaultReplacementType);
+  const [repairFee, setRepairFee] = useState(defaultRepairFee);
+  const [notes, setNotes] = useState("");
+  const [receiverName, setReceiverName] = useState(defaultReceiverName);
+  const [contactPhone, setContactPhone] = useState(defaultContactPhone);
+  const [proofImage, setProofImage] = useState<string | null>(defaultProofImage);
+
+  const replaceDraftValue = useMemo(
+    () => ({
+      newComponentId,
+      replacementType,
+      repairFee,
+      notes,
+      receiverName,
+      contactPhone,
+      proofImage: sanitizeDraftImage(proofImage),
+    }),
+    [
+      newComponentId,
+      replacementType,
+      repairFee,
+      notes,
+      receiverName,
+      contactPhone,
+      proofImage,
+    ],
   );
-  const [proofImage, setProofImage] = useState<string | null>(
-    ticket.returnProofImage ?? null,
-  );
+  const { draftSavedAt, clearDraft } = useServiceStepDraft({
+    storageKey: getServiceStepDraftKey("replace", ticket.id),
+    value: replaceDraftValue,
+    parser: parseReplaceDraft,
+    onHydrate: (draft) => {
+      if (
+        draft.newComponentId &&
+        replacementCandidates.some((c) => c.id === draft.newComponentId)
+      ) {
+        setNewComponentId(draft.newComponentId);
+      }
+      if (draft.replacementType) setReplacementType(draft.replacementType);
+      setRepairFee(draft.repairFee);
+      setNotes(draft.notes);
+      setReceiverName(draft.receiverName);
+      setContactPhone(draft.contactPhone);
+      if (draft.proofImage) setProofImage(draft.proofImage);
+    },
+  });
+
+  function handleClearDraft() {
+    setNewComponentId(defaultNewComponentId);
+    setReplacementType(defaultReplacementType);
+    setRepairFee(defaultRepairFee);
+    setNotes("");
+    setReceiverName(defaultReceiverName);
+    setContactPhone(defaultContactPhone);
+    setProofImage(defaultProofImage);
+    clearDraft({
+      newComponentId: defaultNewComponentId,
+      replacementType: defaultReplacementType,
+      repairFee: defaultRepairFee,
+      notes: "",
+      receiverName: defaultReceiverName,
+      contactPhone: defaultContactPhone,
+      proofImage: sanitizeDraftImage(defaultProofImage),
+    });
+    toast.success("Cleared saved draft");
+  }
 
   const handoverReady =
     receiverName.trim().length >= 2 &&
@@ -1119,6 +1384,7 @@ export function ReplaceTicketActionPanel({
         toast.error(res.error);
         return;
       }
+      clearDraft();
       toast.success("New unit given · ticket closed");
       onDone?.(
         buildAdvanceInfo(
@@ -1149,6 +1415,7 @@ export function ReplaceTicketActionPanel({
         toast.error(res.error);
         return;
       }
+      clearDraft();
       toast.success("Switched to Repair Bench");
       router.refresh();
     });
@@ -1178,6 +1445,7 @@ export function ReplaceTicketActionPanel({
         toast.error(res.error);
         return;
       }
+      clearDraft();
       toast.success(`${ticket.ticketNo} closed`);
       onDone?.(
         buildAdvanceInfo(
@@ -1265,10 +1533,19 @@ export function ReplaceTicketActionPanel({
             disabled={pending}
             testId={`service-replace-proof-${ticket.id}`}
           />
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-slate-400">
-              Fill receiver info and upload photo to finish
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ServiceDraftIndicator
+                savedAt={draftSavedAt}
+                onClear={handleClearDraft}
+                disabled={pending}
+              />
+              {!draftSavedAt ? (
+                <span className="text-[11px] text-slate-400">
+                  Fill receiver info and upload photo to finish
+                </span>
+              ) : null}
+            </div>
             <Button
               type="submit"
               size="sm"
@@ -1348,22 +1625,58 @@ export function ReturnTicketActionPanel({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const holderName = getTicketHolderLabel(ticket);
-  const [repairFee, setRepairFee] = useState(ticket.repairFee ?? "");
-  const [receiverName, setReceiverName] = useState(
+  const defaultRepairFee = ticket.repairFee ?? "";
+  const defaultReceiverName =
     ticket.returnSignedBy ??
-      ticket.school?.focalPerson ??
-      ticket.recipientName ??
-      "",
-  );
-  const [contactPhone, setContactPhone] = useState(
+    ticket.school?.focalPerson ??
+    ticket.recipientName ??
+    "";
+  const defaultContactPhone =
     ticket.returnContactPhone ??
-      ticket.recipientPhone ??
-      ticket.school?.phone ??
-      "",
+    ticket.recipientPhone ??
+    ticket.school?.phone ??
+    "";
+  const defaultProofImage = ticket.returnProofImage ?? null;
+
+  const [repairFee, setRepairFee] = useState(defaultRepairFee);
+  const [receiverName, setReceiverName] = useState(defaultReceiverName);
+  const [contactPhone, setContactPhone] = useState(defaultContactPhone);
+  const [proofImage, setProofImage] = useState<string | null>(defaultProofImage);
+
+  const returnDraftValue = useMemo(
+    () => ({
+      repairFee,
+      receiverName,
+      contactPhone,
+      proofImage: sanitizeDraftImage(proofImage),
+    }),
+    [repairFee, receiverName, contactPhone, proofImage],
   );
-  const [proofImage, setProofImage] = useState<string | null>(
-    ticket.returnProofImage ?? null,
-  );
+  const { draftSavedAt, clearDraft } = useServiceStepDraft({
+    storageKey: getServiceStepDraftKey("return", ticket.id),
+    value: returnDraftValue,
+    parser: parseReturnDraft,
+    onHydrate: (draft) => {
+      setRepairFee(draft.repairFee);
+      setReceiverName(draft.receiverName);
+      setContactPhone(draft.contactPhone);
+      if (draft.proofImage) setProofImage(draft.proofImage);
+    },
+  });
+
+  function handleClearDraft() {
+    setRepairFee(defaultRepairFee);
+    setReceiverName(defaultReceiverName);
+    setContactPhone(defaultContactPhone);
+    setProofImage(defaultProofImage);
+    clearDraft({
+      repairFee: defaultRepairFee,
+      receiverName: defaultReceiverName,
+      contactPhone: defaultContactPhone,
+      proofImage: sanitizeDraftImage(defaultProofImage),
+    });
+    toast.success("Cleared saved draft");
+  }
 
   const handoverReady =
     receiverName.trim().length >= 2 &&
@@ -1402,6 +1715,7 @@ export function ReturnTicketActionPanel({
           : destination === "REFURBISHED_STOCK"
             ? "Kept in office stock · Ticket closed"
             : "Marked broken · Ticket closed";
+      clearDraft();
       toast.success(`${ticket.ticketNo} closed`);
       onDone?.(
         buildAdvanceInfo(ticket, summaryText, "/service", "Go to Overview", {
@@ -1450,6 +1764,11 @@ export function ReturnTicketActionPanel({
               onChange={(e) => setRepairFee(e.target.value)}
               placeholder="0.00"
               className="h-8 w-24 bg-white font-mono text-xs"
+            />
+            <ServiceDraftIndicator
+              savedAt={draftSavedAt}
+              onClear={handleClearDraft}
+              disabled={pending}
             />
           </div>
           <Button
