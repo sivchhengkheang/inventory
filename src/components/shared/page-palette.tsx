@@ -9,7 +9,7 @@ import { cn, formatSignedCurrency } from "@/lib/utils";
 
 /** Shared action link styling for table row actions (clean text View >). */
 export const rowActionClassName =
-  "inline-flex items-center gap-0.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-sky-700 whitespace-nowrap";
+  "inline-flex cursor-pointer items-center gap-0.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-sky-700 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Full-width proportional CSS-table grid for 3-8 column tables (lg+ fits 100%, smaller viewports scroll horizontally). */
 export const gridTableClassName =

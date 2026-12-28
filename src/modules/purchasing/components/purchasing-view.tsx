@@ -68,7 +68,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { filterByYear, groupByYear } from "@/lib/year-group";
 import {
   cancelPurchaseOrderAction,
@@ -2065,8 +2065,30 @@ export function PurchasingView({
                             : 0;
                         const isLineSerialized =
                           line.item.trackingMode === "SERIALIZED";
+                        const isReceivable =
+                          detailOrder.status !== "CANCELLED" &&
+                          remaining > 0 &&
+                          canManageInventory;
+                        const openLineReceive = () => {
+                          const po = detailOrder;
+                          setDetailOrder(null);
+                          openReceiveModal(
+                            po.id,
+                            po.poNumber,
+                            line,
+                            po.supplier?.name ?? null,
+                          );
+                        };
                         return (
-                          <TableRow key={line.id} className="align-middle text-xs">
+                          <TableRow
+                            key={line.id}
+                            onClick={isReceivable ? openLineReceive : undefined}
+                            className={cn(
+                              "align-middle text-xs",
+                              isReceivable &&
+                                "cursor-pointer transition-colors hover:bg-slate-50/80",
+                            )}
+                          >
                             <TableCell className="py-2.5">
                               <div className="font-medium text-slate-900">
                                 {line.item.name}
@@ -2112,15 +2134,9 @@ export function PurchasingView({
                                 <button
                                   type="button"
                                   disabled={!canManageInventory}
-                                  onClick={() => {
-                                    const po = detailOrder;
-                                    setDetailOrder(null);
-                                    openReceiveModal(
-                                      po.id,
-                                      po.poNumber,
-                                      line,
-                                      po.supplier?.name ?? null,
-                                    );
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openLineReceive();
                                   }}
                                   className={rowActionClassName}
                                 >
