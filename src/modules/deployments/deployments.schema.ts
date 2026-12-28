@@ -3,6 +3,9 @@ import { AllocationType } from "@/generated/prisma/client";
 import { isValidStoredImageValue } from "@/lib/image-value";
 import { unitPriceFieldSchema } from "@/modules/catalog/catalog.schema";
 
+export const MAX_DEPLOYMENT_SETS = 2000;
+export const MAX_DEPLOYMENT_UNITS = 10000;
+
 const bulkLineSchema = z.object({
   itemId: z.string().min(1),
   quantity: z.coerce.number().int().min(1),
@@ -11,7 +14,7 @@ const bulkLineSchema = z.object({
 const customSetSelectionSchema = z.object({
   segmentId: z.string().min(1),
   title: z.string().trim().min(1).max(120),
-  setCount: z.coerce.number().int().min(1).max(200),
+  setCount: z.coerce.number().int().min(1).max(MAX_DEPLOYMENT_SETS),
   unitPrice: unitPriceFieldSchema.optional().nullable(),
   serialNumbers: z.array(z.string().trim().min(1)).default([]),
   bulkItems: z.array(bulkLineSchema).default([]),
@@ -21,9 +24,21 @@ export const createDeploymentSchema = z
   .object({
     allocationType: z.nativeEnum(AllocationType).default(AllocationType.SCHOOL),
     pickMode: z.enum(["UNIQUE", "SET", "SET_AND_UNIQUE"]).default("UNIQUE"),
-    setCount: z.coerce.number().int().min(1).max(200).optional().nullable(),
+    setCount: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_DEPLOYMENT_SETS)
+      .optional()
+      .nullable(),
     setUnitPrice: unitPriceFieldSchema.optional().nullable(),
-    serverSetCount: z.coerce.number().int().min(1).max(200).optional().nullable(),
+    serverSetCount: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_DEPLOYMENT_SETS)
+      .optional()
+      .nullable(),
     serverSetUnitPrice: unitPriceFieldSchema.optional().nullable(),
     discountAmount: unitPriceFieldSchema.optional().nullable(),
     deploymentNo: z.string().trim().max(40).optional(),
@@ -40,8 +55,8 @@ export const createDeploymentSchema = z
       .max(60, "Warranty must be 60 months or less")
       .default(12),
     stationPrefix: z.string().trim().min(1).max(15).default("LAB1"),
-    startNumber: z.coerce.number().int().min(1).max(999).default(1),
-    stationCount: z.coerce.number().int().min(1).max(200).default(1),
+    startNumber: z.coerce.number().int().min(1).max(9999).default(1),
+    stationCount: z.coerce.number().int().min(1).max(MAX_DEPLOYMENT_UNITS).default(1),
     unitPrice: z.string().trim().optional().nullable(),
     setMiniPcSerials: z.array(z.string().trim().min(1)).default([]),
     setMonitorSerials: z.array(z.string().trim().min(1)).default([]),

@@ -795,7 +795,7 @@ export async function createDeployment(
 
       return finalDeployment;
     },
-    { maxWait: 10000, timeout: 30000 },
+    { maxWait: 10000, timeout: 60000 },
   );
 }
 
@@ -873,7 +873,7 @@ export async function confirmDeploymentDelivery(
 
       return updated;
     },
-    { maxWait: 10000, timeout: 30000 },
+    { maxWait: 10000, timeout: 60000 },
   );
 }
 
@@ -1185,7 +1185,7 @@ export async function cancelDeployment(
 
       return updated;
     },
-    { maxWait: 10000, timeout: 30000 },
+    { maxWait: 10000, timeout: 60000 },
   );
 }
 
@@ -1238,7 +1238,7 @@ export async function markDeploymentReturned(
 
       return updated;
     },
-    { maxWait: 10000, timeout: 30000 },
+    { maxWait: 10000, timeout: 60000 },
   );
 }
 

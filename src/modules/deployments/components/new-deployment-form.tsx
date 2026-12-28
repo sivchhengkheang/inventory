@@ -2455,7 +2455,7 @@ export function NewDeploymentForm({
                     <Input
                       type="number"
                       min={1}
-                      max={200}
+                      max={2000}
                       value={setCountDraft}
                       onChange={(e) => setSetCountDraft(e.target.value)}
                       className="h-8 w-20 bg-white text-right font-mono text-xs"
@@ -2640,7 +2640,7 @@ export function NewDeploymentForm({
                     <Input
                       type="number"
                       min={1}
-                      max={200}
+                      max={2000}
                       value={serverSetCountDraft}
                       onChange={(e) => setServerSetCountDraft(e.target.value)}
                       className="h-8 w-20 bg-white text-right font-mono text-xs"
@@ -2851,7 +2851,7 @@ export function NewDeploymentForm({
                       <Input
                         type="number"
                         min={1}
-                        max={200}
+                        max={2000}
                         value={customSetCounts[seg.id] ?? "1"}
                         onChange={(e) =>
                           setCustomSetCounts((prev) => ({
