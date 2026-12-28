@@ -94,10 +94,9 @@ const STATUS_MAP: Record<string, { label: string; tone: Tone }> = {
 
   // UserRole
   ADMIN: { label: "Admin", tone: "blue" },
-  WAREHOUSE: { label: "Warehouse", tone: "gray" },
-  COORDINATOR: { label: "Coordinator", tone: "blue" },
+  MANAGER: { label: "Manager", tone: "green" },
   TECHNICIAN: { label: "Technician", tone: "amber" },
-  USER: { label: "User (Pending)", tone: "amber" },
+  USER: { label: "User (Pending)", tone: "gray" },
 };
 
 interface StatusBadgeProps {

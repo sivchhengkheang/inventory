@@ -4,34 +4,38 @@ import { createContext, useContext, type ReactNode } from "react";
 
 export type ClientStaffRole =
   | "ADMIN"
-  | "COORDINATOR"
-  | "WAREHOUSE"
+  | "MANAGER"
   | "TECHNICIAN"
   | "USER";
 
 interface StaffRoleContextValue {
   role: ClientStaffRole;
   isAdmin: boolean;
+  canManageTeam: boolean;
   canManageInventory: boolean;
 }
 
 const StaffRoleContext = createContext<StaffRoleContextValue>({
   role: "ADMIN",
   isAdmin: true,
+  canManageTeam: true,
   canManageInventory: true,
 });
 
 export function StaffRoleProvider({
   role,
+  canManageTeam = false,
   children,
 }: {
   role: ClientStaffRole;
+  canManageTeam?: boolean;
   children: ReactNode;
 }) {
   const value: StaffRoleContextValue = {
     role,
     isAdmin: role === "ADMIN",
-    canManageInventory: role === "ADMIN" || role === "WAREHOUSE",
+    canManageTeam,
+    canManageInventory: role === "ADMIN" || role === "MANAGER",
   };
   return (
     <StaffRoleContext.Provider value={value}>

@@ -12,8 +12,7 @@ datasource db {
 
 enum StaffRole {
   ADMIN
-  WAREHOUSE
-  COORDINATOR
+  MANAGER
   TECHNICIAN
   USER
 }
@@ -141,7 +140,7 @@ model StaffUser {
   email     String?   @unique
   name           String
   avatarUrl      String?
-  role           StaffRole @default(WAREHOUSE)
+  role           StaffRole @default(USER)
   active         Boolean   @default(true)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt

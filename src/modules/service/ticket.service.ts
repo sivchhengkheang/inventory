@@ -498,7 +498,7 @@ function getActiveTechnicians() {
     where: {
       active: true,
       role: {
-        in: [StaffRole.ADMIN, StaffRole.TECHNICIAN, StaffRole.COORDINATOR],
+        in: [StaffRole.ADMIN, StaffRole.MANAGER, StaffRole.TECHNICIAN],
       },
     },
     select: { id: true, name: true, role: true },

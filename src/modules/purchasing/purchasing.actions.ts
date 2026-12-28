@@ -22,7 +22,7 @@ export async function createInlineSupplierAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = createInlineSupplierSchema.safeParse(raw);
     if (!parsed.success) {
@@ -48,7 +48,7 @@ export async function updateSupplierAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = updateSupplierSchema.safeParse(raw);
     if (!parsed.success) {
@@ -74,7 +74,7 @@ export async function deleteSupplierAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = deleteSupplierSchema.safeParse(raw);
     if (!parsed.success) {
@@ -100,7 +100,7 @@ export async function createPurchaseOrderAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = createPurchaseOrderSchema.safeParse(raw);
     if (!parsed.success) {
@@ -139,7 +139,7 @@ export async function receivePurchaseOrderItemAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = receivePurchaseOrderSchema.safeParse(raw);
     if (!parsed.success) {
@@ -189,7 +189,7 @@ export async function cancelPurchaseOrderAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = cancelPurchaseOrderSchema.safeParse(raw);
     if (!parsed.success) {

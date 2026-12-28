@@ -26,7 +26,7 @@ export async function createLookupOptionAction(
   raw: unknown
 ): Promise<ActionResult<{ id: string; code: string; label: string }>> {
   try {
-    await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    await requireStaffAction([StaffRole.ADMIN, StaffRole.MANAGER]);
     const parsed = createLookupSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -45,7 +45,7 @@ export async function createInlineLocationAction(
   raw: unknown
 ): Promise<ActionResult<{ id: string; code: string; name: string }>> {
   try {
-    await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    await requireStaffAction([StaffRole.ADMIN, StaffRole.MANAGER]);
     const parsed = createInlineLocationSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -86,7 +86,7 @@ export async function createInlineCatalogItemAction(
   }>
 > {
   try {
-    const staff = await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    const staff = await requireStaffAction([StaffRole.ADMIN, StaffRole.MANAGER]);
     const parsed = quickCreateItemSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -119,7 +119,7 @@ export async function updateItemSerialPrefixAction(
   raw: unknown
 ): Promise<ActionResult<{ id: string; serialPrefix: string | null }>> {
   try {
-    await requireStaffAction([StaffRole.ADMIN, StaffRole.WAREHOUSE]);
+    await requireStaffAction([StaffRole.ADMIN, StaffRole.MANAGER]);
     const parsed = updateItemSerialPrefixSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(parsed.error.issues[0]?.message ?? "Invalid prefix");
@@ -140,8 +140,7 @@ export async function returnComponentToStockAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.WAREHOUSE,
-      StaffRole.COORDINATOR,
+      StaffRole.MANAGER,
       StaffRole.TECHNICIAN,
     ]);
     await ledgerService.returnComponentToStock(componentUnitId, note, staff.id);
@@ -171,7 +170,7 @@ export async function stockInAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = stockInSchema.safeParse(raw);
     if (!parsed.success) {
@@ -231,7 +230,7 @@ export async function adjustBulkStockAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = stockAdjustSchema.safeParse(raw);
     if (!parsed.success) {
@@ -279,7 +278,7 @@ export async function saveStocktakeAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = stocktakeSchema.safeParse(raw);
     if (!parsed.success) {
@@ -325,8 +324,7 @@ export async function batchUpdateUnitsAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.WAREHOUSE,
-      StaffRole.COORDINATOR,
+      StaffRole.MANAGER,
       StaffRole.TECHNICIAN,
     ]);
     const parsed = batchUpdateUnitsSchema.safeParse(raw);
@@ -373,7 +371,7 @@ export async function updateStockUnitAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = updateUnitSchema.safeParse(raw);
     if (!parsed.success) {
@@ -408,7 +406,7 @@ export async function deleteStockUnitsAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = deleteUnitsSchema.safeParse(raw);
     if (!parsed.success) {
@@ -442,7 +440,7 @@ export async function clearBulkStockAction(
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
-      StaffRole.WAREHOUSE,
+      StaffRole.MANAGER,
     ]);
     const parsed = clearBulkStockSchema.safeParse(raw);
     if (!parsed.success) {

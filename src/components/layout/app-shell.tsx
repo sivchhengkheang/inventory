@@ -14,6 +14,7 @@ const SIDEBAR_COLLAPSED_STORAGE_KEY = "koompi:sidebar-collapsed";
 
 interface AppShellProps {
   staff: SessionStaff;
+  canManageTeam: boolean;
   openTicketsCount: number;
   availableYears?: number[];
   children: ReactNode;
@@ -21,6 +22,7 @@ interface AppShellProps {
 
 export function AppShell({
   staff,
+  canManageTeam,
   openTicketsCount,
   availableYears,
   children,
@@ -57,7 +59,7 @@ export function AppShell({
   }
 
   return (
-    <StaffRoleProvider role={staff.role}>
+    <StaffRoleProvider role={staff.role} canManageTeam={canManageTeam}>
       <GlobalYearProvider availableYears={availableYears}>
       <div className="ui-canvas flex h-dvh overflow-hidden print:h-auto print:overflow-visible print:bg-white">
         <div className="hidden h-full md:block print:hidden">
