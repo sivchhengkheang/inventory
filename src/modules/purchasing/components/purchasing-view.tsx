@@ -14,12 +14,14 @@ import {
   Pencil,
   Phone,
   Plus,
+  ScanBarcode,
   Search,
   ShoppingCart,
   Trash2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BarcodeScannerDialog } from "@/components/shared/barcode-scanner-dialog";
 import { CatalogCombobox } from "@/components/shared/catalog-combobox";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
@@ -145,6 +147,7 @@ export function PurchasingView({
   catalogItems,
   locations,
   suppliers,
+  existingSerials = [],
   initialSkuId,
   initialTab = "orders",
 }: {
@@ -152,6 +155,7 @@ export function PurchasingView({
   catalogItems: CatalogRow[];
   locations: LocationRow[];
   suppliers: SupplierRow[];
+  existingSerials?: string[];
   initialSkuId?: string;
   initialTab?: "orders" | "suppliers";
 }) {
@@ -209,6 +213,7 @@ export function PurchasingView({
 
   const [supplierId, setSupplierId] = useState("");
   const [orderDate, setOrderDate] = useState(getTodayInputDate);
+  const [todayIso] = useState(getTodayInputDate);
   const [expectedDate, setExpectedDate] = useState("");
   const [notes, setNotes] = useState("");
 
@@ -255,7 +260,13 @@ export function PurchasingView({
   const [receiveQty, setReceiveQty] = useState("1");
   const [receiveSerials, setReceiveSerials] = useState("");
   const [receiveNote, setReceiveNote] = useState("");
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [detailOrder, setDetailOrder] = useState<PurchaseOrderRow | null>(null);
+
+  const existingSerialSet = useMemo(
+    () => new Set(existingSerials.map((s) => s.trim().toUpperCase())),
+    [existingSerials],
+  );
 
   useUnsavedChangesWarning(
     createOpen &&
@@ -409,6 +420,7 @@ export function PurchasingView({
         `Received ${res.data.received} into stock (${res.data.poNumber} · ${res.data.status})`
       );
       setReceiveTarget(null);
+      setScannerOpen(false);
     });
   }
 
@@ -958,7 +970,10 @@ export function PurchasingView({
       <Dialog
         open={Boolean(receiveTarget)}
         onOpenChange={(v) => {
-          if (!v) setReceiveTarget(null);
+          if (!v) {
+            setScannerOpen(false);
+            setReceiveTarget(null);
+          }
         }}
       >
         <DialogContent className="sm:max-w-lg">
@@ -984,8 +999,21 @@ export function PurchasingView({
               .split(/[\n,\s]+/)
               .map((s) => s.trim())
               .filter(Boolean);
-            const uniqueSerials = Array.from(new Set(rawSerials));
+            const seenSerialUpper = new Set<string>();
+            const uniqueSerials: string[] = [];
+            for (const sn of rawSerials) {
+              const upper = sn.toUpperCase();
+              if (!seenSerialUpper.has(upper)) {
+                seenSerialUpper.add(upper);
+                uniqueSerials.push(sn);
+              }
+            }
             const hasDuplicateInput = rawSerials.length !== uniqueSerials.length;
+            const existingConflicts = isSerialized
+              ? uniqueSerials.filter((sn) =>
+                  existingSerialSet.has(sn.toUpperCase()),
+                )
+              : [];
             const parsedBulkQty = Number(receiveQty) || 0;
             const activeCount = isSerialized ? uniqueSerials.length : parsedBulkQty;
             const exceedsRemaining = activeCount > remaining;
@@ -993,7 +1021,16 @@ export function PurchasingView({
               !pending &&
               Boolean(receiveLocationId) &&
               activeCount >= 1 &&
-              !exceedsRemaining;
+              !exceedsRemaining &&
+              existingConflicts.length === 0;
+
+            const removeSerialFromInput = (targetSerial: string) => {
+              const targetUpper = targetSerial.toUpperCase();
+              const next = uniqueSerials.filter(
+                (s) => s.toUpperCase() !== targetUpper,
+              );
+              setReceiveSerials(next.join("\n"));
+            };
 
             return (
               <form onSubmit={handleReceive} className="space-y-3.5">
@@ -1051,30 +1088,84 @@ export function PurchasingView({
                 </div>
 
                 {isSerialized ? (
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <Label className="text-xs">Scan Serial Numbers</Label>
-                      <span
-                        className={
-                          exceedsRemaining
-                            ? "rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-rose-700"
-                            : uniqueSerials.length > 0
-                              ? "rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-700"
-                              : "rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-500"
-                        }
-                      >
-                        {uniqueSerials.length} / {remaining}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {uniqueSerials.length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => setReceiveSerials("")}
+                            className="text-[11px] font-medium text-slate-400 hover:text-rose-600"
+                          >
+                            Clear
+                          </button>
+                        ) : null}
+                        <span
+                          className={
+                            exceedsRemaining || existingConflicts.length > 0
+                              ? "rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-rose-700"
+                              : uniqueSerials.length > 0
+                                ? "rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-700"
+                                : "rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-500"
+                          }
+                        >
+                          {uniqueSerials.length} / {remaining}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          className="h-7 gap-1 rounded-lg border-sky-200 bg-sky-50/70 px-2.5 text-[11px] font-medium text-sky-800 hover:bg-sky-100"
+                          onClick={() => setScannerOpen(true)}
+                        >
+                          <ScanBarcode className="h-3.5 w-3.5" />
+                          Scan Barcode
+                        </Button>
+                      </div>
                     </div>
                     <Textarea
                       rows={4}
                       required
                       value={receiveSerials}
                       onChange={(e) => setReceiveSerials(e.target.value)}
-                      placeholder="Scan or paste serials (one per line)..."
+                      placeholder="Use Scan Barcode above, or paste serials (one per line)..."
                       className="min-h-24 w-full resize-y font-mono text-xs"
                     />
-                    {exceedsRemaining ? (
+                    {uniqueSerials.length > 0 ? (
+                      <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto rounded-lg border border-slate-200/75 bg-slate-50/60 p-2">
+                        {uniqueSerials.map((sn) => {
+                          const isConflict = existingSerialSet.has(
+                            sn.toUpperCase(),
+                          );
+                          return (
+                            <span
+                              key={sn}
+                              className={
+                                isConflict
+                                  ? "inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 font-mono text-[11px] font-medium text-rose-700"
+                                  : "inline-flex items-center gap-1 rounded-md border border-slate-200/90 bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700"
+                              }
+                            >
+                              <span>{sn}</span>
+                              <button
+                                type="button"
+                                aria-label={`Remove ${sn}`}
+                                onClick={() => removeSerialFromInput(sn)}
+                                className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                              >
+                                <X className="h-2.5 w-2.5" />
+                              </button>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                    {existingConflicts.length > 0 ? (
+                      <p className="text-[11px] font-medium text-rose-600">
+                        Already in stock: {existingConflicts.join(", ")} — remove before receiving.
+                      </p>
+                    ) : exceedsRemaining ? (
                       <p className="text-[11px] text-rose-600">
                         Too many serials — only {remaining} left to receive on this order.
                       </p>
@@ -1084,7 +1175,7 @@ export function PurchasingView({
                       </p>
                     ) : (
                       <p className="text-[11px] text-slate-400">
-                        Separate serials by new line, space, or comma.
+                        Scan with camera/image, USB scanner, or paste separated by new line, space, or comma.
                       </p>
                     )}
                   </div>
@@ -1740,244 +1831,391 @@ export function PurchasingView({
           if (!open) setDetailOrder(null);
         }}
       >
-        <DialogContent className="sm:max-w-xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex flex-wrap items-center gap-2 pr-8 text-sm font-semibold">
-              <span>{detailOrder?.poNumber ?? "Purchase Order"}</span>
+              <span className="font-mono">{detailOrder?.poNumber ?? "Purchase Order"}</span>
               {detailOrder ? (
                 <StatusBadge value={detailOrder.status} />
               ) : null}
             </DialogTitle>
           </DialogHeader>
-          {detailOrder ? (
-            <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200/80 bg-slate-50/70 p-3 sm:grid-cols-3">
-                <div>
-                  <span className="block text-[10.5px] text-slate-400">
-                    Supplier
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-medium text-slate-800">
-                      {detailOrder.supplier?.name ?? "—"}
+          {detailOrder ? (() => {
+            const totalOrdered = detailOrder.items.reduce(
+              (s, l) => s + l.orderedQty,
+              0,
+            );
+            const totalReceived = detailOrder.items.reduce(
+              (s, l) => s + l.receivedQty,
+              0,
+            );
+            const totalRemaining = Math.max(0, totalOrdered - totalReceived);
+            const overallPct =
+              totalOrdered > 0
+                ? Math.min(100, Math.round((totalReceived / totalOrdered) * 100))
+                : 0;
+            const orderTotal = detailOrder.items.reduce(
+              (s, l) => s + l.orderedQty * Number(l.unitCost),
+              0,
+            );
+            const nextPendingLine =
+              detailOrder.status !== "CANCELLED"
+                ? detailOrder.items.find((l) => l.receivedQty < l.orderedQty)
+                : undefined;
+            const expectedIso = detailOrder.expectedDate
+              ? new Intl.DateTimeFormat("en-CA", {
+                  timeZone: "Asia/Phnom_Penh",
+                  year: "numeric",
+                  month: "2-digit",
+                  day: "2-digit",
+                }).format(new Date(detailOrder.expectedDate))
+              : null;
+            const isOverdue = Boolean(
+              expectedIso &&
+                detailOrder.status !== "RECEIVED" &&
+                detailOrder.status !== "CANCELLED" &&
+                expectedIso < todayIso,
+            );
+
+            return (
+              <div className="space-y-3.5 text-xs">
+                {/* Progress summary card */}
+                {detailOrder.status !== "CANCELLED" ? (
+                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/75 p-3">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-medium text-slate-700">
+                        Receiving Progress
+                      </span>
+                      <span className="font-semibold tabular-nums text-slate-900">
+                        {totalReceived} of {totalOrdered} received ·{" "}
+                        {totalRemaining > 0 ? (
+                          <span className="text-sky-700">{totalRemaining} left</span>
+                        ) : (
+                          <span className="text-emerald-700">Complete</span>
+                        )}
+                      </span>
+                    </div>
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+                      <div
+                        className={
+                          overallPct >= 100
+                            ? "h-full rounded-full bg-emerald-500 transition-all"
+                            : "h-full rounded-full bg-sky-500 transition-all"
+                        }
+                        style={{ width: `${overallPct}%` }}
+                      />
+                    </div>
+                    <div className="mt-1 flex items-center justify-between text-[10.5px] tabular-nums text-slate-400">
+                      <span>
+                        {detailOrder.items.length}{" "}
+                        {detailOrder.items.length === 1 ? "line item" : "line items"}
+                      </span>
+                      <span>{overallPct}%</span>
+                    </div>
+                  </div>
+                ) : null}
+
+                {/* Metadata grid */}
+                <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200/80 bg-white p-3.5 sm:grid-cols-3">
+                  <div>
+                    <span className="block text-[10.5px] text-slate-400">
+                      Supplier
                     </span>
-                    {detailOrder.supplier && canManageInventory ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const match = localSuppliers.find(
-                            (s) => s.id === detailOrder.supplier?.id,
-                          );
-                          if (match) {
-                            setSupplierDialogState({
-                              open: true,
-                              supplier: match,
-                            });
-                          }
-                        }}
-                        className="text-[10.5px] font-medium text-sky-700 hover:underline"
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-medium text-slate-800">
+                        {detailOrder.supplier?.name ?? "Direct Purchase"}
+                      </span>
+                      {detailOrder.supplier && canManageInventory ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const match = localSuppliers.find(
+                              (s) => s.id === detailOrder.supplier?.id,
+                            );
+                            if (match) {
+                              setSupplierDialogState({
+                                open: true,
+                                supplier: match,
+                              });
+                            }
+                          }}
+                          className="text-[10.5px] font-medium text-sky-700 hover:underline"
+                        >
+                          Edit
+                        </button>
+                      ) : null}
+                    </div>
+                    {detailOrder.supplier?.contactName ? (
+                      <span className="block text-[11px] text-slate-500">
+                        {detailOrder.supplier.contactName}
+                      </span>
+                    ) : null}
+                    {detailOrder.supplier?.phone ? (
+                      <a
+                        href={`tel:${detailOrder.supplier.phone.replace(/\s+/g, "")}`}
+                        className="block font-mono text-[11px] text-slate-500 hover:text-sky-700 hover:underline"
                       >
-                        Edit
-                      </button>
+                        {detailOrder.supplier.phone}
+                      </a>
+                    ) : null}
+                    {detailOrder.supplier?.email ? (
+                      <a
+                        href={`mailto:${detailOrder.supplier.email}`}
+                        className="block truncate text-[11px] text-slate-500 hover:text-sky-700 hover:underline"
+                      >
+                        {detailOrder.supplier.email}
+                      </a>
                     ) : null}
                   </div>
-                  {detailOrder.supplier?.contactName ? (
-                    <span className="block text-[11px] text-slate-500">
-                      {detailOrder.supplier.contactName}
+                  <div>
+                    <span className="block text-[10.5px] text-slate-400">
+                      Order Date
                     </span>
-                  ) : null}
-                  {detailOrder.supplier?.phone ? (
-                    <a
-                      href={`tel:${detailOrder.supplier.phone.replace(/\s+/g, "")}`}
-                      className="block font-mono text-[11px] text-slate-500 hover:text-sky-700 hover:underline"
-                    >
-                      {detailOrder.supplier.phone}
-                    </a>
-                  ) : null}
-                  {detailOrder.supplier?.email ? (
-                    <a
-                      href={`mailto:${detailOrder.supplier.email}`}
-                      className="block truncate text-[11px] text-slate-500 hover:text-sky-700 hover:underline"
-                    >
-                      {detailOrder.supplier.email}
-                    </a>
-                  ) : null}
+                    <span className="tabular-nums font-medium text-slate-800">
+                      {formatDate(detailOrder.orderDate)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10.5px] text-slate-400">
+                      ETA
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="tabular-nums font-medium text-slate-800">
+                        {detailOrder.expectedDate
+                          ? formatDate(detailOrder.expectedDate)
+                          : "—"}
+                      </span>
+                      {isOverdue ? (
+                        <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
+                          Overdue
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="block text-[10.5px] text-slate-400">
+                      Created By
+                    </span>
+                    <span className="font-medium text-slate-800">
+                      {detailOrder.createdBy.name}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10.5px] text-slate-400">
+                      Remaining
+                    </span>
+                    <span className="font-semibold tabular-nums text-slate-800">
+                      {detailOrder.status === "CANCELLED"
+                        ? "—"
+                        : `${totalRemaining} / ${totalOrdered}`}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10.5px] text-slate-400">
+                      Order Total
+                    </span>
+                    <span className="font-semibold tabular-nums text-emerald-700">
+                      {formatCurrency(orderTotal)}
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <span className="block text-[10.5px] text-slate-400">
-                    Order Date
-                  </span>
-                  <span className="tabular-nums font-medium text-slate-800">
-                    {formatDate(detailOrder.orderDate)}
-                  </span>
-                </div>
-                <div>
-                  <span className="block text-[10.5px] text-slate-400">
-                    ETA
-                  </span>
-                  <span className="tabular-nums font-medium text-slate-800">
-                    {detailOrder.expectedDate
-                      ? formatDate(detailOrder.expectedDate)
-                      : "—"}
-                  </span>
-                </div>
-                <div>
-                  <span className="block text-[10.5px] text-slate-400">
-                    Created By
-                  </span>
-                  <span className="font-medium text-slate-800">
-                    {detailOrder.createdBy.name}
-                  </span>
-                </div>
-                <div>
-                  <span className="block text-[10.5px] text-slate-400">
-                    Total
-                  </span>
-                  <span className="font-semibold tabular-nums text-emerald-700">
-                    {formatCurrency(
-                      detailOrder.items.reduce(
-                        (s, l) => s + l.orderedQty * Number(l.unitCost),
-                        0,
-                      ),
-                    )}
-                  </span>
-                </div>
-              </div>
 
-              {detailOrder.supplier?.rmaTerms ? (
-                <div className="space-y-1">
-                  <span className="block text-[10.5px] font-medium text-slate-500">
-                    Supplier Warranty / RMA Terms
-                  </span>
-                  <p className="rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-slate-700">
-                    {detailOrder.supplier.rmaTerms}
-                  </p>
+                {detailOrder.supplier?.rmaTerms ? (
+                  <div className="space-y-1">
+                    <span className="block text-[10.5px] font-medium text-slate-500">
+                      Supplier Warranty / RMA Terms
+                    </span>
+                    <p className="rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-slate-700">
+                      {detailOrder.supplier.rmaTerms}
+                    </p>
+                  </div>
+                ) : null}
+
+                {detailOrder.notes ? (
+                  <div className="space-y-1">
+                    <span className="block text-[10.5px] font-medium text-slate-500">
+                      Notes
+                    </span>
+                    <p className="rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-slate-700">
+                      {detailOrder.notes}
+                    </p>
+                  </div>
+                ) : null}
+
+                <div className="overflow-hidden rounded-xl border border-slate-200/80">
+                  <Table compact>
+                    <TableHeader>
+                      <TableRow className="h-8 bg-slate-50/90">
+                        <TableHead>Item</TableHead>
+                        <TableHead className="text-right">Unit Cost</TableHead>
+                        <TableHead className="text-right">Subtotal</TableHead>
+                        <TableHead className="w-[120px] text-right">Received</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {detailOrder.items.map((line) => {
+                        const remaining = Math.max(0, line.orderedQty - line.receivedQty);
+                        const linePct =
+                          line.orderedQty > 0
+                            ? Math.min(
+                                100,
+                                Math.round((line.receivedQty / line.orderedQty) * 100),
+                              )
+                            : 0;
+                        const isLineSerialized =
+                          line.item.trackingMode === "SERIALIZED";
+                        return (
+                          <TableRow key={line.id} className="align-middle text-xs">
+                            <TableCell className="py-2.5">
+                              <div className="font-medium text-slate-900">
+                                {line.item.name}
+                              </div>
+                              <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px] text-slate-400">
+                                <span>
+                                  {isLineSerialized ? "Serialized" : "Bulk"} ·{" "}
+                                  {line.item.uom}
+                                </span>
+                              </div>
+                            </TableCell>
+                            <TableCell className="py-2.5 text-right font-mono tabular-nums text-slate-600">
+                              {formatCurrency(line.unitCost)}
+                            </TableCell>
+                            <TableCell className="py-2.5 text-right font-mono tabular-nums text-slate-800">
+                              {formatCurrency(
+                                line.orderedQty * Number(line.unitCost),
+                              )}
+                            </TableCell>
+                            <TableCell className="py-2.5 text-right">
+                              <div className="ml-auto w-24 space-y-1">
+                                <div className="font-mono text-[11px] tabular-nums text-slate-700">
+                                  {line.receivedQty}/{line.orderedQty}
+                                </div>
+                                <div className="h-1 w-full overflow-hidden rounded-full bg-slate-200/80">
+                                  <div
+                                    className={
+                                      linePct >= 100
+                                        ? "h-full rounded-full bg-emerald-500"
+                                        : "h-full rounded-full bg-sky-500"
+                                    }
+                                    style={{ width: `${linePct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell className="py-2.5 text-right">
+                              {detailOrder.status === "CANCELLED" ? (
+                                <span className="text-[11px] font-medium text-slate-400">
+                                  Cancelled
+                                </span>
+                              ) : remaining > 0 ? (
+                                <button
+                                  type="button"
+                                  disabled={!canManageInventory}
+                                  onClick={() => {
+                                    const po = detailOrder;
+                                    setDetailOrder(null);
+                                    openReceiveModal(
+                                      po.id,
+                                      po.poNumber,
+                                      line,
+                                      po.supplier?.name ?? null,
+                                    );
+                                  }}
+                                  className={rowActionClassName}
+                                >
+                                  <span>Receive ({remaining})</span>
+                                  <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                                </button>
+                              ) : (
+                                <span className="text-[11px] font-medium text-emerald-600">
+                                  Complete
+                                </span>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
                 </div>
-              ) : null}
 
-              {detailOrder.notes ? (
-                <div className="space-y-1">
-                  <span className="block text-[10.5px] font-medium text-slate-500">
-                    Notes
-                  </span>
-                  <p className="rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-slate-700">
-                    {detailOrder.notes}
-                  </p>
-                </div>
-              ) : null}
-
-              <div className="overflow-hidden rounded-lg border border-slate-200/80">
-                <Table compact>
-                  <TableHeader>
-                    <TableRow className="h-8 bg-slate-50">
-                      <TableHead>Item</TableHead>
-                      <TableHead className="text-right">Unit Cost</TableHead>
-                      <TableHead className="text-right">Received</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {detailOrder.items.map((line) => {
-                      const remaining = line.orderedQty - line.receivedQty;
-                      return (
-                        <TableRow key={line.id} className="text-xs">
-                          <TableCell className="font-medium text-slate-900">
-                            {line.item.name}
-                          </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums text-slate-600">
-                            {formatCurrency(line.unitCost)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">
-                            {line.receivedQty}/{line.orderedQty}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {detailOrder.status === "CANCELLED" ? (
-                              <span className="text-[11px] font-medium text-slate-400">
-                                Cancelled
-                              </span>
-                            ) : remaining > 0 ? (
-                              <button
-                                type="button"
-                                disabled={!canManageInventory}
-                                onClick={() => {
-                                  const po = detailOrder;
-                                  setDetailOrder(null);
-                                  openReceiveModal(
-                                    po.id,
-                                    po.poNumber,
-                                    line,
-                                    po.supplier?.name ?? null,
-                                  );
-                                }}
-                                className={rowActionClassName}
-                              >
-                                Receive ({remaining})
-                              </button>
-                            ) : (
-                              <span className="text-[11px] font-medium text-emerald-600">
-                                Complete
-                              </span>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 pt-1">
-                {detailOrder.status !== "CANCELLED" &&
-                detailOrder.items.every((l) => l.receivedQty === 0) ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={pending || !canManageInventory}
-                    title={
-                      !canManageInventory
-                        ? "Admin or Warehouse role required"
-                        : undefined
-                    }
-                    className="h-8 border-rose-200 text-xs text-rose-700 hover:bg-rose-50 hover:text-rose-800"
-                    onClick={() => {
-                      const target = detailOrder;
-                      const reason = window.prompt(
-                        `Cancel purchase order ${target.poNumber}? Optional reason:`,
-                        "",
-                      );
-                      if (reason === null) return;
-                      startTransition(async () => {
-                        const res = await cancelPurchaseOrderAction({
-                          poId: target.id,
-                          reason: reason.trim() || undefined,
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  {detailOrder.status !== "CANCELLED" &&
+                  detailOrder.items.every((l) => l.receivedQty === 0) ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={pending || !canManageInventory}
+                      title={
+                        !canManageInventory
+                          ? "Admin or Warehouse role required"
+                          : undefined
+                      }
+                      className="h-8 border-rose-200 text-xs text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                      onClick={() => {
+                        const target = detailOrder;
+                        const reason = window.prompt(
+                          `Cancel purchase order ${target.poNumber}? Optional reason:`,
+                          "",
+                        );
+                        if (reason === null) return;
+                        startTransition(async () => {
+                          const res = await cancelPurchaseOrderAction({
+                            poId: target.id,
+                            reason: reason.trim() || undefined,
+                          });
+                          if (!res.ok) {
+                            toast.error(res.error);
+                            return;
+                          }
+                          toast.success(`Cancelled ${res.data.poNumber}`);
+                          setDetailOrder(null);
+                          router.refresh();
                         });
-                        if (!res.ok) {
-                          toast.error(res.error);
-                          return;
-                        }
-                        toast.success(`Cancelled ${res.data.poNumber}`);
-                        setDetailOrder(null);
-                        router.refresh();
-                      });
-                    }}
-                  >
-                    Cancel PO
-                  </Button>
-                ) : (
-                  <span />
-                )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-8 text-xs"
-                  onClick={() => setDetailOrder(null)}
-                >
-                  Close
-                </Button>
+                      }}
+                    >
+                      Cancel PO
+                    </Button>
+                  ) : (
+                    <span />
+                  )}
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 text-xs"
+                      onClick={() => setDetailOrder(null)}
+                    >
+                      Close
+                    </Button>
+                    {nextPendingLine && canManageInventory ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-8 gap-1.5 px-3.5 text-xs font-medium"
+                        onClick={() => {
+                          const po = detailOrder;
+                          setDetailOrder(null);
+                          openReceiveModal(
+                            po.id,
+                            po.poNumber,
+                            nextPendingLine,
+                            po.supplier?.name ?? null,
+                          );
+                        }}
+                      >
+                        <PackageCheck className="h-3.5 w-3.5" />
+                        Receive ({nextPendingLine.orderedQty - nextPendingLine.receivedQty})
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
               </div>
-            </div>
-          ) : null}
+            );
+          })() : null}
         </DialogContent>
       </Dialog>
 
@@ -2234,6 +2472,70 @@ export function PurchasingView({
         onClose={() => setDeletingSupplier(null)}
         onConfirm={handleConfirmDeleteSupplier}
       />
+
+      {receiveTarget && receiveTarget.line.item.trackingMode === "SERIALIZED" ? (() => {
+        const remaining = Math.max(
+          0,
+          receiveTarget.line.orderedQty - receiveTarget.line.receivedQty,
+        );
+        const currentSerials = Array.from(
+          new Set(
+            receiveSerials
+              .split(/[\n,\s]+/)
+              .map((s) => s.trim())
+              .filter(Boolean),
+          ),
+        );
+        const currentLocation = locations.find(
+          (l) => l.id === receiveLocationId,
+        );
+
+        return (
+          <BarcodeScannerDialog
+            open={scannerOpen}
+            onOpenChange={setScannerOpen}
+            itemName={receiveTarget.line.item.name}
+            locationName={currentLocation?.name}
+            existingSerials={existingSerialSet}
+            queuedSerials={currentSerials}
+            onQueueSerial={(serial) => {
+              setReceiveSerials((prev) => {
+                const list = prev
+                  .split(/[\n,\s]+/)
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                if (
+                  list.some((s) => s.toUpperCase() === serial.toUpperCase())
+                ) {
+                  return prev;
+                }
+                if (list.length >= remaining) {
+                  toast.warning(
+                    `Reached remaining quantity (${remaining}) on ${receiveTarget.poNumber}`,
+                  );
+                  return prev;
+                }
+                return [...list, serial].join("\n");
+              });
+            }}
+            onRemoveSerial={(serial) => {
+              setReceiveSerials((prev) => {
+                const list = prev
+                  .split(/[\n,\s]+/)
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                return list
+                  .filter((s) => s.toUpperCase() !== serial.toUpperCase())
+                  .join("\n");
+              });
+            }}
+            onClearAll={() => setReceiveSerials("")}
+            onFinalAddAll={() => {
+              setScannerOpen(false);
+            }}
+          />
+        );
+      })() : null}
     </div>
   );
 }

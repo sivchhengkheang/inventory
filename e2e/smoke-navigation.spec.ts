@@ -87,7 +87,7 @@ test.describe("Smoke navigation & API checks", () => {
       ).toBeVisible();
     }
 
-    await expect(page.getByText("Proactive Alerts")).toBeVisible();
+    await expect(page.getByText("Proactive Alerts").first()).toBeVisible();
     expect(pageErrors).toEqual([]);
     expect(serverErrors).toEqual([]);
   });

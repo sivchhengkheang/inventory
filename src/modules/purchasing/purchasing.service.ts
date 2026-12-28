@@ -51,7 +51,8 @@ function cleanOptional(value: string | null | undefined): string | null {
 }
 
 export async function getPurchasingPageData() {
-  const [orders, catalogItems, locations, suppliers] = await Promise.all([
+  const [orders, catalogItems, locations, suppliers, unitSerials] =
+    await Promise.all([
     prisma.purchaseOrder.findMany({
       orderBy: { createdAt: "desc" },
       include: {
@@ -101,6 +102,9 @@ export async function getPurchasingPageData() {
       select: SUPPLIER_SELECT,
       orderBy: { name: "asc" },
     }),
+    prisma.componentUnit.findMany({
+      select: { serialNumber: true },
+    }),
   ]);
 
   return {
@@ -117,6 +121,7 @@ export async function getPurchasingPageData() {
     })),
     locations,
     suppliers,
+    existingSerials: unitSerials.map((u) => u.serialNumber),
   };
 }
 

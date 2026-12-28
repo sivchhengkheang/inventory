@@ -23,6 +23,7 @@ export default async function PurchasingPage({
       catalogItems={data.catalogItems}
       locations={data.locations}
       suppliers={data.suppliers}
+      existingSerials={data.existingSerials}
       initialSkuId={skuId}
       initialTab={tab === "suppliers" ? "suppliers" : "orders"}
     />
