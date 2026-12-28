@@ -94,7 +94,7 @@ export function ReportsView({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuItem
-                  render={<a href="/api/export?type=inventory" />}
+                  render={<a href="/api/export?type=stock" />}
                   className="text-xs"
                 >
                   Stock Balances CSV
@@ -150,8 +150,14 @@ export function ReportsView({
           },
           {
             label: "Bulk Value",
-            value: formatCurrency(reconciled.bulkHqValue),
-            sublabel: `${reconciled.bulkHqCount} pcs`,
+            value:
+              reconciled.bulkHqCount > 0 && reconciled.bulkHqValue === 0
+                ? "Unpriced"
+                : formatCurrency(reconciled.bulkHqValue),
+            sublabel:
+              reconciled.bulkHqCount > 0 && reconciled.bulkHqValue === 0
+                ? `${reconciled.bulkHqCount} pcs · missing buy cost`
+                : `${reconciled.bulkHqCount} pcs`,
             icon: <Package className="h-3.5 w-3.5" />,
             tone: "sky",
           },
@@ -174,7 +180,7 @@ export function ReportsView({
         ]}
       />
 
-      <TableSection title="Items Valuation" count={skuMatrix.length}>
+      <TableSection title="Items Valuation (Current Snapshot)" count={skuMatrix.length}>
         <Table compact className={gridTableDenseClassName}>
           <TableHeader>
             <TableRow className="h-8.5 bg-transparent">
@@ -184,8 +190,8 @@ export function ReportsView({
               <TableHead className="w-[6%]">Out</TableHead>
               <TableHead className="w-[7%]">Repair</TableHead>
               <TableHead className="w-[7%]">Broken</TableHead>
-              <TableHead className="w-[9%]">Price</TableHead>
-              <TableHead className="w-[9%]">Cost</TableHead>
+              <TableHead className="w-[9%]">Buy Cost</TableHead>
+              <TableHead className="w-[9%]">Sale Price</TableHead>
               <TableHead className="w-[10%]">Profit / Loss</TableHead>
               <TableHead className="w-[12%] text-right">Stock Value</TableHead>
             </TableRow>

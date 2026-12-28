@@ -160,7 +160,6 @@ export async function attachComponentToStationAction(
     );
     revalidatePath(`/schools/${parsed.data.schoolId}`);
     revalidatePath("/inventory");
-    revalidatePath("/components");
     revalidatePath("/");
     const [unit, station] = await Promise.all([
       prisma.componentUnit

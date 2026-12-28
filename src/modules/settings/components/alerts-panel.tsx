@@ -110,7 +110,7 @@ export function AlertsPanel({
             type="button"
             size="sm"
             className="h-8 gap-1.5 px-3 text-xs"
-            disabled={!anyChannelReady || sending}
+            disabled={!anyChannelReady || sending || loadingPreview}
             onClick={() => handleSendAlert(true)}
           >
             {sending ? (

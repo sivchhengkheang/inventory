@@ -32,6 +32,7 @@ export default async function ProductPage({
       brands={data.brands}
       units={data.units}
       segments={data.segments}
+      suppliers={data.suppliers}
       initialTab={tab}
     />
   );

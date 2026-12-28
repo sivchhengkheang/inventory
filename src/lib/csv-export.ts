@@ -1,17 +1,24 @@
 import { computeProfitLoss } from "@/lib/utils";
 import { resolveTicketStage } from "@/modules/service/service-workflow";
 
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+const NUMERIC_VALUE_RE = /^[+-]?\d+(\.\d+)?$/;
+
 export function csvEscape(val: unknown): string {
-  const s = String(val ?? "");
+  const raw = String(val ?? "");
+  const safe =
+    FORMULA_PREFIX_RE.test(raw) && !NUMERIC_VALUE_RE.test(raw)
+      ? `'${raw}`
+      : raw;
   if (
-    s.includes(",") ||
-    s.includes('"') ||
-    s.includes("\n") ||
-    s.includes("\r")
+    safe.includes(",") ||
+    safe.includes('"') ||
+    safe.includes("\n") ||
+    safe.includes("\r")
   ) {
-    return `"${s.replaceAll('"', '""')}"`;
+    return `"${safe.replaceAll('"', '""')}"`;
   }
-  return s;
+  return safe;
 }
 
 export function toCsv(headers: string[], rows: Array<Array<unknown>>): string {
@@ -391,8 +398,8 @@ export function formatComponentUnitsCsv(
       "Allocation Type",
       "Recipient",
       "Funder",
-      "Get In ($)",
-      "Cost Sale ($)",
+      "Buy Cost ($)",
+      "Sale Price ($)",
       "P/L ($)",
       "Warranty End",
       "Received At",
@@ -429,5 +436,89 @@ export function formatComponentUnitsCsv(
         u.remark ?? "",
       ];
     }),
+  );
+}
+
+export interface AuditLogExportRecord {
+  createdAt: Date;
+  entityType: string;
+  entityId: string;
+  action: string;
+  summary: string;
+  reason: string | null;
+  beforeData: unknown;
+  afterData: unknown;
+  performedBy: { name: string; role: string };
+}
+
+export function formatAuditLogsCsv(logs: AuditLogExportRecord[]): string {
+  return toCsv(
+    [
+      "Time",
+      "User",
+      "Role",
+      "Entity",
+      "Entity ID",
+      "Action",
+      "Summary",
+      "Reason",
+      "Before",
+      "After",
+    ],
+    logs.map((log) => [
+      log.createdAt.toISOString(),
+      log.performedBy.name,
+      log.performedBy.role,
+      log.entityType,
+      log.entityId,
+      log.action,
+      log.summary,
+      log.reason ?? "",
+      log.beforeData ? JSON.stringify(log.beforeData) : "",
+      log.afterData ? JSON.stringify(log.afterData) : "",
+    ]),
+  );
+}
+
+export interface SupplierExportRecord {
+  name: string;
+  contactName: string | null;
+  phone: string | null;
+  email: string | null;
+  rmaTerms: string | null;
+  notes: string | null;
+  _count: {
+    purchaseOrders: number;
+    catalogItems: number;
+    components: number;
+  };
+}
+
+export function formatSuppliersCsv(suppliers: SupplierExportRecord[]): string {
+  return toCsv(
+    [
+      "No.",
+      "Supplier",
+      "Contact Person",
+      "Phone",
+      "Email",
+      "Warranty / RMA",
+      "Orders",
+      "Catalog Items",
+      "Units",
+      "Notes",
+    ],
+    suppliers.map((s, idx) => [
+      idx + 1,
+      s.name,
+      s.contactName ?? "",
+      s.phone ?? "",
+      s.email ?? "",
+      s.rmaTerms ?? "",
+      s._count.purchaseOrders,
+      s._count.catalogItems,
+      s._count.components,
+      s.notes ?? "",
+    ]),
   );
 }

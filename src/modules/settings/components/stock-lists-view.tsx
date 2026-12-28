@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useGlobalYear } from "@/components/layout/global-year-provider";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { CustomSegmentDialog } from "@/components/shared/custom-segment-dialog";
 import { EditProductPricesDialog } from "@/components/shared/edit-product-prices-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -93,6 +94,8 @@ export interface StockListItemRow {
   os: string | null;
   specs: string | null;
   serialPrefix: string | null;
+  supplierId?: string | null;
+  supplierName?: string | null;
   hqQuantity: number;
   deployedQuantity: number;
   deployedProfitLoss: number | null;
@@ -134,6 +137,7 @@ interface ItemFormState {
   minStockLevel: string;
   specs: string;
   serialPrefix: string;
+  supplierId: string;
 }
 
 function createInitialItemForm(
@@ -156,6 +160,7 @@ function createInitialItemForm(
       minStockLevel: "5",
       specs: "",
       serialPrefix: "",
+      supplierId: "",
     };
   }
   return {
@@ -170,6 +175,7 @@ function createInitialItemForm(
     minStockLevel: String(item.minStockLevel ?? 5),
     specs: buildItemSpecsValue(item),
     serialPrefix: item.serialPrefix ?? "",
+    supplierId: item.supplierId ?? "",
   };
 }
 
@@ -178,6 +184,7 @@ export function StockListsView({
   categories,
   brands,
   segments = [],
+  suppliers = [],
   initialTab,
 }: {
   items: StockListItemRow[];
@@ -185,9 +192,11 @@ export function StockListsView({
   brands: StockListLookupRow[];
   units?: StockListLookupRow[];
   segments?: DeploymentSegmentRecord[];
+  suppliers?: Array<{ id: string; name: string; phone: string | null }>;
   initialTab?: string;
 }) {
   const router = useRouter();
+  const { canManageInventory } = useStaffRole();
   const [pending, startTransition] = useTransition();
   const { selectedYear, setSelectedYear } = useGlobalYear();
 
@@ -363,6 +372,7 @@ export function StockListsView({
         itemForm.trackingMode === "SERIALIZED"
           ? itemForm.serialPrefix || null
           : null,
+      supplierId: itemForm.supplierId || null,
     };
 
     startTransition(async () => {
@@ -457,12 +467,30 @@ export function StockListsView({
 
       <Tabs
         value={activeTab}
-        onValueChange={(next) => setActiveTab(next as TabKey)}
+        onValueChange={(next) => {
+          const tab = next as TabKey;
+          setActiveTab(tab);
+          if (typeof window !== "undefined") {
+            const url = new URL(window.location.href);
+            if (tab === "items") url.searchParams.delete("tab");
+            else url.searchParams.set("tab", tab);
+            window.history.replaceState(null, "", url.toString());
+          }
+        }}
         className="space-y-3"
       >
         <ResponsiveFilterTabs
           value={activeTab}
-          onValueChange={(next) => setActiveTab(next as TabKey)}
+          onValueChange={(next) => {
+          const tab = next as TabKey;
+          setActiveTab(tab);
+          if (typeof window !== "undefined") {
+            const url = new URL(window.location.href);
+            if (tab === "items") url.searchParams.delete("tab");
+            else url.searchParams.set("tab", tab);
+            window.history.replaceState(null, "", url.toString());
+          }
+        }}
           mobilePrefix="Section"
           ariaLabel="Product section"
           className="sm:hidden"
@@ -511,6 +539,12 @@ export function StockListsView({
                     type="button"
                     size="sm"
                     className="h-8 w-full rounded-lg px-3 text-xs font-medium shadow-xs sm:w-auto"
+                    disabled={!canManageInventory}
+                    title={
+                      !canManageInventory
+                        ? "Admin or Warehouse role required"
+                        : undefined
+                    }
                     onClick={openNewItemDialog}
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -655,14 +689,14 @@ export function StockListsView({
                         <TableHead className="w-[16%]">Category</TableHead>
                         <TableHead className="w-[9%]">Specs</TableHead>
                         <SortableTableHead
-                          label="Price"
+                          label="Buy Cost"
                           active={itemSortField === "price"}
                           direction={itemSortDir}
                           onSort={() => toggleItemSort("price")}
                           className="w-[10%]"
                         />
                         <SortableTableHead
-                          label="Cost"
+                          label="Sale Price"
                           active={itemSortField === "cost"}
                           direction={itemSortDir}
                           onSort={() => toggleItemSort("cost")}
@@ -670,7 +704,7 @@ export function StockListsView({
                         />
                         <TableHead
                           className="w-[10%] whitespace-nowrap"
-                          title="Profit / Loss (Cost - Price)"
+                          title="Profit / Loss (Sale Price - Buy Cost)"
                         >
                           P/L
                         </TableHead>
@@ -1004,8 +1038,11 @@ export function StockListsView({
           <form onSubmit={handleSaveItem} className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label className="text-xs">Item Name</Label>
+                <Label htmlFor="product-item-name" className="text-xs">
+                  Item Name *
+                </Label>
                 <Input
+                  id="product-item-name"
                   required
                   value={itemForm.name}
                   onChange={(e) =>
@@ -1048,7 +1085,7 @@ export function StockListsView({
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Price (Get In $)</Label>
+                <Label className="text-xs">Buy Cost ($)</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -1130,6 +1167,26 @@ export function StockListsView({
                   />
                 </div>
               ) : null}
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs">
+                Default Supplier{" "}
+                <span className="font-normal text-slate-400">(optional)</span>
+              </Label>
+              <StyledSelect
+                value={itemForm.supplierId}
+                onValueChange={(val) =>
+                  setItemForm((f) => ({ ...f, supplierId: val }))
+                }
+                options={[
+                  { value: "", label: "No default supplier" },
+                  ...suppliers.map((s) => ({
+                    value: s.id,
+                    label: s.phone ? `${s.name} (${s.phone})` : s.name,
+                  })),
+                ]}
+              />
             </div>
 
             <div className="flex justify-end gap-2 pt-1">

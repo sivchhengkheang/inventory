@@ -37,6 +37,7 @@ export const attachComponentToStationSchema = z.object({
 
 export const updateFunderContactsSchema = z.object({
   funderId: z.string().min(1),
+  name: z.string().trim().min(2, "Funder name required").max(120).optional(),
   organization: z.string().trim().max(120).optional().nullable(),
   phone: z.string().trim().max(40).optional().nullable(),
   email: z

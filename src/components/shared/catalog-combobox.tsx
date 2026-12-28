@@ -28,6 +28,7 @@ interface CatalogComboboxProps {
   placeholder?: string;
   searchPlaceholder?: string;
   onCreateNew?: (label: string) => Promise<ComboboxOption | null>;
+  onOpenCreateModal?: (prefill: string) => void;
   autoFocus?: boolean;
   triggerRef?: RefObject<HTMLButtonElement | null>;
   disabled?: boolean;
@@ -43,6 +44,7 @@ export function CatalogCombobox({
   placeholder = "Select...",
   searchPlaceholder,
   onCreateNew,
+  onOpenCreateModal,
   autoFocus,
   triggerRef,
   disabled,
@@ -97,6 +99,12 @@ export function CatalogCombobox({
   }
 
   function openDirectlyInCreateMode() {
+    if (onOpenCreateModal) {
+      setOpen(false);
+      setSearch("");
+      onOpenCreateModal("");
+      return;
+    }
     setOpen(true);
     setSearch("");
     setCreateError("");
@@ -108,6 +116,12 @@ export function CatalogCombobox({
   }
 
   function startInlineCreate(prefill = "") {
+    if (onOpenCreateModal) {
+      setOpen(false);
+      setSearch("");
+      onOpenCreateModal(prefill);
+      return;
+    }
     setCreatingMode(true);
     setCreateError("");
     setNewLabel(prefill);
@@ -170,8 +184,12 @@ export function CatalogCombobox({
       if (target) {
         onValueChange(target.value);
         setOpen(false);
-      } else if (onCreateNew && trimmedSearch && !searchHasExactMatch) {
-        void submitCreate(trimmedSearch);
+      } else if (trimmedSearch && !searchHasExactMatch) {
+        if (onOpenCreateModal) {
+          startInlineCreate(trimmedSearch);
+        } else if (onCreateNew) {
+          void submitCreate(trimmedSearch);
+        }
       }
     } else if (e.key === "Escape") {
       e.preventDefault();
@@ -288,7 +306,7 @@ export function CatalogCombobox({
               </div>
 
               {/* Inline Create Section */}
-              {onCreateNew ? (
+              {onCreateNew || onOpenCreateModal ? (
                 <div className="mt-1 border-t border-slate-100 pt-1.5">
                   {creatingMode ? (
                     <div className="space-y-1.5 rounded-lg bg-slate-50 p-2">
@@ -333,7 +351,13 @@ export function CatalogCombobox({
                       {trimmedSearch && !searchHasExactMatch ? (
                         <button
                           type="button"
-                          onClick={() => void submitCreate(trimmedSearch)}
+                          onClick={() => {
+                            if (onOpenCreateModal) {
+                              startInlineCreate(trimmedSearch);
+                            } else {
+                              void submitCreate(trimmedSearch);
+                            }
+                          }}
                           disabled={saving}
                           className="flex w-full items-center gap-1.5 rounded-lg bg-sky-50 px-2.5 py-1.5 text-left text-xs font-medium text-sky-700 hover:bg-sky-100"
                         >
@@ -364,7 +388,7 @@ export function CatalogCombobox({
         </Popover.Portal>
       </Popover.Root>
 
-      {onCreateNew ? (
+      {onCreateNew || onOpenCreateModal ? (
         <Button
           type="button"
           variant="outline"

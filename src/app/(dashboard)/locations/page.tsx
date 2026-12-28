@@ -8,13 +8,13 @@ export const dynamic = "force-dynamic";
 export default async function LocationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; create?: string }>;
 }) {
   if (!isDatabaseConfigured()) {
     return <DbSetupBanner />;
   }
 
-  const [{ tab }, data] = await Promise.all([
+  const [{ tab, create }, data] = await Promise.all([
     searchParams,
     listStockListsData(),
   ]);
@@ -24,6 +24,7 @@ export default async function LocationsPage({
       locations={data.locations}
       locationTypes={data.locationTypes}
       initialTab={tab}
+      initialCreate={create}
     />
   );
 }

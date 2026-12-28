@@ -22,6 +22,7 @@ export const createCatalogItemSchema = z.object({
   unitCost: z.string().trim().optional().nullable(),
   unitPrice: z.string().trim().optional().nullable(),
   saleCost: unitPriceFieldSchema.optional(),
+  supplierId: z.string().trim().max(64).optional().nullable(),
   model: z.string().trim().max(100).optional().nullable(),
   cpu: z.string().trim().max(100).optional().nullable(),
   ram: z.string().trim().max(60).optional().nullable(),

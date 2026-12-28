@@ -365,8 +365,17 @@ export function LookupTabPanel({
                                   ? "text-slate-400 hover:bg-red-50 hover:text-red-600"
                                   : "text-slate-300 hover:bg-slate-100 hover:text-slate-500",
                               )}
-                              disabled={pending}
-                              onClick={() => handleDelete(row)}
+                              disabled={pending || !row.canDelete}
+                              onClick={() => {
+                                if (!row.canDelete) return;
+                                if (
+                                  window.confirm(
+                                    `Delete "${row.label}"? This cannot be undone.`,
+                                  )
+                                ) {
+                                  handleDelete(row);
+                                }
+                              }}
                               aria-label={`Delete ${row.label}`}
                               title={
                                 row.isCore
@@ -397,8 +406,11 @@ export function LookupTabPanel({
           </DialogHeader>
           <form onSubmit={handleAdd} className="space-y-3">
             <div className="space-y-1">
-              <Label className="text-xs">{singularLabel} Name</Label>
+              <Label htmlFor={`new-lookup-${kind}`} className="text-xs">
+                {singularLabel} Name *
+              </Label>
               <Input
+                id={`new-lookup-${kind}`}
                 autoFocus
                 required
                 value={newLabel}

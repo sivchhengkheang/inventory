@@ -269,7 +269,7 @@ function CustomSegmentDialogInner({
           </div>
         ) : (
           <div className="flex items-end pb-1 text-[11px] text-slate-500">
-            Picks 1+ units from stock using the product&apos;s Sale Cost.
+            Picks 1+ units from stock using the product&apos;s Sale Price.
           </div>
         )}
       </div>

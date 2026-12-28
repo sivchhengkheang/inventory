@@ -61,8 +61,26 @@ export interface ServiceTicketDetailData {
     status: string;
     warrantyStart: Date | string | null;
     warrantyEnd: Date | string | null;
-    item: { name: string };
+    item: {
+      name: string;
+      supplier?: {
+        id: string;
+        name: string;
+        contactName?: string | null;
+        phone?: string | null;
+        email?: string | null;
+        rmaTerms?: string | null;
+      } | null;
+    };
     funder: { name: string; phone?: string | null } | null;
+    supplier?: {
+      id: string;
+      name: string;
+      contactName?: string | null;
+      phone?: string | null;
+      email?: string | null;
+      rmaTerms?: string | null;
+    } | null;
     deployment?: {
       id: string;
       deploymentNo: string;

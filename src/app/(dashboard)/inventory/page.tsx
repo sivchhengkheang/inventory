@@ -18,7 +18,7 @@ export default async function InventoryPage({
 }) {
   const { tab, category, status, lowStock } = await searchParams;
   if (tab === "stock-in") redirect("/inventory/stock-in");
-  if (tab === "ledger") redirect("/inventory/ledger");
+  if (tab === "ledger") redirect("/audit-log?tab=movements");
   if (tab === "adjust") redirect("/inventory/adjust");
 
   if (!isDatabaseConfigured()) {

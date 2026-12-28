@@ -8,13 +8,13 @@ export const dynamic = "force-dynamic";
 export default async function PurchasingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ skuId?: string }>;
+  searchParams: Promise<{ skuId?: string; tab?: string }>;
 }) {
   if (!isDatabaseConfigured()) {
     return <DbSetupBanner />;
   }
 
-  const { skuId } = await searchParams;
+  const { skuId, tab } = await searchParams;
   const data = await getPurchasingPageData();
 
   return (
@@ -23,7 +23,9 @@ export default async function PurchasingPage({
       catalogItems={data.catalogItems}
       locations={data.locations}
       suppliers={data.suppliers}
+      existingSerials={data.existingSerials}
       initialSkuId={skuId}
+      initialTab={tab === "suppliers" ? "suppliers" : "orders"}
     />
   );
 }

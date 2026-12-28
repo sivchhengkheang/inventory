@@ -19,31 +19,33 @@ export default async function DashboardLayout({
 
   if (isDatabaseConfigured()) {
     try {
-      const [
-        ticketCount,
-        deployments,
-        tickets,
-        orders,
-        movements,
-        catalogItems,
-      ] = await Promise.all([
+      const [ticketCount, yearRows] = await Promise.all([
         prisma.serviceTicket.count({
           where: { status: { not: TicketStatus.CLOSED } },
         }),
-        prisma.deployment.findMany({ select: { handoverDate: true } }),
-        prisma.serviceTicket.findMany({ select: { collectedAt: true } }),
-        prisma.purchaseOrder.findMany({ select: { orderDate: true } }),
-        prisma.stockMovement.findMany({ select: { createdAt: true } }),
-        prisma.itemCatalog.findMany({ select: { createdAt: true } }),
+        prisma.$queryRaw<Array<{ yr: number | null }>>`
+          SELECT DISTINCT EXTRACT(YEAR FROM d)::int AS yr
+          FROM (
+            SELECT "handoverDate" AS d FROM "Deployment"
+            UNION ALL
+            SELECT "collectedAt" AS d FROM "ServiceTicket"
+            UNION ALL
+            SELECT "orderDate" AS d FROM "PurchaseOrder"
+            UNION ALL
+            SELECT "createdAt" AS d FROM "StockMovement"
+            UNION ALL
+            SELECT "createdAt" AS d FROM "ItemCatalog"
+          ) t
+          WHERE d IS NOT NULL
+        `,
       ]);
       openTicketsCount = ticketCount;
-      availableYears = collectAvailableYears([
-        ...deployments.map((d) => d.handoverDate),
-        ...tickets.map((t) => t.collectedAt),
-        ...orders.map((o) => o.orderDate),
-        ...movements.map((m) => m.createdAt),
-        ...catalogItems.map((i) => i.createdAt),
-      ]);
+      availableYears = collectAvailableYears(
+        yearRows
+          .map((r) => r.yr)
+          .filter((yr): yr is number => typeof yr === "number" && Number.isFinite(yr))
+          .map((yr) => new Date(Date.UTC(yr, 0, 1))),
+      );
     } catch {
       openTicketsCount = 0;
       availableYears = collectAvailableYears([]);

@@ -117,7 +117,7 @@ import { createSchoolLabAction } from "@/modules/parties/parties.actions";
 const WIZARD_STEPS = [
   { id: 1, title: "Send To" },
   { id: 2, title: "Pick Items" },
-  { id: 3, title: "Check List" },
+  { id: 3, title: "Pricing & Total" },
   { id: 4, title: "Sign & Save" },
 ];
 
@@ -1675,7 +1675,7 @@ export function NewDeploymentForm({
       for (const { row } of individualProductRows) {
         const check = normalizePriceDraft(getRowSaleCostDraft(row));
         if (!check.valid) {
-          toast.error(`Invalid Sale Cost for "${row.name}"`);
+          toast.error(`Invalid Sale Price for "${row.name}"`);
           return;
         }
       }
@@ -1782,7 +1782,7 @@ export function NewDeploymentForm({
     for (const { row } of individualProductRows) {
       const check = normalizePriceDraft(getRowSaleCostDraft(row));
       if (!check.valid) {
-        toast.error(`Invalid Sale Cost for "${row.name}"`);
+        toast.error(`Invalid Sale Price for "${row.name}"`);
         return;
       }
       if (check.normalized !== null || row.defaultSaleCost !== null) {
@@ -2455,7 +2455,7 @@ export function NewDeploymentForm({
                     <Input
                       type="number"
                       min={1}
-                      max={200}
+                      max={2000}
                       value={setCountDraft}
                       onChange={(e) => setSetCountDraft(e.target.value)}
                       className="h-8 w-20 bg-white text-right font-mono text-xs"
@@ -2640,7 +2640,7 @@ export function NewDeploymentForm({
                     <Input
                       type="number"
                       min={1}
-                      max={200}
+                      max={2000}
                       value={serverSetCountDraft}
                       onChange={(e) => setServerSetCountDraft(e.target.value)}
                       className="h-8 w-20 bg-white text-right font-mono text-xs"
@@ -2851,7 +2851,7 @@ export function NewDeploymentForm({
                       <Input
                         type="number"
                         min={1}
-                        max={200}
+                        max={2000}
                         value={customSetCounts[seg.id] ?? "1"}
                         onChange={(e) =>
                           setCustomSetCounts((prev) => ({
@@ -3203,7 +3203,7 @@ export function NewDeploymentForm({
                 </div>
               </div>
               <div className="border-l border-slate-200/75 px-4 py-3 lg:border-l-0">
-                <p className="text-[11px] font-medium text-slate-500">Get In</p>
+                <p className="text-[11px] font-medium text-slate-500">Buy Cost</p>
                 <p className="mt-0.5 text-base font-semibold tabular-nums text-slate-900">
                   {totalBuyValue > 0 ? formatCurrency(totalBuyValue) : "—"}
                 </p>
@@ -3242,7 +3242,7 @@ export function NewDeploymentForm({
                   <TableRow className="h-8.5 bg-transparent">
                     <TableHead className="w-[34%]">Product</TableHead>
                     <TableHead className="w-[9%]">Qty</TableHead>
-                    <TableHead className="w-[13%]">Get In</TableHead>
+                    <TableHead className="w-[13%]">Buy Cost</TableHead>
                     <TableHead className="w-[16%]">Sale $</TableHead>
                     <TableHead className="w-[13%]">P / L</TableHead>
                     <TableHead className="w-[15%] text-right">Total</TableHead>
@@ -3680,7 +3680,7 @@ export function NewDeploymentForm({
                         createdReceipt ? "text-slate-900" : "text-slate-500",
                       )}
                     >
-                      Confirm Deliver · {sendTypeMeta.signStepTitle}
+                      Confirm Delivery · {sendTypeMeta.signStepTitle}
                       {createdReceipt?.signedBy ? (
                         <span className="ml-2 font-normal text-emerald-700">
                           · Signed by {createdReceipt.signedBy}
@@ -3754,7 +3754,7 @@ export function NewDeploymentForm({
                       onClick={handleConfirmDeliverySign}
                     >
                       <FileCheck2 className="h-3.5 w-3.5" />
-                      {pending ? "Confirming..." : "Confirm Deliver"}
+                      {pending ? "Confirming..." : "Confirm Delivery"}
                     </Button>
                   </div>
                 ) : null}

@@ -245,8 +245,8 @@ export function CommandSearch({
               <button
                 type="button"
                 onClick={handleOpenScanner}
-                aria-label="Scan barcode or QR"
-                title="Scan barcode or QR"
+                aria-label="Scan barcode, QR, or upload image"
+                title="Scan or upload barcode / QR"
                 className="flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-[#021C3C]"
               >
                 <ScanBarcode className="h-4 w-4" />

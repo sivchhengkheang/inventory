@@ -26,7 +26,6 @@ function revalidateStockSettingPaths() {
   revalidatePath("/locations");
   revalidatePath("/inventory");
   revalidatePath("/inventory/stock-in");
-  revalidatePath("/catalog");
   revalidatePath("/schools");
   revalidatePath("/deployments");
   revalidatePath("/deployments/new");

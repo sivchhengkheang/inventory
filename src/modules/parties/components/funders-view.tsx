@@ -78,6 +78,7 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
   >(null);
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [editingFunder, setEditingFunder] = useState<FunderRow | null>(null);
+  const [editName, setEditName] = useState("");
   const [editOrg, setEditOrg] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editEmail, setEditEmail] = useState("");
@@ -98,6 +99,7 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
 
   function openEditFunder(f: FunderRow) {
     setEditingFunder(f);
+    setEditName(f.name);
     setEditOrg(f.organization ?? "");
     setEditPhone(f.phone ?? "");
     setEditEmail(f.email ?? "");
@@ -106,9 +108,14 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
   function handleSaveFunderEdit(e: FormEvent) {
     e.preventDefault();
     if (!editingFunder) return;
+    if (editName.trim().length < 2) {
+      toast.error("Funder name must be at least 2 characters");
+      return;
+    }
     startTransition(async () => {
       const res = await updateFunderContactsAction({
         funderId: editingFunder.id,
+        name: editName.trim(),
         organization: editOrg,
         phone: editPhone,
         email: editEmail,
@@ -117,7 +124,7 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
         toast.error(res.error);
         return;
       }
-      toast.success(`Updated ${editingFunder.name} contacts`);
+      toast.success(`Updated ${editName.trim()} contacts`);
       setEditingFunder(null);
       router.refresh();
     });
@@ -466,8 +473,24 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
           </DialogHeader>
           <form onSubmit={handleSaveFunderEdit} className="space-y-3">
             <div className="space-y-1">
-              <Label className="text-xs">Organization</Label>
+              <Label htmlFor="edit-funder-name" className="text-xs">
+                Name *
+              </Label>
               <Input
+                id="edit-funder-name"
+                required
+                minLength={2}
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="h-9 text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="edit-funder-org" className="text-xs">
+                Organization
+              </Label>
+              <Input
+                id="edit-funder-org"
                 value={editOrg}
                 onChange={(e) => setEditOrg(e.target.value)}
                 className="h-9 text-xs"
@@ -475,16 +498,22 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label className="text-xs">Phone</Label>
+                <Label htmlFor="edit-funder-phone" className="text-xs">
+                  Phone
+                </Label>
                 <Input
+                  id="edit-funder-phone"
                   value={editPhone}
                   onChange={(e) => setEditPhone(e.target.value)}
                   className="h-9 text-xs"
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Email</Label>
+                <Label htmlFor="edit-funder-email" className="text-xs">
+                  Email
+                </Label>
                 <Input
+                  id="edit-funder-email"
                   type="email"
                   value={editEmail}
                   onChange={(e) => setEditEmail(e.target.value)}

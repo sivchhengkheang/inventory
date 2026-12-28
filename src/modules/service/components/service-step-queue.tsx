@@ -279,7 +279,7 @@ export function ServiceStepQueue({
                 <Input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search ticket, S/N, or owner..."
+                  placeholder="Search ticket or S/N..."
                   className="h-8 bg-white pl-8 pr-7 font-mono text-xs"
                 />
                 {query ? (
@@ -496,6 +496,41 @@ export function ServiceStepQueue({
                     <span className="font-medium text-slate-500">Problem:</span>{" "}
                     {activeTicket.reportedIssue}
                   </p>
+                  {(() => {
+                    const sup =
+                      activeTicket.componentUnit.supplier ??
+                      activeTicket.componentUnit.item.supplier ??
+                      null;
+                    if (!sup) return null;
+                    return (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600">
+                        <span>
+                          <span className="font-medium text-slate-500">
+                            Supplier:
+                          </span>{" "}
+                          <Link
+                            href="/purchasing?tab=suppliers"
+                            className="font-medium text-sky-700 hover:underline"
+                          >
+                            {sup.name}
+                          </Link>
+                        </span>
+                        {sup.phone ? (
+                          <a
+                            href={`tel:${sup.phone.replace(/\s+/g, "")}`}
+                            className="font-mono text-slate-600 hover:text-sky-700 hover:underline"
+                          >
+                            {sup.phone}
+                          </a>
+                        ) : null}
+                        {sup.rmaTerms ? (
+                          <span className="text-slate-500">
+                            RMA: {sup.rmaTerms}
+                          </span>
+                        ) : null}
+                      </div>
+                    );
+                  })()}
                   {activeTicket.inspectionNotes && stage !== "INSPECT" ? (
                     <p className="text-slate-600">
                       <span className="font-medium text-slate-500">

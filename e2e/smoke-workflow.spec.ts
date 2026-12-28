@@ -96,7 +96,7 @@ test.describe("Core Stock -> Deploy -> Service lifecycle", () => {
   }) => {
     test.setTimeout(90_000);
     // 1. Stock In a uniquely prefixed Mini PC unit
-    await page.goto("/inventory/stock-in");
+    await page.goto("/inventory/stock-in", { waitUntil: "networkidle" });
     await page.getByTestId("stock-in-item-combobox").click();
     await page
       .locator('[role="dialog"], [data-base-ui-portal], body')
@@ -121,8 +121,10 @@ test.describe("Core Stock -> Deploy -> Service lifecycle", () => {
     await expect(page.getByRole("heading", { name: fullSerial })).toBeVisible();
 
     // 2. Deploy via Unique Partner mode + confirm delivery sign-off with proof photo
-    await page.goto("/deployments/new");
-    await page.getByRole("button", { name: "Partner", exact: true }).click();
+    await page.goto("/deployments/new", { waitUntil: "networkidle" });
+    const partnerBtn = page.getByRole("button", { name: "Partner", exact: true });
+    await partnerBtn.click();
+    await expect(partnerBtn).toHaveClass(/bg-slate-900/);
     await page.getByPlaceholder("Person or group name").fill(`E2E Partner ${runId}`);
     await page.getByRole("button", { name: "Next", exact: true }).click();
 
@@ -147,16 +149,14 @@ test.describe("Core Stock -> Deploy -> Service lifecycle", () => {
       mimeType: "image/png",
       buffer: TINY_PNG,
     });
-    await page.getByRole("button", { name: /Confirm Sign/i }).click();
+    await page.getByRole("button", { name: /Confirm Delivery/i }).click();
     await expect(
       page.getByText(/Confirmed delivered & signed by Sokha Partner/i),
     ).toBeVisible();
 
     // 3. Receive into Service
-    await page.goto("/service/new");
-    const searchInput = page.getByPlaceholder(
-      "Pick or search serial number, school...",
-    );
+    await page.goto("/service/new", { waitUntil: "networkidle" });
+    const searchInput = page.getByPlaceholder("Search S/N or school...");
     await searchInput.click();
     await searchInput.fill(fullSerial);
     await page.getByRole("button", { name: new RegExp(fullSerial) }).first().click();

@@ -165,6 +165,18 @@ export async function stockIn(
       });
       if (!item) throw new Error("Product not found");
 
+      const requestedSupplierId = input.supplierId?.trim() || null;
+      const resolvedSupplierId = requestedSupplierId || item.supplierId || null;
+      if (requestedSupplierId) {
+        const sup = await tx.supplier.findUnique({
+          where: { id: requestedSupplierId },
+          select: { id: true },
+        });
+        if (!sup) {
+          throw new Error("Selected supplier could not be found");
+        }
+      }
+
       const unitCost = input.unitCost ? input.unitCost : item.unitCost;
       const hasIncomingPrice =
         input.unitPrice !== undefined &&
@@ -268,6 +280,7 @@ export async function stockIn(
           remark: input.remark || null,
           status: ComponentStatus.IN_STOCK,
           locationId: input.locationId,
+          supplierId: resolvedSupplierId,
           unitCost,
           purchasePrice: incomingBuyPrice,
           saleCost: incomingSaleCost,
@@ -705,7 +718,7 @@ export async function listStockMovements(dateFilter?: {
 }
 
 export async function getStockInFormData() {
-  const [balances, items, locations, existingSerialRows, lookups] =
+  const [balances, items, locations, existingSerialRows, lookups, suppliers] =
     await Promise.all([
       prisma.stockBalance.findMany({
         where: { quantity: { gt: 0 } },
@@ -731,6 +744,7 @@ export async function getStockInFormData() {
           os: true,
           specs: true,
           serialPrefix: true,
+          supplierId: true,
         },
         orderBy: { name: "asc" },
       }),
@@ -747,6 +761,10 @@ export async function getStockInFormData() {
       prisma.catalogLookup.findMany({
         orderBy: { label: "asc" },
       }),
+      prisma.supplier.findMany({
+        select: { id: true, name: true, contactName: true, phone: true },
+        orderBy: { name: "asc" },
+      }),
     ]);
 
   return {
@@ -758,6 +776,7 @@ export async function getStockInFormData() {
       saleCost: i.saleCost ? i.saleCost.toString() : null,
     })),
     locations,
+    suppliers,
     existingSerials: existingSerialRows.map((u) => u.serialNumber),
     lookups: {
       categories: lookups.filter((l) => l.kind === LookupKind.CATEGORY),
@@ -1056,10 +1075,33 @@ export async function returnComponentToStock(
 }
 
 const COMPONENT_DETAIL_INCLUDE = {
-  item: true,
+  item: {
+    include: {
+      supplier: {
+        select: {
+          id: true,
+          name: true,
+          contactName: true,
+          phone: true,
+          email: true,
+          rmaTerms: true,
+        },
+      },
+    },
+  },
   location: { include: { school: true } },
   station: true,
   funder: true,
+  supplier: {
+    select: {
+      id: true,
+      name: true,
+      contactName: true,
+      phone: true,
+      email: true,
+      rmaTerms: true,
+    },
+  },
   deployment: true,
   movements: {
     include: {

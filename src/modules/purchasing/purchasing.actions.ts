@@ -6,15 +6,19 @@ import { actionErr, actionOk, type ActionResult } from "@/lib/action-result";
 import { requireStaffAction } from "@/lib/auth";
 import { notifyTelegramEvent } from "@/lib/telegram-events";
 import {
+  cancelPurchaseOrderSchema,
   createInlineSupplierSchema,
   createPurchaseOrderSchema,
+  deleteSupplierSchema,
   receivePurchaseOrderSchema,
+  updateSupplierSchema,
 } from "@/modules/purchasing/purchasing.schema";
 import * as purchasingService from "@/modules/purchasing/purchasing.service";
+import type { SupplierSummary } from "@/modules/purchasing/purchasing.service";
 
 export async function createInlineSupplierAction(
-  raw: unknown
-): Promise<ActionResult<{ id: string; name: string; phone: string | null }>> {
+  raw: unknown,
+): Promise<ActionResult<SupplierSummary>> {
   try {
     const staff = await requireStaffAction([
       StaffRole.ADMIN,
@@ -23,12 +27,12 @@ export async function createInlineSupplierAction(
     const parsed = createInlineSupplierSchema.safeParse(raw);
     if (!parsed.success) {
       return actionErr(
-        parsed.error.issues[0]?.message ?? "Invalid supplier name"
+        parsed.error.issues[0]?.message ?? "Invalid supplier details",
       );
     }
     const created = await purchasingService.createInlineSupplier(
-      parsed.data.name,
-      staff.id
+      parsed.data,
+      staff.id,
     );
     revalidatePath("/purchasing");
     revalidatePath("/audit-log");
@@ -38,8 +42,60 @@ export async function createInlineSupplierAction(
   }
 }
 
+export async function updateSupplierAction(
+  raw: unknown,
+): Promise<ActionResult<SupplierSummary>> {
+  try {
+    const staff = await requireStaffAction([
+      StaffRole.ADMIN,
+      StaffRole.WAREHOUSE,
+    ]);
+    const parsed = updateSupplierSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(
+        parsed.error.issues[0]?.message ?? "Invalid supplier details",
+      );
+    }
+    const updated = await purchasingService.updateSupplier(
+      parsed.data,
+      staff.id,
+    );
+    revalidatePath("/purchasing");
+    revalidatePath("/audit-log");
+    return actionOk(updated);
+  } catch (err) {
+    return actionErr(err);
+  }
+}
+
+export async function deleteSupplierAction(
+  raw: unknown,
+): Promise<ActionResult<{ id: string; name: string }>> {
+  try {
+    const staff = await requireStaffAction([
+      StaffRole.ADMIN,
+      StaffRole.WAREHOUSE,
+    ]);
+    const parsed = deleteSupplierSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(
+        parsed.error.issues[0]?.message ?? "Invalid supplier ID",
+      );
+    }
+    const deleted = await purchasingService.deleteSupplier(
+      parsed.data.id,
+      staff.id,
+    );
+    revalidatePath("/purchasing");
+    revalidatePath("/audit-log");
+    return actionOk(deleted);
+  } catch (err) {
+    return actionErr(err);
+  }
+}
+
 export async function createPurchaseOrderAction(
-  raw: unknown
+  raw: unknown,
 ): Promise<ActionResult<{ poNumber: string }>> {
   try {
     const staff = await requireStaffAction([
@@ -52,7 +108,7 @@ export async function createPurchaseOrderAction(
     }
     const created = await purchasingService.createPurchaseOrder(
       parsed.data,
-      staff.id
+      staff.id,
     );
     revalidatePath("/purchasing");
     revalidatePath("/audit-log");
@@ -78,7 +134,7 @@ export async function createPurchaseOrderAction(
 }
 
 export async function receivePurchaseOrderItemAction(
-  raw: unknown
+  raw: unknown,
 ): Promise<ActionResult<{ poNumber: string; received: number; status: string }>> {
   try {
     const staff = await requireStaffAction([
@@ -87,16 +143,16 @@ export async function receivePurchaseOrderItemAction(
     ]);
     const parsed = receivePurchaseOrderSchema.safeParse(raw);
     if (!parsed.success) {
-      return actionErr(parsed.error.issues[0]?.message ?? "Invalid receive input");
+      return actionErr(
+        parsed.error.issues[0]?.message ?? "Invalid receive input",
+      );
     }
     const res = await purchasingService.receivePurchaseOrderItem(
       parsed.data,
-      staff.id
+      staff.id,
     );
     revalidatePath("/purchasing");
     revalidatePath("/inventory");
-    revalidatePath("/inventory/ledger");
-    revalidatePath("/components");
     revalidatePath("/reports");
     revalidatePath("/audit-log");
     revalidatePath("/");
@@ -118,6 +174,43 @@ export async function receivePurchaseOrderItemAction(
         },
         { label: "Status", value: statusText },
       ],
+      actor: staff,
+      path: "/purchasing",
+    });
+    return actionOk(res);
+  } catch (err) {
+    return actionErr(err);
+  }
+}
+
+export async function cancelPurchaseOrderAction(
+  raw: unknown,
+): Promise<ActionResult<{ poNumber: string; status: string }>> {
+  try {
+    const staff = await requireStaffAction([
+      StaffRole.ADMIN,
+      StaffRole.WAREHOUSE,
+    ]);
+    const parsed = cancelPurchaseOrderSchema.safeParse(raw);
+    if (!parsed.success) {
+      return actionErr(
+        parsed.error.issues[0]?.message ?? "Invalid cancel request",
+      );
+    }
+    const res = await purchasingService.cancelPurchaseOrder(
+      parsed.data,
+      staff.id,
+    );
+    revalidatePath("/purchasing");
+    revalidatePath("/audit-log");
+    notifyTelegramEvent({
+      category: "Purchasing",
+      action: "Purchase Order Cancelled",
+      code: res.poNumber,
+      summary: `Cancelled order ${res.poNumber}`,
+      fields: parsed.data.reason
+        ? [{ label: "Reason", value: parsed.data.reason }]
+        : [],
       actor: staff,
       path: "/purchasing",
     });

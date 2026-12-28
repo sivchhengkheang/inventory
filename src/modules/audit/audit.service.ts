@@ -34,6 +34,7 @@ export async function listAuditLogs(filters?: {
   entityType?: string;
   q?: string;
   limit?: number;
+  dateFilter?: { gte?: Date; lte?: Date };
 }) {
   const entityType = filters?.entityType?.trim();
   const q = filters?.q?.trim();
@@ -41,6 +42,7 @@ export async function listAuditLogs(filters?: {
   return prisma.auditLog.findMany({
     where: {
       ...(entityType && entityType !== "ALL" ? { entityType } : {}),
+      ...(filters?.dateFilter ? { createdAt: filters.dateFilter } : {}),
       ...(q
         ? {
             OR: [

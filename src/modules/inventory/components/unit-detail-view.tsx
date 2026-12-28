@@ -56,9 +56,16 @@ export function UnitDetailView({
     }),
   );
 
-  const displayPrice =
-    unit.deployment?.unitPrice?.toString() ??
+  const buyCost =
+    unit.purchasePrice?.toString() ??
+    unit.unitCost?.toString() ??
     unit.item.unitPrice?.toString() ??
+    null;
+
+  const salePrice =
+    unit.saleCost?.toString() ??
+    unit.deployment?.unitPrice?.toString() ??
+    unit.item.saleCost?.toString() ??
     null;
 
   const recipientLabel = unit.deployment
@@ -72,6 +79,9 @@ export function UnitDetailView({
   const locationLabel = unit.location.school
     ? `${unit.location.school.name} · ${unit.location.name}`
     : unit.location.name;
+
+  const supplier = unit.supplier ?? unit.item.supplier ?? null;
+  const supplierFromItemDefault = !unit.supplier && Boolean(unit.item.supplier);
 
   return (
     <div className="space-y-4">
@@ -204,7 +214,10 @@ export function UnitDetailView({
               <p className="text-[11px] font-medium text-slate-400">Order</p>
               <div className="mt-0.5">
                 {unit.deployment ? (
-                  <CodePill className="text-[11.5px]">
+                  <CodePill
+                    href={`/deployments?q=${encodeURIComponent(unit.deployment.deploymentNo)}`}
+                    className="text-[11.5px]"
+                  >
                     {unit.deployment.deploymentNo}
                   </CodePill>
                 ) : (
@@ -214,15 +227,48 @@ export function UnitDetailView({
             </div>
 
             <div>
-              <p className="text-[11px] font-medium text-slate-400">Price</p>
+              <p className="text-[11px] font-medium text-slate-400">
+                Buy Cost / Sale Price
+              </p>
               <p className="mt-0.5 font-mono font-medium tabular-nums text-slate-900">
-                {displayPrice ? formatCurrency(displayPrice) : "—"}
+                {buyCost ? formatCurrency(buyCost) : "—"}
+                <span className="mx-1 font-sans text-slate-300">/</span>
+                {salePrice ? formatCurrency(salePrice) : "—"}
                 {unit.returnedAt ? (
                   <span className="ml-1.5 font-sans text-[11px] font-normal text-slate-400">
                     · Returned {formatDate(unit.returnedAt)}
                   </span>
                 ) : null}
               </p>
+            </div>
+
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-slate-400">Supplier</p>
+              {supplier ? (
+                <div className="mt-0.5 space-y-0.5">
+                  <Link
+                    href="/purchasing?tab=suppliers"
+                    className="block truncate font-medium text-sky-700 hover:underline"
+                    title={
+                      supplierFromItemDefault
+                        ? `${supplier.name} (default catalog supplier)`
+                        : supplier.name
+                    }
+                  >
+                    {supplier.name}
+                  </Link>
+                  {supplier.phone ? (
+                    <a
+                      href={`tel:${supplier.phone.replace(/\s+/g, "")}`}
+                      className="block truncate font-mono text-[11px] text-slate-500 hover:text-sky-700 hover:underline"
+                    >
+                      {supplier.phone}
+                    </a>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="mt-0.5 text-slate-400">—</p>
+              )}
             </div>
 
             <div className="min-w-0">
@@ -235,6 +281,15 @@ export function UnitDetailView({
               </p>
             </div>
           </div>
+
+          {supplier?.rmaTerms ? (
+            <div className="space-y-1 border-t border-slate-100 pt-3">
+              <p className="text-[11px] font-medium text-slate-400">
+                Supplier Warranty / RMA Terms
+              </p>
+              <p className="text-slate-700">{supplier.rmaTerms}</p>
+            </div>
+          ) : null}
 
           {specTags.length > 0 ? (
             <div className="space-y-1.5 border-t border-slate-100 pt-3">

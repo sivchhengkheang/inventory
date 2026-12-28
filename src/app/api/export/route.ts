@@ -3,17 +3,19 @@ import { ComponentStatus } from "@/generated/prisma/client";
 import { getCurrentStaff } from "@/lib/auth";
 import {
   formatAllocationsCsv,
+  formatAuditLogsCsv,
   formatComponentUnitsCsv,
   formatLabsCsv,
   formatMovementsCsv,
   formatServiceTicketsCsv,
   formatStockBalancesCsv,
+  formatSuppliersCsv,
 } from "@/lib/csv-export";
 import { resolveDateRange, toPrismaDateFilter } from "@/lib/date-range";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
 function csvResponse(csv: string, filename: string) {
-  return new NextResponse(csv, {
+  return new NextResponse(`\uFEFF${csv}`, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="${filename}"`,
@@ -173,6 +175,52 @@ export async function GET(request: NextRequest) {
     return csvResponse(
       formatComponentUnitsCsv(units),
       "koompi-serialized-units.csv",
+    );
+  }
+
+  if (type === "audit") {
+    const logs = await prisma.auditLog.findMany({
+      where: dateFilter ? { createdAt: dateFilter } : undefined,
+      include: {
+        performedBy: { select: { name: true, role: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 1000,
+    });
+
+    return csvResponse(
+      formatAuditLogsCsv(logs),
+      "koompi-activity-audit.csv",
+    );
+  }
+
+  if (type === "suppliers") {
+    const suppliers = await prisma.supplier.findMany({
+      select: {
+        name: true,
+        contactName: true,
+        phone: true,
+        email: true,
+        rmaTerms: true,
+        notes: true,
+        _count: {
+          select: {
+            purchaseOrders: true,
+            catalogItems: true,
+            components: true,
+          },
+        },
+      },
+      orderBy: { name: "asc" },
+    });
+
+    return csvResponse(formatSuppliersCsv(suppliers), "koompi-suppliers.csv");
+  }
+
+  if (type !== "stock") {
+    return NextResponse.json(
+      { error: `Unknown export type: ${type}` },
+      { status: 400 },
     );
   }
 

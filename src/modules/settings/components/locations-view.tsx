@@ -54,6 +54,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCategoryLabel } from "@/lib/categories";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { cn } from "@/lib/utils";
 import {
   ConfirmDeleteDialog,
@@ -73,12 +74,15 @@ export function LocationsView({
   locations,
   locationTypes,
   initialTab,
+  initialCreate,
 }: {
   locations: StockListLocationRow[];
   locationTypes: StockListLookupRow[];
   initialTab?: string;
+  initialCreate?: string;
 }) {
   const router = useRouter();
+  const { canManageInventory } = useStaffRole();
   const [pending, startTransition] = useTransition();
   const [activeTab, setActiveTab] = useState<LocationsTabKey>(
     initialTab === "types" || initialTab === "location-types"
@@ -90,13 +94,16 @@ export function LocationsView({
   const [sortField, setSortField] = useState<"name" | "stock" | null>(null);
   const [sortDir, setSortDir] = useState<SortDirection>("asc");
 
-  const [locDialogOpen, setLocDialogOpen] = useState(false);
+  const startSchoolCreate = initialCreate === "school";
+  const [locDialogOpen, setLocDialogOpen] = useState(startSchoolCreate);
   const [editingLocation, setEditingLocation] =
     useState<StockListLocationRow | null>(null);
   const [deletingLocation, setDeletingLocation] =
     useState<StockListLocationRow | null>(null);
   const [locName, setLocName] = useState("");
-  const [locType, setLocType] = useState("HQ_STOCK");
+  const [locType, setLocType] = useState(
+    startSchoolCreate ? "SCHOOL_LAB" : "HQ_STOCK",
+  );
   const [locMapUrl, setLocMapUrl] = useState("");
   const [locSchoolName, setLocSchoolName] = useState("");
   const [locProvince, setLocProvince] = useState("");
@@ -255,10 +262,15 @@ export function LocationsView({
   function confirmDeleteLocation() {
     if (!deletingLocation) return;
     const target = deletingLocation;
+    if (target.isSystem) {
+      toast.error("System locations cannot be deleted");
+      setDeletingLocation(null);
+      return;
+    }
     startTransition(async () => {
       const res = await deleteLocationAction({
         id: target.id,
-        force: target.isSystem || !target.canDelete,
+        force: !target.canDelete,
       });
       if (!res.ok) {
         toast.error(res.error);
@@ -290,7 +302,16 @@ export function LocationsView({
 
       <Tabs
         value={activeTab}
-        onValueChange={(next) => setActiveTab(next as LocationsTabKey)}
+        onValueChange={(next) => {
+          const tab = next as LocationsTabKey;
+          setActiveTab(tab);
+          if (typeof window !== "undefined") {
+            const url = new URL(window.location.href);
+            if (tab === "locations") url.searchParams.delete("tab");
+            else url.searchParams.set("tab", tab);
+            window.history.replaceState(null, "", url.toString());
+          }
+        }}
         className="space-y-3"
       >
         <TabsList>
@@ -313,6 +334,12 @@ export function LocationsView({
                     type="button"
                     size="sm"
                     className="h-9 px-4 text-[13px]"
+                    disabled={!canManageInventory}
+                    title={
+                      !canManageInventory
+                        ? "Admin or Warehouse role required"
+                        : undefined
+                    }
                     onClick={openNewLocationDialog}
                   >
                     <Plus className="h-4 w-4" />
@@ -323,7 +350,7 @@ export function LocationsView({
                     <Input
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
-                      placeholder="Search location, school, province..."
+                      placeholder="Search locations..."
                       className="h-9 pl-8 text-xs"
                     />
                   </div>

@@ -1,13 +1,16 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { CommandSearch } from "@/components/layout/command-search";
 import { GlobalYearProvider } from "@/components/layout/global-year-provider";
 import { SessionKeepAlive } from "@/components/layout/session-keep-alive";
+import { StaffRoleProvider } from "@/components/layout/staff-role-provider";
 import { TopHeader } from "@/components/layout/top-header";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import type { SessionStaff } from "@/lib/auth";
+
+const SIDEBAR_COLLAPSED_STORAGE_KEY = "koompi:sidebar-collapsed";
 
 interface AppShellProps {
   staff: SessionStaff;
@@ -27,13 +30,40 @@ export function AppShell({
   const [searchOpen, setSearchOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
 
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY);
+      if (saved === "1") {
+        queueMicrotask(() => setCollapsed(true));
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  function handleToggleCollapse() {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(
+          SIDEBAR_COLLAPSED_STORAGE_KEY,
+          next ? "1" : "0",
+        );
+      } catch {
+        // Ignore storage access errors
+      }
+      return next;
+    });
+  }
+
   return (
-    <GlobalYearProvider availableYears={availableYears}>
+    <StaffRoleProvider role={staff.role}>
+      <GlobalYearProvider availableYears={availableYears}>
       <div className="ui-canvas flex h-dvh overflow-hidden print:h-auto print:overflow-visible print:bg-white">
         <div className="hidden h-full md:block print:hidden">
           <AppSidebar
             collapsed={collapsed}
-            onToggleCollapse={() => setCollapsed((c) => !c)}
+            onToggleCollapse={handleToggleCollapse}
             openTicketsCount={openTicketsCount}
           />
         </div>
@@ -44,6 +74,7 @@ export function AppShell({
             className="ui-sidebar w-[264px] max-w-[85vw] border-none p-0 print:hidden"
             showCloseButton={false}
           >
+            <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
             <AppSidebar
               collapsed={false}
               onToggleCollapse={() => {}}
@@ -76,5 +107,6 @@ export function AppShell({
         <SessionKeepAlive enabled={!staff.isDevBypass} />
       </div>
     </GlobalYearProvider>
+    </StaffRoleProvider>
   );
 }

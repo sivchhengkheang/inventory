@@ -28,6 +28,12 @@ import {
 import { YearGroupHeaderRow } from "@/components/shared/year-group";
 import { useGlobalYear } from "@/components/layout/global-year-provider";
 import { buttonVariants } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -110,9 +116,38 @@ function formatMovementLabel(type: string): string {
   );
 }
 
-function formatAuditDiff(value: unknown): string {
-  if (!value || typeof value !== "object") return "—";
-  const entries = Object.entries(value as Record<string, unknown>);
+function resolveAuditValue(
+  value: unknown,
+  entityNames: Record<string, string>,
+): unknown {
+  if (typeof value === "string") {
+    return entityNames[value] ? `${entityNames[value]}` : value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => resolveAuditValue(item, entityNames));
+  }
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (typeof v === "string" && entityNames[v] && k.endsWith("Id")) {
+        const cleanKey = k.replace(/Id$/, "");
+        out[cleanKey] = entityNames[v];
+      } else {
+        out[k] = resolveAuditValue(v, entityNames);
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
+function formatAuditDiff(
+  value: unknown,
+  entityNames: Record<string, string> = {},
+): string {
+  const resolved = resolveAuditValue(value, entityNames);
+  if (!resolved || typeof resolved !== "object") return "—";
+  const entries = Object.entries(resolved as Record<string, unknown>);
   if (entries.length === 0) return "—";
   return entries
     .slice(0, 3)
@@ -130,12 +165,14 @@ type LogTabKey = "movements" | "audit";
 export function UnifiedLogView({
   movements,
   logs,
+  entityNames = {},
   initialTab,
   initialQuery = "",
   initialEntity = "ALL",
 }: {
   movements: MovementLogRow[];
   logs: AuditLogRow[];
+  entityNames?: Record<string, string>;
   initialTab?: string;
   initialQuery?: string;
   initialEntity?: string;
@@ -174,6 +211,9 @@ export function UnifiedLogView({
   const [auditSortDir, setAuditSortDir] = useState<SortDirection>("desc");
   const [auditPage, setAuditPage] = useState(1);
   const [auditPageSize, setAuditPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  const [selectedAuditLog, setSelectedAuditLog] = useState<AuditLogRow | null>(
+    null,
+  );
 
   const exportQuery = new URLSearchParams();
   const r = searchParams.get("range");
@@ -186,6 +226,9 @@ export function UnifiedLogView({
   const exportHref = qs
     ? `/api/export?type=movements&${qs}`
     : "/api/export?type=movements";
+  const auditExportHref = qs
+    ? `/api/export?type=audit&${qs}`
+    : "/api/export?type=audit";
 
   const yearScopedMovements = useMemo(
     () => filterByYear(movements, movYearFilter, (m) => m.createdAt),
@@ -352,7 +395,15 @@ export function UnifiedLogView({
 
       <Tabs
         value={activeTab}
-        onValueChange={(next) => setActiveTab(next as LogTabKey)}
+        onValueChange={(next) => {
+          const tab = next as LogTabKey;
+          setActiveTab(tab);
+          if (typeof window !== "undefined") {
+            const url = new URL(window.location.href);
+            url.searchParams.set("tab", tab);
+            window.history.replaceState(null, "", url.toString());
+          }
+        }}
         className="space-y-3"
       >
         <TabsList>
@@ -591,6 +642,16 @@ export function UnifiedLogView({
                       className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
                     />
                   </div>
+                  <a
+                    href={auditExportHref}
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" }),
+                      "h-8 shrink-0 gap-1.5 rounded-lg border-slate-200/90 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+                    )}
+                  >
+                    <Download className="h-3.5 w-3.5 text-slate-500" />
+                    Export CSV
+                  </a>
                 </div>
               </>
             }
@@ -656,7 +717,11 @@ export function UnifiedLogView({
                             {isCollapsed
                               ? null
                               : group.items.map((log) => (
-                                  <TableRow key={log.id} className="text-xs">
+                                  <TableRow
+                                    key={log.id}
+                                    onClick={() => setSelectedAuditLog(log)}
+                                    className="cursor-pointer text-xs transition-colors hover:bg-sky-50/40"
+                                  >
                                     <TableCell className="tabular-nums whitespace-nowrap text-[11px] text-slate-500">
                                       {formatDateTime(log.createdAt)}
                                     </TableCell>
@@ -704,7 +769,7 @@ export function UnifiedLogView({
                                           <span className="font-semibold text-slate-600">
                                             Before:
                                           </span>{" "}
-                                          {formatAuditDiff(log.beforeData)}
+                                          {formatAuditDiff(log.beforeData, entityNames)}
                                         </div>
                                       ) : null}
                                       {log.afterData ? (
@@ -715,7 +780,7 @@ export function UnifiedLogView({
                                           <span className="font-semibold text-emerald-700">
                                             After:
                                           </span>{" "}
-                                          {formatAuditDiff(log.afterData)}
+                                          {formatAuditDiff(log.afterData, entityNames)}
                                         </div>
                                       ) : !log.beforeData ? (
                                         "—"
@@ -751,6 +816,113 @@ export function UnifiedLogView({
           </TableSection>
         </TabsContent>
       </Tabs>
+
+      <Dialog
+        open={Boolean(selectedAuditLog)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedAuditLog(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="flex flex-wrap items-center gap-2 pr-8 text-sm font-semibold">
+              <span>Activity Detail</span>
+              {selectedAuditLog ? (
+                <StatusBadge value={selectedAuditLog.action} tone="gray" />
+              ) : null}
+            </DialogTitle>
+          </DialogHeader>
+          {selectedAuditLog ? (
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 p-3">
+                <div>
+                  <span className="block text-[10.5px] text-slate-400">
+                    Time
+                  </span>
+                  <span className="tabular-nums font-medium text-slate-800">
+                    {formatDateTime(selectedAuditLog.createdAt)}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[10.5px] text-slate-400">
+                    User
+                  </span>
+                  <span className="font-medium text-slate-800">
+                    {selectedAuditLog.performedBy.name} (
+                    {selectedAuditLog.performedBy.role})
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[10.5px] text-slate-400">
+                    Entity
+                  </span>
+                  <span className="font-mono text-slate-800">
+                    {selectedAuditLog.entityType}
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <span className="block text-[10.5px] text-slate-400">
+                    Entity ID
+                  </span>
+                  <span className="block truncate font-mono text-slate-700">
+                    {selectedAuditLog.entityId}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <span className="block text-[10.5px] font-medium text-slate-500">
+                  Summary
+                </span>
+                <p className="rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-slate-800">
+                  {selectedAuditLog.summary}
+                </p>
+              </div>
+
+              {selectedAuditLog.reason ? (
+                <div className="space-y-1">
+                  <span className="block text-[10.5px] font-medium text-slate-500">
+                    Reason
+                  </span>
+                  <p className="rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-slate-700">
+                    {selectedAuditLog.reason}
+                  </p>
+                </div>
+              ) : null}
+
+              {selectedAuditLog.beforeData ? (
+                <div className="space-y-1">
+                  <span className="block text-[10.5px] font-medium text-slate-500">
+                    Before
+                  </span>
+                  <pre className="max-h-40 overflow-auto rounded-lg border border-slate-200/80 bg-slate-50 p-2.5 font-mono text-[11px] whitespace-pre-wrap text-slate-700">
+                    {JSON.stringify(
+                      resolveAuditValue(selectedAuditLog.beforeData, entityNames),
+                      null,
+                      2,
+                    )}
+                  </pre>
+                </div>
+              ) : null}
+
+              {selectedAuditLog.afterData ? (
+                <div className="space-y-1">
+                  <span className="block text-[10.5px] font-medium text-emerald-700">
+                    After
+                  </span>
+                  <pre className="max-h-40 overflow-auto rounded-lg border border-emerald-200/80 bg-emerald-50/40 p-2.5 font-mono text-[11px] whitespace-pre-wrap text-slate-800">
+                    {JSON.stringify(
+                      resolveAuditValue(selectedAuditLog.afterData, entityNames),
+                      null,
+                      2,
+                    )}
+                  </pre>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

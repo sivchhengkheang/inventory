@@ -29,6 +29,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import { formatCategoryLabel } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 import { formatWarrantySummary } from "@/lib/warranty";
@@ -227,6 +228,13 @@ export function CollectFaultyForm({
     Boolean(collectedAt) &&
     Boolean(issueCategory) &&
     issueTrimmed.length >= 10;
+
+  useUnsavedChangesWarning(
+    Boolean(
+      componentUnitId &&
+        (issueCategory || issueTrimmed.length > 0 || intakePhoto),
+    ),
+  );
 
   function handleSelectUnit(unitId: string) {
     setComponentUnitId(unitId);
@@ -741,14 +749,25 @@ export function CollectFaultyForm({
                     />
                   </div>
 
-                  <Button
-                    type="submit"
-                    size="sm"
-                    className="h-8 px-4 text-xs"
-                    disabled={pending || !formReady}
-                  >
-                    {pending ? "Saving..." : "Save & Move to Inspect →"}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href="/service"
+                      className={cn(
+                        buttonVariants({ variant: "ghost", size: "sm" }),
+                        "h-8 px-3 text-xs",
+                      )}
+                    >
+                      Cancel
+                    </Link>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      className="h-8 px-4 text-xs"
+                      disabled={pending || !formReady}
+                    >
+                      {pending ? "Saving..." : "Save & Move to Inspect →"}
+                    </Button>
+                  </div>
                 </div>
               </div>
             </>

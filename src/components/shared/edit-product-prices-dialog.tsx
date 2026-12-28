@@ -149,16 +149,16 @@ function EditProductPricesForm({
                 </div>
                 <div className="mt-0.5 truncate text-[11px] text-slate-500">
                   {product.subtitle ? `${product.subtitle} · ` : ""}
-                  Price: <span className="tabular-nums text-slate-700">{product.unitPrice ? formatCurrency(product.unitPrice) : "—"}</span>
+                  Buy Cost: <span className="tabular-nums text-slate-700">{product.unitPrice ? formatCurrency(product.unitPrice) : "—"}</span>
                   {" · "}
-                  Cost: <span className="tabular-nums text-slate-700">{product.saleCost ? formatCurrency(product.saleCost) : "—"}</span>
+                  Sale Price: <span className="tabular-nums text-slate-700">{product.saleCost ? formatCurrency(product.saleCost) : "—"}</span>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
                 <div className="space-y-0.5">
                   <span className="block text-[10px] font-medium text-slate-500">
-                    Price (Get In)
+                    Buy Cost ($)
                   </span>
                   <div className="relative">
                     <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">
@@ -168,7 +168,7 @@ function EditProductPricesForm({
                       type="number"
                       step="0.01"
                       min="0"
-                      aria-label={`Price (get in) for ${product.name}`}
+                      aria-label={`Buy cost for ${product.name}`}
                       value={draft.price}
                       onChange={(e) =>
                         setDrafts((prev) => ({
@@ -187,7 +187,7 @@ function EditProductPricesForm({
 
                 <div className="space-y-0.5">
                   <span className="block text-[10px] font-medium text-slate-500">
-                    Cost (Sale)
+                    Sale Price ($)
                   </span>
                   <div className="relative">
                     <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">
@@ -197,7 +197,7 @@ function EditProductPricesForm({
                       type="number"
                       step="0.01"
                       min="0"
-                      aria-label={`Cost (sale) for ${product.name}`}
+                      aria-label={`Sale price for ${product.name}`}
                       value={draft.cost}
                       onChange={(e) =>
                         setDrafts((prev) => ({

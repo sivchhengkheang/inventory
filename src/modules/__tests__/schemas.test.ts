@@ -33,8 +33,11 @@ import {
   updateSchoolContactsSchema,
 } from "@/modules/parties/parties.schema";
 import {
+  createInlineSupplierSchema,
   createPurchaseOrderSchema,
+  deleteSupplierSchema,
   receivePurchaseOrderSchema,
+  updateSupplierSchema,
 } from "@/modules/purchasing/purchasing.schema";
 import {
   assignTechnicianSchema,
@@ -88,6 +91,23 @@ describe("domain validation schemas", () => {
     expect(parsed.allocationType).toBe("SCHOOL");
     expect(parsed.warrantyMonths).toBe(12);
     expect(parsed.stationPrefix).toBe("LAB1");
+
+    const largeLab = createDeploymentSchema.safeParse({
+      funderId: "f1",
+      schoolId: "s1",
+      labLocationId: "l1",
+      handoverDate: "2026-10-30",
+      pickMode: "SET",
+      setCount: 72,
+      stationCount: 288,
+      setMiniPcSerials: Array.from({ length: 72 }, (_, i) => `PC-${i + 1}`),
+      setMonitorSerials: Array.from({ length: 72 }, (_, i) => `MON-${i + 1}`),
+      setBulkItems: [
+        { itemId: "kb", quantity: 72 },
+        { itemId: "mp", quantity: 72 },
+      ],
+    });
+    expect(largeLab.success).toBe(true);
 
     const partnerAlloc = createDeploymentSchema.safeParse({
       allocationType: "PARTNER",
@@ -355,6 +375,38 @@ describe("domain validation schemas", () => {
         items: [{ itemId: "item_1", orderedQty: 5, unitCost: 120 }],
       }).success,
     ).toBe(true);
+
+    expect(
+      createInlineSupplierSchema.safeParse({
+        name: "Smart Cam",
+      }).success,
+    ).toBe(true);
+    expect(
+      createInlineSupplierSchema.safeParse({
+        name: "Smart Cam",
+        contactName: "Sokha",
+        phone: "012 345 678",
+        email: "sales@smartcam.example",
+        rmaTerms: "12 months warranty",
+        notes: "Phnom Penh HQ",
+      }).success,
+    ).toBe(true);
+    expect(
+      createInlineSupplierSchema.safeParse({
+        name: "Smart Cam",
+        email: "not-an-email",
+      }).success,
+    ).toBe(false);
+    expect(
+      updateSupplierSchema.safeParse({
+        id: "sup_1",
+        name: "Smart Cam Co., Ltd.",
+        email: "",
+        phone: "012 999 888",
+      }).success,
+    ).toBe(true);
+    expect(deleteSupplierSchema.safeParse({ id: "sup_1" }).success).toBe(true);
+    expect(deleteSupplierSchema.safeParse({ id: " " }).success).toBe(false);
 
     expect(
       createPurchaseOrderSchema.safeParse({

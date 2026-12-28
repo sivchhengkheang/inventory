@@ -25,12 +25,176 @@ export const TARGET_FORMATS = [
 export const MAX_DECODE_WIDTH = 1280;
 export const DECODE_INTERVAL_MS = 80;
 export const MAX_IMAGE_DECODE_SIDE = 2000;
+export const FALLBACK_IMAGE_DECODE_SIDE = 1200;
+
+export type ScannerMode = "camera" | "upload";
+export type CameraAvailability = "unknown" | "available" | "unavailable" | "insecure";
+
+let cachedWasmDetectorPromise: Promise<DetectorLike> | null = null;
 
 export function isImageFile(file: File): boolean {
   return (
     file.type.startsWith("image/") ||
     /\.(png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(file.name)
   );
+}
+
+/**
+ * Picks the best initial scanner mode for the current device:
+ * - Mobile / touch-primary devices start with the live rear camera.
+ * - Desktop / fine-pointer devices start with Upload / Drop / Paste image
+ *   so users never hit webcam permission prompts or fixed-focus failures.
+ */
+export function getPreferredScannerMode(): ScannerMode {
+  if (typeof window === "undefined") return "upload";
+  if (typeof window.matchMedia === "function") {
+    if (window.matchMedia("(pointer: coarse)").matches) {
+      return "camera";
+    }
+    if (
+      window.matchMedia("(hover: none)").matches &&
+      typeof navigator !== "undefined" &&
+      navigator.maxTouchPoints > 0
+    ) {
+      return "camera";
+    }
+  }
+  return "upload";
+}
+
+/**
+ * Checks whether the current browser context supports camera capture and
+ * appears to have at least one video input device.
+ */
+export async function detectCameraAvailability(): Promise<CameraAvailability> {
+  if (
+    typeof navigator === "undefined" ||
+    !navigator.mediaDevices?.getUserMedia
+  ) {
+    return "insecure";
+  }
+
+  if (typeof navigator.mediaDevices.enumerateDevices === "function") {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const hasVideoInput = devices.some((d) => d.kind === "videoinput");
+      return hasVideoInput ? "available" : "unavailable";
+    } catch {
+      return "available";
+    }
+  }
+
+  return "available";
+}
+
+/**
+ * Opens a camera stream with rear-camera HD preference on mobile and safe
+ * fallback to any default webcam on desktop.
+ */
+export async function openCameraStream(): Promise<MediaStream> {
+  if (
+    typeof navigator === "undefined" ||
+    !navigator.mediaDevices?.getUserMedia
+  ) {
+    throw new Error("Open this page over HTTPS to use the camera.");
+  }
+
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: { ideal: "environment" },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+      },
+      audio: false,
+    });
+  } catch (err) {
+    const name = err instanceof Error ? err.name : "";
+    if (
+      name === "OverconstrainedError" ||
+      name === "NotReadableError" ||
+      name === "TypeError"
+    ) {
+      return navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: false,
+      });
+    }
+    throw err;
+  }
+}
+
+/**
+ * Extracts image files from a ClipboardEvent's DataTransfer (e.g. Ctrl+V screenshots).
+ * Returns an empty array when the clipboard contains only text.
+ */
+export function extractImageFilesFromClipboard(
+  clipboardData: DataTransfer | null | undefined,
+): File[] {
+  if (!clipboardData) return [];
+
+  const images: File[] = [];
+  if (clipboardData.items && clipboardData.items.length > 0) {
+    for (const item of Array.from(clipboardData.items)) {
+      if (item.kind === "file" && item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (file) images.push(file);
+      }
+    }
+  }
+
+  if (images.length === 0 && clipboardData.files && clipboardData.files.length > 0) {
+    for (const file of Array.from(clipboardData.files)) {
+      if (isImageFile(file)) images.push(file);
+    }
+  }
+
+  return images;
+}
+
+/**
+ * Deduplicates and normalizes raw detector results preserving first-seen order.
+ */
+export function dedupeDetectedCodes(
+  results: ReadonlyArray<{ rawValue?: string | null }>,
+): string[] {
+  const seen = new Set<string>();
+  const codes: string[] = [];
+  for (const item of results) {
+    const clean = normalizeScannedSerial(item.rawValue);
+    if (!clean) continue;
+    const key = clean.toUpperCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    codes.push(clean);
+  }
+  return codes;
+}
+
+/**
+ * Always returns the self-hosted ZXing-CPP WASM detector (cached across calls).
+ * Used directly for reliable desktop still-image decoding and as a fallback
+ * when native BarcodeDetector misses a barcode.
+ */
+export async function getWasmBarcodeDetector(): Promise<DetectorLike> {
+  if (!cachedWasmDetectorPromise) {
+    cachedWasmDetectorPromise = (async () => {
+      const { BarcodeDetector, prepareZXingModule } = await import(
+        "barcode-detector/ponyfill"
+      );
+      prepareZXingModule({
+        overrides: {
+          locateFile: (path: string, prefix: string) =>
+            path.endsWith(".wasm") ? "/wasm/zxing_reader.wasm" : prefix + path,
+        },
+      });
+      return new BarcodeDetector({ formats: [...TARGET_FORMATS] });
+    })().catch((err) => {
+      cachedWasmDetectorPromise = null;
+      throw err;
+    });
+  }
+  return cachedWasmDetectorPromise;
 }
 
 /**
@@ -67,95 +231,191 @@ export async function createBestBarcodeDetector(): Promise<{
     }
   }
 
-  const { BarcodeDetector, prepareZXingModule } = await import(
-    "barcode-detector/ponyfill"
-  );
-  prepareZXingModule({
-    overrides: {
-      locateFile: (path: string, prefix: string) =>
-        path.endsWith(".wasm") ? "/wasm/zxing_reader.wasm" : prefix + path,
-    },
-  });
-
+  const detector = await getWasmBarcodeDetector();
   return {
-    detector: new BarcodeDetector({ formats: [...TARGET_FORMATS] }),
+    detector,
     engine: "wasm",
   };
 }
 
+function drawImageWithQuietZone(
+  canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+  source: CanvasImageSource,
+  sourceWidth: number,
+  sourceHeight: number,
+  maxSideLimit: number,
+  rotationDeg: 0 | 90 | 180 | 270,
+): void {
+  const rawMaxSide = Math.max(sourceWidth, sourceHeight);
+  const scale = rawMaxSide > maxSideLimit ? maxSideLimit / rawMaxSide : 1;
+  const drawW = Math.max(1, Math.round(sourceWidth * scale));
+  const drawH = Math.max(1, Math.round(sourceHeight * scale));
+  const pad = Math.max(16, Math.round(Math.max(drawW, drawH) * 0.04));
+
+  const rotated = rotationDeg === 90 || rotationDeg === 270;
+  canvas.width = (rotated ? drawH : drawW) + pad * 2;
+  canvas.height = (rotated ? drawW : drawH) + pad * 2;
+
+  // Fill white so transparent PNG screenshots and tight crops have a proper quiet zone
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.save();
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  if (rotationDeg !== 0) {
+    ctx.rotate((rotationDeg * Math.PI) / 180);
+  }
+  ctx.drawImage(source, -drawW / 2, -drawH / 2, drawW, drawH);
+  ctx.restore();
+}
+
+async function loadImageSource(file: File): Promise<{
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  cleanup: () => void;
+}> {
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file, {
+        imageOrientation: "from-image",
+      });
+      return {
+        source: bitmap,
+        width: bitmap.width,
+        height: bitmap.height,
+        cleanup: () => bitmap.close(),
+      };
+    } catch {
+      try {
+        const bitmap = await createImageBitmap(file);
+        return {
+          source: bitmap,
+          width: bitmap.width,
+          height: bitmap.height,
+          cleanup: () => bitmap.close(),
+        };
+      } catch {
+        // Fall through to HTMLImageElement loader
+      }
+    }
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error("Could not load selected image"));
+      img.src = objectUrl;
+    });
+    return {
+      source: img,
+      width: img.naturalWidth || img.width,
+      height: img.naturalHeight || img.height,
+      cleanup: () => URL.revokeObjectURL(objectUrl),
+    };
+  } catch (err) {
+    URL.revokeObjectURL(objectUrl);
+    throw err;
+  }
+}
+
 /**
- * Decodes all unique barcode / QR values found inside an uploaded image file.
+ * Decodes all unique barcode / QR values found inside an uploaded, dropped,
+ * or pasted image file using white quiet-zone padding and multi-pass fallback
+ * (ZXing-CPP WASM + rotations + gentler downscale for huge photos).
  */
 export async function decodeCodesFromImageFile(
   file: File,
-  detector: DetectorLike,
+  preferredDetector?: DetectorLike,
 ): Promise<string[]> {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return [];
 
-  let width = 0;
-  let height = 0;
-  let drawSource: CanvasImageSource | null = null;
-  let bitmap: ImageBitmap | null = null;
-  let objectUrl: string | null = null;
-
+  const loaded = await loadImageSource(file);
   try {
-    if (typeof createImageBitmap === "function") {
-      bitmap = await createImageBitmap(file);
-      width = bitmap.width;
-      height = bitmap.height;
-      drawSource = bitmap;
-    } else {
-      objectUrl = URL.createObjectURL(file);
-      const img = new Image();
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error("Could not load selected image"));
-        img.src = objectUrl!;
-      });
-      width = img.naturalWidth || img.width;
-      height = img.naturalHeight || img.height;
-      drawSource = img;
+    if (loaded.width <= 0 || loaded.height <= 0) return [];
+
+    // Pass 1: Upright with white background & quiet-zone margin using preferred detector
+    const wasmDetector = await getWasmBarcodeDetector().catch(() => null);
+    const primaryDetector = preferredDetector ?? wasmDetector;
+    if (!primaryDetector) return [];
+
+    drawImageWithQuietZone(
+      canvas,
+      ctx,
+      loaded.source,
+      loaded.width,
+      loaded.height,
+      MAX_IMAGE_DECODE_SIDE,
+      0,
+    );
+    let codes = dedupeDetectedCodes(await primaryDetector.detect(canvas));
+    if (codes.length > 0) return codes;
+
+    // Pass 2: If caller supplied a different detector (e.g. native desktop Chrome),
+    // retry upright with ZXing-CPP WASM which handles dense 1D barcodes far better.
+    if (wasmDetector && wasmDetector !== primaryDetector) {
+      codes = dedupeDetectedCodes(await wasmDetector.detect(canvas));
+      if (codes.length > 0) return codes;
     }
 
-    if (!drawSource || width <= 0 || height <= 0) return [];
+    const fallbackDetector = wasmDetector ?? primaryDetector;
 
-    const maxSide = Math.max(width, height);
-    const scale =
-      maxSide > MAX_IMAGE_DECODE_SIDE ? MAX_IMAGE_DECODE_SIDE / maxSide : 1;
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-    ctx.drawImage(drawSource, 0, 0, canvas.width, canvas.height);
-
-    const results = await detector.detect(canvas);
-    const seen = new Set<string>();
-    const codes: string[] = [];
-    for (const item of results) {
-      const clean = normalizeScannedSerial(item.rawValue);
-      if (!clean) continue;
-      const key = clean.toUpperCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      codes.push(clean);
+    // Pass 3: Rotate for sideways or upside-down label photos
+    for (const angle of [90, 180, 270] as const) {
+      drawImageWithQuietZone(
+        canvas,
+        ctx,
+        loaded.source,
+        loaded.width,
+        loaded.height,
+        MAX_IMAGE_DECODE_SIDE,
+        angle,
+      );
+      codes = dedupeDetectedCodes(await fallbackDetector.detect(canvas));
+      if (codes.length > 0) return codes;
     }
-    return codes;
+
+    // Pass 4: Gentler downscale for very high-res photos with moiré/noise
+    if (Math.max(loaded.width, loaded.height) > FALLBACK_IMAGE_DECODE_SIDE) {
+      drawImageWithQuietZone(
+        canvas,
+        ctx,
+        loaded.source,
+        loaded.width,
+        loaded.height,
+        FALLBACK_IMAGE_DECODE_SIDE,
+        0,
+      );
+      codes = dedupeDetectedCodes(await fallbackDetector.detect(canvas));
+      if (codes.length > 0) return codes;
+    }
+
+    return [];
   } finally {
-    bitmap?.close();
-    if (objectUrl) {
-      URL.revokeObjectURL(objectUrl);
-    }
+    loaded.cleanup();
   }
 }
 
 export function formatCameraError(err: unknown): string {
+  const name = err instanceof Error ? err.name : "";
   const message =
     err instanceof Error ? err.message : "Check browser camera permissions.";
-  if (/permission|notallowed|denied/i.test(message)) {
+  if (name === "NotAllowedError" || /permission|notallowed|denied/i.test(message)) {
     return "Camera permission denied.";
   }
-  if (/notfound|no camera|device/i.test(message)) {
+  if (name === "NotFoundError" || /notfound|no camera|device not found/i.test(message)) {
     return "No camera detected on this device.";
+  }
+  if (name === "NotReadableError" || /could not start video|in use|busy/i.test(message)) {
+    return "Camera is already in use by another app.";
+  }
+  if (name === "OverconstrainedError") {
+    return "Camera settings not supported by this device.";
   }
   return message;
 }

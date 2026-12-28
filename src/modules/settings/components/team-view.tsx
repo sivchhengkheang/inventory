@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { toFriendlyErrorMessage } from "@/lib/action-result";
 import { EmptyState } from "@/components/shared/empty-state";
 import { InitialAvatar } from "@/components/shared/initial-avatar";
+import { useStaffRole } from "@/components/layout/staff-role-provider";
 import {
   gridTableClassName,
   PageHeader,
@@ -63,6 +64,7 @@ const ASSIGNABLE_ROLE_OPTIONS = [
 
 export function TeamView({ staff }: { staff: StaffRow[] }) {
   const router = useRouter();
+  const { isAdmin } = useStaffRole();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -146,6 +148,13 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
 
   function handleRoleChange(row: StaffRow, nextRole: string) {
     if (nextRole === row.role) return;
+    if (
+      !window.confirm(
+        `Change ${row.name}'s role from ${row.role} to ${nextRole}?`,
+      )
+    ) {
+      return;
+    }
     startTransition(async () => {
       const res = await updateStaffUserAction({
         id: row.id,
@@ -162,6 +171,16 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
   }
 
   function toggleActive(row: StaffRow) {
+    const actionLabel = row.active ? "Deactivate" : "Activate";
+    if (
+      !window.confirm(
+        `${actionLabel} ${row.name}?${
+          row.active ? " They will no longer be able to sign in." : ""
+        }`,
+      )
+    ) {
+      return;
+    }
     startTransition(async () => {
       const res = await updateStaffUserAction({
         id: row.id,
@@ -186,6 +205,8 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
             type="button"
             size="sm"
             className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
+            disabled={!isAdmin}
+            title={!isAdmin ? "Admin role required" : undefined}
             onClick={() => setOpen(true)}
           >
             <Plus className="h-3.5 w-3.5" />
@@ -201,8 +222,11 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-3">
             <div className="space-y-1">
-              <Label className="text-xs">Name *</Label>
+              <Label htmlFor="add-staff-name" className="text-xs">
+                Name *
+              </Label>
               <Input
+                id="add-staff-name"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -211,8 +235,11 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Email *</Label>
+              <Label htmlFor="add-staff-email" className="text-xs">
+                Email *
+              </Label>
               <Input
+                id="add-staff-email"
                 type="email"
                 required
                 value={email}
@@ -431,7 +458,7 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                       <TableCell>
                         <StyledSelect
                           value={member.role}
-                          disabled={pending}
+                          disabled={pending || !isAdmin}
                           onValueChange={(nextRole) =>
                             handleRoleChange(member, nextRole)
                           }
@@ -451,7 +478,8 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                           <button
                             type="button"
                             className={rowActionClassName}
-                            disabled={pending}
+                            disabled={pending || !isAdmin}
+                            title={!isAdmin ? "Admin role required" : undefined}
                             onClick={() => openEditMember(member)}
                           >
                             <Pencil className="h-3 w-3" />
@@ -460,7 +488,8 @@ export function TeamView({ staff }: { staff: StaffRow[] }) {
                           <Button
                             variant="ghost"
                             size="xs"
-                            disabled={pending}
+                            disabled={pending || !isAdmin}
+                            title={!isAdmin ? "Admin role required" : undefined}
                             onClick={() => toggleActive(member)}
                           >
                             {member.active ? "Deactivate" : "Activate"}
