@@ -56,6 +56,9 @@ import {
   type StockInDraftData,
 } from "@/modules/inventory/stock-in-draft";
 
+// Toggle to true to show the "Save & Add Another" button again
+const SHOW_SAVE_AND_ADD_ANOTHER = false;
+
 interface CatalogOption {
   id: string;
   name: string;
@@ -1219,27 +1222,29 @@ export function StockInView({
             </Button>
 
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-9 w-full text-xs sm:w-auto"
-                disabled={
-                  pending ||
-                  !canManageInventory ||
-                  !selectedItem ||
-                  conflictingSerials.length > 0 ||
-                  incomingCount < 1
-                }
-                title={
-                  !canManageInventory
-                    ? "Admin or Warehouse role required"
-                    : undefined
-                }
-                onClick={() => submitStockIn(true)}
-              >
-                Save & Add Another
-              </Button>
+              {SHOW_SAVE_AND_ADD_ANOTHER ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 w-full text-xs sm:w-auto"
+                  disabled={
+                    pending ||
+                    !canManageInventory ||
+                    !selectedItem ||
+                    conflictingSerials.length > 0 ||
+                    incomingCount < 1
+                  }
+                  title={
+                    !canManageInventory
+                      ? "Admin or Warehouse role required"
+                      : undefined
+                  }
+                  onClick={() => submitStockIn(true)}
+                >
+                  Save & Add Another
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 size="sm"
