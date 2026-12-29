@@ -83,6 +83,7 @@ export function AppShell({
               onToggleCollapse={() => {}}
               openTicketsCount={openTicketsCount}
               onNavigate={() => setMobileOpen(false)}
+              mobileMore
             />
           </SheetContent>
         </Sheet>
@@ -93,7 +94,6 @@ export function AppShell({
               staff={staff}
               onOpenSearch={() => setSearchOpen(true)}
               onOpenScan={() => setScanOpen(true)}
-              onOpenMobileMenu={() => setMobileOpen(true)}
             />
           </div>
           <main className="flex-1 overflow-y-auto px-2.5 py-2.5 pb-[calc(4rem+env(safe-area-inset-bottom))] sm:px-4 sm:py-4 sm:pb-[calc(4rem+env(safe-area-inset-bottom))] md:px-6 md:py-6 md:pb-6 print:overflow-visible print:p-0">

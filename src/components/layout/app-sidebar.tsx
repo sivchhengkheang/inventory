@@ -8,6 +8,7 @@ import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import {
   BOTTOM_NAV_ITEMS,
   isRouteActive,
+  MOBILE_BOTTOM_NAV_ITEMS,
   SIDEBAR_GROUPS,
   type NavItem,
 } from "@/components/layout/nav-config";
@@ -20,6 +21,7 @@ interface AppSidebarProps {
   onToggleCollapse: () => void;
   openTicketsCount?: number;
   onNavigate?: () => void;
+  mobileMore?: boolean;
 }
 
 function CountChip({ value, active }: { value: number; active: boolean }) {
@@ -195,12 +197,20 @@ export function AppSidebar({
   onToggleCollapse,
   openTicketsCount = 0,
   onNavigate,
+  mobileMore = false,
 }: AppSidebarProps) {
   const pathname = usePathname();
   const { canManageTeam } = useStaffRole();
+  const primaryMobileHrefs = mobileMore
+    ? new Set(MOBILE_BOTTOM_NAV_ITEMS.map((item) => item.href))
+    : null;
   const visibleGroups = SIDEBAR_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => !item.ownerOnly || canManageTeam),
+    items: group.items.filter(
+      (item) =>
+        (!item.ownerOnly || canManageTeam) &&
+        !(primaryMobileHrefs?.has(item.href)),
+    ),
   })).filter((group) => group.items.length > 0);
   const allItems = [
     ...visibleGroups.flatMap((g) => g.items),

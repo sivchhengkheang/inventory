@@ -574,7 +574,7 @@ export function DeploymentsView({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5 md:space-y-4">
       <PageHeader
         title="Deployments"
         actions={

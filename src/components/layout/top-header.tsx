@@ -7,7 +7,6 @@ import {
   ChevronDown,
   ChevronRight,
   LogOut,
-  Menu,
   Palette,
   Plus,
   ScanBarcode,
@@ -33,14 +32,12 @@ interface TopHeaderProps {
   staff: SessionStaff;
   onOpenSearch: () => void;
   onOpenScan?: () => void;
-  onOpenMobileMenu: () => void;
 }
 
 export function TopHeader({
   staff,
   onOpenSearch,
   onOpenScan,
-  onOpenMobileMenu,
 }: TopHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -71,17 +68,8 @@ export function TopHeader({
 
   return (
     <header className="ui-header ios-glass-bar sticky top-0 z-30 shrink-0 border-b pt-[env(safe-area-inset-top)]">
-      <div className="flex h-12 items-center gap-1 px-1.5 sm:gap-3 sm:px-4 md:h-14 md:px-6">
+      <div className="flex h-12 items-center gap-1 pr-1.5 pl-3.5 sm:gap-3 sm:px-4 md:h-14 md:px-6">
       <div className="flex min-w-0 flex-1 items-center gap-0.5 sm:gap-2">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="size-11 rounded-full text-slate-700 md:hidden"
-          onClick={onOpenMobileMenu}
-          aria-label="Open menu"
-        >
-          <Menu className="h-5 w-5" strokeWidth={1.9} />
-        </Button>
         <nav
           aria-label="Breadcrumb"
           className="flex min-w-0 items-center gap-1.5 text-[13px]"

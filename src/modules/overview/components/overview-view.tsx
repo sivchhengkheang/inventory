@@ -19,7 +19,6 @@ import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { PageHeader } from "@/components/shared/page-palette";
 import {
   MobileCardList,
-  MobileCardMeta,
   MobileGroupHeader,
   MobileRecordCard,
 } from "@/components/shared/mobile-record-card";
@@ -886,18 +885,20 @@ export function OverviewView({
                               className="shrink-0"
                             />
                           </div>
-                          <MobileCardMeta>
-                            <span className="truncate">
+                          <div className="space-y-0.5 pt-0.5 text-[10.5px] text-slate-500">
+                            <p className="truncate">
                               {m.fromLocation?.name ?? "Office"} →{" "}
                               {m.toLocation?.name ?? "Used"}
-                            </span>
-                            <span className="truncate text-slate-400">
-                              {m.performedBy.name}
-                            </span>
-                            <span className="ml-auto font-mono text-[11px] tabular-nums text-slate-400">
-                              {formatRelativeTime(m.createdAt)}
-                            </span>
-                          </MobileCardMeta>
+                            </p>
+                            <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400">
+                              <span className="truncate">
+                                {m.performedBy.name}
+                              </span>
+                              <span className="shrink-0 font-mono tabular-nums">
+                                {formatRelativeTime(m.createdAt)}
+                              </span>
+                            </div>
+                          </div>
                         </MobileRecordCard>
                       );
                     }),

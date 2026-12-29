@@ -458,6 +458,7 @@ export function StockListsView({
     <div className="mx-auto w-full max-w-7xl space-y-2.5 md:space-y-4">
       <PageHeader
         title="Product"
+        className="hidden md:flex"
         actions={
           <Link
             href="/inventory/stock-in"

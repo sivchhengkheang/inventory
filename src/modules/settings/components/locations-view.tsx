@@ -287,9 +287,10 @@ export function LocationsView({
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4">
+    <div className="mx-auto w-full max-w-7xl space-y-2.5 md:space-y-4">
       <PageHeader
         title="Locations"
+        className="hidden md:flex"
         actions={
           <Link
             href="/schools"

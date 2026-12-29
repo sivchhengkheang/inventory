@@ -562,7 +562,7 @@ export function PurchasingView({
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5 md:space-y-4">
       <PageHeader
         title="Purchasing"
         actions={
