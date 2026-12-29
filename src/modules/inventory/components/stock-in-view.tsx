@@ -729,52 +729,55 @@ export function StockInView({
     });
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4">
+    <div className="mx-auto w-full max-w-7xl space-y-2.5 md:space-y-4">
       <PageHeader
         title="Stock In"
         badge={
           draftSavedAt ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/15">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/15 sm:px-2 sm:text-[11px]">
               <BookmarkCheck className="h-3 w-3" />
               Saved
             </span>
           ) : null
         }
         actions={
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-nowrap items-center gap-1.5">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-2.5 text-xs text-slate-700 hover:bg-slate-50"
+              className="h-8 gap-1 rounded-lg border-slate-200/90 bg-white px-2 text-[11.5px] text-slate-700 hover:bg-slate-50 sm:h-8.5 sm:gap-1.5 sm:px-2.5 sm:text-xs"
               onClick={handleSaveDraftNow}
               disabled={pending}
             >
               <BookmarkCheck className="h-3.5 w-3.5 text-emerald-600" />
-              Save Draft
+              <span className="sm:hidden">Draft</span>
+              <span className="hidden sm:inline">Save Draft</span>
             </Button>
             {showClearDraft ? (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-8.5 gap-1 rounded-lg px-2 text-xs text-slate-500 hover:text-rose-600"
+                aria-label="Clear draft"
+                className="h-8 gap-1 rounded-lg px-2 text-xs text-slate-500 hover:text-rose-600 sm:h-8.5"
                 onClick={handleClearDraft}
                 disabled={pending}
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Clear
+                <span className="hidden sm:inline">Clear</span>
               </Button>
             ) : null}
             <Link
               href="/product"
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
-                "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+                "h-8 gap-1 rounded-lg border-slate-200/90 bg-white px-2 text-[11.5px] font-medium text-slate-700 shadow-none hover:bg-slate-50 sm:h-8.5 sm:gap-1.5 sm:px-3 sm:text-xs",
               )}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              Manage Lists
+              <span className="sm:hidden">Lists</span>
+              <span className="hidden sm:inline">Manage Lists</span>
             </Link>
           </div>
         }

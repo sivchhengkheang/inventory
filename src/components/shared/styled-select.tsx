@@ -50,12 +50,21 @@ export function StyledSelect({
           className={cn(
             compact
               ? "!h-7 w-auto gap-1 rounded-lg border border-slate-200/80 bg-slate-50/90 !py-0 !pr-1.5 !pl-2 !text-[11px] font-medium text-slate-700 shadow-none [&_svg]:size-3"
-              : "clay-inset h-11 w-full rounded-xl border-white/75 text-base md:h-9 md:text-xs",
+              : "clay-inset h-10 w-full rounded-[10px] border-white/75 text-[13px] md:h-9 md:rounded-xl md:text-xs",
             className
           )}
         >
           <SelectValue placeholder={placeholder}>
-            <span className="truncate">{selected?.label ?? placeholder}</span>
+            <span
+              className={cn(
+                "truncate",
+                selected
+                  ? "font-medium text-slate-900"
+                  : "font-normal text-[#64748b]"
+              )}
+            >
+              {selected?.label ?? placeholder}
+            </span>
           </SelectValue>
         </SelectTrigger>
         <SelectContent align="start" className="max-h-72">

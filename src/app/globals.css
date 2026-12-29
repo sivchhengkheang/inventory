@@ -1156,13 +1156,13 @@ html[data-layout-style="modern"] * {
     display: none;
   }
 
-  /* Compact, balanced placeholder sizing & contrast (keeps 16px input font-size to prevent iOS zoom) */
+  /* Consistent 13px muted placeholder vs dark selected text (keeps 16px <input> size to prevent iOS zoom) */
   input::placeholder,
   textarea::placeholder,
   [data-slot="select-trigger"][data-placeholder],
   [data-slot="select-trigger"][data-placeholder] [data-slot="select-value"],
   .clay-inset[data-placeholder] {
-    color: #596778;
+    color: #64748b;
     font-size: 13px;
     font-weight: 400;
     opacity: 1;
