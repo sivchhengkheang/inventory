@@ -122,7 +122,7 @@ export function StatusBadge({
     <span
       data-tone={resolvedTone}
       className={cn(
-        "ui-status-badge inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold leading-tight tracking-tight whitespace-nowrap",
+        "ui-status-badge inline-flex max-w-full items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-tight tracking-tight whitespace-nowrap md:gap-1.5 md:px-2 md:text-[11px]",
         TONE_CLASSES[resolvedTone],
         className
       )}

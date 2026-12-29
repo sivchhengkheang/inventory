@@ -486,7 +486,7 @@ export function DeploymentsView({
             href={`/schools/${d.school.id}`}
             className="inline-flex items-center gap-0.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-sky-700"
           >
-            <span>View</span>
+            <span className="hidden md:inline">View</span>
             <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
           </Link>
         ) : (
@@ -495,7 +495,7 @@ export function DeploymentsView({
             onClick={() => openPrintDialog(d)}
             className="inline-flex items-center gap-0.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-sky-700"
           >
-            <span>{d.cancelledAt ? "Cancel Note" : "Note"}</span>
+            <span className="hidden md:inline">{d.cancelledAt ? "Cancel Note" : "Note"}</span>
             <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
           </button>
         )}
@@ -598,7 +598,8 @@ export function DeploymentsView({
                 )}
               >
                 <Plus className="h-3.5 w-3.5" />
-                New Deployment
+                <span className="md:hidden">New</span>
+                <span className="hidden md:inline">New Deployment</span>
               </Link>
             ) : (
               <Button
@@ -609,7 +610,8 @@ export function DeploymentsView({
                 className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
               >
                 <Plus className="h-3.5 w-3.5" />
-                New Deployment
+                <span className="md:hidden">New</span>
+                <span className="hidden md:inline">New Deployment</span>
               </Button>
             )}
           </div>
@@ -617,74 +619,79 @@ export function DeploymentsView({
       />
 
       {/* Unified Overview Strip */}
-      <section className="grid grid-cols-2 divide-y divide-slate-200/75 overflow-hidden rounded-xl border border-slate-200/85 bg-white lg:grid-cols-4 lg:divide-x lg:divide-y-0">
-        <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <section className="grid grid-cols-2 divide-y divide-slate-200/55 overflow-hidden rounded-[14px] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.04] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0 lg:grid-cols-4 lg:divide-x lg:divide-y-0 lg:divide-slate-200/75">
+        <div className="flex items-center justify-between gap-2 px-3 py-2 md:gap-3 md:px-4 md:py-3">
           <div>
-            <p className="text-[11px] font-medium text-slate-500">Orders</p>
+            <p className="text-[10.5px] font-medium text-slate-500 md:text-[11px]">Orders</p>
             <div className="mt-0.5 flex items-baseline gap-1.5">
-              <span className="text-lg font-semibold tracking-tight tabular-nums text-slate-900">
+              <span className="text-[17px] leading-tight font-bold tracking-[-0.02em] tabular-nums text-slate-900 md:text-lg md:font-semibold md:tracking-tight">
                 {filtered.length}
               </span>
               {filtered.length !== deployments.length ? (
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[10.5px] text-slate-400 md:text-[11px]">
                   of {deployments.length}
                 </span>
               ) : null}
             </div>
           </div>
-          <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg bg-slate-100/80 text-slate-500">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100/80 text-slate-500 md:h-7.5 md:w-7.5">
             <Send className="h-3.5 w-3.5" />
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-l border-slate-200/75 px-4 py-3 lg:border-l-0">
+        <div className="flex items-center justify-between gap-2 border-l border-slate-200/55 px-3 py-2 md:gap-3 md:border-slate-200/75 md:px-4 md:py-3 lg:border-l-0">
           <div>
-            <p className="text-[11px] font-medium text-slate-500">Items Out</p>
+            <p className="text-[10.5px] font-medium text-slate-500 md:text-[11px]">
+              <span className="md:hidden">Out</span>
+              <span className="hidden md:inline">Items Out</span>
+            </p>
             <div className="mt-0.5 flex items-baseline gap-1.5">
-              <span className="text-lg font-semibold tracking-tight tabular-nums text-slate-900">
+              <span className="text-[17px] leading-tight font-bold tracking-[-0.02em] tabular-nums text-slate-900 md:text-lg md:font-semibold md:tracking-tight">
                 {totalUnits}
               </span>
               {totalScrapped > 0 ? (
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[10.5px] text-slate-400 md:text-[11px]">
                   +{totalScrapped} RMA
                 </span>
               ) : null}
             </div>
           </div>
-          <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600 md:h-7.5 md:w-7.5">
             <Boxes className="h-3.5 w-3.5" />
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-3 px-4 py-3">
+        <div className="flex items-center justify-between gap-2 px-3 py-2 md:gap-3 md:px-4 md:py-3">
           <div>
-            <p className="text-[11px] font-medium text-slate-500">
-              Total Value
+            <p className="text-[10.5px] font-medium text-slate-500 md:text-[11px]">
+              <span className="md:hidden">Value</span>
+              <span className="hidden md:inline">Total Value</span>
             </p>
-            <p className="mt-0.5 text-lg font-semibold tracking-tight tabular-nums text-slate-900">
+            <p className="mt-0.5 text-[17px] leading-tight font-bold tracking-[-0.02em] tabular-nums text-slate-900 md:text-lg md:font-semibold md:tracking-tight">
               {formatCurrency(totalValue)}
             </p>
           </div>
-          <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 md:h-7.5 md:w-7.5">
             <DollarSign className="h-3.5 w-3.5" />
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-l border-slate-200/75 px-4 py-3 lg:border-l-0">
+        <div className="flex items-center justify-between gap-2 border-l border-slate-200/55 px-3 py-2 md:gap-3 md:border-slate-200/75 md:px-4 md:py-3 lg:border-l-0">
           <div>
-            <p className="text-[11px] font-medium text-slate-500">
-              Awaiting Sign
+            <p className="text-[10.5px] font-medium text-slate-500 md:text-[11px]">
+              <span className="md:hidden">Unsigned</span>
+              <span className="hidden md:inline">Awaiting Sign</span>
             </p>
-            <div className="mt-0.5 flex items-baseline gap-1.5">
+            <div className="mt-0.5 flex items-baseline gap-1 md:gap-1.5">
               <span
                 className={cn(
-                  "text-lg font-semibold tracking-tight tabular-nums",
+                  "text-[17px] leading-tight font-bold tracking-[-0.02em] tabular-nums md:text-lg md:font-semibold md:tracking-tight",
                   unsignedCount > 0 ? "text-amber-600" : "text-emerald-600",
                 )}
               >
                 {unsignedCount}
               </span>
-              <span className="text-[11px] text-slate-400">
+              <span className="hidden text-[11px] text-slate-400 md:inline">
                 {returnedCount > 0
                   ? `${returnedCount} returned`
                   : activeTesting > 0
@@ -695,7 +702,7 @@ export function DeploymentsView({
           </div>
           <span
             className={cn(
-              "flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg",
+              "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg md:h-7.5 md:w-7.5",
               unsignedCount > 0
                 ? "bg-amber-50 text-amber-600"
                 : "bg-emerald-50 text-emerald-600",
@@ -707,9 +714,9 @@ export function DeploymentsView({
       </section>
 
       {/* Unified Table Workspace */}
-      <section className="overflow-hidden rounded-xl border border-slate-200/85 bg-white">
-        <div className="flex flex-col gap-2 border-b border-slate-100 px-3 py-2.5 sm:px-4">
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5">
+      <section className="overflow-hidden rounded-[14px] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.04] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0">
+        <div className="flex flex-col gap-1.5 border-b border-slate-200/60 px-2.5 py-2 sm:px-4 sm:py-2.5">
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5">
             <ResponsiveFilterTabs
               value={typeFilter}
               onValueChange={setTypeFilter}
@@ -728,8 +735,8 @@ export function DeploymentsView({
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search order, recipient, school..."
-                className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
+                placeholder="Search orders…"
+                className="h-9 w-full rounded-[10px] border-0 bg-[#767680]/[0.08] pr-7 pl-8 text-xs placeholder:text-[#526071] focus-visible:bg-white md:h-8 md:rounded-lg md:border md:border-slate-200/80 md:bg-slate-50/70"
               />
               {query ? (
                 <button
@@ -811,7 +818,6 @@ export function DeploymentsView({
                     <MobileGroupHeader
                       label={group.label}
                       count={group.items.length}
-                      unitLabel="orders"
                       collapsed={isCollapsed}
                       onToggle={() => toggleYearCollapse(group.key)}
                       summary={
@@ -879,7 +885,7 @@ export function DeploymentsView({
                                 </div>
                               </div>
                               <div className="flex items-center justify-between gap-2 pt-0.5">
-                                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+                                <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[10.5px]">
                                   <span
                                     className={cn(
                                       "font-semibold tabular-nums",
@@ -893,7 +899,7 @@ export function DeploymentsView({
                                       : "—"}
                                   </span>
                                   <span className="text-slate-400 tabular-nums">
-                                    {qty} {qty === 1 ? "item" : "items"}
+                                    · {qty} {qty === 1 ? "pc" : "pcs"}
                                   </span>
                                   {renderWarrantyCell(d, summary)}
                                 </div>

@@ -28,7 +28,7 @@ export function MobileBottomNav({
       aria-label="Mobile navigation"
       className="ios-glass-bar fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden print:hidden"
     >
-      <div className="grid h-[54px] grid-cols-5 items-stretch px-1">
+      <div className="grid h-[50px] grid-cols-5 items-stretch px-1">
         {MOBILE_BOTTOM_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = isRouteActive(
@@ -47,7 +47,7 @@ export function MobileBottomNav({
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10.5px] font-medium tracking-[-0.01em] transition-colors active:opacity-60",
+                "relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-medium tracking-[-0.01em] transition-colors active:opacity-60",
                 active
                   ? "font-semibold text-[#021C3C]"
                   : "text-slate-400 hover:text-slate-700",
@@ -57,7 +57,7 @@ export function MobileBottomNav({
                 <Icon
                   strokeWidth={active ? 2.25 : 1.75}
                   className={cn(
-                    "h-[22px] w-[22px] shrink-0 transition-colors",
+                    "h-5 w-5 shrink-0 transition-colors",
                     active ? "text-[#38A7C8]" : "text-slate-400",
                   )}
                 />
@@ -79,7 +79,7 @@ export function MobileBottomNav({
           onClick={onOpenMore}
           aria-label="Open more navigation options"
           className={cn(
-            "relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10.5px] font-medium tracking-[-0.01em] transition-colors active:opacity-60",
+            "relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-medium tracking-[-0.01em] transition-colors active:opacity-60",
             isMoreActive
               ? "font-semibold text-[#021C3C]"
               : "text-slate-400 hover:text-slate-700",
@@ -88,7 +88,7 @@ export function MobileBottomNav({
           <Menu
             strokeWidth={isMoreActive ? 2.25 : 1.75}
             className={cn(
-              "h-[22px] w-[22px] shrink-0 transition-colors",
+              "h-5 w-5 shrink-0 transition-colors",
               isMoreActive ? "text-[#38A7C8]" : "text-slate-400",
             )}
           />

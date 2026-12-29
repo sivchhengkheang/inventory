@@ -284,6 +284,7 @@ export function PageToolbar({ left, right, className }: PageToolbarProps) {
 
 export interface OverviewStripItem {
   label: string;
+  mobileLabel?: string;
   value: ReactNode;
   sublabel?: ReactNode;
   icon: ReactNode;
@@ -327,20 +328,27 @@ export function OverviewStrip({
         const inner = (
           <>
             <div className="min-w-0">
-              <p className="truncate text-[11px] font-medium text-slate-500">
-                {item.label}
+              <p className="truncate text-[10.5px] font-medium text-slate-500 md:text-[11px]">
+                {item.mobileLabel ? (
+                  <>
+                    <span className="md:hidden">{item.mobileLabel}</span>
+                    <span className="hidden md:inline">{item.label}</span>
+                  </>
+                ) : (
+                  item.label
+                )}
               </p>
-              <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5">
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-1 md:gap-1.5">
                 <span
                   className={cn(
-                    "text-[19px] leading-tight font-bold tracking-[-0.025em] tabular-nums sm:text-lg sm:font-semibold sm:tracking-tight",
+                    "text-[17px] leading-tight font-bold tracking-[-0.025em] tabular-nums md:text-lg md:font-semibold md:tracking-tight",
                     item.alert ? "text-rose-600" : "text-slate-900",
                   )}
                 >
                   {item.value}
                 </span>
                 {item.sublabel ? (
-                  <span className="text-[10.5px] text-slate-400 sm:text-[11px]">
+                  <span className="text-[10px] text-slate-400 md:text-[11px]">
                     {item.sublabel}
                   </span>
                 ) : null}
@@ -358,7 +366,7 @@ export function OverviewStrip({
         );
 
         const cellClass = cn(
-          "flex items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-3",
+          "flex items-center justify-between gap-1.5 px-2.5 py-2 sm:gap-3 sm:px-4 sm:py-3",
           idx % 2 === 1 && "border-l border-slate-200/60 lg:border-l-0",
           item.href && "transition-colors active:bg-slate-50 hover:bg-slate-50/70",
         );
@@ -413,13 +421,13 @@ export function TableSection({
       )}
     >
       {commandBar ? (
-        <div className="flex flex-col gap-1.5 border-b border-slate-200/60 px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5 sm:border-slate-100 sm:px-4 sm:py-2.5">
+        <div className="flex flex-col gap-1.5 border-b border-slate-200/60 px-2.5 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5 sm:border-slate-100 sm:px-4 sm:py-2.5">
           {commandBar}
         </div>
       ) : null}
 
       {filterBar ? (
-        <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-200/60 bg-slate-50/45 px-3 py-2 sm:gap-2.5 sm:border-slate-100 sm:px-4 sm:py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-200/60 bg-slate-50/45 px-2.5 py-1.5 sm:gap-2.5 sm:border-slate-100 sm:px-4 sm:py-2.5">
           {filterBar}
         </div>
       ) : null}

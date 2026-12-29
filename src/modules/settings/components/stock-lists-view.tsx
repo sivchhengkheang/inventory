@@ -455,7 +455,7 @@ export function StockListsView({
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4">
+    <div className="mx-auto w-full max-w-7xl space-y-2.5 md:space-y-4">
       <PageHeader
         title="Product"
         actions={
@@ -463,11 +463,12 @@ export function StockListsView({
             href="/inventory/stock-in"
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
-              "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+              "h-8 gap-1.5 rounded-lg border-slate-200/90 bg-white px-2.5 text-[11.5px] font-medium text-slate-700 shadow-none hover:bg-slate-50 sm:h-8.5 sm:px-3 sm:text-xs",
             )}
           >
             <PackagePlus className="h-3.5 w-3.5" />
-            Go to Stock In
+            <span className="sm:hidden">Stock In</span>
+            <span className="hidden sm:inline">Go to Stock In</span>
           </Link>
         }
       />
@@ -555,7 +556,8 @@ export function StockListsView({
                     onClick={openNewItemDialog}
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    New Item
+                    <span className="sm:hidden">Item</span>
+                    <span className="hidden sm:inline">New Item</span>
                   </Button>
 
                   <ResponsiveFilterTabs
@@ -579,8 +581,8 @@ export function StockListsView({
                     <Input
                       value={itemQuery}
                       onChange={(e) => setItemQuery(e.target.value)}
-                      placeholder="Search item, brand, model..."
-                      className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
+                      placeholder="Search items…"
+                      className="h-9 w-full rounded-[10px] border-0 bg-[#767680]/[0.08] pl-8 text-xs placeholder:text-[#526071] focus-visible:bg-white md:h-8 md:rounded-lg md:border md:border-slate-200/80 md:bg-slate-50/70"
                     />
                   </div>
                   {!selectionMode ? (

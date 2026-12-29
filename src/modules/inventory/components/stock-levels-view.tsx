@@ -833,11 +833,12 @@ export function StockLevelsView({
               href={stockInHref}
               className={cn(
                 buttonVariants({ size: "sm" }),
-                "h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs",
+                "h-8 rounded-lg px-2.5 text-[11.5px] font-medium shadow-xs sm:h-8.5 sm:px-3.5 sm:text-xs",
               )}
             >
               <Plus className="h-3.5 w-3.5" />
-              Stock In
+              <span className="sm:hidden">Stock</span>
+              <span className="hidden sm:inline">Stock In</span>
             </Link>
           </div>
         }
@@ -847,6 +848,7 @@ export function StockLevelsView({
         items={[
           {
             label: "In Stock",
+            mobileLabel: "Stock",
             value: totalHq,
             sublabel: reconciled
               ? `${reconciled.serializedHqCount} S/N · ${reconciled.bulkHqCount} bulk`
@@ -856,6 +858,7 @@ export function StockLevelsView({
           },
           {
             label: "Items Out",
+            mobileLabel: "Out",
             value: totalOut,
             sublabel: reconciled
               ? `${reconciled.serializedOutCount} S/N · ${reconciled.bulkOutCount} bulk`
@@ -865,6 +868,7 @@ export function StockLevelsView({
           },
           {
             label: "In Repair",
+            mobileLabel: "Repair",
             value: totalRepair,
             sublabel:
               reconciled && reconciled.scrappedCount > 0
@@ -875,6 +879,7 @@ export function StockLevelsView({
           },
           {
             label: "Stock Value",
+            mobileLabel: "Value",
             value: formatCurrency(totalHqValue),
             sublabel: reconciled
               ? reconciled.deployedSaleValue > 0
@@ -912,8 +917,8 @@ export function StockLevelsView({
                   setFilter(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Search S/N, item, location..."
-                className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
+                placeholder="Search S/N or item…"
+                className="h-9 w-full rounded-[10px] border-0 bg-[#767680]/[0.08] pr-7 pl-8 text-xs placeholder:text-[#526071] focus-visible:bg-white md:h-8 md:rounded-lg md:border md:border-slate-200/80 md:bg-slate-50/70"
               />
               {filter ? (
                 <button

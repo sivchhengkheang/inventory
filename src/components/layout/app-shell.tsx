@@ -96,8 +96,8 @@ export function AppShell({
               onOpenMobileMenu={() => setMobileOpen(true)}
             />
           </div>
-          <main className="flex-1 overflow-y-auto px-3.5 py-3 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-4 sm:py-4 sm:pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:px-6 md:py-6 md:pb-6 print:overflow-visible print:p-0">
-            <div className="mx-auto w-full max-w-[1600px] space-y-3.5 md:space-y-5 print:max-w-none print:space-y-0">{children}</div>
+          <main className="flex-1 overflow-y-auto px-2.5 py-2.5 pb-[calc(4rem+env(safe-area-inset-bottom))] sm:px-4 sm:py-4 sm:pb-[calc(4rem+env(safe-area-inset-bottom))] md:px-6 md:py-6 md:pb-6 print:overflow-visible print:p-0">
+            <div className="mx-auto w-full max-w-[1600px] space-y-2.5 md:space-y-5 print:max-w-none print:space-y-0">{children}</div>
           </main>
         </div>
 

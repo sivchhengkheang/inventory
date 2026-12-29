@@ -75,7 +75,7 @@ export function MobileGroupHeader({
         onClick={onToggle}
         aria-expanded={!collapsed}
         className={cn(
-          "flex min-h-9 w-full items-center bg-[#f2f2f7]/90 px-3.5 py-1.5 text-left transition-colors active:bg-slate-200/70",
+          "flex min-h-8 w-full items-center bg-[#f2f2f7]/90 px-3 py-1 text-left transition-colors active:bg-slate-200/70",
           className,
         )}
       >
@@ -87,7 +87,7 @@ export function MobileGroupHeader({
   return (
     <div
       className={cn(
-        "bg-[#f2f2f7]/80 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500",
+        "bg-[#f2f2f7]/80 px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-slate-500",
         className,
       )}
     >
@@ -115,7 +115,7 @@ export function MobileRecordCard({
   className?: string;
 }) {
   const baseClass = cn(
-    "relative flex min-h-[54px] w-full min-w-0 items-center gap-2.5 px-3.5 py-2.5 text-left text-xs transition-colors",
+    "relative flex min-h-[48px] w-full min-w-0 items-center gap-2 px-3 py-2 text-left text-xs transition-colors",
     selected
       ? "bg-[#edf8fb] shadow-[inset_3px_0_0_var(--brand-secondary)]"
       : "bg-white",
@@ -127,9 +127,9 @@ export function MobileRecordCard({
 
   const body = (
     <>
-      <div className="min-w-0 flex-1 space-y-1">{children}</div>
+      <div className="min-w-0 flex-1 space-y-0.5">{children}</div>
       {showChevron ? (
-        <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" strokeWidth={2.2} />
+        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" strokeWidth={2.2} />
       ) : null}
     </>
   );
@@ -175,7 +175,7 @@ export function MobileCardMeta({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] leading-snug text-slate-500",
+        "flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] leading-snug text-slate-500",
         className,
       )}
     >
@@ -195,7 +195,7 @@ export function MobileCardActions({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-end gap-1.5 pt-1",
+        "flex flex-wrap items-center justify-end gap-1 pt-1",
         className,
       )}
       onClick={(e) => e.stopPropagation()}
