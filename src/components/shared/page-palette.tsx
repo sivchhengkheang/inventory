@@ -367,6 +367,7 @@ export function OverviewStrip({
 
         const cellClass = cn(
           "flex items-center justify-between gap-1.5 px-2.5 py-2 sm:gap-3 sm:px-4 sm:py-3",
+          items.length === 3 && idx === 2 && "col-span-2 lg:col-span-1",
           idx % 2 === 1 && "border-l border-slate-200/60 lg:border-l-0",
           item.href && "transition-colors active:bg-slate-50 hover:bg-slate-50/70",
         );

@@ -8,9 +8,7 @@ import { toFriendlyErrorMessage } from "@/lib/action-result";
 import { EmptyState } from "@/components/shared/empty-state";
 import { InitialAvatar } from "@/components/shared/initial-avatar";
 import {
-  MobileCardActions,
   MobileCardList,
-  MobileCardMeta,
   MobileRecordCard,
 } from "@/components/shared/mobile-record-card";
 import { useStaffRole } from "@/components/layout/staff-role-provider";
@@ -481,7 +479,7 @@ export function TeamView({
                         className="shrink-0"
                       />
                     </div>
-                    <MobileCardMeta>
+                    <div className="mt-1 flex items-center justify-between gap-2 pl-[42px]">
                       <StyledSelect
                         value={member.role}
                         disabled={pending || !canManageTeam || lockedOwner}
@@ -489,30 +487,30 @@ export function TeamView({
                           handleRoleChange(member, nextRole)
                         }
                         options={ASSIGNABLE_ROLE_OPTIONS}
-                        className="w-40"
+                        className="w-44"
                       />
-                    </MobileCardMeta>
-                    <MobileCardActions>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={pending || !canManageTeam}
-                        onClick={() => openEditMember(member)}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        Edit
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={pending || !canManageTeam || lockedOwner}
-                        onClick={() => toggleActive(member)}
-                      >
-                        {member.active ? "Deactivate" : "Activate"}
-                      </Button>
-                    </MobileCardActions>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          aria-label={`Edit ${member.name}`}
+                          disabled={pending || !canManageTeam}
+                          onClick={() => openEditMember(member)}
+                          className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-600 transition-colors active:bg-slate-100 disabled:opacity-40"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={pending || !canManageTeam || lockedOwner}
+                          onClick={() => toggleActive(member)}
+                          className="h-8 px-2 text-[11px] font-medium text-slate-600"
+                        >
+                          {member.active ? "Off" : "On"}
+                        </Button>
+                      </div>
+                    </div>
                   </MobileRecordCard>
                 );
               })}

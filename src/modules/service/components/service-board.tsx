@@ -418,7 +418,10 @@ export function ServiceBoard({
                 >
                   <Link
                     href={col.href}
-                    className="mb-1.5 flex items-center justify-between px-1 hover:opacity-80"
+                    className={cn(
+                      "flex items-center justify-between px-1 hover:opacity-80",
+                      colTickets.length > 0 ? "mb-1.5" : "md:mb-1.5",
+                    )}
                   >
                     <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">
                       {col.title}
@@ -430,7 +433,12 @@ export function ServiceBoard({
                       ) : null}
                     </span>
                   </Link>
-                  <div className="space-y-1.5">
+                  <div
+                    className={cn(
+                      "space-y-1.5",
+                      colTickets.length === 0 && "hidden md:block",
+                    )}
+                  >
                     {colTickets.length === 0 ? (
                       <p className="py-4 text-center text-[11px] text-slate-400">
                         Empty

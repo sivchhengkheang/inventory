@@ -531,18 +531,22 @@ export function UnifiedLogView({
                                       className="shrink-0"
                                     />
                                   </div>
-                                  <MobileCardMeta>
-                                    <span className="truncate">{routeText}</span>
-                                    <span className="font-mono font-semibold text-slate-700 tabular-nums">
-                                      ×{m.quantity}
-                                    </span>
-                                    <span className="text-slate-400">
-                                      {m.performedBy.name}
-                                    </span>
-                                    <span className="ml-auto tabular-nums text-[10.5px] text-slate-400">
-                                      {formatDateTime(m.createdAt)}
-                                    </span>
-                                  </MobileCardMeta>
+                                  <div className="space-y-0.5 pt-0.5 text-[10.5px] text-slate-500">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="truncate">{routeText}</span>
+                                      <span className="shrink-0 font-mono font-semibold text-slate-700 tabular-nums">
+                                        ×{m.quantity}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400">
+                                      <span className="truncate">
+                                        {m.performedBy.name}
+                                      </span>
+                                      <span className="shrink-0 tabular-nums">
+                                        {formatDateTime(m.createdAt)}
+                                      </span>
+                                    </div>
+                                  </div>
                                 </MobileRecordCard>
                               );
                             })}

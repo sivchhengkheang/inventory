@@ -17,9 +17,7 @@ import {
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
-  MobileCardActions,
   MobileCardList,
-  MobileCardMeta,
   MobileRecordCard,
 } from "@/components/shared/mobile-record-card";
 import {
@@ -379,74 +377,68 @@ export function LocationsView({
                 <MobileCardList>
                   {filteredLocations.map((loc) => (
                     <MobileRecordCard key={`m-loc-${loc.id}`}>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          {loc.school ? (
-                            <Link
-                              href={`/schools/${loc.school.id}`}
-                              className="block truncate text-[13px] font-semibold text-sky-700 hover:underline"
-                            >
-                              {loc.school.name}
-                            </Link>
-                          ) : (
-                            <p className="truncate text-[13px] font-semibold text-slate-900">
-                              {loc.name}
-                            </p>
-                          )}
-                          {loc.school ? (
-                            <p className="truncate text-[11px] text-slate-500">
-                              {[loc.name, loc.school.province]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </p>
-                          ) : null}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            {loc.school ? (
+                              <Link
+                                href={`/schools/${loc.school.id}`}
+                                className="truncate text-[13px] font-semibold text-sky-700 hover:underline"
+                              >
+                                {loc.school.name}
+                              </Link>
+                            ) : (
+                              <p className="truncate text-[13px] font-semibold text-slate-900">
+                                {loc.name}
+                              </p>
+                            )}
+                            <StatusBadge
+                              value={loc.type}
+                              label={loc.typeLabel || typeLabelByCode.get(loc.type)}
+                              className="shrink-0"
+                            />
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-2 text-[10.5px] text-slate-500">
+                            {loc.school ? (
+                              <span className="truncate">{loc.name}</span>
+                            ) : null}
+                            <span className="font-mono font-semibold text-slate-700 tabular-nums">
+                              {loc.stockQuantity} in stock
+                            </span>
+                            {loc.mapUrl ? (
+                              <a
+                                href={loc.mapUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-0.5 font-medium text-emerald-700"
+                              >
+                                <MapPin className="h-2.5 w-2.5" />
+                                Map
+                              </a>
+                            ) : null}
+                          </div>
                         </div>
-                        <StatusBadge
-                          value={loc.type}
-                          label={loc.typeLabel || typeLabelByCode.get(loc.type)}
-                          className="shrink-0"
-                        />
-                      </div>
-                      <MobileCardMeta>
-                        <span className="font-mono font-semibold text-slate-700 tabular-nums">
-                          Stock: {loc.stockQuantity}
-                        </span>
-                        <span>{loc.isSystem ? "System" : "Custom"}</span>
-                        {loc.mapUrl ? (
-                          <a
-                            href={loc.mapUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-medium text-emerald-700"
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            aria-label={`Edit ${loc.name}`}
+                            disabled={pending || !canManageInventory}
+                            onClick={() => openEditLocationDialog(loc)}
+                            className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-600 transition-colors active:bg-slate-100 disabled:opacity-40"
                           >
-                            <MapPin className="h-3 w-3" />
-                            Map
-                          </a>
-                        ) : null}
-                      </MobileCardMeta>
-                      <MobileCardActions>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={pending || !canManageInventory}
-                          onClick={() => openEditLocationDialog(loc)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          Edit
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                          disabled={pending || !canManageInventory}
-                          onClick={() => setDeletingLocation(loc)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Delete
-                        </Button>
-                      </MobileCardActions>
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Delete ${loc.name}`}
+                            disabled={pending || !canManageInventory}
+                            onClick={() => setDeletingLocation(loc)}
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-rose-500 transition-colors active:bg-rose-50 disabled:opacity-40"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
                     </MobileRecordCard>
                   ))}
                 </MobileCardList>

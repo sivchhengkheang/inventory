@@ -261,9 +261,11 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
                     )}
                   </div>
                   <MobileCardMeta>
-                    <span className="tabular-nums">{s.labCount} labs</span>
+                    <span className="tabular-nums">
+                      {s.labCount} {s.labCount === 1 ? "lab" : "labs"}
+                    </span>
                     <span className="font-mono font-medium text-slate-700 tabular-nums">
-                      {s.totalItems} items
+                      {s.totalItems} {s.totalItems === 1 ? "item" : "items"}
                     </span>
                     {s.focalPerson || s.phone ? (
                       <span className="truncate text-slate-400">
