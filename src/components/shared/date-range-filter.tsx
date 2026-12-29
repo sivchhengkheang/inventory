@@ -219,9 +219,10 @@ export function DateRangeFilter({
     <Popover.Root open={open} onOpenChange={handleOpenChange}>
       <Popover.Trigger
         aria-label="Filter by date or year"
+        data-compact-mobile={compactMobile ? "true" : undefined}
         className={cn(
           "clay-pill relative inline-flex h-8.5 items-center justify-center gap-1.5 rounded-full border border-white/85 px-2.5 text-xs text-slate-700 transition-all hover:text-slate-900 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2 sm:px-3",
-          compactMobile && "size-11 rounded-lg border-transparent bg-transparent p-0 shadow-none sm:h-8.5 sm:w-auto sm:rounded-full sm:border-white/85 sm:px-3",
+          compactMobile && "size-11 rounded-full border-transparent bg-transparent p-0 shadow-none hover:bg-slate-100/80 sm:h-8.5 sm:w-auto sm:rounded-full sm:border-white/85 sm:px-3",
           active.preset !== "all" && "border-sky-200 bg-sky-50/90 text-sky-900",
           className
         )}

@@ -1146,6 +1146,30 @@ html[data-layout-style="modern"] * {
     background-color: #ffffff;
     border-color: var(--brand-secondary);
   }
+
+  /* Stronger placeholder contrast inside soft-gray mobile input/select wells */
+  input::placeholder,
+  textarea::placeholder,
+  [data-slot="select-trigger"][data-placeholder],
+  [data-slot="select-trigger"][data-placeholder] [data-slot="select-value"],
+  .clay-inset[data-placeholder] {
+    color: #526071;
+    opacity: 1;
+  }
+}
+
+/* Match bare Search & Scan header icons for compact mobile date filter trigger (< sm) */
+@media (max-width: 639px) {
+  .clay-pill[data-compact-mobile="true"] {
+    background: transparent !important;
+    background-image: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .clay-pill[data-compact-mobile="true"]:hover {
+    background-color: rgba(226, 232, 240, 0.5) !important;
+  }
 }
 
 #koompi-print-root {
