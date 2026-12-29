@@ -215,7 +215,7 @@ export function PageHeader({
           <div className="flex flex-wrap items-center gap-2">
             <h2
               className={cn(
-                "truncate text-[17px] font-semibold tracking-[-0.02em] text-slate-900 sm:text-xl sm:tracking-tight",
+                "truncate text-[17px] font-semibold tracking-[0.02em] text-slate-900 uppercase sm:text-xl",
                 monoTitle && "font-mono",
               )}
             >

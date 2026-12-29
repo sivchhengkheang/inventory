@@ -98,7 +98,7 @@ export function TopHeader({
               <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
             </span>
           ))}
-          <h1 className="truncate text-[13px] font-semibold tracking-tight text-slate-900">
+          <h1 className="truncate text-[13px] font-semibold tracking-[0.03em] text-slate-900 uppercase">
             {current}
           </h1>
         </nav>
