@@ -1156,13 +1156,15 @@ html[data-layout-style="modern"] * {
     display: none;
   }
 
-  /* Stronger placeholder contrast inside soft-gray mobile input/select wells */
+  /* Compact, balanced placeholder sizing & contrast (keeps 16px input font-size to prevent iOS zoom) */
   input::placeholder,
   textarea::placeholder,
   [data-slot="select-trigger"][data-placeholder],
   [data-slot="select-trigger"][data-placeholder] [data-slot="select-value"],
   .clay-inset[data-placeholder] {
-    color: #526071;
+    color: #596778;
+    font-size: 13px;
+    font-weight: 400;
     opacity: 1;
   }
 }
