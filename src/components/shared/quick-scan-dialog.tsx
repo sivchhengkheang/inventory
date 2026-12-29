@@ -493,8 +493,7 @@ export function QuickScanDialog({
   return (
     <Dialog open={open} onOpenChange={handleDialogOpenChange}>
       <DialogContent
-        mobileFullScreen
-        className="w-full gap-0 overflow-hidden bg-white p-0 shadow-2xl sm:rounded-2xl sm:border sm:border-slate-200/90 sm:p-0 sm:max-w-[420px]"
+        className="w-full gap-0 overflow-hidden bg-white p-0 shadow-2xl sm:max-w-[420px] sm:rounded-2xl sm:border sm:border-slate-200/90 sm:p-0"
         showCloseButton={false}
       >
         <input
@@ -507,16 +506,16 @@ export function QuickScanDialog({
         />
 
         {/* Header */}
-        <DialogHeader className="flex-row items-center justify-between gap-2.5 border-b border-slate-200/80 bg-white px-4 py-3">
+        <DialogHeader className="flex-row items-center justify-between gap-2.5 border-b border-slate-100 bg-white px-4 pt-2 pb-3 sm:border-slate-200/80 sm:py-3">
           <div className="flex min-w-0 items-center gap-2.5 text-left">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[#021C3C]">
-              <ScanBarcode className="h-4 w-4" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-[#021C3C] sm:h-8 sm:w-8 sm:rounded-lg sm:bg-slate-100">
+              <ScanBarcode className="h-4.5 w-4.5 text-[#38A7C8] sm:h-4 sm:w-4 sm:text-[#021C3C]" />
             </div>
             <div className="min-w-0">
-              <DialogTitle className="truncate text-sm font-semibold leading-tight text-slate-900">
+              <DialogTitle className="truncate text-[15px] font-semibold leading-tight text-slate-900 sm:text-sm">
                 {title}
               </DialogTitle>
-              <p className="truncate text-[11px] leading-snug text-slate-500">
+              <p className="truncate text-[11.5px] leading-snug text-slate-500 sm:text-[11px]">
                 {subtitle}
               </p>
             </div>
@@ -535,13 +534,13 @@ export function QuickScanDialog({
                   onClick={() => switchMode("upload")}
                   title="Upload or paste image"
                   className={cn(
-                    "inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] font-medium transition-colors",
+                    "inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[11px] font-medium transition-colors sm:h-6 sm:px-2",
                     mode === "upload"
                       ? "bg-white text-slate-900 shadow-xs"
                       : "text-slate-500 hover:text-slate-800",
                   )}
                 >
-                  <ImageUp className="h-3 w-3" />
+                  <ImageUp className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                   <span className="hidden sm:inline">Image</span>
                 </button>
                 <button
@@ -551,13 +550,13 @@ export function QuickScanDialog({
                   onClick={() => switchMode("camera")}
                   title="Use camera"
                   className={cn(
-                    "inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] font-medium transition-colors",
+                    "inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[11px] font-medium transition-colors sm:h-6 sm:px-2",
                     isCameraMode
                       ? "bg-white text-slate-900 shadow-xs"
                       : "text-slate-500 hover:text-slate-800",
                   )}
                 >
-                  <Camera className="h-3 w-3" />
+                  <Camera className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                   <span className="hidden sm:inline">Camera</span>
                 </button>
               </div>
@@ -568,7 +567,7 @@ export function QuickScanDialog({
               size="icon-sm"
               onClick={() => handleDialogOpenChange(false)}
               aria-label="Close scanner"
-              className="shrink-0 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              className="h-8 w-8 shrink-0 rounded-full bg-slate-100/90 text-slate-500 hover:bg-slate-200 hover:text-slate-800 sm:h-7 sm:w-7 sm:bg-transparent"
             >
               <X className="h-4 w-4" />
             </Button>
@@ -578,8 +577,10 @@ export function QuickScanDialog({
         {/* Viewfinder / Upload dropzone */}
         <div
           className={cn(
-            "relative h-[260px] overflow-hidden sm:h-[280px]",
-            isCameraMode ? "bg-[#021C3C]" : "bg-slate-50/70 p-4",
+            "relative overflow-hidden",
+            isCameraMode
+              ? "h-[300px] bg-[#021C3C] sm:h-[280px]"
+              : "bg-slate-50/70 p-3.5 sm:h-[280px] sm:p-4",
           )}
           onClick={isCameraMode ? handleTapToFocus : undefined}
           onDragOver={handleDragOver}
@@ -603,7 +604,7 @@ export function QuickScanDialog({
                     <span className="absolute top-0 right-0 h-4 w-4 rounded-tr-lg border-t-2 border-r-2 border-white/95" />
                     <span className="absolute bottom-0 left-0 h-4 w-4 rounded-bl-lg border-b-2 border-l-2 border-white/95" />
                     <span className="absolute right-0 bottom-0 h-4 w-4 rounded-br-lg border-r-2 border-b-2 border-white/95" />
-                    <span className="absolute inset-x-3.5 top-1/2 h-[1.5px] -translate-y-1/2 bg-[#38A7C8] shadow-[0_0_8px_rgba(56,167,200,0.9)]" />
+                    <span className="absolute inset-x-3.5 top-1/2 h-[2px] -translate-y-1/2 animate-pulse bg-[#38A7C8] shadow-[0_0_10px_rgba(56,167,200,0.95)]" />
                   </div>
                 </div>
               ) : null}
@@ -719,16 +720,19 @@ export function QuickScanDialog({
               type="button"
               onClick={openImagePicker}
               disabled={uploadingImage}
-              className="flex h-full w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-slate-300/90 bg-white px-6 text-center transition-colors hover:border-[#38A7C8] hover:bg-sky-50/30 disabled:opacity-60"
+              className="flex min-h-[210px] w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-300/90 bg-white px-5 py-6 text-center transition-colors active:bg-sky-50/50 hover:border-[#38A7C8] hover:bg-sky-50/30 disabled:opacity-60 sm:h-full sm:rounded-xl sm:px-6"
             >
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-50 text-[#185E74]">
-                <ImageUp className="h-5 w-5" />
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-50 text-[#185E74] sm:h-11 sm:w-11 sm:rounded-xl">
+                <ImageUp className="h-6 w-6 sm:h-5 sm:w-5" />
               </div>
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-slate-900">
+                <p className="text-[14px] font-semibold text-slate-900 sm:text-sm">
                   Upload barcode image
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-[12px] text-slate-500 sm:hidden">
+                  Take a photo or pick from your library
+                </p>
+                <p className="hidden text-xs text-slate-500 sm:block">
                   Drop a file, paste with{" "}
                   <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-px font-sans text-[10px] font-medium text-slate-600">
                     Ctrl V
@@ -736,8 +740,8 @@ export function QuickScanDialog({
                   , or click to browse
                 </p>
               </div>
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#021C3C] px-3.5 text-xs font-medium text-white shadow-xs">
-                <ImageUp className="h-3.5 w-3.5" />
+              <span className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#021C3C] px-5 text-[13px] font-medium text-white shadow-xs sm:h-8 sm:rounded-lg sm:px-3.5 sm:text-xs">
+                <ImageUp className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                 Choose image
               </span>
             </button>
@@ -799,7 +803,7 @@ export function QuickScanDialog({
         </div>
 
         {/* Footer — Upload fallback / desktop hint & Cancel */}
-        <div className="flex items-center justify-between gap-2 border-t border-slate-200/80 bg-slate-50/80 px-4 py-2.5">
+        <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-white px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:border-slate-200/80 sm:bg-slate-50/80 sm:py-2.5">
           <div className="flex min-w-0 items-center gap-2">
             {isCameraMode ? (
               <>
@@ -809,7 +813,7 @@ export function QuickScanDialog({
                   size="sm"
                   onClick={openImagePicker}
                   disabled={uploadingImage}
-                  className="h-8 gap-1.5 border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  className="h-9 gap-1.5 rounded-xl border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:h-8 sm:rounded-lg sm:px-2.5"
                 >
                   <ImageUp className="h-3.5 w-3.5 text-[#185E74]" />
                   Upload image
@@ -819,7 +823,7 @@ export function QuickScanDialog({
                 </span>
               </>
             ) : (
-              <span className="truncate text-[11px] text-slate-500">
+              <span className="hidden truncate text-[11px] text-slate-500 sm:inline">
                 USB scanners also work directly in the search bar
               </span>
             )}
@@ -828,7 +832,10 @@ export function QuickScanDialog({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 shrink-0 px-3 text-xs text-slate-600 hover:text-slate-900"
+            className={cn(
+              "h-10 shrink-0 rounded-xl bg-slate-100/80 px-4 text-[13px] font-medium text-slate-700 hover:bg-slate-200 sm:h-8 sm:w-auto sm:rounded-lg sm:bg-transparent sm:px-3 sm:text-xs sm:text-slate-600",
+              !isCameraMode && "w-full sm:w-auto",
+            )}
             onClick={() => handleDialogOpenChange(false)}
           >
             Cancel
