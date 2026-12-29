@@ -155,17 +155,17 @@ function DocumentCopy({
         </div>
 
         {/* From + Date */}
-        <div className="grid grid-cols-[1.55fr_0.95fr] gap-4 pb-5">
-          <div className="space-y-1">
+        <div className="grid grid-cols-1 gap-3 pb-5 sm:grid-cols-[1.55fr_0.95fr] sm:gap-4 print:grid-cols-[1.55fr_0.95fr] print:gap-4">
+          <div className="min-w-0 space-y-1">
             <div className="grid grid-cols-[92px_1fr] gap-2">
               <span className="font-semibold text-slate-900">From:</span>
-              <span className="whitespace-nowrap">KOOMPI Co., Ltd.</span>
+              <span className="sm:whitespace-nowrap print:whitespace-nowrap">KOOMPI Co., Ltd.</span>
             </div>
             <div className="grid grid-cols-[92px_1fr] gap-2">
               <span className="font-semibold text-slate-900">
                 Phone Number:
               </span>
-              <span className="whitespace-nowrap">069551651 / 077990887</span>
+              <span className="sm:whitespace-nowrap print:whitespace-nowrap">069551651 / 077990887</span>
             </div>
             <div className="grid grid-cols-[92px_1fr] gap-2">
               <span className="font-semibold text-slate-900">Address:</span>
@@ -176,10 +176,10 @@ function DocumentCopy({
             </div>
           </div>
 
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <div className="grid grid-cols-[44px_1fr] gap-1.5">
               <span className="font-semibold text-slate-900">Date:</span>
-              <span className="whitespace-nowrap border-b border-slate-300 pb-0.3 font-mono text-[10.5px] text-slate-900">
+              <span className="border-b border-slate-300 pb-0.3 font-mono text-[10.5px] text-slate-900 sm:whitespace-nowrap print:whitespace-nowrap">
                 {displayDate}
               </span>
             </div>
@@ -223,6 +223,7 @@ function DocumentCopy({
         </div>
 
         {/* Items Table (Dark navy/slate header matching PDF) */}
+        <div className="w-full overflow-x-auto print:overflow-visible">
         <table className="delivery-note-table w-full border-collapse border border-slate-500 pb-5 text-[10.5px]">
           <thead>
             <tr className="bg-[#1e293b] text-white">
@@ -313,21 +314,22 @@ function DocumentCopy({
             ) : null}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* Seen and Acknowledged signature footer */}
-      <div className="delivery-note-signature grid w-full grid-cols-2 items-end gap-10 pt-8 text-center text-[10.5px]">
-        <div>
+      <div className="delivery-note-signature grid w-full grid-cols-2 items-end gap-4 pt-8 text-center text-[10.5px] sm:gap-10 print:gap-10">
+        <div className="min-w-0">
           <p className="text-[9px] text-slate-500">Acknowledged By</p>
           <p className="font-bold text-slate-900">KOOMPI Representative</p>
-          <div className="mx-auto mt-14 w-40 border-b border-slate-300" />
+          <div className="mx-auto mt-14 w-full max-w-40 border-b border-slate-300 print:w-40" />
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="text-[9px] text-slate-500">Acknowledged By</p>
           <p className="font-bold text-slate-900">
             {typeMeta.representativeTitle}
           </p>
-          <div className="mx-auto mt-14 w-44 border-b border-slate-300" />
+          <div className="mx-auto mt-14 w-full max-w-44 border-b border-slate-300 print:w-44" />
         </div>
       </div>
     </div>
@@ -425,14 +427,14 @@ function TwoCopyLandscapeSheet({
           )}
           className="delivery-note-printable mx-auto max-w-[210mm] space-y-5 bg-slate-100/70 p-3 print:m-0 print:w-full print:max-w-none print:space-y-0 print:bg-white print:p-0"
         >
-          <div className="delivery-note-portrait-page rounded-lg border border-slate-200 bg-white p-[12mm] shadow-sm print:rounded-none print:border-0 print:px-[14mm] print:py-[12mm] print:shadow-none">
+          <div className="delivery-note-portrait-page rounded-lg border border-slate-200 bg-white p-3 shadow-sm sm:p-[12mm] print:rounded-none print:border-0 print:px-[14mm] print:py-[12mm] print:shadow-none">
             <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-1 text-[10px] font-medium text-slate-400 print:hidden">
               <span>Page 1 of 2 · Original Copy</span>
               <span>A4 Portrait</span>
             </div>
             <DocumentCopy data={data} variant={variant} layout="portrait" />
           </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-[12mm] shadow-sm print:rounded-none print:border-0 print:px-[14mm] print:py-[12mm] print:shadow-none">
+          <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm sm:p-[12mm] print:rounded-none print:border-0 print:px-[14mm] print:py-[12mm] print:shadow-none">
             <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-1 text-[10px] font-medium text-slate-400 print:hidden">
               <span>Page 2 of 2 · Second Copy</span>
               <span>A4 Portrait</span>
@@ -448,13 +450,13 @@ function TwoCopyLandscapeSheet({
             data.deploymentNo,
             variant === "cancellation",
           )}
-          className="delivery-note-printable mx-auto bg-white p-4 pb-6 print:m-0 print:w-full print:rounded-none print:border-0 print:px-[10mm] print:py-[6mm] print:shadow-none"
+          className="delivery-note-printable mx-auto bg-white p-2 pb-6 sm:p-4 sm:pb-6 print:m-0 print:w-full print:rounded-none print:border-0 print:px-[10mm] print:py-[6mm] print:shadow-none"
         >
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-0 print:grid-cols-2 print:gap-0 print:border-none">
-            <div className="h-full lg:pr-10 print:pr-[8mm]">
+            <div className="min-w-0 h-full lg:pr-10 print:pr-[8mm]">
               <DocumentCopy data={data} variant={variant} layout="landscape" />
             </div>
-            <div className="h-full lg:pl-10 print:pl-[8mm]">
+            <div className="min-w-0 h-full lg:pl-10 print:pl-[8mm]">
               <DocumentCopy data={data} variant={variant} layout="landscape" />
             </div>
           </div>

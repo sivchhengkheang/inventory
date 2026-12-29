@@ -122,17 +122,17 @@ function ServiceNoteCopy({ data }: { data: ServiceNoteData }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-[1.55fr_1fr] gap-4 border-b border-slate-200 pb-3">
-          <div className="space-y-1">
+        <div className="grid grid-cols-1 gap-3 border-b border-slate-200 pb-3 sm:grid-cols-[1.55fr_1fr] sm:gap-4 print:grid-cols-[1.55fr_1fr] print:gap-4">
+          <div className="min-w-0 space-y-1">
             <div className="grid grid-cols-[88px_1fr] gap-2">
               <span className="font-semibold text-slate-900">From:</span>
-              <span className="whitespace-nowrap">KOOMPI Co., Ltd.</span>
+              <span className="sm:whitespace-nowrap print:whitespace-nowrap">KOOMPI Co., Ltd.</span>
             </div>
             <div className="grid grid-cols-[88px_1fr] gap-2">
               <span className="font-semibold text-slate-900">
                 Phone Number:
               </span>
-              <span className="whitespace-nowrap">069551651 / 077990887</span>
+              <span className="sm:whitespace-nowrap print:whitespace-nowrap">069551651 / 077990887</span>
             </div>
             <div className="grid grid-cols-[88px_1fr] gap-2">
               <span className="font-semibold text-slate-900">Address:</span>
@@ -143,17 +143,17 @@ function ServiceNoteCopy({ data }: { data: ServiceNoteData }) {
             </div>
           </div>
 
-          <div className="space-y-1 text-right">
-            <div className="flex justify-end gap-2 border-b border-slate-200 pb-0.5">
+          <div className="min-w-0 space-y-1 text-left sm:text-right print:text-right">
+            <div className="flex justify-start gap-2 border-b border-slate-200 pb-0.5 sm:justify-end print:justify-end">
               <span className="font-semibold text-slate-900">Date:</span>
               <span className="font-mono">{formatDate(noteDate)}</span>
             </div>
-            <div className="flex justify-end gap-2 border-b border-slate-200 pb-0.5">
+            <div className="flex justify-start gap-2 border-b border-slate-200 pb-0.5 sm:justify-end print:justify-end">
               <span className="font-semibold text-slate-900">Collected:</span>
               <span className="font-mono">{formatDate(data.collectedAt)}</span>
             </div>
             {data.technician ? (
-              <div className="flex justify-end gap-2">
+              <div className="flex justify-start gap-2 sm:justify-end print:justify-end">
                 <span className="font-semibold text-slate-900">Tech:</span>
                 <span>{data.technician.name}</span>
               </div>
