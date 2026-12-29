@@ -18,6 +18,7 @@ import { signOutAction } from "@/app/auth/actions";
 import { resolveHeaderContext } from "@/components/layout/nav-config";
 import { DateRangeFilter } from "@/components/shared/date-range-filter";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { clearCameraPermissionStatus } from "@/lib/barcode-detector";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -47,6 +48,7 @@ export function TopHeader({
   const ctx = resolveHeaderContext(pathname);
 
   function handleSignOut() {
+    clearCameraPermissionStatus();
     if (staff.isDevBypass) {
       router.push("/login");
       router.refresh();

@@ -62,7 +62,11 @@ export function AppShell({
   }
 
   return (
-    <StaffRoleProvider role={staff.role} canManageTeam={canManageTeam}>
+    <StaffRoleProvider
+      role={staff.role}
+      staffId={staff.id || staff.sub || staff.email || undefined}
+      canManageTeam={canManageTeam}
+    >
       <GlobalYearProvider availableYears={availableYears}>
       <div className="ui-canvas flex h-dvh overflow-hidden print:h-auto print:overflow-visible print:bg-white">
         <div className="hidden h-full md:block print:hidden">

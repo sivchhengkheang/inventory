@@ -29,6 +29,75 @@ export const FALLBACK_IMAGE_DECODE_SIDE = 1200;
 
 export type ScannerMode = "camera" | "upload";
 export type CameraAvailability = "unknown" | "available" | "unavailable" | "insecure";
+export type CameraPermissionRecord = "unknown" | "granted" | "dismissed" | "denied";
+
+const CAMERA_PERMISSION_STORAGE_KEY = "koompi:camera-permission-state";
+
+export function getCameraPermissionStatus(
+  userId?: string,
+): CameraPermissionRecord {
+  if (typeof window === "undefined") return "unknown";
+  try {
+    const raw = window.localStorage.getItem(CAMERA_PERMISSION_STORAGE_KEY);
+    if (!raw) return "unknown";
+    const parsed = JSON.parse(raw) as {
+      userId?: string;
+      status?: CameraPermissionRecord;
+    };
+    const expectedUser = userId ?? "default";
+    if (parsed.userId !== expectedUser) return "unknown";
+    if (
+      parsed.status === "granted" ||
+      parsed.status === "dismissed" ||
+      parsed.status === "denied"
+    ) {
+      return parsed.status;
+    }
+    return "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+export function setCameraPermissionStatus(
+  userId: string | undefined,
+  status: Exclude<CameraPermissionRecord, "unknown">,
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      CAMERA_PERMISSION_STORAGE_KEY,
+      JSON.stringify({ userId: userId ?? "default", status }),
+    );
+  } catch {
+    // Ignore storage quota/privacy errors
+  }
+}
+
+export function clearCameraPermissionStatus(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(CAMERA_PERMISSION_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function queryBrowserCameraPermission(): Promise<
+  "granted" | "denied" | "prompt" | "unknown"
+> {
+  if (typeof navigator === "undefined" || !navigator.permissions?.query) {
+    return "unknown";
+  }
+  try {
+    const res = await navigator.permissions.query({
+      name: "camera" as PermissionName,
+    });
+    return res.state;
+  } catch {
+    return "unknown";
+  }
+}
 
 let cachedWasmDetectorPromise: Promise<DetectorLike> | null = null;
 
