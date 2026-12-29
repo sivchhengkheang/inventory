@@ -111,6 +111,7 @@ export function BarcodeScannerDialog({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const detectorRef = useRef<DetectorLike | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const scanImageFilesRef = useRef<(files: File[]) => Promise<void>>(
     async () => {},
   );
@@ -664,6 +665,10 @@ export function BarcodeScannerDialog({
     fileInputRef.current?.click();
   }
 
+  function openCameraCapture() {
+    cameraInputRef.current?.click();
+  }
+
   const singleStatusText = !draftCode.trim()
     ? "Enter serial number"
     : check.status === "DUPLICATE_IN_BATCH"
@@ -707,6 +712,15 @@ export function BarcodeScannerDialog({
           onChange={handleFileInputChange}
           className="hidden"
           aria-label="Upload image"
+        />
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={handleFileInputChange}
+          className="hidden"
+          aria-label="Take barcode photo"
         />
 
         {/* 1. Header — Item identity, mode toggle & dismiss */}
@@ -924,35 +938,69 @@ export function BarcodeScannerDialog({
               ) : null}
             </>
           ) : mode === "upload" ? (
-            <button
-              type="button"
-              onClick={openImagePicker}
-              disabled={uploadingImage || submitting}
-              className="flex min-h-[196px] w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-300/90 bg-white px-5 py-5 text-center transition-colors active:bg-sky-50/50 hover:border-[#38A7C8] hover:bg-sky-50/30 disabled:opacity-60 sm:h-full sm:rounded-xl sm:px-6"
-            >
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-50 text-[#185E74] sm:h-11 sm:w-11 sm:rounded-xl">
-                <ImageUp className="h-6 w-6 sm:h-5 sm:w-5" />
+            <div className="sm:h-full">
+              {/* Mobile: Instant rear-camera photo + Photo Library */}
+              <div className="rounded-2xl border border-slate-200/85 bg-white p-4 text-center sm:hidden">
+                <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-50 text-[#185E74]">
+                  <Camera className="h-5 w-5" />
+                </div>
+                <p className="text-[14px] font-semibold text-slate-900">
+                  Scan barcode sticker(s)
+                </p>
+                <p className="mt-0.5 text-[12px] text-slate-500">
+                  Take a sharp photo or select one or more images
+                </p>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    disabled={uploadingImage || submitting}
+                    onClick={openCameraCapture}
+                    className="h-10 gap-1.5 rounded-xl bg-[#021C3C] text-[13px] font-medium text-white shadow-xs hover:bg-[#021C3C]/90"
+                  >
+                    <Camera className="h-4 w-4" />
+                    Take Photo
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={uploadingImage || submitting}
+                    onClick={openImagePicker}
+                    className="h-10 gap-1.5 rounded-xl border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <ImageUp className="h-4 w-4 text-[#185E74]" />
+                    Library
+                  </Button>
+                </div>
               </div>
-              <div className="space-y-1">
-                <p className="text-[14px] font-semibold text-slate-900 sm:text-sm">
-                  Upload barcode image(s)
-                </p>
-                <p className="text-[12px] text-slate-500 sm:hidden">
-                  Take a photo or choose one or more images
-                </p>
-                <p className="hidden text-xs text-slate-500 sm:block">
-                  Drop files, paste with{" "}
-                  <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-px font-sans text-[10px] font-medium text-slate-600">
-                    Ctrl V
-                  </kbd>
-                  , or click to browse
-                </p>
-              </div>
-              <span className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#021C3C] px-5 text-[13px] font-medium text-white shadow-xs sm:h-8 sm:rounded-lg sm:px-3.5 sm:text-xs">
-                <ImageUp className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-                Choose image
-              </span>
-            </button>
+
+              {/* Desktop: Full drag-and-drop & paste zone */}
+              <button
+                type="button"
+                onClick={openImagePicker}
+                disabled={uploadingImage || submitting}
+                className="hidden h-full w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-slate-300/90 bg-white px-6 text-center transition-colors hover:border-[#38A7C8] hover:bg-sky-50/30 disabled:opacity-60 sm:flex"
+              >
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-50 text-[#185E74]">
+                  <ImageUp className="h-5 w-5" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-slate-900">
+                    Upload barcode image(s)
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Drop files, paste with{" "}
+                    <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-px font-sans text-[10px] font-medium text-slate-600">
+                      Ctrl V
+                    </kbd>
+                    , or click to browse
+                  </p>
+                </div>
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#021C3C] px-3.5 text-xs font-medium text-white shadow-xs">
+                  <ImageUp className="h-3.5 w-3.5" />
+                  Choose image
+                </span>
+              </button>
+            </div>
           ) : (
             <div className="flex h-full w-full items-center justify-center">
               <Loader2 className="h-5 w-5 animate-spin text-[#38A7C8]" />

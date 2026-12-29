@@ -11,6 +11,7 @@ import {
   Camera,
   CameraOff,
   ChevronRight,
+  CornerDownLeft,
   Flashlight,
   FlashlightOff,
   ImageUp,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -80,6 +82,7 @@ export function QuickScanDialog({
   const [focusPulse, setFocusPulse] = useState<{ x: number; y: number } | null>(
     null,
   );
+  const [manualCode, setManualCode] = useState("");
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -87,6 +90,7 @@ export function QuickScanDialog({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const detectorRef = useRef<DetectorLike | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const scanImageFileRef = useRef<(file: File | undefined) => Promise<void>>(
     async () => {},
   );
@@ -113,6 +117,7 @@ export function QuickScanDialog({
     setUploadingImage(false);
     setDragActive(false);
     setTorchOn(false);
+    setManualCode("");
     setTorchSupported(false);
     setZoomSupported(false);
     setZoomLevel(1);
@@ -471,6 +476,17 @@ export function QuickScanDialog({
     fileInputRef.current?.click();
   }
 
+  function openCameraCapture() {
+    cameraInputRef.current?.click();
+  }
+
+  function handleManualSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const cleaned = manualCode.trim();
+    if (!cleaned) return;
+    finishWithCode(cleaned);
+  }
+
   const isCameraMode = mode === "camera";
   const showModeToggle =
     mode !== null && (cameraAvailability === "available" || isCameraMode);
@@ -503,6 +519,15 @@ export function QuickScanDialog({
           onChange={handleFileChange}
           className="hidden"
           aria-label="Upload image"
+        />
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={handleFileChange}
+          className="hidden"
+          aria-label="Take barcode photo"
         />
 
         {/* Header */}
@@ -716,35 +741,69 @@ export function QuickScanDialog({
               ) : null}
             </>
           ) : mode === "upload" ? (
-            <button
-              type="button"
-              onClick={openImagePicker}
-              disabled={uploadingImage}
-              className="flex min-h-[210px] w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-300/90 bg-white px-5 py-6 text-center transition-colors active:bg-sky-50/50 hover:border-[#38A7C8] hover:bg-sky-50/30 disabled:opacity-60 sm:h-full sm:rounded-xl sm:px-6"
-            >
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-50 text-[#185E74] sm:h-11 sm:w-11 sm:rounded-xl">
-                <ImageUp className="h-6 w-6 sm:h-5 sm:w-5" />
+            <div className="space-y-3 sm:h-full sm:space-y-0">
+              {/* Mobile: Instant rear-camera photo + Photo Library */}
+              <div className="rounded-2xl border border-slate-200/85 bg-white p-4 text-center sm:hidden">
+                <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-50 text-[#185E74]">
+                  <Camera className="h-5 w-5" />
+                </div>
+                <p className="text-[14px] font-semibold text-slate-900">
+                  Scan a barcode sticker
+                </p>
+                <p className="mt-0.5 text-[12px] text-slate-500">
+                  Snap a sharp photo or pick an existing image
+                </p>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    disabled={uploadingImage}
+                    onClick={openCameraCapture}
+                    className="h-10 gap-1.5 rounded-xl bg-[#021C3C] text-[13px] font-medium text-white shadow-xs hover:bg-[#021C3C]/90"
+                  >
+                    <Camera className="h-4 w-4" />
+                    Take Photo
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={uploadingImage}
+                    onClick={openImagePicker}
+                    className="h-10 gap-1.5 rounded-xl border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <ImageUp className="h-4 w-4 text-[#185E74]" />
+                    Library
+                  </Button>
+                </div>
               </div>
-              <div className="space-y-1">
-                <p className="text-[14px] font-semibold text-slate-900 sm:text-sm">
-                  Upload barcode image
-                </p>
-                <p className="text-[12px] text-slate-500 sm:hidden">
-                  Take a photo or pick from your library
-                </p>
-                <p className="hidden text-xs text-slate-500 sm:block">
-                  Drop a file, paste with{" "}
-                  <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-px font-sans text-[10px] font-medium text-slate-600">
-                    Ctrl V
-                  </kbd>
-                  , or click to browse
-                </p>
-              </div>
-              <span className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#021C3C] px-5 text-[13px] font-medium text-white shadow-xs sm:h-8 sm:rounded-lg sm:px-3.5 sm:text-xs">
-                <ImageUp className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-                Choose image
-              </span>
-            </button>
+
+              {/* Desktop: Full drag-and-drop & paste zone */}
+              <button
+                type="button"
+                onClick={openImagePicker}
+                disabled={uploadingImage}
+                className="hidden h-full w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-slate-300/90 bg-white px-6 text-center transition-colors hover:border-[#38A7C8] hover:bg-sky-50/30 disabled:opacity-60 sm:flex"
+              >
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-50 text-[#185E74]">
+                  <ImageUp className="h-5 w-5" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-slate-900">
+                    Upload barcode image
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Drop a file, paste with{" "}
+                    <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-px font-sans text-[10px] font-medium text-slate-600">
+                      Ctrl V
+                    </kbd>
+                    , or click to browse
+                  </p>
+                </div>
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#021C3C] px-3.5 text-xs font-medium text-white shadow-xs">
+                  <ImageUp className="h-3.5 w-3.5" />
+                  Choose image
+                </span>
+              </button>
+            </div>
           ) : (
             <div className="flex h-full w-full items-center justify-center">
               <Loader2 className="h-5 w-5 animate-spin text-[#38A7C8]" />
@@ -801,6 +860,31 @@ export function QuickScanDialog({
             </div>
           ) : null}
         </div>
+
+        {/* Quick Manual Serial Entry */}
+        <form
+          onSubmit={handleManualSubmit}
+          className="flex items-center gap-2 border-t border-slate-100 bg-white px-3.5 py-2.5 sm:px-4"
+        >
+          <Input
+            value={manualCode}
+            onChange={(e) => setManualCode(e.target.value)}
+            placeholder="Can't scan? Type S/N or ticket…"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            className="h-9 flex-1 rounded-xl border-slate-200/85 bg-slate-50/70 px-3 font-mono text-sm sm:h-8 sm:rounded-lg sm:text-xs"
+          />
+          <Button
+            type="submit"
+            size="icon-sm"
+            disabled={!manualCode.trim()}
+            aria-label="Submit serial number"
+            className="h-9 w-9 shrink-0 rounded-xl bg-[#021C3C] text-white hover:bg-[#021C3C]/90 disabled:opacity-40 sm:h-8 sm:w-8 sm:rounded-lg"
+          >
+            <CornerDownLeft className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+          </Button>
+        </form>
 
         {/* Footer — Upload fallback / desktop hint & Cancel */}
         <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-white px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:border-slate-200/80 sm:bg-slate-50/80 sm:py-2.5">
