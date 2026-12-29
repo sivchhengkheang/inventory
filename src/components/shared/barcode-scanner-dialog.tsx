@@ -13,9 +13,11 @@ import {
   Camera,
   CameraOff,
   Check,
+  ChevronLeft,
   Flashlight,
   FlashlightOff,
   ImageUp,
+  Info,
   Loader2,
   RefreshCw,
   RotateCcw,
@@ -701,7 +703,14 @@ export function BarcodeScannerDialog({
   return (
     <Dialog open={open} onOpenChange={handleDialogOpenChange}>
       <DialogContent
-        className="w-full gap-0 overflow-hidden bg-white p-0 shadow-2xl sm:max-w-[440px] sm:rounded-2xl sm:border sm:border-slate-200/90 sm:p-0"
+        showMobileGrabber={!isCameraMode}
+        unstyledSurface={isCameraMode}
+        className={cn(
+          "w-full gap-0 overflow-hidden p-0 shadow-2xl sm:max-w-[440px] sm:border sm:p-0",
+          isCameraMode
+            ? "rounded-t-[24px] border-0 bg-[#0B1623] pt-0 text-white sm:rounded-3xl sm:border-white/10"
+            : "bg-white sm:rounded-2xl sm:border-slate-200/90",
+        )}
         showCloseButton={false}
       >
         <input
@@ -724,80 +733,110 @@ export function BarcodeScannerDialog({
         />
 
         {/* 1. Header — Item identity, mode toggle & dismiss */}
-        <DialogHeader className="flex-row items-center justify-between gap-2.5 border-b border-slate-100 bg-white px-4 pt-2 pb-3 sm:border-slate-200/80 sm:py-3">
-          <div className="flex min-w-0 items-center gap-2.5 text-left">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-[#021C3C] sm:h-8 sm:w-8 sm:rounded-lg sm:bg-slate-100">
-              <ScanBarcode className="h-4.5 w-4.5 text-[#38A7C8] sm:h-4 sm:w-4 sm:text-[#021C3C]" />
-            </div>
-            <div className="min-w-0">
-              <DialogTitle className="truncate text-sm font-semibold leading-tight text-slate-900">
-                {itemName}
-              </DialogTitle>
-              <p className="truncate text-[11px] leading-snug text-slate-500">
-                Stock In{locationName ? ` · ${locationName}` : ""}
-              </p>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {showModeToggle ? (
-              <div
-                className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5"
-                role="tablist"
-                aria-label="Scan mode"
+        {isCameraMode ? (
+          <div className="mx-3 mt-3 rounded-2xl border border-white/[0.07] bg-[#162332]/95 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => handleDialogOpenChange(false)}
+                aria-label="Close scanner"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#243752] text-white transition-colors hover:bg-[#2d4465] active:scale-95"
               >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <DialogTitle className="flex-1 truncate text-center text-[15px] font-semibold tracking-tight text-white">
+                Barcode Scanner
+              </DialogTitle>
+              {showModeToggle ? (
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={mode === "upload"}
                   onClick={() => switchMode("upload")}
-                  title="Upload or paste image"
-                  className={cn(
-                    "inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] font-medium transition-colors",
-                    mode === "upload"
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-500 hover:text-slate-800",
-                  )}
+                  aria-label="Switch to image upload"
+                  title="Upload image"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#243752] text-slate-200 transition-colors hover:bg-[#2d4465] hover:text-white active:scale-95"
                 >
-                  <ImageUp className="h-3 w-3" />
-                  <span className="hidden sm:inline">Image</span>
+                  <ImageUp className="h-4 w-4" />
                 </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={isCameraMode}
-                  onClick={() => switchMode("camera")}
-                  title="Use camera"
-                  className={cn(
-                    "inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] font-medium transition-colors",
-                    isCameraMode
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-500 hover:text-slate-800",
-                  )}
-                >
-                  <Camera className="h-3 w-3" />
-                  <span className="hidden sm:inline">Camera</span>
-                </button>
-              </div>
-            ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => handleDialogOpenChange(false)}
-              aria-label="Close scanner"
-              className="h-8 w-8 shrink-0 rounded-full bg-slate-100/90 text-slate-500 hover:bg-slate-200 hover:text-slate-800 sm:h-7 sm:w-7 sm:bg-transparent"
-            >
-              <X className="h-4 w-4" />
-            </Button>
+              ) : (
+                <span className="h-9 w-9 shrink-0" aria-hidden="true" />
+              )}
+            </div>
+            <div className="mt-2.5 truncate rounded-xl bg-[#0B1623]/75 px-3 py-2 text-[12.5px] font-medium text-white/90">
+              {itemName}
+              {locationName ? ` · ${locationName}` : ""}
+            </div>
           </div>
-        </DialogHeader>
+        ) : (
+          <DialogHeader className="flex-row items-center justify-between gap-2.5 border-b border-slate-100 bg-white px-4 pt-2 pb-3 sm:border-slate-200/80 sm:py-3">
+            <div className="flex min-w-0 items-center gap-2.5 text-left">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-[#021C3C] sm:h-8 sm:w-8 sm:rounded-lg sm:bg-slate-100">
+                <ScanBarcode className="h-4.5 w-4.5 text-[#38A7C8] sm:h-4 sm:w-4 sm:text-[#021C3C]" />
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="truncate text-sm font-semibold leading-tight text-slate-900">
+                  {itemName}
+                </DialogTitle>
+                <p className="truncate text-[11px] leading-snug text-slate-500">
+                  Stock In{locationName ? ` · ${locationName}` : ""}
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {showModeToggle ? (
+                <div
+                  className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5"
+                  role="tablist"
+                  aria-label="Scan mode"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === "upload"}
+                    onClick={() => switchMode("upload")}
+                    title="Upload or paste image"
+                    className={cn(
+                      "inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] font-medium transition-colors",
+                      mode === "upload"
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-800",
+                    )}
+                  >
+                    <ImageUp className="h-3 w-3" />
+                    <span className="hidden sm:inline">Image</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={isCameraMode}
+                    onClick={() => switchMode("camera")}
+                    title="Use camera"
+                    className="inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-slate-500 transition-colors hover:text-slate-800"
+                  >
+                    <Camera className="h-3 w-3" />
+                    <span className="hidden sm:inline">Camera</span>
+                  </button>
+                </div>
+              ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => handleDialogOpenChange(false)}
+                aria-label="Close scanner"
+                className="h-8 w-8 shrink-0 rounded-full bg-slate-100/90 text-slate-500 hover:bg-slate-200 hover:text-slate-800 sm:h-7 sm:w-7 sm:bg-transparent"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          </DialogHeader>
+        )}
 
         {/* 2. Viewfinder / Upload dropzone */}
         <div
           className={cn(
             "relative overflow-hidden",
             isCameraMode
-              ? "h-[280px] bg-[#021C3C] sm:h-[268px]"
+              ? "mx-3 mt-3 h-[300px] rounded-3xl bg-black sm:h-[280px]"
               : "bg-slate-50/70 p-3.5 sm:h-[268px] sm:p-4",
           )}
           onClick={isCameraMode ? handleTapToFocus : undefined}
@@ -815,15 +854,14 @@ export function BarcodeScannerDialog({
                 className="h-full w-full object-cover"
               />
 
-              {/* Precision Reticle (full frame is still decoded) */}
+              {/* Signature Teal Rounded Corner Brackets */}
               {cameraState === "ready" && !hasConfirmOverlay ? (
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-                  <div className="relative h-24 w-full max-w-[290px] rounded-xl shadow-[0_0_0_9999px_rgba(2,28,60,0.48)]">
-                    <span className="absolute top-0 left-0 h-4 w-4 rounded-tl-lg border-t-2 border-l-2 border-white/95" />
-                    <span className="absolute top-0 right-0 h-4 w-4 rounded-tr-lg border-t-2 border-r-2 border-white/95" />
-                    <span className="absolute bottom-0 left-0 h-4 w-4 rounded-bl-lg border-b-2 border-l-2 border-white/95" />
-                    <span className="absolute right-0 bottom-0 h-4 w-4 rounded-br-lg border-r-2 border-b-2 border-white/95" />
-                    <span className="absolute inset-x-3.5 top-1/2 h-[2px] -translate-y-1/2 animate-pulse bg-[#38A7C8] shadow-[0_0_10px_rgba(56,167,200,0.95)]" />
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-9">
+                  <div className="relative h-44 w-full max-w-[230px]">
+                    <span className="absolute top-0 left-0 h-9 w-9 rounded-tl-2xl border-t-[3.5px] border-l-[3.5px] border-[#38A7C8]" />
+                    <span className="absolute top-0 right-0 h-9 w-9 rounded-tr-2xl border-t-[3.5px] border-r-[3.5px] border-[#38A7C8]" />
+                    <span className="absolute bottom-0 left-0 h-9 w-9 rounded-bl-2xl border-b-[3.5px] border-l-[3.5px] border-[#38A7C8]" />
+                    <span className="absolute right-0 bottom-0 h-9 w-9 rounded-br-2xl border-r-[3.5px] border-b-[3.5px] border-[#38A7C8]" />
                   </div>
                 </div>
               ) : null}
@@ -835,54 +873,45 @@ export function BarcodeScannerDialog({
                 />
               ) : null}
 
-              {/* Floating Viewfinder HUD */}
-              {cameraState === "ready" && !hasConfirmOverlay ? (
-                <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2">
-                  <span className="pointer-events-none inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/60 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                    Align barcode · Tap to focus
-                  </span>
-
-                  {(zoomSupported || torchSupported) ? (
-                    <div
-                      className="flex items-center gap-1 rounded-full border border-white/15 bg-slate-950/60 p-0.5 backdrop-blur-md"
-                      onClick={(e) => e.stopPropagation()}
+              {/* Floating Top-Right Flash & Zoom Pills (matching reference) */}
+              {cameraState === "ready" && !hasConfirmOverlay && (zoomSupported || torchSupported) ? (
+                <div
+                  className="absolute top-3 right-3 flex items-center gap-1.5"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {zoomSupported ? (
+                    <button
+                      type="button"
+                      onClick={handleToggleZoom}
+                      aria-label={`Zoom ${zoomLevel}x`}
+                      className={cn(
+                        "flex h-10 min-w-10 items-center justify-center rounded-full border border-white/15 px-2.5 font-mono text-[12px] font-semibold tabular-nums backdrop-blur-md transition-colors",
+                        zoomLevel === 2
+                          ? "bg-white text-[#0B1623]"
+                          : "bg-black/55 text-white hover:bg-black/70",
+                      )}
                     >
-                      {zoomSupported ? (
-                        <button
-                          type="button"
-                          onClick={handleToggleZoom}
-                          aria-label={`Zoom ${zoomLevel}x`}
-                          className={cn(
-                            "h-6 rounded-full px-2 font-mono text-[11px] font-semibold tabular-nums transition-colors",
-                            zoomLevel === 2
-                              ? "bg-white text-[#021C3C]"
-                              : "text-white hover:bg-white/15",
-                          )}
-                        >
-                          {zoomLevel}×
-                        </button>
-                      ) : null}
-                      {torchSupported ? (
-                        <button
-                          type="button"
-                          onClick={handleToggleTorch}
-                          aria-label={torchOn ? "Flash off" : "Flash on"}
-                          className={cn(
-                            "flex h-6 w-6 items-center justify-center rounded-full transition-colors",
-                            torchOn
-                              ? "bg-[#FDE24A] text-[#021C3C]"
-                              : "text-white hover:bg-white/15",
-                          )}
-                        >
-                          {torchOn ? (
-                            <FlashlightOff className="h-3.5 w-3.5" />
-                          ) : (
-                            <Flashlight className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                      ) : null}
-                    </div>
+                      {zoomLevel}×
+                    </button>
+                  ) : null}
+                  {torchSupported ? (
+                    <button
+                      type="button"
+                      onClick={handleToggleTorch}
+                      aria-label={torchOn ? "Flash off" : "Flash on"}
+                      className={cn(
+                        "flex h-10 w-10 items-center justify-center rounded-full border border-white/15 backdrop-blur-md transition-colors",
+                        torchOn
+                          ? "bg-[#FDE24A] text-[#0B1623]"
+                          : "bg-black/55 text-white hover:bg-black/70",
+                      )}
+                    >
+                      {torchOn ? (
+                        <FlashlightOff className="h-4.5 w-4.5" />
+                      ) : (
+                        <Flashlight className="h-4.5 w-4.5" />
+                      )}
+                    </button>
                   ) : null}
                 </div>
               ) : null}
@@ -1196,25 +1225,25 @@ export function BarcodeScannerDialog({
         </div>
 
         {/* 3. Source & Queue Summary Bar */}
-        <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 bg-slate-50/80 px-4 py-2">
+        <div
+          className={cn(
+            "flex items-center justify-between gap-2 px-4 py-2",
+            isCameraMode
+              ? "mt-3 mx-3 rounded-t-2xl border border-b-0 border-white/[0.07] bg-[#162332]/95"
+              : "border-b border-slate-200/70 bg-slate-50/80",
+          )}
+        >
           <div className="flex min-w-0 items-center gap-2">
             {isCameraMode ? (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={openImagePicker}
-                  disabled={uploadingImage || submitting}
-                  className="h-7 gap-1.5 border-slate-200 bg-white px-2.5 text-[11.5px] font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  <ImageUp className="h-3.5 w-3.5 text-[#185E74]" />
-                  Upload image
-                </Button>
-                <span className="hidden truncate text-[11px] text-slate-400 sm:inline">
-                  or drop file
-                </span>
-              </>
+              <button
+                type="button"
+                onClick={openImagePicker}
+                disabled={uploadingImage || submitting}
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-white/15 bg-[#0B1623]/80 px-2.5 text-[11.5px] font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <ImageUp className="h-3.5 w-3.5 text-[#38A7C8]" />
+                Upload
+              </button>
             ) : (
               <span className="hidden truncate text-[11px] text-slate-500 sm:inline">
                 USB scanners work directly in S/N input
@@ -1223,14 +1252,23 @@ export function BarcodeScannerDialog({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 text-[11px] font-medium",
+                isCameraMode ? "text-slate-300" : "text-slate-600",
+              )}
+            >
               Batch
               <span
                 className={cn(
                   "rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums",
                   queuedSerials.length > 0
-                    ? "bg-[#021C3C] text-white"
-                    : "bg-slate-200/80 text-slate-600",
+                    ? isCameraMode
+                      ? "bg-[#38A7C8] text-[#0B1623]"
+                      : "bg-[#021C3C] text-white"
+                    : isCameraMode
+                      ? "bg-white/10 text-slate-300"
+                      : "bg-slate-200/80 text-slate-600",
                 )}
               >
                 {queuedSerials.length}
@@ -1241,7 +1279,10 @@ export function BarcodeScannerDialog({
                 type="button"
                 disabled={submitting}
                 onClick={onClearAll}
-                className="text-[11px] font-medium text-rose-600 hover:underline disabled:opacity-50"
+                className={cn(
+                  "text-[11px] font-medium hover:underline disabled:opacity-50",
+                  isCameraMode ? "text-rose-400" : "text-rose-600",
+                )}
               >
                 Clear
               </button>
@@ -1249,18 +1290,39 @@ export function BarcodeScannerDialog({
           </div>
         </div>
 
-        {/* 4. Structured Scanned Serial List */}
-        <div className="bg-white px-4 py-2.5">
+        {/* 4. Structured Scanned Serial List / Scan Instructions */}
+        <div
+          className={cn(
+            "px-4 py-2.5",
+            isCameraMode
+              ? "mx-3 rounded-b-2xl border border-t-0 border-white/[0.07] bg-[#162332]/95"
+              : "bg-white",
+          )}
+        >
           {queuedSerials.length > 0 ? (
             <div className="space-y-2">
               {hasStockConflict ? (
-                <div className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-medium text-rose-700">
+                <div
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium",
+                    isCameraMode
+                      ? "border-rose-400/30 bg-rose-500/15 text-rose-200"
+                      : "border-rose-200 bg-rose-50 text-rose-700",
+                  )}
+                >
                   <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                   <span>Remove duplicates already in stock</span>
                 </div>
               ) : null}
 
-              <div className="max-h-[132px] divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200/90">
+              <div
+                className={cn(
+                  "max-h-[120px] divide-y overflow-y-auto rounded-lg border",
+                  isCameraMode
+                    ? "divide-white/[0.06] border-white/10"
+                    : "divide-slate-100 border-slate-200/90",
+                )}
+              >
                 {queuedSerials.map((sn, index) => {
                   const exists = existingSerialsUpper.has(
                     sn.trim().toUpperCase(),
@@ -1270,17 +1332,40 @@ export function BarcodeScannerDialog({
                       key={sn}
                       className={cn(
                         "flex items-center gap-2.5 px-3 py-1.5 text-xs",
-                        exists ? "bg-rose-50/60" : "bg-white",
+                        isCameraMode
+                          ? exists
+                            ? "bg-rose-500/15"
+                            : "bg-[#0B1623]/60"
+                          : exists
+                            ? "bg-rose-50/60"
+                            : "bg-white",
                       )}
                     >
-                      <span className="w-5 shrink-0 font-mono text-[10.5px] text-slate-400 tabular-nums">
+                      <span
+                        className={cn(
+                          "w-5 shrink-0 font-mono text-[10.5px] tabular-nums",
+                          isCameraMode ? "text-slate-500" : "text-slate-400",
+                        )}
+                      >
                         {String(index + 1).padStart(2, "0")}
                       </span>
-                      <span className="min-w-0 flex-1 truncate font-mono font-medium text-slate-900">
+                      <span
+                        className={cn(
+                          "min-w-0 flex-1 truncate font-mono font-medium",
+                          isCameraMode ? "text-white" : "text-slate-900",
+                        )}
+                      >
                         {sn}
                       </span>
                       {exists ? (
-                        <span className="shrink-0 rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-700">
+                        <span
+                          className={cn(
+                            "shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+                            isCameraMode
+                              ? "bg-rose-500/25 text-rose-200"
+                              : "bg-rose-100 text-rose-700",
+                          )}
+                        >
                           In stock
                         </span>
                       ) : null}
@@ -1288,7 +1373,12 @@ export function BarcodeScannerDialog({
                         type="button"
                         onClick={() => onRemoveSerial(sn)}
                         aria-label={`Remove ${sn}`}
-                        className="shrink-0 rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-rose-600"
+                        className={cn(
+                          "shrink-0 rounded p-0.5 transition-colors",
+                          isCameraMode
+                            ? "text-slate-400 hover:bg-white/10 hover:text-rose-300"
+                            : "text-slate-400 hover:bg-slate-100 hover:text-rose-600",
+                        )}
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -1296,6 +1386,21 @@ export function BarcodeScannerDialog({
                   );
                 })}
                 <div ref={queueEndRef} />
+              </div>
+            </div>
+          ) : isCameraMode ? (
+            <div className="flex items-center gap-3 py-1">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1C384D] text-[#38A7C8]">
+                <Info className="h-4.5 w-4.5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[13px] font-semibold leading-tight text-white">
+                  Scan Instructions
+                </p>
+                <p className="mt-0.5 text-[11.5px] leading-snug text-slate-400">
+                  Position the barcode or QR code within the frame for automatic
+                  scanning
+                </p>
               </div>
             </div>
           ) : (
@@ -1308,33 +1413,70 @@ export function BarcodeScannerDialog({
         </div>
 
         {/* 5. Footer — Commit Batch or Close */}
-        <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-white px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:border-slate-200/80 sm:bg-slate-50/80 sm:py-3">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-10 rounded-xl border-slate-200 bg-white px-4 text-[13px] font-medium text-slate-700 hover:bg-slate-50 sm:h-9 sm:rounded-lg sm:px-3.5 sm:text-xs"
-            disabled={submitting}
-            onClick={() => handleDialogOpenChange(false)}
-          >
-            Close
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            className="h-10 flex-1 gap-1.5 rounded-xl px-4 text-[13px] font-medium sm:h-9 sm:flex-none sm:rounded-lg sm:text-xs"
-            disabled={
-              submitting || queuedSerials.length === 0 || hasStockConflict
-            }
-            onClick={onFinalAddAll}
-          >
-            {submitting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Check className="h-3.5 w-3.5" />
-            )}
-            Add to stock ({queuedSerials.length})
-          </Button>
+        <div
+          className={cn(
+            "flex items-center justify-between gap-2 px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:py-3",
+            isCameraMode
+              ? "mt-2 bg-[#0B1623]"
+              : "border-t border-slate-100 bg-white sm:border-slate-200/80 sm:bg-slate-50/80",
+          )}
+        >
+          {isCameraMode ? (
+            <>
+              <button
+                type="button"
+                className="h-10 rounded-xl border border-white/15 bg-[#162332] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#243752] disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:rounded-lg sm:px-3.5 sm:text-xs"
+                disabled={submitting}
+                onClick={() => handleDialogOpenChange(false)}
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#38A7C8] px-4 text-[13px] font-semibold text-[#0B1623] transition-colors hover:bg-[#38A7C8]/90 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-slate-400 sm:h-9 sm:flex-none sm:rounded-lg sm:text-xs"
+                disabled={
+                  submitting || queuedSerials.length === 0 || hasStockConflict
+                }
+                onClick={onFinalAddAll}
+              >
+                {submitting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Check className="h-3.5 w-3.5" />
+                )}
+                Add to stock ({queuedSerials.length})
+              </button>
+            </>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-10 rounded-xl border-slate-200 bg-white px-4 text-[13px] font-medium text-slate-700 hover:bg-slate-50 sm:h-9 sm:rounded-lg sm:px-3.5 sm:text-xs"
+                disabled={submitting}
+                onClick={() => handleDialogOpenChange(false)}
+              >
+                Close
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                className="h-10 flex-1 gap-1.5 rounded-xl px-4 text-[13px] font-medium sm:h-9 sm:flex-none sm:rounded-lg sm:text-xs"
+                disabled={
+                  submitting || queuedSerials.length === 0 || hasStockConflict
+                }
+                onClick={onFinalAddAll}
+              >
+                {submitting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Check className="h-3.5 w-3.5" />
+                )}
+                Add to stock ({queuedSerials.length})
+              </Button>
+            </>
+          )}
         </div>
       </DialogContent>
     </Dialog>

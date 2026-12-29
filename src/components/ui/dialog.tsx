@@ -45,11 +45,13 @@ function DialogContent({
   showCloseButton = true,
   mobileFullScreen = false,
   showMobileGrabber = true,
+  unstyledSurface = false,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
   mobileFullScreen?: boolean
   showMobileGrabber?: boolean
+  unstyledSurface?: boolean
 }) {
   return (
     <DialogPortal>
@@ -57,7 +59,8 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "clay-surface fixed z-50 grid w-full max-w-none gap-3.5 overflow-y-auto border border-white/80 p-4 text-sm text-popover-foreground duration-200 outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[90dvh] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:gap-4 sm:rounded-3xl sm:border sm:p-6 data-open:animate-in data-open:fade-in-0 sm:data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 sm:data-closed:zoom-out-95",
+          "fixed z-50 grid w-full max-w-none gap-3.5 overflow-y-auto p-4 text-sm text-popover-foreground duration-200 outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[90dvh] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:gap-4 sm:rounded-3xl sm:border sm:p-6 data-open:animate-in data-open:fade-in-0 sm:data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 sm:data-closed:zoom-out-95",
+          !unstyledSurface && "clay-surface border border-white/80",
           mobileFullScreen
             ? "inset-0 h-dvh max-h-dvh rounded-none border-0 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] data-open:slide-in-from-bottom-4 data-closed:slide-out-to-bottom-4 sm:pt-6 sm:pb-6"
             : "inset-x-0 bottom-0 top-auto left-auto max-h-[92dvh] rounded-t-[20px] rounded-b-none border-x-0 border-b-0 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-8px_30px_rgba(15,23,42,0.12)] data-open:slide-in-from-bottom-8 data-closed:slide-out-to-bottom-8 sm:pt-6 sm:pb-6 sm:shadow-none",
