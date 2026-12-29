@@ -74,7 +74,7 @@ export function AppShell({
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetContent
             side="left"
-            className="ui-sidebar w-60 max-w-[85vw] border-none p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] print:hidden"
+            className="ui-sidebar max-w-[65vw] border-none p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] data-[side=left]:w-[224px] print:hidden"
             showCloseButton={false}
           >
             <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
