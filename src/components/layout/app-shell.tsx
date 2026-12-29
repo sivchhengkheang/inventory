@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { CommandSearch } from "@/components/layout/command-search";
 import { GlobalYearProvider } from "@/components/layout/global-year-provider";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
+import { PullToRefresh } from "@/components/layout/pull-to-refresh";
 import { SessionKeepAlive } from "@/components/layout/session-keep-alive";
 import { StaffRoleProvider } from "@/components/layout/staff-role-provider";
 import { TopHeader } from "@/components/layout/top-header";
@@ -32,6 +33,7 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
+  const mainScrollRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     try {
@@ -96,8 +98,13 @@ export function AppShell({
               onOpenScan={() => setScanOpen(true)}
             />
           </div>
-          <main className="flex-1 overflow-y-auto px-2.5 py-2.5 pb-[calc(4rem+env(safe-area-inset-bottom))] sm:px-4 sm:py-4 sm:pb-[calc(4rem+env(safe-area-inset-bottom))] md:px-6 md:py-6 md:pb-6 print:overflow-visible print:p-0">
-            <div className="mx-auto w-full max-w-[1600px] space-y-2.5 md:space-y-5 print:max-w-none print:space-y-0">{children}</div>
+          <main
+            ref={mainScrollRef}
+            className="flex-1 overflow-y-auto overscroll-y-contain px-2.5 py-2.5 pb-[calc(4rem+env(safe-area-inset-bottom))] sm:px-4 sm:py-4 sm:pb-[calc(4rem+env(safe-area-inset-bottom))] md:px-6 md:py-6 md:pb-6 md:overscroll-y-auto print:overflow-visible print:p-0"
+          >
+            <PullToRefresh scrollRef={mainScrollRef}>
+              <div className="mx-auto w-full max-w-[1600px] space-y-2.5 md:space-y-5 print:max-w-none print:space-y-0">{children}</div>
+            </PullToRefresh>
           </main>
         </div>
 
