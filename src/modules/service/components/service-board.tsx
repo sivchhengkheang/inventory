@@ -272,7 +272,7 @@ export function ServiceBoard({
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5 md:space-y-4">
       <PageHeader
         title="Service"
         actions={

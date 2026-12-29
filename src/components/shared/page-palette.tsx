@@ -191,22 +191,14 @@ export function PageHeader({
   monoTitle = false,
   className,
 }: PageHeaderProps) {
-  const hideMobileTitle = !backHref && !subtitle && !badge;
-
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-2 md:gap-3",
-        hideMobileTitle && !actions && "hidden md:flex",
+        "flex items-center justify-between gap-2 md:flex-wrap md:gap-3",
         className,
       )}
     >
-      <div
-        className={cn(
-          "flex min-w-0 flex-col items-start",
-          hideMobileTitle && "sr-only md:not-sr-only",
-        )}
-      >
+      <div className="flex min-w-0 flex-1 flex-col items-start">
         {backHref ? (
           <Link
             href={backHref}
@@ -219,11 +211,11 @@ export function PageHeader({
             Back
           </Link>
         ) : null}
-        <div className="min-w-0">
+        <div className="min-w-0 max-w-full">
           <div className="flex flex-wrap items-center gap-2">
             <h2
               className={cn(
-                "truncate text-[16px] font-semibold tracking-[-0.015em] text-slate-900 sm:text-xl sm:tracking-tight",
+                "truncate text-[17px] font-semibold tracking-[-0.02em] text-slate-900 sm:text-xl sm:tracking-tight",
                 monoTitle && "font-mono",
               )}
             >
@@ -240,14 +232,7 @@ export function PageHeader({
       </div>
 
       {actions ? (
-        <div
-          className={cn(
-            "flex items-center gap-2",
-            hideMobileTitle
-              ? "w-full flex-wrap md:w-auto"
-              : "flex-wrap",
-          )}
-        >
+        <div className="flex shrink-0 items-center gap-1.5 md:flex-wrap md:gap-2">
           {actions}
         </div>
       ) : null}

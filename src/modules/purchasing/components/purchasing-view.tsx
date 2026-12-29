@@ -571,7 +571,8 @@ export function PurchasingView({
               type="button"
               variant={activeTab === "suppliers" ? "default" : "outline"}
               size="sm"
-              className="h-8.5 rounded-lg px-3 text-xs font-medium shadow-xs"
+              aria-label="Add Supplier"
+              className="h-8.5 rounded-lg px-2.5 text-xs font-medium shadow-xs sm:px-3"
               disabled={!canManageInventory}
               title={
                 !canManageInventory
@@ -587,7 +588,7 @@ export function PurchasingView({
               }
             >
               <Building2 className="h-3.5 w-3.5" />
-              Add Supplier
+              <span className="hidden sm:inline">Add Supplier</span>
             </Button>
             <Button
               type="button"

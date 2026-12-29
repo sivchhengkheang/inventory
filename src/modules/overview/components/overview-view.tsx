@@ -212,6 +212,7 @@ export function OverviewView({
     <div className="space-y-2.5 md:space-y-4">
       <PageHeader
         title="Overview"
+        className="flex-col items-stretch md:flex-row md:items-center"
         actions={
           <div className="no-scrollbar -mx-2.5 flex w-[calc(100%+1.25rem)] flex-nowrap items-center gap-1.5 overflow-x-auto px-2.5 pb-0.5 md:mx-0 md:w-auto md:flex-wrap md:gap-2 md:overflow-visible md:px-0 md:pb-0">
             <DropdownMenu>

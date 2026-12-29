@@ -1,8 +1,10 @@
 "use client";
 
 import { useTransition } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import logo from "../../../public/koompi-stock-logo.png";
 import {
   ChevronDown,
   ChevronRight,
@@ -58,7 +60,6 @@ export function TopHeader({
   const crumbs = ctx.title.split(" / ");
   const current = crumbs[crumbs.length - 1];
   const parents = crumbs.slice(0, -1);
-  const mobileHeading = pathname === "/service" ? "Service" : current;
   const showDateFilter =
     pathname === "/" ||
     pathname === "/deployments" ||
@@ -70,22 +71,35 @@ export function TopHeader({
     <header className="ui-header ios-glass-bar sticky top-0 z-30 shrink-0 border-b pt-[env(safe-area-inset-top)]">
       <div className="flex h-12 items-center gap-1 pr-1.5 pl-3.5 sm:gap-3 sm:px-4 md:h-14 md:px-6">
       <div className="flex min-w-0 flex-1 items-center gap-0.5 sm:gap-2">
+        <Link
+          href="/"
+          className="flex min-w-0 items-center gap-2 rounded-lg py-1 md:hidden"
+        >
+          <Image
+            src={logo}
+            alt="KOOMPI"
+            className="h-6.5 w-6.5 shrink-0 object-contain"
+            priority
+          />
+          <span className="truncate text-[15px] font-semibold tracking-[-0.02em] text-slate-900">
+            KOOMPI Stock
+          </span>
+        </Link>
         <nav
           aria-label="Breadcrumb"
-          className="flex min-w-0 items-center gap-1.5 text-[13px]"
+          className="hidden min-w-0 items-center gap-1.5 text-[13px] md:flex"
         >
           {parents.map((p) => (
             <span
               key={p}
-              className="hidden shrink-0 items-center gap-1.5 text-slate-400 sm:flex"
+              className="flex shrink-0 items-center gap-1.5 text-slate-400"
             >
               {p}
               <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
             </span>
           ))}
-          <h1 className="truncate text-[17px] font-semibold tracking-[-0.02em] text-slate-900 md:text-[13px] md:tracking-tight">
-            <span className="sm:hidden">{mobileHeading}</span>
-            <span className="hidden sm:inline">{current}</span>
+          <h1 className="truncate text-[13px] font-semibold tracking-tight text-slate-900">
+            {current}
           </h1>
         </nav>
       </div>

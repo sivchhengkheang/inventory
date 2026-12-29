@@ -458,13 +458,12 @@ export function StockListsView({
     <div className="mx-auto w-full max-w-7xl space-y-2.5 md:space-y-4">
       <PageHeader
         title="Product"
-        className="hidden md:flex"
         actions={
           <Link
             href="/inventory/stock-in"
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
-              "h-8 gap-1.5 rounded-lg border-slate-200/90 bg-white px-2.5 text-[11.5px] font-medium text-slate-700 shadow-none hover:bg-slate-50 sm:h-8.5 sm:px-3 sm:text-xs",
+              "hidden h-8 gap-1.5 rounded-lg border-slate-200/90 bg-white px-2.5 text-[11.5px] font-medium text-slate-700 shadow-none hover:bg-slate-50 sm:h-8.5 sm:px-3 sm:text-xs md:inline-flex",
             )}
           >
             <PackagePlus className="h-3.5 w-3.5" />
