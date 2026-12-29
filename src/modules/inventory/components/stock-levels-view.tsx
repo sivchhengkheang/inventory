@@ -35,9 +35,7 @@ import {
 } from "@/components/shared/edit-product-prices-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
-  MobileCardActions,
   MobileCardList,
-  MobileCardMeta,
   MobileRecordCard,
 } from "@/components/shared/mobile-record-card";
 import {
@@ -1527,52 +1525,52 @@ export function StockLevelsView({
                             <StatusBadge value="OK" label="OK" tone="green" />
                           )}
                         </div>
-                        <MobileCardMeta>
-                          <span className="font-mono font-semibold text-slate-900 tabular-nums">
-                            In: {row.hqQuantity}
-                          </span>
-                          <span className="font-mono text-slate-500 tabular-nums">
-                            Out: {row.schoolQuantity}
-                          </span>
-                          {unitPriceNum > 0 ? (
-                            <span className="tabular-nums text-slate-600">
-                              Val: {formatCurrency(stockValue)}
+                        <div className="mt-0.5 flex items-center justify-between gap-2 pt-0.5">
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-[10.5px] text-slate-500">
+                            <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                              In: {row.hqQuantity}
                             </span>
-                          ) : null}
-                        </MobileCardMeta>
-                        <MobileCardActions>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={!canManageInventory}
-                            onClick={() => setAdjustItem(row)}
-                          >
-                            <SlidersHorizontal className="h-3.5 w-3.5" />
-                            Adjust
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={!canManageInventory}
-                            onClick={() =>
-                              setPriceEditProducts([
-                                {
-                                  id: row.id,
-                                  name: row.name,
-                                  subtitle: row.model ?? undefined,
-                                  unitPrice: row.unitPrice,
-                                  saleCost: row.saleCost,
-                                  isDeployed: row.schoolQuantity > 0,
-                                },
-                              ])
-                            }
-                          >
-                            <DollarSign className="h-3.5 w-3.5" />
-                            Price
-                          </Button>
-                        </MobileCardActions>
+                            <span className="font-mono text-slate-500 tabular-nums">
+                              Out: {row.schoolQuantity}
+                            </span>
+                            {unitPriceNum > 0 ? (
+                              <span className="tabular-nums text-slate-600">
+                                {formatCurrency(stockValue)}
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={!canManageInventory}
+                              onClick={() => setAdjustItem(row)}
+                              className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-200/85 bg-white px-2 text-[11px] font-medium text-slate-700 transition-colors active:bg-slate-100 disabled:opacity-40"
+                            >
+                              <SlidersHorizontal className="h-3 w-3 text-slate-500" />
+                              Adjust
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!canManageInventory}
+                              onClick={() =>
+                                setPriceEditProducts([
+                                  {
+                                    id: row.id,
+                                    name: row.name,
+                                    subtitle: row.model ?? undefined,
+                                    unitPrice: row.unitPrice,
+                                    saleCost: row.saleCost,
+                                    isDeployed: row.schoolQuantity > 0,
+                                  },
+                                ])
+                              }
+                              className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-200/85 bg-white px-2 text-[11px] font-medium text-slate-700 transition-colors active:bg-slate-100 disabled:opacity-40"
+                            >
+                              <DollarSign className="h-3 w-3 text-slate-500" />
+                              Price
+                            </button>
+                          </div>
+                        </div>
                       </MobileRecordCard>
                     );
                   })}

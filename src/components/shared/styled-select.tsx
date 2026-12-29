@@ -22,6 +22,7 @@ interface StyledSelectProps {
   disabled?: boolean;
   className?: string;
   name?: string;
+  compact?: boolean;
 }
 
 export function StyledSelect({
@@ -32,6 +33,7 @@ export function StyledSelect({
   disabled,
   className,
   name,
+  compact = false,
 }: StyledSelectProps) {
   const selected = options.find((opt) => opt.value === value);
 
@@ -44,8 +46,11 @@ export function StyledSelect({
         disabled={disabled}
       >
         <SelectTrigger
+          size={compact ? "sm" : "default"}
           className={cn(
-            "clay-inset h-11 w-full rounded-xl border-white/75 text-base md:h-9 md:text-xs",
+            compact
+              ? "!h-7 w-auto gap-1 rounded-lg border border-slate-200/80 bg-slate-50/90 !py-0 !pr-1.5 !pl-2 !text-[11px] font-medium text-slate-700 shadow-none [&_svg]:size-3"
+              : "clay-inset h-11 w-full rounded-xl border-white/75 text-base md:h-9 md:text-xs",
             className
           )}
         >
