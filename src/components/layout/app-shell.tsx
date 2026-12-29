@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { CommandSearch } from "@/components/layout/command-search";
 import { GlobalYearProvider } from "@/components/layout/global-year-provider";
+import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { SessionKeepAlive } from "@/components/layout/session-keep-alive";
 import { StaffRoleProvider } from "@/components/layout/staff-role-provider";
 import { TopHeader } from "@/components/layout/top-header";
@@ -73,7 +74,7 @@ export function AppShell({
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetContent
             side="left"
-            className="ui-sidebar w-[264px] max-w-[85vw] border-none p-0 print:hidden"
+            className="ui-sidebar w-[280px] max-w-[85vw] border-none p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] print:hidden"
             showCloseButton={false}
           >
             <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
@@ -95,10 +96,15 @@ export function AppShell({
               onOpenMobileMenu={() => setMobileOpen(true)}
             />
           </div>
-          <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-4 sm:py-5 md:px-6 md:py-6 print:overflow-visible print:p-0">
+          <main className="flex-1 overflow-y-auto px-3 py-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-4 sm:py-5 sm:pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-6 md:py-6 md:pb-6 print:overflow-visible print:p-0">
             <div className="mx-auto w-full max-w-[1600px] space-y-5 print:max-w-none print:space-y-0">{children}</div>
           </main>
         </div>
+
+        <MobileBottomNav
+          openTicketsCount={openTicketsCount}
+          onOpenMore={() => setMobileOpen(true)}
+        />
 
         <CommandSearch
           open={searchOpen}

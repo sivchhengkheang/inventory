@@ -93,7 +93,7 @@ export function TablePagination({
             <SelectTrigger
               aria-label="Rows per page"
               size="sm"
-              className="!h-7.5 w-[72px] rounded-lg border-slate-200/85 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-none"
+              className="!h-10 w-[76px] rounded-lg border-slate-200/85 bg-white px-2.5 text-sm font-medium text-slate-700 shadow-none sm:!h-7.5 sm:w-[72px] sm:text-xs"
             >
               <SelectValue>
                 {pageSize === 0 ? "All" : String(pageSize)}

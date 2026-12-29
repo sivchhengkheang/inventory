@@ -45,7 +45,7 @@ export function StyledSelect({
       >
         <SelectTrigger
           className={cn(
-            "clay-inset h-9 w-full rounded-xl border-white/75 text-xs",
+            "clay-inset h-11 w-full rounded-xl border-white/75 text-base md:h-9 md:text-xs",
             className
           )}
         >
@@ -55,7 +55,7 @@ export function StyledSelect({
         </SelectTrigger>
         <SelectContent align="start" className="max-h-72">
           {options.map((opt) => (
-            <SelectItem key={opt.value} value={opt.value} className="text-xs">
+            <SelectItem key={opt.value} value={opt.value} className="text-sm md:text-xs">
               {opt.label}
             </SelectItem>
           ))}

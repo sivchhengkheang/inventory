@@ -493,7 +493,8 @@ export function QuickScanDialog({
   return (
     <Dialog open={open} onOpenChange={handleDialogOpenChange}>
       <DialogContent
-        className="w-full gap-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-0 shadow-2xl sm:max-w-[420px]"
+        mobileFullScreen
+        className="w-full gap-0 overflow-hidden bg-white p-0 shadow-2xl sm:rounded-2xl sm:border sm:border-slate-200/90 sm:p-0 sm:max-w-[420px]"
         showCloseButton={false}
       >
         <input

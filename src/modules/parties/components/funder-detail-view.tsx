@@ -4,6 +4,11 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Printer, Search, X } from "lucide-react";
 import {
+  MobileCardList,
+  MobileCardMeta,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
+import {
   CodePill,
   gridTableClassName,
   PageHeader,
@@ -174,6 +179,48 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
       ) : null}
 
       <TableSection title="Orders Sent" count={funder.deployments.length}>
+        <MobileCardList>
+          {funder.deployments.length === 0 ? (
+            <p className="px-4 py-8 text-center text-xs text-muted-foreground">
+              No sponsored deployments recorded yet
+            </p>
+          ) : (
+            funder.deployments.map((d) => {
+              const count = d.components.length || d.stationCount;
+              const dest = d.school
+                ? `${d.school.name}${d.labLocation ? ` · ${d.labLocation.name}` : ""}`
+                : (d.labLocation?.name ?? "External");
+              return (
+                <MobileRecordCard
+                  key={`m-d-${d.id}`}
+                  href={d.school ? `/schools/${d.school.id}` : undefined}
+                  showChevron={Boolean(d.school)}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-mono text-xs font-semibold text-slate-800">
+                        {d.deploymentNo}
+                      </p>
+                      <p className="truncate text-[12.5px] font-medium text-sky-700">
+                        {dest}
+                      </p>
+                    </div>
+                    <StatusBadge value={d.allocationType} className="shrink-0" />
+                  </div>
+                  <MobileCardMeta>
+                    <span className="tabular-nums">
+                      {count} {count === 1 ? "item" : "items"}
+                    </span>
+                    <span className="ml-auto tabular-nums">
+                      {formatDate(d.handoverDate)}
+                    </span>
+                  </MobileCardMeta>
+                </MobileRecordCard>
+              );
+            })
+          )}
+        </MobileCardList>
+        <div className="hidden md:block">
         <Table className={gridTableClassName}>
           <TableHeader>
             <TableRow className="h-8.5 bg-transparent">
@@ -230,6 +277,7 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
             )}
           </TableBody>
         </Table>
+        </div>
       </TableSection>
 
       <TableSection
@@ -272,6 +320,56 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
           </div>
         }
       >
+        <MobileCardList>
+          {filteredComponents.length === 0 ? (
+            <p className="px-4 py-8 text-center text-xs text-muted-foreground">
+              {q || selectedCategory !== "ALL"
+                ? "No items match this category or filter"
+                : "No serialized units linked to this sponsor"}
+            </p>
+          ) : (
+            filteredComponents.map((c) => {
+              const w = formatWarrantySummary(
+                c.warrantyEnd ? new Date(c.warrantyEnd) : null,
+              );
+              return (
+                <MobileRecordCard
+                  key={`m-c-${c.id}`}
+                  href={`/inventory/units/${encodeURIComponent(c.serialNumber)}`}
+                  showChevron
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-medium text-slate-900">
+                        {c.item.name}
+                      </p>
+                      <p className="truncate font-mono text-[11px] font-semibold text-sky-700">
+                        {c.serialNumber}
+                      </p>
+                    </div>
+                    <StatusBadge value={c.status} className="shrink-0" />
+                  </div>
+                  <MobileCardMeta>
+                    <span>{formatCategoryLabel(c.item.category)}</span>
+                    <span className="truncate">
+                      {c.location.school
+                        ? `${c.location.school.name} · ${c.location.name}`
+                        : c.location.name}
+                    </span>
+                    {c.warrantyEnd ? (
+                      <StatusBadge
+                        value={w.valid ? "VALID" : "EXPIRED"}
+                        label={w.label}
+                        tone={w.valid ? "green" : "red"}
+                      />
+                    ) : null}
+                  </MobileCardMeta>
+                </MobileRecordCard>
+              );
+            })
+          )}
+        </MobileCardList>
+        <div className="hidden md:block">
         <Table className={gridTableClassName}>
           <TableHeader>
             <TableRow className="h-8.5 bg-transparent">
@@ -354,6 +452,7 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
             )}
           </TableBody>
         </Table>
+        </div>
       </TableSection>
       </div>
     </div>

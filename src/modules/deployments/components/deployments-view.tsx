@@ -27,6 +27,13 @@ import {
   triggerDeliveryNotePrint,
 } from "@/components/shared/delivery-note-sheet";
 import { EmptyState } from "@/components/shared/empty-state";
+import {
+  MobileCardActions,
+  MobileCardList,
+  MobileCardMeta,
+  MobileGroupHeader,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
 import { PageHeader } from "@/components/shared/page-palette";
 import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import {
@@ -780,6 +787,136 @@ export function DeploymentsView({
           </div>
         ) : (
           <>
+            <MobileCardList>
+              {groupedByYear.map((group) => {
+                const isCollapsed = Boolean(collapsedYears[group.key]);
+                const gUnits = group.items.reduce(
+                  (sum, d) =>
+                    sum +
+                    (d.activeUnitsOut ??
+                      (d._count.components || d.stationCount)),
+                  0,
+                );
+                const gValue = group.items.reduce(
+                  (sum, d) =>
+                    sum +
+                    (d.cancelledAt && typeFilter !== "CANCELLED"
+                      ? 0
+                      : d.totalAmount
+                        ? Number(d.totalAmount)
+                        : 0),
+                  0,
+                );
+
+                return (
+                  <Fragment key={`m-${group.key}`}>
+                    <MobileGroupHeader
+                      label={group.label}
+                      count={group.items.length}
+                      unitLabel="orders"
+                      collapsed={isCollapsed}
+                      onToggle={() => toggleYearCollapse(group.key)}
+                      summary={
+                        <>
+                          <span className="font-medium text-slate-700">
+                            {gUnits} {gUnits === 1 ? "item" : "items"}
+                          </span>
+                          <span className="font-semibold text-emerald-700">
+                            {formatCurrency(gValue)}
+                          </span>
+                        </>
+                      }
+                    />
+                    {isCollapsed
+                      ? null
+                      : group.items.map((d) => {
+                          const warrantyEnd = calculateWarrantyEnd(
+                            new Date(d.handoverDate),
+                            d.warrantyMonths,
+                          );
+                          const summary = formatWarrantySummary(warrantyEnd);
+                          const qty =
+                            d.activeUnitsOut ??
+                            (d._count.components || d.stationCount);
+                          const recipient =
+                            d.recipientName ?? d.funder?.name ?? "—";
+                          const destinationPrimary = d.school
+                            ? d.school.name
+                            : (d.labLocation?.name ?? "External");
+                          const canReturn =
+                            !d.returnedAt &&
+                            !d.cancelledAt &&
+                            d.allocationType !== "SCHOOL" &&
+                            qty > 0;
+                          const canCancel =
+                            !d.handoverSignedBy &&
+                            !d.returnedAt &&
+                            !d.cancelledAt;
+
+                          return (
+                            <MobileRecordCard
+                              key={`m-${d.id}`}
+                              muted={Boolean(d.cancelledAt)}
+                              onClick={() => openPrintDialog(d)}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="font-mono text-xs font-semibold text-sky-700">
+                                    {d.deploymentNo}
+                                  </p>
+                                  <p className="mt-0.5 truncate text-[13px] font-medium text-slate-900">
+                                    {destinationPrimary}
+                                  </p>
+                                  <p className="truncate text-[11px] text-slate-500">
+                                    {recipient}
+                                  </p>
+                                </div>
+                                <div className="flex shrink-0 flex-col items-end gap-1">
+                                  {renderDeliveryStatusCell(d)}
+                                  <StatusBadge value={d.allocationType} />
+                                </div>
+                              </div>
+                              <MobileCardMeta>
+                                <span className="tabular-nums">
+                                  {formatDate(d.handoverDate)}
+                                </span>
+                                <span className="font-medium text-slate-700 tabular-nums">
+                                  {qty} {qty === 1 ? "item" : "items"}
+                                </span>
+                                {d.totalAmount ? (
+                                  <span
+                                    className={cn(
+                                      "font-semibold tabular-nums",
+                                      d.cancelledAt
+                                        ? "text-slate-400 line-through"
+                                        : "text-slate-900",
+                                    )}
+                                  >
+                                    {formatCurrency(d.totalAmount)}
+                                  </span>
+                                ) : null}
+                                {renderWarrantyCell(d, summary)}
+                              </MobileCardMeta>
+                              <MobileCardActions>
+                                {d.handoverProofImage ? (
+                                  <ProofPhotoViewerButton
+                                    src={d.handoverProofImage}
+                                    deploymentNo={d.deploymentNo}
+                                    signedBy={d.handoverSignedBy}
+                                    compact
+                                  />
+                                ) : null}
+                                {renderRowActions(d, canReturn, canCancel)}
+                              </MobileCardActions>
+                            </MobileRecordCard>
+                          );
+                        })}
+                  </Fragment>
+                );
+              })}
+            </MobileCardList>
+
+            <div className="hidden md:block">
             <Table className="w-full min-w-[1100px] 2xl:min-w-0 2xl:table-fixed [&_td]:px-2.5 2xl:[&_td]:px-3 [&_td:first-child]:pl-4 2xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 2xl:[&_td:last-child]:pr-5 [&_th]:px-2.5 2xl:[&_th]:px-3 [&_th:first-child]:pl-4 2xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 2xl:[&_th:last-child]:pr-5">
                 <TableHeader className="bg-slate-50/90 [&_tr]:border-b [&_tr]:border-slate-200/75">
                   <TableRow className="h-8.5 bg-transparent">
@@ -1093,6 +1230,7 @@ export function DeploymentsView({
                   })}
                 </TableBody>
               </Table>
+            </div>
 
             {/* Subtle Dribbble-style table summary footer */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/50 px-4 py-2 text-[11px] text-slate-500">
@@ -1127,7 +1265,7 @@ export function DeploymentsView({
           if (!v) setSlipDeployment(null);
         }}
       >
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl print:max-h-none print:max-w-none print:overflow-visible">
+        <DialogContent mobileFullScreen className="overflow-y-auto sm:max-h-[92vh] sm:max-w-5xl print:max-h-none print:max-w-none print:overflow-visible">
           <DialogHeader className="print:hidden">
             <DialogTitle className="flex flex-wrap items-center justify-between gap-2 pr-8 text-sm">
               <span>Delivery Note · {slipDeployment?.deploymentNo}</span>
@@ -1238,7 +1376,7 @@ export function DeploymentsView({
           if (!v) setCancelSlipDeployment(null);
         }}
       >
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl print:max-h-none print:max-w-none print:overflow-visible">
+        <DialogContent mobileFullScreen className="overflow-y-auto sm:max-h-[92vh] sm:max-w-5xl print:max-h-none print:max-w-none print:overflow-visible">
           <DialogHeader className="print:hidden">
             <DialogTitle className="flex flex-wrap items-center justify-between gap-2 pr-8 text-sm">
               <span>

@@ -696,7 +696,8 @@ export function BarcodeScannerDialog({
   return (
     <Dialog open={open} onOpenChange={handleDialogOpenChange}>
       <DialogContent
-        className="w-full gap-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-0 shadow-2xl sm:max-w-[440px]"
+        mobileFullScreen
+        className="w-full gap-0 overflow-hidden bg-white p-0 shadow-2xl sm:rounded-2xl sm:border sm:border-slate-200/90 sm:p-0 sm:max-w-[440px]"
         showCloseButton={false}
       >
         <input
@@ -1076,7 +1077,7 @@ export function BarcodeScannerDialog({
                       >
                         <input
                           type="checkbox"
-                          className="h-3.5 w-3.5 rounded border-slate-300 text-[#021C3C] focus:ring-[#38A7C8]"
+                          className="h-5 w-5 shrink-0 rounded border-slate-300 text-[#021C3C] focus:ring-[#38A7C8] md:h-3.5 md:w-3.5"
                           disabled={!status.canAdd}
                           checked={checked}
                           onChange={() => toggleMultiCodeSelection(code)}

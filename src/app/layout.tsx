@@ -40,9 +40,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       data-layout-style={initialStyle}
-      className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${geistMono.variable} h-full overflow-x-hidden antialiased`}
     >
-      <body className="min-h-full bg-background text-foreground flex flex-col font-sans">
+      <body className="min-h-full overflow-x-hidden bg-background text-foreground flex flex-col font-sans">
         <LayoutStyleProvider initialStyle={initialStyle}>
           <TooltipProvider>
             {children}

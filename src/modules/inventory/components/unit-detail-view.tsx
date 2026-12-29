@@ -2,6 +2,11 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { CopyButton } from "@/components/shared/copy-button";
 import {
+  MobileCardList,
+  MobileCardMeta,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
+import {
   CodePill,
   gridTableClassName,
   PageHeader,
@@ -336,6 +341,33 @@ export function UnitDetailView({
         ) : null}
 
         <TableSection title="History" count={unit.movements.length}>
+          <MobileCardList>
+            {unit.movements.map((m) => {
+              const refText =
+                [m.referenceId, m.note].filter(Boolean).join(" · ") || null;
+              return (
+                <MobileRecordCard key={`m-mov-${m.id}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 truncate text-[12.5px] font-medium text-slate-800">
+                      {m.fromLocation?.name ?? "Office"} →{" "}
+                      {m.toLocation?.name ?? "Consumed"}
+                    </p>
+                    <StatusBadge value={m.movementType} className="shrink-0" />
+                  </div>
+                  <MobileCardMeta>
+                    <span className="tabular-nums">
+                      {formatDateTime(m.createdAt)}
+                    </span>
+                    <span>{m.performedBy.name}</span>
+                    {refText ? (
+                      <span className="truncate text-slate-400">{refText}</span>
+                    ) : null}
+                  </MobileCardMeta>
+                </MobileRecordCard>
+              );
+            })}
+          </MobileCardList>
+          <div className="hidden md:block">
           <Table compact className={gridTableClassName}>
             <TableHeader>
               <TableRow className="h-8.5 bg-transparent">
@@ -376,10 +408,39 @@ export function UnitDetailView({
               })}
             </TableBody>
           </Table>
+          </div>
         </TableSection>
 
         {unit.tickets.length > 0 ? (
           <TableSection title="Repairs" count={unit.tickets.length}>
+            <MobileCardList>
+              {unit.tickets.map((t) => (
+                <MobileRecordCard
+                  key={`m-t-${t.id}`}
+                  href={`/service/${t.id}`}
+                  showChevron
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-mono text-xs font-semibold text-sky-700">
+                        {t.ticketNo}
+                      </p>
+                      <p className="truncate text-[12.5px] text-slate-700">
+                        {t.school?.name ?? t.recipientName ?? "External"}
+                      </p>
+                    </div>
+                    <StatusBadge value={t.status} className="shrink-0" />
+                  </div>
+                  <MobileCardMeta>
+                    <StatusBadge value={t.decision} />
+                    <span className="ml-auto tabular-nums">
+                      {formatDate(t.collectedAt)}
+                    </span>
+                  </MobileCardMeta>
+                </MobileRecordCard>
+              ))}
+            </MobileCardList>
+            <div className="hidden md:block">
             <Table compact className={gridTableClassName}>
               <TableHeader>
                 <TableRow className="h-8.5 bg-transparent">
@@ -412,6 +473,7 @@ export function UnitDetailView({
                 ))}
               </TableBody>
             </Table>
+            </div>
           </TableSection>
         ) : null}
       </div>

@@ -71,7 +71,7 @@ export function ResponsiveFilterTabs<T extends string = string>({
             <SelectTrigger
               aria-label={ariaLabel}
               className={cn(
-                "!h-8.5 w-full rounded-lg border border-slate-200/90 bg-slate-50/75 px-3 text-xs font-medium text-slate-800 shadow-none",
+                "!h-11 w-full rounded-lg border border-slate-200/90 bg-slate-50/75 px-3 text-base font-medium text-slate-800 shadow-none md:!h-8.5 md:text-xs",
                 triggerClassName,
               )}
             >

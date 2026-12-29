@@ -10,6 +10,12 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  MobileCardList,
+  MobileCardMeta,
+  MobileGroupHeader,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
+import {
   CodePill,
   gridTableClassName,
   PageHeader,
@@ -470,6 +476,82 @@ export function UnifiedLogView({
               </div>
             ) : (
               <>
+                <MobileCardList>
+                  {groupedMovements.map((group) => {
+                    const isCollapsed = Boolean(movCollapsedYears[group.key]);
+                    const groupQty = group.items.reduce(
+                      (sum, m) => sum + (m.quantity || 0),
+                      0,
+                    );
+                    return (
+                      <Fragment key={`m-mov-${group.key}`}>
+                        <MobileGroupHeader
+                          label={group.label}
+                          count={group.items.length}
+                          unitLabel="entries"
+                          collapsed={isCollapsed}
+                          onToggle={() =>
+                            setMovCollapsedYears((prev) => ({
+                              ...prev,
+                              [group.key]: !prev[group.key],
+                            }))
+                          }
+                          summary={
+                            <span className="font-medium text-slate-600">
+                              {groupQty} qty
+                            </span>
+                          }
+                        />
+                        {isCollapsed
+                          ? null
+                          : group.items.map((m) => {
+                              const routeText = `${m.fromLocation?.name ?? "Office"} → ${m.toLocation?.name ?? "Consumed"}`;
+                              const unitHref = m.componentUnit
+                                ? `/inventory/units/${encodeURIComponent(m.componentUnit.serialNumber)}`
+                                : undefined;
+                              return (
+                                <MobileRecordCard
+                                  key={`m-mov-${m.id}`}
+                                  href={unitHref}
+                                  showChevron={Boolean(unitHref)}
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <p className="truncate text-[13px] font-semibold text-slate-900">
+                                        {m.item.name}
+                                      </p>
+                                      {m.componentUnit ? (
+                                        <p className="truncate font-mono text-[11px] font-medium text-sky-700">
+                                          {m.componentUnit.serialNumber}
+                                        </p>
+                                      ) : null}
+                                    </div>
+                                    <StatusBadge
+                                      value={m.movementType}
+                                      className="shrink-0"
+                                    />
+                                  </div>
+                                  <MobileCardMeta>
+                                    <span className="truncate">{routeText}</span>
+                                    <span className="font-mono font-semibold text-slate-700 tabular-nums">
+                                      ×{m.quantity}
+                                    </span>
+                                    <span className="text-slate-400">
+                                      {m.performedBy.name}
+                                    </span>
+                                    <span className="ml-auto tabular-nums text-[10.5px] text-slate-400">
+                                      {formatDateTime(m.createdAt)}
+                                    </span>
+                                  </MobileCardMeta>
+                                </MobileRecordCard>
+                              );
+                            })}
+                      </Fragment>
+                    );
+                  })}
+                </MobileCardList>
+
+                <div className="hidden md:block">
                 <Table compact className={gridTableClassName}>
                     <TableHeader>
                       <TableRow className="h-8.5 bg-transparent">
@@ -591,6 +673,7 @@ export function UnifiedLogView({
                       })}
                     </TableBody>
                   </Table>
+                </div>
 
                 <TablePagination
                   start={movStartIndex + 1}
@@ -665,6 +748,60 @@ export function UnifiedLogView({
               </div>
             ) : (
               <>
+                <MobileCardList>
+                  {groupedAuditLogs.map((group) => {
+                    const isCollapsed = Boolean(auditCollapsedYears[group.key]);
+                    return (
+                      <Fragment key={`m-aud-${group.key}`}>
+                        <MobileGroupHeader
+                          label={group.label}
+                          count={group.items.length}
+                          unitLabel="events"
+                          collapsed={isCollapsed}
+                          onToggle={() =>
+                            setAuditCollapsedYears((prev) => ({
+                              ...prev,
+                              [group.key]: !prev[group.key],
+                            }))
+                          }
+                        />
+                        {isCollapsed
+                          ? null
+                          : group.items.map((log) => (
+                              <MobileRecordCard
+                                key={`m-aud-${log.id}`}
+                                onClick={() => setSelectedAuditLog(log)}
+                                showChevron
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <p className="font-mono text-[11px] font-semibold text-slate-700">
+                                      {log.entityType}
+                                    </p>
+                                    <p className="truncate text-[13px] font-medium text-slate-900">
+                                      {log.summary}
+                                    </p>
+                                  </div>
+                                  <StatusBadge
+                                    value={log.action}
+                                    tone="gray"
+                                    className="shrink-0"
+                                  />
+                                </div>
+                                <MobileCardMeta>
+                                  <span>{log.performedBy.name}</span>
+                                  <span className="ml-auto tabular-nums text-[10.5px] text-slate-400">
+                                    {formatDateTime(log.createdAt)}
+                                  </span>
+                                </MobileCardMeta>
+                              </MobileRecordCard>
+                            ))}
+                      </Fragment>
+                    );
+                  })}
+                </MobileCardList>
+
+                <div className="hidden md:block">
                 <Table compact className={gridTableClassName}>
                   <TableHeader>
                     <TableRow className="h-8.5 bg-transparent">
@@ -793,6 +930,7 @@ export function UnifiedLogView({
                       })}
                     </TableBody>
                   </Table>
+                </div>
 
                 <TablePagination
                   start={auditStartIndex + 1}
@@ -834,7 +972,7 @@ export function UnifiedLogView({
           </DialogHeader>
           {selectedAuditLog ? (
             <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 p-3">
+              <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 p-3 sm:grid-cols-2">
                 <div>
                   <span className="block text-[10.5px] text-slate-400">
                     Time

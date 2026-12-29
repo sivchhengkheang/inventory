@@ -35,6 +35,12 @@ import {
 } from "@/components/shared/edit-product-prices-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  MobileCardActions,
+  MobileCardList,
+  MobileCardMeta,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
+import {
   buildSpecTags,
   CodePill,
   gridTableDenseClassName,
@@ -1162,7 +1168,90 @@ export function StockLevelsView({
 
                   return (
                     <>
-                      <Table compact className={gridTableDenseClassName}>
+                      <MobileCardList>
+                        {pagedUnits.map(({ item, unit }) => {
+                          const locationText = formatUnitLocation(unit);
+                          const selected = selectedSet.has(unit.id);
+                          const unitSaleCost = unit.saleCost ?? item.saleCost;
+                          const unitProfitLoss = computeProfitLoss(
+                            unit.unitPrice,
+                            unitSaleCost,
+                          );
+                          return (
+                            <MobileRecordCard
+                              key={`m-${unit.id}`}
+                              selected={selected}
+                              showChevron={!selectionMode}
+                              onClick={() => {
+                                if (selectionMode) {
+                                  toggleUnitSelection(unit.id);
+                                } else {
+                                  setDetailEntry({ item, unit });
+                                }
+                              }}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex min-w-0 items-start gap-2">
+                                  {selectionMode ? (
+                                    <span
+                                      aria-hidden="true"
+                                      className={cn(
+                                        "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border",
+                                        selected
+                                          ? "border-sky-600 bg-sky-600 text-white"
+                                          : "border-slate-300 bg-white",
+                                      )}
+                                    >
+                                      {selected ? (
+                                        <Check className="h-3.5 w-3.5" />
+                                      ) : null}
+                                    </span>
+                                  ) : (
+                                    <span className="mt-0.5 shrink-0 text-slate-400">
+                                      <CategoryIcon category={item.category} />
+                                    </span>
+                                  )}
+                                  <div className="min-w-0">
+                                    <p className="truncate text-[13px] font-semibold text-slate-900">
+                                      {item.name}
+                                    </p>
+                                    <p className="truncate font-mono text-[11px] font-medium text-sky-700">
+                                      {unit.serialNumber}
+                                    </p>
+                                  </div>
+                                </div>
+                                <div className="flex shrink-0 flex-col items-end gap-1">
+                                  <StatusBadge value={unit.status} />
+                                  {unit.returnedAt ? (
+                                    <StatusBadge value="RETURNED" />
+                                  ) : null}
+                                </div>
+                              </div>
+                              <MobileCardMeta>
+                                <span className="truncate text-slate-600">
+                                  {locationText}
+                                </span>
+                                {unit.unitPrice ? (
+                                  <span className="font-medium tabular-nums text-slate-700">
+                                    Buy {formatCurrency(unit.unitPrice)}
+                                  </span>
+                                ) : null}
+                                {unitSaleCost ? (
+                                  <span className="font-medium tabular-nums text-slate-700">
+                                    Sale {formatCurrency(unitSaleCost)}
+                                  </span>
+                                ) : null}
+                                {unitProfitLoss !== null ? (
+                                  <ProfitLossPill diff={unitProfitLoss} />
+                                ) : null}
+                              </MobileCardMeta>
+                            </MobileRecordCard>
+                          );
+                        })}
+                      </MobileCardList>
+
+                      <div className="hidden md:block">
+                <Table compact className={gridTableDenseClassName}>
                         <TableHeader>
                           <TableRow className="h-8.5 bg-transparent">
                             <SortableTableHead
@@ -1372,6 +1461,7 @@ export function StockLevelsView({
                           })}
                         </TableBody>
                       </Table>
+                      </div>
 
                       <TablePagination
                         start={startIndex + 1}
@@ -1409,6 +1499,93 @@ export function StockLevelsView({
                   </span>
                 </div>
 
+                <MobileCardList>
+                  {bulkItems.map((row) => {
+                    const low = row.hqQuantity <= row.minStockLevel;
+                    const unitPriceNum = row.unitPrice
+                      ? Number(row.unitPrice)
+                      : 0;
+                    const stockValue = unitPriceNum * row.hqQuantity;
+                    return (
+                      <MobileRecordCard key={`m-bulk-${row.id}`}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex min-w-0 items-start gap-2">
+                            <span className="mt-0.5 shrink-0 text-slate-400">
+                              <CategoryIcon category={row.category} />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-[13px] font-semibold text-slate-900">
+                                {row.name}
+                              </p>
+                              {row.model ? (
+                                <p className="truncate text-[11px] text-slate-400">
+                                  {row.model}
+                                </p>
+                              ) : null}
+                            </div>
+                          </div>
+                          {low ? (
+                            <StatusBadge
+                              value="LOW"
+                              label={`Low (min ${row.minStockLevel})`}
+                              tone="red"
+                            />
+                          ) : (
+                            <StatusBadge value="OK" label="OK" tone="green" />
+                          )}
+                        </div>
+                        <MobileCardMeta>
+                          <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                            In: {row.hqQuantity}
+                          </span>
+                          <span className="font-mono text-slate-500 tabular-nums">
+                            Out: {row.schoolQuantity}
+                          </span>
+                          {unitPriceNum > 0 ? (
+                            <span className="tabular-nums text-slate-600">
+                              Val: {formatCurrency(stockValue)}
+                            </span>
+                          ) : null}
+                        </MobileCardMeta>
+                        <MobileCardActions>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={!canManageInventory}
+                            onClick={() => setAdjustItem(row)}
+                          >
+                            <SlidersHorizontal className="h-3.5 w-3.5" />
+                            Adjust
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={!canManageInventory}
+                            onClick={() =>
+                              setPriceEditProducts([
+                                {
+                                  id: row.id,
+                                  name: row.name,
+                                  subtitle: row.model ?? undefined,
+                                  unitPrice: row.unitPrice,
+                                  saleCost: row.saleCost,
+                                  isDeployed: row.schoolQuantity > 0,
+                                },
+                              ])
+                            }
+                          >
+                            <DollarSign className="h-3.5 w-3.5" />
+                            Price
+                          </Button>
+                        </MobileCardActions>
+                      </MobileRecordCard>
+                    );
+                  })}
+                </MobileCardList>
+
+                <div className="hidden md:block">
                 <Table compact className={gridTableDenseClassName}>
                   <TableHeader>
                     <TableRow className="h-8.5 bg-transparent">
@@ -1571,6 +1748,7 @@ export function StockLevelsView({
                     })}
                   </TableBody>
                 </Table>
+                </div>
               </div>
             ) : null}
           </div>
@@ -1621,7 +1799,7 @@ export function StockLevelsView({
               ) : null}
 
               {/* Pricing Strip */}
-              <div className="grid grid-cols-3 divide-x divide-slate-200/70 rounded-xl border border-slate-200/85 bg-slate-50/50">
+              <div className="grid grid-cols-1 divide-y divide-slate-200/70 rounded-xl border border-slate-200/85 bg-slate-50/50 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
                 <div className="px-3.5 py-2.5">
                   <p className="text-[11px] text-slate-400">Buy Cost</p>
                   <p className="mt-0.5 font-semibold tabular-nums text-slate-900">
@@ -1848,7 +2026,7 @@ export function StockLevelsView({
             </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleAdjust} className="space-y-3">
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label className="text-xs">Location</Label>
                 <StyledSelect
@@ -1918,7 +2096,7 @@ export function StockLevelsView({
             </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSaveUnitEdit} className="space-y-3 text-xs">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label className="text-xs">Serial Number *</Label>
                 <Input
@@ -2009,7 +2187,7 @@ export function StockLevelsView({
             </div>
 
             {editEntry?.item.category === "MINI_PC" ? (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label className="text-xs">CPU</Label>
                   <Input
@@ -2045,7 +2223,7 @@ export function StockLevelsView({
               </div>
             ) : null}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label className="text-xs">Brand</Label>
                 <Input

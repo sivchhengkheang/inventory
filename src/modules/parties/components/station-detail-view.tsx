@@ -16,6 +16,12 @@ import { toast } from "sonner";
 import { CopyButton } from "@/components/shared/copy-button";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  MobileCardActions,
+  MobileCardList,
+  MobileCardMeta,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
+import {
   CodePill,
   gridTableClassName,
   PageHeader,
@@ -463,7 +469,80 @@ export function StationDetailView({
             />
           </div>
         ) : (
-          <Table className={gridTableClassName}>
+          <>
+            <MobileCardList>
+              {filteredRows.map((row) => {
+                if (row.kind === "SERIALIZED") {
+                  const warranty = formatWarrantySummary(
+                    row.warrantyEnd ? new Date(row.warrantyEnd) : null,
+                  );
+                  return (
+                    <MobileRecordCard
+                      key={`m-${row.id}`}
+                      href={`/inventory/units/${encodeURIComponent(row.serialNumber)}`}
+                      showChevron
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-medium text-slate-900">
+                            {row.itemName}
+                          </p>
+                          <p className="truncate font-mono text-[11px] font-semibold text-sky-700">
+                            {row.serialNumber}
+                          </p>
+                        </div>
+                        <StatusBadge value={row.status} className="shrink-0" />
+                      </div>
+                      <MobileCardMeta>
+                        <span>{formatCategoryLabel(row.category)}</span>
+                        <span
+                          className={cn(
+                            "font-medium",
+                            warranty.valid ? "text-emerald-700" : "text-rose-600",
+                          )}
+                        >
+                          {warranty.label}
+                        </span>
+                      </MobileCardMeta>
+                      <MobileCardActions>
+                        <Link
+                          href={`/service/new?componentId=${row.id}`}
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          <Wrench className="h-3.5 w-3.5" />
+                          Collect
+                        </Link>
+                      </MobileCardActions>
+                    </MobileRecordCard>
+                  );
+                }
+                return (
+                  <MobileRecordCard key={`m-${row.id}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-[13px] font-medium text-slate-900">
+                          {row.itemName}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {formatCategoryLabel(row.category)}
+                        </p>
+                      </div>
+                      <StatusBadge value="ACTIVE" label="In Lab" className="shrink-0" />
+                    </div>
+                    <MobileCardMeta>
+                      <span className="font-medium text-slate-700 tabular-nums">
+                        {row.quantity} pcs
+                      </span>
+                      <span className="truncate text-slate-400">
+                        {row.locationName}
+                      </span>
+                    </MobileCardMeta>
+                  </MobileRecordCard>
+                );
+              })}
+            </MobileCardList>
+            <div className="hidden md:block">
+            <Table className={gridTableClassName}>
             <TableHeader>
               <TableRow className="h-8.5 bg-transparent">
                 <TableHead className="w-[24%]">Item</TableHead>
@@ -562,6 +641,8 @@ export function StationDetailView({
               })}
             </TableBody>
           </Table>
+            </div>
+          </>
         )}
       </TableSection>
 
@@ -576,7 +657,45 @@ export function StationDetailView({
             No repairs or replacements recorded on {station.stationCode}.
           </p>
         ) : (
-          <Table className={gridTableClassName}>
+          <>
+            <MobileCardList>
+              {station.tickets.map((t) => {
+                const start = formatDate(t.collectedAt);
+                const end = t.closedAt ? formatDate(t.closedAt) : "";
+                const dateLabel =
+                  end && end !== start ? `${start} → ${end}` : start;
+                return (
+                  <MobileRecordCard
+                    key={`m-t-${t.id}`}
+                    href={`/service/${t.id}`}
+                    showChevron
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-mono text-xs font-semibold text-sky-700">
+                          {t.ticketNo}
+                        </p>
+                        <p className="truncate font-mono text-[11px] text-slate-500">
+                          {t.componentUnit.serialNumber}
+                        </p>
+                      </div>
+                      <StatusBadge value={t.status} className="shrink-0" />
+                    </div>
+                    <p className="line-clamp-2 text-[12px] text-slate-800">
+                      {t.reportedIssue}
+                    </p>
+                    <MobileCardMeta>
+                      <StatusBadge value={t.decision} />
+                      <span className="ml-auto font-mono text-[11px] tabular-nums">
+                        {dateLabel}
+                      </span>
+                    </MobileCardMeta>
+                  </MobileRecordCard>
+                );
+              })}
+            </MobileCardList>
+            <div className="hidden md:block">
+            <Table className={gridTableClassName}>
             <TableHeader>
               <TableRow className="h-8.5 bg-transparent">
                 <TableHead className="w-[15%]">Ticket</TableHead>
@@ -643,6 +762,8 @@ export function StationDetailView({
               })}
             </TableBody>
           </Table>
+            </div>
+          </>
         )}
       </TableSection>
     </div>

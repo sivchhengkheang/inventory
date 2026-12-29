@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 const SCREENSHOT_DIR = path.join(
-  "/home/chheng/.gemini/antigravity/brain/206dde53-c6d2-4bdb-b366-45018f4cc22c/scratch",
+  "/home/chheng/.gemini/antigravity/brain/dd99cadb-9462-42f3-8f86-0a488923ff26/scratch",
   "mobile-verify",
 );
 
@@ -60,7 +60,30 @@ test.describe("Mobile & desktop responsive layout", () => {
       ).toBeLessThanOrEqual(overflow.innerWidth);
     }
 
-    // 1. /product: dropdown tabs switch sections & unwrapped table scrolls horizontally
+    // 0. Mobile bottom navigation bar + tap targets + drawer trigger
+    await page.goto("/", { waitUntil: "networkidle" });
+    const bottomNav = page.getByRole("navigation", {
+      name: "Mobile navigation",
+    });
+    await expect(bottomNav).toBeVisible();
+    const bottomNavBox = await bottomNav.boundingBox();
+    expect(bottomNavBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const navButtons = bottomNav.locator("a, button");
+    const navCount = await navButtons.count();
+    expect(navCount).toBe(5);
+    for (let i = 0; i < navCount; i++) {
+      const btnBox = await navButtons.nth(i).boundingBox();
+      expect(btnBox?.height ?? 0, `Bottom nav item ${i} tap height`).toBeGreaterThanOrEqual(44);
+    }
+    await bottomNav.getByRole("button", { name: /more/i }).click();
+    await expect(page.getByRole("dialog", { name: "Navigation Menu" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, "mobile-overview.png"),
+      fullPage: false,
+    });
+
+    // 1. /product: dropdown tabs switch sections & mobile cards render instead of desktop table
     await page.goto("/product", { waitUntil: "networkidle" });
     const sectionDropdown = page.getByRole("combobox", {
       name: /Product section/i,
@@ -69,15 +92,12 @@ test.describe("Mobile & desktop responsive layout", () => {
     await expect(
       page.getByRole("combobox", { name: /Filter items by category/i }),
     ).toBeVisible();
-    const productTable = page.locator('[data-slot="table-container"]').first();
-    await expect(productTable).toBeVisible();
-    const productTableOverflow = await productTable.evaluate((el) => ({
-      scrollWidth: el.scrollWidth,
-      clientWidth: el.clientWidth,
-    }));
-    expect(productTableOverflow.scrollWidth).toBeGreaterThan(
-      productTableOverflow.clientWidth,
-    );
+    await expect(
+      page.locator('[data-slot="mobile-card-list"]').first(),
+    ).toBeVisible();
+    await expect(
+      page.locator('[data-slot="table-container"]').first(),
+    ).toBeHidden();
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "mobile-product-items.png"),
       fullPage: false,
@@ -89,7 +109,7 @@ test.describe("Mobile & desktop responsive layout", () => {
       page.getByRole("button", { name: /New Category/i }),
     ).toBeVisible();
 
-    // 2. /inventory: dropdown filters + Select mode on horizontal table
+    // 2. /inventory: dropdown filters + mobile cards render (desktop table hidden)
     await page.goto("/inventory", { waitUntil: "networkidle" });
     await expect(
       page.getByRole("combobox", { name: /Filter by category/i }),
@@ -98,8 +118,11 @@ test.describe("Mobile & desktop responsive layout", () => {
       page.getByRole("combobox", { name: /Filter by status/i }),
     ).toBeVisible();
     await expect(
-      page.locator('[data-slot="table-container"]').first(),
+      page.locator('[data-slot="mobile-card-list"]').first(),
     ).toBeVisible();
+    await expect(
+      page.locator('[data-slot="table-container"]').first(),
+    ).toBeHidden();
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "mobile-inventory.png"),
       fullPage: false,
@@ -111,7 +134,7 @@ test.describe("Mobile & desktop responsive layout", () => {
     ).toBeVisible();
     await page.getByRole("button", { name: /^Cancel$/i }).first().click();
 
-    // 3. /purchasing: status dropdown + New Order modal fits cleanly on 375px
+    // 3. /purchasing: status dropdown + New Order bottom-sheet modal + >=16px inputs
     await page.goto("/purchasing", { waitUntil: "networkidle" });
     await expect(
       page.getByRole("combobox", { name: /Filter purchase orders/i }),
@@ -121,6 +144,22 @@ test.describe("Mobile & desktop responsive layout", () => {
     await expect(dialog).toBeVisible();
     const box = await dialog.boundingBox();
     expect(box?.width ?? 999).toBeLessThanOrEqual(375);
+    expect(
+      (box?.y ?? 0) + (box?.height ?? 0),
+      "Bottom-sheet dialog docks to bottom of viewport",
+    ).toBeGreaterThanOrEqual(800);
+    const smallInputs = await dialog.evaluate((el) => {
+      const nodes = Array.from(
+        el.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select'),
+      );
+      return nodes
+        .map((n) => ({
+          tag: n.tagName,
+          fontSize: parseFloat(window.getComputedStyle(n).fontSize),
+        }))
+        .filter((item) => item.fontSize < 16);
+    });
+    expect(smallInputs, "Mobile inputs must be >= 16px to prevent iOS zoom").toEqual([]);
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "mobile-purchasing-modal.png"),
       fullPage: false,
@@ -153,9 +192,15 @@ test.describe("Mobile & desktop responsive layout", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
 
     await page.goto("/product", { waitUntil: "networkidle" });
+    await expect(
+      page.getByRole("navigation", { name: "Mobile navigation" }),
+    ).toBeHidden();
     await expect(page.getByRole("tab", { name: "Items" })).toBeVisible();
     await expect(page.getByRole("tab", { name: "Categories" })).toBeVisible();
     await expect(page.locator("table").first()).toBeVisible();
+    await expect(
+      page.locator('[data-slot="mobile-card-list"]').first(),
+    ).toBeHidden();
 
     await page.goto("/inventory", { waitUntil: "networkidle" });
     await expect(page.locator("table").first()).toBeVisible();
@@ -217,7 +262,7 @@ test.describe("Mobile & desktop responsive layout", () => {
     });
 
     await page.goto("/audit-log", { waitUntil: "networkidle" });
-    const firstUnitLink = page.locator('a[href^="/inventory/units/"]').first();
+    const firstUnitLink = page.locator('table a[href^="/inventory/units/"]').first();
     await expect(firstUnitLink).toBeVisible();
     await firstUnitLink.click();
     await page.waitForLoadState("networkidle");

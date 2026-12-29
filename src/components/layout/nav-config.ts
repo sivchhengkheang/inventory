@@ -123,6 +123,33 @@ export const BOTTOM_NAV_ITEMS: NavItem[] = [
   },
 ];
 
+export const MOBILE_BOTTOM_NAV_ITEMS: NavItem[] = [
+  { label: "Overview", href: "/", icon: LayoutDashboard },
+  { label: "Stock", href: "/inventory", icon: Boxes },
+  { label: "Deploy", href: "/deployments", icon: Send },
+  { label: "Service", href: "/service", icon: Wrench, badgeKey: "openTickets" },
+];
+
+/**
+ * A route is active when the pathname matches it exactly or is nested under it,
+ * unless a more specific sibling route claims the pathname.
+ */
+export function isRouteActive(
+  pathname: string,
+  href: string,
+  siblings: Array<{ href: string }>,
+): boolean {
+  if (href === "/") return pathname === "/";
+  if (pathname === href) return true;
+  if (!pathname.startsWith(`${href}/`)) return false;
+  return !siblings.some(
+    (s) =>
+      s.href !== href &&
+      s.href.length > href.length &&
+      (pathname === s.href || pathname.startsWith(`${s.href}/`)),
+  );
+}
+
 export interface HeaderContext {
   title: string;
   actionLabel?: string;

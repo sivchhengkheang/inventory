@@ -20,6 +20,11 @@ import { toast } from "sonner";
 import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  MobileCardList,
+  MobileCardMeta,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
+import {
   CodePill,
   gridTableClassName,
   PageHeader,
@@ -629,7 +634,66 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
             />
           </div>
         ) : (
-          <Table compact className={gridTableClassName}>
+          <>
+            <MobileCardList>
+              {filteredRows.map((row) => {
+                const warranty = row.warrantyEnd
+                  ? formatWarrantySummary(new Date(row.warrantyEnd))
+                  : null;
+                return (
+                  <MobileRecordCard
+                    key={`m-${row.kind}-${row.id}`}
+                    href={
+                      row.serialNumber
+                        ? `/inventory/units/${encodeURIComponent(row.serialNumber)}`
+                        : undefined
+                    }
+                    showChevron={Boolean(row.serialNumber)}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-[13px] font-medium text-slate-900">
+                          {row.name}
+                        </p>
+                        {row.serialNumber ? (
+                          <p className="truncate font-mono text-[11px] font-semibold text-sky-700">
+                            {row.serialNumber}
+                          </p>
+                        ) : (
+                          <p className="text-[11px] font-semibold text-slate-600 tabular-nums">
+                            {row.qtyLabel}
+                          </p>
+                        )}
+                      </div>
+                      {row.kind === "BULK" ? (
+                        <StatusBadge value="ACTIVE" label="In Lab" className="shrink-0" />
+                      ) : (
+                        <StatusBadge value={row.status} className="shrink-0" />
+                      )}
+                    </div>
+                    <MobileCardMeta>
+                      <span>{formatCategoryLabel(row.category)}</span>
+                      {row.sponsorName ? (
+                        <span className="truncate">{row.sponsorName}</span>
+                      ) : null}
+                      {row.openTicket ? (
+                        <span className="font-mono font-medium text-amber-700">
+                          Ticket {row.openTicket.ticketNo}
+                        </span>
+                      ) : warranty ? (
+                        <StatusBadge
+                          value={warranty.valid ? "VALID" : "EXPIRED"}
+                          label={warranty.label}
+                          tone={warranty.valid ? "green" : "red"}
+                        />
+                      ) : null}
+                    </MobileCardMeta>
+                  </MobileRecordCard>
+                );
+              })}
+            </MobileCardList>
+            <div className="hidden md:block">
+            <Table compact className={gridTableClassName}>
             <TableHeader>
               <TableRow className="h-8.5 bg-transparent">
                 <TableHead className="w-[22%]">Item / Model</TableHead>
@@ -732,6 +796,8 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
               })}
             </TableBody>
           </Table>
+            </div>
+          </>
         )}
       </TableSection>
       </div>

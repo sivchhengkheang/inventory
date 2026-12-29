@@ -3965,7 +3965,7 @@ export function NewDeploymentForm({
           if (!v) setCancelledNoteData(null);
         }}
       >
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl print:max-h-none print:max-w-none print:overflow-visible">
+        <DialogContent mobileFullScreen className="overflow-y-auto sm:max-h-[92vh] sm:max-w-5xl print:max-h-none print:max-w-none print:overflow-visible">
           <DialogHeader className="print:hidden">
             <DialogTitle className="flex flex-wrap items-center justify-between gap-2 pr-8 text-sm">
               <span>

@@ -18,6 +18,12 @@ import { toast } from "sonner";
 import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  MobileCardActions,
+  MobileCardList,
+  MobileCardMeta,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
+import {
   gridTableClassName,
   OverviewStrip,
   PageHeader,
@@ -375,7 +381,60 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
             />
           </div>
         ) : (
-          <Table compact className={gridTableClassName}>
+          <>
+            <MobileCardList>
+              {filtered.map((f) => {
+                const contact =
+                  [f.phone, f.email].filter(Boolean).join(" · ") || null;
+                return (
+                  <MobileRecordCard
+                    key={`m-${f.id}`}
+                    href={`/funders/${f.id}`}
+                    showChevron
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-semibold text-slate-900">
+                        {f.name}
+                      </p>
+                      {f.organization ? (
+                        <p className="truncate text-[11px] text-slate-400">
+                          {f.organization}
+                        </p>
+                      ) : null}
+                    </div>
+                    <MobileCardMeta>
+                      <span className="tabular-nums">
+                        {f._count.deployments} orders
+                      </span>
+                      <span className="font-medium text-slate-700 tabular-nums">
+                        {f._count.components} items
+                      </span>
+                      {contact ? (
+                        <span className="truncate text-slate-400">{contact}</span>
+                      ) : null}
+                    </MobileCardMeta>
+                    <MobileCardActions>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={!canManageInventory}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          openEditFunder(f);
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit Contacts
+                      </Button>
+                    </MobileCardActions>
+                  </MobileRecordCard>
+                );
+              })}
+            </MobileCardList>
+
+            <div className="hidden md:block">
+            <Table compact className={gridTableClassName}>
                 <TableHeader>
                   <TableRow className="h-8.5 bg-transparent">
                     <SortableTableHead
@@ -476,6 +535,8 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
                   })}
                 </TableBody>
               </Table>
+            </div>
+          </>
         )}
       </TableSection>
 

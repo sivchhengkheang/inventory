@@ -406,12 +406,12 @@ function CustomSegmentDialogInner({
       </div>
 
       {editing ? (
-        <label className="flex items-center gap-2 text-xs text-slate-700">
+        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-xs text-slate-700 md:min-h-0 md:gap-2">
           <input
             type="checkbox"
             checked={active}
             onChange={(e) => setActive(e.target.checked)}
-            className="h-4 w-4 rounded border-slate-300"
+            className="h-5 w-5 rounded border-slate-300 md:h-4 md:w-4"
           />
           Show in New Deployment Step 2
         </label>

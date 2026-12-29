@@ -168,7 +168,7 @@ function ProofPhotoLightbox({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent mobileFullScreen className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center justify-between gap-2 pr-8 text-sm">
             <span>{title}</span>

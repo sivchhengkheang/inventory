@@ -15,6 +15,11 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  MobileCardList,
+  MobileCardMeta,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
+import {
   gridTableClassName,
   OverviewStrip,
   PageHeader,
@@ -225,7 +230,53 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
             />
           </div>
         ) : (
-          <Table compact className={gridTableClassName}>
+          <>
+            <MobileCardList>
+              {filtered.map((s) => (
+                <MobileRecordCard
+                  key={`m-${s.id}`}
+                  href={`/schools/${s.id}`}
+                  showChevron
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-semibold text-slate-900">
+                        {s.name}
+                      </p>
+                      <p className="truncate text-[11px] text-slate-500">
+                        {s.province ?? "No province"}
+                      </p>
+                    </div>
+                    {s.totalItems === 0 ? (
+                      <StatusBadge value="NONE" label="No Items" tone="gray" className="shrink-0" />
+                    ) : s.inRepairCount > 0 ? (
+                      <StatusBadge
+                        value="IN_REPAIR"
+                        label={`${s.inRepairCount} In Repair`}
+                        tone="red"
+                        className="shrink-0"
+                      />
+                    ) : (
+                      <StatusBadge value="ACTIVE" label="All Good" tone="green" className="shrink-0" />
+                    )}
+                  </div>
+                  <MobileCardMeta>
+                    <span className="tabular-nums">{s.labCount} labs</span>
+                    <span className="font-mono font-medium text-slate-700 tabular-nums">
+                      {s.totalItems} items
+                    </span>
+                    {s.focalPerson || s.phone ? (
+                      <span className="truncate text-slate-400">
+                        {[s.focalPerson, s.phone].filter(Boolean).join(" · ")}
+                      </span>
+                    ) : null}
+                  </MobileCardMeta>
+                </MobileRecordCard>
+              ))}
+            </MobileCardList>
+
+            <div className="hidden md:block">
+            <Table compact className={gridTableClassName}>
                 <TableHeader>
                   <TableRow className="h-8.5 bg-transparent">
                     <SortableTableHead
@@ -335,6 +386,8 @@ export function SchoolsView({ schools }: { schools: SchoolSummaryRow[] }) {
                   ))}
                 </TableBody>
               </Table>
+            </div>
+          </>
         )}
       </TableSection>
     </div>

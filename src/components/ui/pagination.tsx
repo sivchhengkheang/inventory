@@ -59,7 +59,7 @@ function PaginationLink({
           variant: isActive ? "outline" : "ghost",
           size,
         }),
-        "rounded-lg text-xs font-medium tabular-nums shadow-none",
+        "size-10 rounded-lg text-xs font-medium tabular-nums shadow-none sm:size-7",
         isActive
           ? "border-slate-200/90 bg-white font-semibold text-slate-900 hover:bg-white"
           : "text-slate-600 hover:bg-slate-200/60 hover:text-slate-900",
@@ -78,7 +78,7 @@ function PaginationPrevious({
     <PaginationLink
       aria-label="Go to previous page"
       size="sm"
-      className={cn("gap-1 px-2 text-xs", className)}
+      className={cn("h-10 w-auto gap-1 px-2.5 text-xs sm:h-7 sm:px-2", className)}
       {...props}
     >
       <ChevronLeftIcon className="h-3.5 w-3.5" />
@@ -95,7 +95,7 @@ function PaginationNext({
     <PaginationLink
       aria-label="Go to next page"
       size="sm"
-      className={cn("gap-1 px-2 text-xs", className)}
+      className={cn("h-10 w-auto gap-1 px-2.5 text-xs sm:h-7 sm:px-2", className)}
       {...props}
     >
       <span className="hidden sm:inline">Next</span>

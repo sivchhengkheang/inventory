@@ -1114,6 +1114,15 @@ html[data-layout-style="modern"] * {
   }
 }
 
+/* Prevent iOS Safari auto-zoom on form field focus below md (768px) */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
 #koompi-print-root {
   display: none;
 }

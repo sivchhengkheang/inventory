@@ -17,6 +17,12 @@ import {
 } from "lucide-react";
 import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { PageHeader } from "@/components/shared/page-palette";
+import {
+  MobileCardList,
+  MobileCardMeta,
+  MobileGroupHeader,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
 import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -838,6 +844,63 @@ export function OverviewView({
               </div>
             ) : (
               <div className="min-h-0 flex-1 overflow-auto overscroll-contain">
+                <MobileCardList>
+                  {movementGroups.flatMap((group) => [
+                    <MobileGroupHeader
+                      key={`m-hdr-${group.key}`}
+                      label={group.label}
+                    />,
+                    ...group.items.map((m) => {
+                      const unitHref =
+                        m.collapsedCount <= 1 && m.componentUnit
+                          ? `/inventory/units/${encodeURIComponent(m.componentUnit.serialNumber)}`
+                          : undefined;
+                      return (
+                        <MobileRecordCard
+                          key={`m-${m.id}`}
+                          href={unitHref}
+                          showChevron={Boolean(unitHref)}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-[13px] font-medium text-slate-900">
+                                {m.item.name}
+                                {m.collapsedCount > 1 || !m.componentUnit ? (
+                                  <span className="ml-1 font-mono text-xs text-slate-500">
+                                    ×{m.quantity}
+                                  </span>
+                                ) : null}
+                              </p>
+                              {m.collapsedCount <= 1 && m.componentUnit ? (
+                                <p className="truncate font-mono text-[11px] text-slate-400">
+                                  {m.componentUnit.serialNumber}
+                                </p>
+                              ) : null}
+                            </div>
+                            <StatusBadge
+                              value={m.movementType}
+                              className="shrink-0"
+                            />
+                          </div>
+                          <MobileCardMeta>
+                            <span className="truncate">
+                              {m.fromLocation?.name ?? "Office"} →{" "}
+                              {m.toLocation?.name ?? "Used"}
+                            </span>
+                            <span className="truncate text-slate-400">
+                              {m.performedBy.name}
+                            </span>
+                            <span className="ml-auto font-mono text-[11px] tabular-nums text-slate-400">
+                              {formatRelativeTime(m.createdAt)}
+                            </span>
+                          </MobileCardMeta>
+                        </MobileRecordCard>
+                      );
+                    }),
+                  ])}
+                </MobileCardList>
+
+                <div className="hidden md:block">
                 <Table compact className="w-full min-w-[440px] xl:min-w-0 xl:table-fixed">
                   <TableHeader className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur-xs">
                     <TableRow className="h-8 bg-transparent">
@@ -927,6 +990,7 @@ export function OverviewView({
                     ])}
                   </TableBody>
                 </Table>
+                </div>
               </div>
             )}
           </section>

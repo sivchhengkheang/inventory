@@ -43,9 +43,11 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  mobileFullScreen = false,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
+  mobileFullScreen?: boolean
 }) {
   return (
     <DialogPortal>
@@ -53,7 +55,10 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "clay-surface fixed top-1/2 left-1/2 z-50 grid max-h-[90dvh] w-full max-w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-2xl border border-white/80 p-4 text-sm text-popover-foreground duration-100 outline-none sm:max-w-lg sm:rounded-3xl sm:p-6 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "clay-surface fixed z-50 grid w-full max-w-none gap-4 overflow-y-auto border border-white/80 p-4 text-sm text-popover-foreground duration-150 outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[90dvh] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:p-6 data-open:animate-in data-open:fade-in-0 sm:data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 sm:data-closed:zoom-out-95",
+          mobileFullScreen
+            ? "inset-0 h-dvh max-h-dvh rounded-none border-0 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] data-open:slide-in-from-bottom-4 data-closed:slide-out-to-bottom-4 sm:pt-6 sm:pb-6"
+            : "inset-x-0 bottom-0 top-auto left-auto max-h-[92dvh] rounded-t-2xl rounded-b-none border-b-0 pb-[calc(1rem+env(safe-area-inset-bottom))] data-open:slide-in-from-bottom-8 data-closed:slide-out-to-bottom-8 sm:pb-6",
           className
         )}
         {...props}
@@ -65,7 +70,7 @@ function DialogContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-3 right-3 print:hidden"
+                className="absolute top-2 right-2 size-10 sm:top-3 sm:right-3 sm:size-7 print:hidden"
                 size="icon-sm"
               />
             }
@@ -102,7 +107,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-6 -mb-6 flex flex-col-reverse gap-2 rounded-b-3xl border-t border-slate-200/60 bg-slate-50/70 p-4 sm:flex-row sm:justify-end",
+        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-none border-t border-slate-200/60 bg-slate-50/70 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:-mb-6 sm:flex-row sm:justify-end sm:rounded-b-3xl sm:pb-4",
         className
       )}
       {...props}

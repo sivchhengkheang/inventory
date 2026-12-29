@@ -17,6 +17,12 @@ import {
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  MobileCardActions,
+  MobileCardList,
+  MobileCardMeta,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
+import {
   gridTableClassName,
   PageHeader,
   TableSection,
@@ -369,7 +375,83 @@ export function LocationsView({
                 <EmptyState icon={MapPin} title="No matching locations" />
               </div>
             ) : (
-              <Table compact className={gridTableClassName}>
+              <>
+                <MobileCardList>
+                  {filteredLocations.map((loc) => (
+                    <MobileRecordCard key={`m-loc-${loc.id}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          {loc.school ? (
+                            <Link
+                              href={`/schools/${loc.school.id}`}
+                              className="block truncate text-[13px] font-semibold text-sky-700 hover:underline"
+                            >
+                              {loc.school.name}
+                            </Link>
+                          ) : (
+                            <p className="truncate text-[13px] font-semibold text-slate-900">
+                              {loc.name}
+                            </p>
+                          )}
+                          {loc.school ? (
+                            <p className="truncate text-[11px] text-slate-500">
+                              {[loc.name, loc.school.province]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </p>
+                          ) : null}
+                        </div>
+                        <StatusBadge
+                          value={loc.type}
+                          label={loc.typeLabel || typeLabelByCode.get(loc.type)}
+                          className="shrink-0"
+                        />
+                      </div>
+                      <MobileCardMeta>
+                        <span className="font-mono font-semibold text-slate-700 tabular-nums">
+                          Stock: {loc.stockQuantity}
+                        </span>
+                        <span>{loc.isSystem ? "System" : "Custom"}</span>
+                        {loc.mapUrl ? (
+                          <a
+                            href={loc.mapUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-emerald-700"
+                          >
+                            <MapPin className="h-3 w-3" />
+                            Map
+                          </a>
+                        ) : null}
+                      </MobileCardMeta>
+                      <MobileCardActions>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={pending || !canManageInventory}
+                          onClick={() => openEditLocationDialog(loc)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                          disabled={pending || !canManageInventory}
+                          onClick={() => setDeletingLocation(loc)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
+                        </Button>
+                      </MobileCardActions>
+                    </MobileRecordCard>
+                  ))}
+                </MobileCardList>
+                <div className="hidden md:block">
+                <Table compact className={gridTableClassName}>
                     <TableHeader>
                       <TableRow className="h-8.5 bg-transparent">
                         <SortableTableHead
@@ -529,6 +611,8 @@ export function LocationsView({
                       ))}
                     </TableBody>
                   </Table>
+                </div>
+              </>
             )}
           </TableSection>
         </TabsContent>

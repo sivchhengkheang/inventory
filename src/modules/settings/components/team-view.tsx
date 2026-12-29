@@ -7,6 +7,12 @@ import { toast } from "sonner";
 import { toFriendlyErrorMessage } from "@/lib/action-result";
 import { EmptyState } from "@/components/shared/empty-state";
 import { InitialAvatar } from "@/components/shared/initial-avatar";
+import {
+  MobileCardActions,
+  MobileCardList,
+  MobileCardMeta,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
 import { useStaffRole } from "@/components/layout/staff-role-provider";
 import {
   gridTableClassName,
@@ -439,7 +445,80 @@ export function TeamView({
             <EmptyState icon={Users} title="No staff match your search" />
           </div>
         ) : (
-          <Table className={gridTableClassName}>
+          <>
+            <MobileCardList>
+              {filtered.map((member) => {
+                const lockedOwner = isOwnerRow(member);
+                return (
+                  <MobileRecordCard key={`m-mem-${member.id}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <InitialAvatar
+                          name={member.name}
+                          src={member.avatarUrl}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate text-[13px] font-semibold text-slate-900">
+                              {member.name}
+                            </p>
+                            {lockedOwner ? (
+                              <span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700">
+                                Owner
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="truncate font-mono text-[11px] text-slate-500">
+                            {member.email ??
+                              (member.kidNumber ? `ID ${member.kidNumber}` : "—")}
+                          </p>
+                        </div>
+                      </div>
+                      <StatusBadge
+                        value={member.active ? "ACTIVE" : "RETIRED"}
+                        label={member.active ? "Active" : "Inactive"}
+                        tone={member.active ? "green" : "gray"}
+                        className="shrink-0"
+                      />
+                    </div>
+                    <MobileCardMeta>
+                      <StyledSelect
+                        value={member.role}
+                        disabled={pending || !canManageTeam || lockedOwner}
+                        onValueChange={(nextRole) =>
+                          handleRoleChange(member, nextRole)
+                        }
+                        options={ASSIGNABLE_ROLE_OPTIONS}
+                        className="w-40"
+                      />
+                    </MobileCardMeta>
+                    <MobileCardActions>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={pending || !canManageTeam}
+                        onClick={() => openEditMember(member)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={pending || !canManageTeam || lockedOwner}
+                        onClick={() => toggleActive(member)}
+                      >
+                        {member.active ? "Deactivate" : "Activate"}
+                      </Button>
+                    </MobileCardActions>
+                  </MobileRecordCard>
+                );
+              })}
+            </MobileCardList>
+            <div className="hidden md:block">
+            <Table className={gridTableClassName}>
                 <TableHeader>
                   <TableRow className="h-8.5 bg-transparent">
                     <TableHead className="w-[24%]">Name</TableHead>
@@ -526,6 +605,8 @@ export function TeamView({
                   })}
                 </TableBody>
               </Table>
+            </div>
+          </>
         )}
       </TableSection>
     </div>
