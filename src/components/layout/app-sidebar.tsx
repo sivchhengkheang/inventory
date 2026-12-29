@@ -64,7 +64,7 @@ function NavLink({
       aria-current={active ? "page" : undefined}
       className={cn(
         "group relative flex items-center gap-2.5 rounded-lg px-2.5 text-[14px] font-medium transition-colors duration-150 md:text-[13px]",
-        nested ? "min-h-9 px-2.5 text-[13px] md:h-7.5 md:min-h-0 md:text-[12.5px]" : "min-h-10 md:h-8 md:min-h-0",
+        nested ? "min-h-10 px-2.5 text-[13px] md:h-7.5 md:min-h-0 md:text-[12.5px]" : "min-h-11 md:h-8 md:min-h-0",
         active
           ? "ui-nav-active bg-sky-50 text-slate-900"
           : "text-slate-600 hover:bg-slate-100/70 hover:text-slate-900",
@@ -147,7 +147,7 @@ function NavEntry({
         onClick={() => setManualOpen((prev) => !(prev ?? groupActive))}
         aria-expanded={expanded}
         className={cn(
-          "group relative flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[14px] font-medium transition-colors duration-150 md:h-8 md:min-h-0 md:text-[13px]",
+          "group relative flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[14px] font-medium transition-colors duration-150 md:h-8 md:min-h-0 md:text-[13px]",
           groupActive
             ? "bg-sky-50/70 text-slate-900"
             : "text-slate-600 hover:bg-slate-100/70 hover:text-slate-900",
@@ -220,14 +220,13 @@ export function AppSidebar({
   return (
     <aside
       className={cn(
-        "ui-sidebar flex h-full flex-col border-r transition-[width] duration-200 ease-out",
-        collapsed ? "w-[68px]" : "w-60"
+        "ui-sidebar flex h-full flex-col transition-[width] duration-200 ease-out",
+        mobileMore ? "w-full" : collapsed ? "w-[68px] border-r" : "w-60 border-r"
       )}
     >
       <div
         className={cn(
-          "flex shrink-0 items-center px-3",
-          mobileMore ? "h-12" : "h-14",
+          "flex h-14 shrink-0 items-center px-3",
           collapsed ? "justify-center" : "justify-between"
         )}
       >
@@ -262,36 +261,18 @@ export function AppSidebar({
         </button>
       </div>
 
-      <nav
-        className={cn(
-          "overflow-y-auto px-3",
-          mobileMore ? "pt-1 pb-2" : "flex-1 pt-2 pb-4",
-        )}
-        aria-label="Main"
-      >
+      <nav className="flex-1 overflow-y-auto px-3 pt-2 pb-4" aria-label="Main">
         {visibleGroups.map((group, idx) => (
           <div
             key={group.title ?? `group-${idx}`}
-            className={cn(
-              idx > 0 &&
-                (collapsed
-                  ? "mt-2 border-t border-slate-100 pt-2"
-                  : mobileMore
-                    ? "mt-2"
-                    : "mt-5"),
-            )}
+            className={cn(idx > 0 && (collapsed ? "mt-2 border-t border-slate-100 pt-2" : "mt-5"))}
           >
             {group.title && !collapsed ? (
-              <p
-                className={cn(
-                  "px-2.5 text-[10.5px] font-semibold tracking-[0.08em] text-slate-400 uppercase",
-                  mobileMore ? "mb-0.5" : "mb-1.5",
-                )}
-              >
+              <p className="mb-1.5 px-2.5 text-[10.5px] font-semibold tracking-[0.08em] text-slate-400 uppercase">
                 {group.title}
               </p>
             ) : null}
-            <div className={mobileMore ? "space-y-0" : "space-y-0.5"}>
+            <div className="space-y-0.5">
               {group.items.map((item) => (
                 <NavEntry
                   key={item.href}
@@ -308,12 +289,7 @@ export function AppSidebar({
         ))}
       </nav>
 
-      <div
-        className={cn(
-          "shrink-0 border-t border-slate-100",
-          mobileMore ? "space-y-0 px-3 py-1.5" : "space-y-0.5 p-3",
-        )}
-      >
+      <div className="shrink-0 space-y-0.5 border-t border-slate-100 p-3">
         {BOTTOM_NAV_ITEMS.map((item) => (
           <NavEntry
             key={item.href}
