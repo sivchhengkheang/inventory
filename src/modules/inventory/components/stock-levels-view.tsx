@@ -1190,61 +1190,49 @@ export function StockLevelsView({
                                 }
                               }}
                             >
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="flex min-w-0 items-start gap-2">
+                              <div className="flex items-center justify-between gap-2.5">
+                                <div className="flex min-w-0 items-center gap-2.5">
                                   {selectionMode ? (
                                     <span
                                       aria-hidden="true"
                                       className={cn(
-                                        "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border",
+                                        "flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-full border transition-colors",
                                         selected
-                                          ? "border-sky-600 bg-sky-600 text-white"
+                                          ? "border-[#38A7C8] bg-[#38A7C8] text-white"
                                           : "border-slate-300 bg-white",
                                       )}
                                     >
                                       {selected ? (
-                                        <Check className="h-3.5 w-3.5" />
+                                        <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
                                       ) : null}
                                     </span>
                                   ) : (
-                                    <span className="mt-0.5 shrink-0 text-slate-400">
+                                    <span className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-[10px] bg-slate-100 text-slate-500">
                                       <CategoryIcon category={item.category} />
                                     </span>
                                   )}
                                   <div className="min-w-0">
-                                    <p className="truncate text-[13px] font-semibold text-slate-900">
+                                    <p className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-slate-900">
                                       {item.name}
                                     </p>
-                                    <p className="truncate font-mono text-[11px] font-medium text-sky-700">
-                                      {unit.serialNumber}
+                                    <p className="truncate text-[11px] text-slate-500">
+                                      <span className="font-mono font-medium text-[#185e74]">
+                                        {unit.serialNumber}
+                                      </span>
+                                      {" · "}
+                                      <span>{locationText}</span>
                                     </p>
                                   </div>
                                 </div>
                                 <div className="flex shrink-0 flex-col items-end gap-1">
                                   <StatusBadge value={unit.status} />
-                                  {unit.returnedAt ? (
+                                  {unitProfitLoss !== null ? (
+                                    <ProfitLossPill diff={unitProfitLoss} />
+                                  ) : unit.returnedAt ? (
                                     <StatusBadge value="RETURNED" />
                                   ) : null}
                                 </div>
                               </div>
-                              <MobileCardMeta>
-                                <span className="truncate text-slate-600">
-                                  {locationText}
-                                </span>
-                                {unit.unitPrice ? (
-                                  <span className="font-medium tabular-nums text-slate-700">
-                                    Buy {formatCurrency(unit.unitPrice)}
-                                  </span>
-                                ) : null}
-                                {unitSaleCost ? (
-                                  <span className="font-medium tabular-nums text-slate-700">
-                                    Sale {formatCurrency(unitSaleCost)}
-                                  </span>
-                                ) : null}
-                                {unitProfitLoss !== null ? (
-                                  <ProfitLossPill diff={unitProfitLoss} />
-                                ) : null}
-                              </MobileCardMeta>
                             </MobileRecordCard>
                           );
                         })}

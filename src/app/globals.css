@@ -1147,6 +1147,15 @@ html[data-layout-style="modern"] * {
     border-color: var(--brand-secondary);
   }
 
+  /* Hide scrollbars on sleek horizontal mobile action rails */
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
   /* Stronger placeholder contrast inside soft-gray mobile input/select wells */
   input::placeholder,
   textarea::placeholder,

@@ -191,14 +191,22 @@ export function PageHeader({
   monoTitle = false,
   className,
 }: PageHeaderProps) {
+  const hideMobileTitle = !backHref && !subtitle && !badge;
+
   return (
     <div
       className={cn(
         "flex flex-wrap items-center justify-between gap-2 md:gap-3",
+        hideMobileTitle && !actions && "hidden md:flex",
         className,
       )}
     >
-      <div className="flex min-w-0 flex-col items-start">
+      <div
+        className={cn(
+          "flex min-w-0 flex-col items-start",
+          hideMobileTitle && "sr-only md:not-sr-only",
+        )}
+      >
         {backHref ? (
           <Link
             href={backHref}
@@ -232,7 +240,16 @@ export function PageHeader({
       </div>
 
       {actions ? (
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <div
+          className={cn(
+            "flex items-center gap-2",
+            hideMobileTitle
+              ? "w-full flex-wrap md:w-auto"
+              : "flex-wrap",
+          )}
+        >
+          {actions}
+        </div>
       ) : null}
     </div>
   );
@@ -296,7 +313,7 @@ export function OverviewStrip({
   return (
     <section
       className={cn(
-        "grid grid-cols-2 divide-y divide-slate-200/60 overflow-hidden rounded-[14px] bg-white ring-1 ring-black/[0.04] md:rounded-xl md:border md:border-slate-200/85 md:ring-0 lg:divide-x lg:divide-y-0 lg:divide-slate-200/75",
+        "grid grid-cols-2 divide-y divide-slate-200/55 overflow-hidden rounded-[14px] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.04] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0 lg:divide-x lg:divide-y-0 lg:divide-slate-200/75",
         columns === 4 && "lg:grid-cols-4",
         columns === 3 && "lg:grid-cols-3",
         columns === 2 && "lg:grid-cols-2",
@@ -316,7 +333,7 @@ export function OverviewStrip({
               <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5">
                 <span
                   className={cn(
-                    "text-base font-semibold tracking-tight tabular-nums sm:text-lg",
+                    "text-[19px] leading-tight font-bold tracking-[-0.025em] tabular-nums sm:text-lg sm:font-semibold sm:tracking-tight",
                     item.alert ? "text-rose-600" : "text-slate-900",
                   )}
                 >
@@ -391,7 +408,7 @@ export function TableSection({
   return (
     <section
       className={cn(
-        "min-w-0 overflow-hidden rounded-[14px] bg-white ring-1 ring-black/[0.04] md:rounded-xl md:border md:border-slate-200/85 md:ring-0",
+        "min-w-0 overflow-hidden rounded-[14px] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.04] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0",
         className,
       )}
     >
@@ -465,7 +482,7 @@ export function SurfaceSection({
   return (
     <section
       className={cn(
-        "min-w-0 overflow-hidden rounded-[14px] bg-white ring-1 ring-black/[0.04] md:rounded-xl md:border md:border-slate-200/85 md:ring-0",
+        "min-w-0 overflow-hidden rounded-[14px] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.04] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0",
         className,
       )}
     >

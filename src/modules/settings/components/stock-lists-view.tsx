@@ -753,32 +753,60 @@ export function StockListsView({
                                 >
                                   <div className="flex items-start justify-between gap-2">
                                     <div className="min-w-0">
-                                      <p className="truncate text-[13px] font-semibold text-slate-900">
+                                      <p className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-slate-900">
                                         {item.name}
                                       </p>
-                                      {modelBrand ? (
-                                        <p className="truncate text-[11px] text-slate-400">
-                                          {modelBrand}
-                                        </p>
-                                      ) : null}
+                                      <p className="truncate text-[11px] text-slate-500">
+                                        {item.categoryLabel || item.category}
+                                        {modelBrand ? ` · ${modelBrand}` : ""}
+                                      </p>
                                     </div>
-                                    <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-medium text-slate-600">
-                                      {item.categoryLabel || item.category}
-                                    </span>
+                                    {!selectionMode ? (
+                                      <div
+                                        className="flex shrink-0 items-center gap-1"
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="icon-sm"
+                                          className="size-8 rounded-full bg-slate-100/80 text-slate-600 hover:bg-slate-200/80"
+                                          aria-label={`Edit ${item.name}`}
+                                          disabled={!canManageInventory}
+                                          onClick={() => openEditItemDialog(item)}
+                                        >
+                                          <Pencil className="h-3.5 w-3.5" />
+                                        </Button>
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="icon-sm"
+                                          className="size-8 rounded-full text-rose-500 hover:bg-rose-50 hover:text-rose-700"
+                                          aria-label={`Delete ${item.name}`}
+                                          disabled={
+                                            !canManageInventory ||
+                                            !item.canDelete
+                                          }
+                                          onClick={() => setDeletingItem(item)}
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                        </Button>
+                                      </div>
+                                    ) : null}
                                   </div>
-                                  <MobileCardMeta>
+                                  <MobileCardMeta className="pt-0.5">
                                     <span className="font-mono font-semibold text-slate-800 tabular-nums">
-                                      In: {item.hqQuantity}
+                                      In {item.hqQuantity}
                                     </span>
-                                    <span className="font-mono text-sky-700 tabular-nums">
-                                      Out: {item.deployedQuantity}
+                                    <span className="font-mono text-[#185e74] tabular-nums">
+                                      Out {item.deployedQuantity}
                                     </span>
                                     {item.unitPrice ? (
                                       <span className="tabular-nums">
-                                        Buy {formatCurrency(item.unitPrice)}
+                                        {formatCurrency(item.unitPrice)}
+                                        {item.saleCost ? ` → ${formatCurrency(item.saleCost)}` : ""}
                                       </span>
-                                    ) : null}
-                                    {item.saleCost ? (
+                                    ) : item.saleCost ? (
                                       <span className="tabular-nums">
                                         Sale {formatCurrency(item.saleCost)}
                                       </span>
@@ -787,34 +815,6 @@ export function StockListsView({
                                       <ProfitLossPill diff={unitProfitLoss} />
                                     ) : null}
                                   </MobileCardMeta>
-                                  {!selectionMode ? (
-                                    <MobileCardActions>
-                                      <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={!canManageInventory}
-                                        onClick={() => openEditItemDialog(item)}
-                                      >
-                                        <Pencil className="h-3.5 w-3.5" />
-                                        Edit
-                                      </Button>
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                                        disabled={
-                                          !canManageInventory ||
-                                          !item.canDelete
-                                        }
-                                        onClick={() => setDeletingItem(item)}
-                                      >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                        Delete
-                                      </Button>
-                                    </MobileCardActions>
-                                  ) : null}
                                 </MobileRecordCard>
                               );
                             })}

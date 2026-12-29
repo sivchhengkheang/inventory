@@ -210,16 +210,16 @@ export function OverviewView({
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5 md:space-y-4">
       <PageHeader
         title="Overview"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="no-scrollbar -mx-3.5 flex w-[calc(100%+1.75rem)] flex-nowrap items-center gap-2 overflow-x-auto px-3.5 pb-0.5 md:mx-0 md:w-auto md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
             <DropdownMenu>
               <DropdownMenuTrigger
                 className={cn(
                   buttonVariants({ variant: "outline", size: "sm" }),
-                  "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+                  "h-9 shrink-0 gap-1.5 rounded-full border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50 md:h-8.5 md:rounded-lg",
                 )}
                 data-testid="overview-export-menu"
               >
@@ -271,7 +271,7 @@ export function OverviewView({
                 href="/deployments/new"
                 className={cn(
                   buttonVariants({ variant: "outline", size: "sm" }),
-                  "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+                  "h-9 shrink-0 gap-1.5 rounded-full border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50 md:h-8.5 md:rounded-lg",
                 )}
               >
                 <Send className="h-3.5 w-3.5 text-slate-500" />
@@ -284,7 +284,7 @@ export function OverviewView({
                 size="sm"
                 disabled
                 title="Manager or Admin access required"
-                className="h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none"
+                className="h-9 shrink-0 gap-1.5 rounded-full border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none md:h-8.5 md:rounded-lg"
               >
                 <Send className="h-3.5 w-3.5 text-slate-500" />
                 Deploy
@@ -294,7 +294,7 @@ export function OverviewView({
               href="/purchasing"
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
-                "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+                "h-9 shrink-0 gap-1.5 rounded-full border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50 md:h-8.5 md:rounded-lg",
               )}
             >
               <ClipboardPlus className="h-3.5 w-3.5 text-slate-500" />
@@ -304,7 +304,7 @@ export function OverviewView({
               href="/service/new"
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
-                "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+                "h-9 shrink-0 gap-1.5 rounded-full border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50 md:h-8.5 md:rounded-lg",
               )}
             >
               <Wrench className="h-3.5 w-3.5 text-slate-500" />
@@ -315,7 +315,7 @@ export function OverviewView({
                 href="/inventory/stock-in"
                 className={cn(
                   buttonVariants({ size: "sm" }),
-                  "h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs",
+                  "order-first h-9 shrink-0 rounded-full px-3.5 text-xs font-medium shadow-xs md:order-last md:h-8.5 md:rounded-lg",
                 )}
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -327,7 +327,7 @@ export function OverviewView({
                 size="sm"
                 disabled
                 title="Manager or Admin access required"
-                className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
+                className="order-first h-9 shrink-0 rounded-full px-3.5 text-xs font-medium shadow-xs md:order-last md:h-8.5 md:rounded-lg"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Stock In
@@ -347,9 +347,9 @@ export function OverviewView({
             key={card.label}
             href={card.href}
             className={cn(
-              "group flex items-center justify-between gap-2 rounded-[14px] bg-white px-3 py-2.5 ring-1 transition-colors active:bg-slate-50 hover:bg-slate-50/70 md:gap-3 md:rounded-xl md:border md:px-4 md:py-3 md:ring-0",
+              "group flex items-center justify-between gap-2 rounded-[14px] bg-white px-3.5 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 transition-colors active:bg-slate-50 hover:bg-slate-50/70 md:gap-3 md:rounded-xl md:border md:px-4 md:py-3 md:shadow-none md:ring-0",
               card.warning
-                ? "ring-amber-300/90 bg-amber-50/30 md:border-amber-300 md:bg-amber-50/20 md:hover:border-amber-400"
+                ? "ring-amber-300/75 bg-amber-50/35 md:border-amber-300 md:bg-amber-50/20 md:hover:border-amber-400"
                 : "ring-black/[0.04] md:border-slate-200/85 md:hover:border-slate-300",
             )}
           >
@@ -360,7 +360,7 @@ export function OverviewView({
               <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5">
                 <span
                   className={cn(
-                    "text-lg font-semibold tracking-tight tabular-nums",
+                    "text-[20px] leading-tight font-bold tracking-[-0.025em] tabular-nums md:text-lg md:font-semibold md:tracking-tight",
                     card.warning ? "text-rose-600" : "text-slate-900",
                   )}
                 >

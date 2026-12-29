@@ -28,9 +28,7 @@ import {
 } from "@/components/shared/delivery-note-sheet";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
-  MobileCardActions,
   MobileCardList,
-  MobileCardMeta,
   MobileGroupHeader,
   MobileRecordCard,
 } from "@/components/shared/mobile-record-card";
@@ -859,31 +857,29 @@ export function DeploymentsView({
                               muted={Boolean(d.cancelledAt)}
                               onClick={() => openPrintDialog(d)}
                             >
-                              <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-start justify-between gap-2.5">
                                 <div className="min-w-0">
-                                  <p className="font-mono text-xs font-semibold text-sky-700">
-                                    {d.deploymentNo}
-                                  </p>
-                                  <p className="mt-0.5 truncate text-[13px] font-medium text-slate-900">
+                                  <p className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-slate-900">
                                     {destinationPrimary}
                                   </p>
-                                  <p className="truncate text-[11px] text-slate-500">
+                                  <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                                    <span className="font-mono font-medium text-[#185e74]">
+                                      {d.deploymentNo}
+                                    </span>
+                                    {" · "}
                                     {recipient}
+                                    {" · "}
+                                    <span className="tabular-nums">
+                                      {formatDate(d.handoverDate)}
+                                    </span>
                                   </p>
                                 </div>
-                                <div className="flex shrink-0 flex-col items-end gap-1">
+                                <div className="shrink-0 pt-0.5">
                                   {renderDeliveryStatusCell(d)}
-                                  <StatusBadge value={d.allocationType} />
                                 </div>
                               </div>
-                              <MobileCardMeta>
-                                <span className="tabular-nums">
-                                  {formatDate(d.handoverDate)}
-                                </span>
-                                <span className="font-medium text-slate-700 tabular-nums">
-                                  {qty} {qty === 1 ? "item" : "items"}
-                                </span>
-                                {d.totalAmount ? (
+                              <div className="flex items-center justify-between gap-2 pt-0.5">
+                                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
                                   <span
                                     className={cn(
                                       "font-semibold tabular-nums",
@@ -892,22 +888,30 @@ export function DeploymentsView({
                                         : "text-slate-900",
                                     )}
                                   >
-                                    {formatCurrency(d.totalAmount)}
+                                    {d.totalAmount
+                                      ? formatCurrency(d.totalAmount)
+                                      : "—"}
                                   </span>
-                                ) : null}
-                                {renderWarrantyCell(d, summary)}
-                              </MobileCardMeta>
-                              <MobileCardActions>
-                                {d.handoverProofImage ? (
-                                  <ProofPhotoViewerButton
-                                    src={d.handoverProofImage}
-                                    deploymentNo={d.deploymentNo}
-                                    signedBy={d.handoverSignedBy}
-                                    compact
-                                  />
-                                ) : null}
-                                {renderRowActions(d, canReturn, canCancel)}
-                              </MobileCardActions>
+                                  <span className="text-slate-400 tabular-nums">
+                                    {qty} {qty === 1 ? "item" : "items"}
+                                  </span>
+                                  {renderWarrantyCell(d, summary)}
+                                </div>
+                                <div
+                                  className="flex shrink-0 items-center gap-1"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {d.handoverProofImage ? (
+                                    <ProofPhotoViewerButton
+                                      src={d.handoverProofImage}
+                                      deploymentNo={d.deploymentNo}
+                                      signedBy={d.handoverSignedBy}
+                                      compact
+                                    />
+                                  ) : null}
+                                  {renderRowActions(d, canReturn, canCancel)}
+                                </div>
+                              </div>
                             </MobileRecordCard>
                           );
                         })}
