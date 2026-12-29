@@ -145,8 +145,8 @@ export function InstallAppCard() {
               {installed
                 ? "Installed on this device"
                 : deferredPrompt
-                  ? "Ready to add to home screen"
-                  : "Add to your phone home screen"}
+                  ? "Ready for one-tap install"
+                  : "Install directly on your phone"}
             </p>
           </div>
         </div>
@@ -166,7 +166,7 @@ export function InstallAppCard() {
             className="h-8 shrink-0 gap-1.5 rounded-lg bg-[#021C3C] px-3 text-[11.5px] font-medium text-white shadow-xs hover:bg-[#021C3C]/90"
           >
             <Download className="h-3.5 w-3.5" />
-            {deferredPrompt ? "Install" : "How to Install"}
+            Download
           </Button>
         )}
       </section>
@@ -237,7 +237,7 @@ export function InstallAppCard() {
             <ol className="space-y-1 text-xs leading-relaxed text-slate-600">
               <li>1. Open the copied link in <strong>Chrome</strong>.</li>
               <li>
-                2. Tap the <strong>Install App</strong> button in Settings (or
+                2. Tap the <strong>Download</strong> button in Settings (or
                 menu <strong>⋮</strong>).
               </li>
               <li>
