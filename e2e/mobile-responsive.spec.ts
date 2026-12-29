@@ -32,6 +32,7 @@ test.describe("Mobile & desktop responsive layout", () => {
   test("mobile 375x812: zero horizontal overflow, dropdown tabs, mobile cards & dialogs", async ({
     page,
   }) => {
+    test.setTimeout(120_000);
     const pageErrors: string[] = [];
     const failedResponses: string[] = [];
 

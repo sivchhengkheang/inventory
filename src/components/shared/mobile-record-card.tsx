@@ -14,7 +14,7 @@ export function MobileCardList({
   return (
     <div
       data-slot="mobile-card-list"
-      className={cn("divide-y divide-slate-100 md:hidden", className)}
+      className={cn("divide-y divide-slate-200/65 md:hidden", className)}
     >
       {children}
     </div>
@@ -45,23 +45,23 @@ export function MobileGroupHeader({
         {onToggle ? (
           <ChevronDown
             className={cn(
-              "h-4 w-4 shrink-0 text-slate-400 transition-transform",
+              "h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform",
               collapsed && "-rotate-90",
             )}
           />
         ) : null}
-        <span className="text-xs font-semibold tracking-tight text-slate-800">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">
           {label}
         </span>
         {count !== undefined ? (
-          <span className="rounded-full bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-slate-500 ring-1 ring-slate-200/80 tabular-nums">
+          <span className="rounded-full bg-white/90 px-1.5 py-px text-[10px] font-semibold text-slate-500 ring-1 ring-black/[0.05] tabular-nums">
             {count}
             {unitLabel ? ` ${unitLabel}` : ""}
           </span>
         ) : null}
       </div>
       {summary ? (
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums">
+        <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-medium tabular-nums">
           {summary}
         </div>
       ) : null}
@@ -75,7 +75,7 @@ export function MobileGroupHeader({
         onClick={onToggle}
         aria-expanded={!collapsed}
         className={cn(
-          "flex min-h-11 w-full items-center bg-slate-50/90 px-4 py-2 text-left transition-colors active:bg-slate-100",
+          "flex min-h-9 w-full items-center bg-[#f2f2f7]/90 px-3.5 py-1.5 text-left transition-colors active:bg-slate-200/70",
           className,
         )}
       >
@@ -87,7 +87,7 @@ export function MobileGroupHeader({
   return (
     <div
       className={cn(
-        "bg-slate-50/80 px-4 py-2 text-[11px] font-semibold tracking-wide text-slate-500",
+        "bg-[#f2f2f7]/80 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500",
         className,
       )}
     >
@@ -115,21 +115,21 @@ export function MobileRecordCard({
   className?: string;
 }) {
   const baseClass = cn(
-    "relative flex w-full min-w-0 items-center gap-3 px-4 py-3.5 text-left text-xs transition-colors",
+    "relative flex min-h-[54px] w-full min-w-0 items-center gap-2.5 px-3.5 py-2.5 text-left text-xs transition-colors",
     selected
-      ? "bg-sky-50/90 shadow-[inset_3px_0_0_var(--color-sky-600)]"
+      ? "bg-[#edf8fb] shadow-[inset_3px_0_0_var(--brand-secondary)]"
       : "bg-white",
     muted && "bg-slate-50/60 opacity-75",
     (href || onClick) &&
-      "cursor-pointer active:bg-slate-50 hover:bg-slate-50/70",
+      "cursor-pointer active:bg-slate-100/90 hover:bg-slate-50/70",
     className,
   );
 
   const body = (
     <>
-      <div className="min-w-0 flex-1 space-y-1.5">{children}</div>
+      <div className="min-w-0 flex-1 space-y-1">{children}</div>
       {showChevron ? (
-        <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+        <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" strokeWidth={2.2} />
       ) : null}
     </>
   );
@@ -175,7 +175,7 @@ export function MobileCardMeta({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-slate-500",
+        "flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] leading-snug text-slate-500",
         className,
       )}
     >
@@ -195,7 +195,7 @@ export function MobileCardActions({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-end gap-2 pt-1.5",
+        "flex flex-wrap items-center justify-end gap-1.5 pt-1",
         className,
       )}
       onClick={(e) => e.stopPropagation()}

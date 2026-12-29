@@ -70,17 +70,17 @@ export function TopHeader({
     pathname === "/inventory/ledger";
 
   return (
-    <header className="ui-header sticky top-0 z-30 shrink-0 border-b pt-[env(safe-area-inset-top)]">
-      <div className="flex h-14 items-center gap-1.5 px-2 sm:gap-3 sm:px-4 md:px-6">
-      <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
+    <header className="ui-header ios-glass-bar sticky top-0 z-30 shrink-0 border-b pt-[env(safe-area-inset-top)]">
+      <div className="flex h-12 items-center gap-1 px-1.5 sm:gap-3 sm:px-4 md:h-14 md:px-6">
+      <div className="flex min-w-0 flex-1 items-center gap-0.5 sm:gap-2">
         <Button
           variant="ghost"
           size="icon-sm"
-          className="size-11 md:hidden"
+          className="size-11 rounded-full text-slate-700 md:hidden"
           onClick={onOpenMobileMenu}
           aria-label="Open menu"
         >
-          <Menu className="h-5 w-5" />
+          <Menu className="h-5 w-5" strokeWidth={1.9} />
         </Button>
         <nav
           aria-label="Breadcrumb"
@@ -95,7 +95,7 @@ export function TopHeader({
               <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
             </span>
           ))}
-          <h1 className="truncate font-semibold tracking-tight text-slate-900">
+          <h1 className="truncate text-[17px] font-semibold tracking-[-0.02em] text-slate-900 md:text-[13px] md:tracking-tight">
             <span className="sm:hidden">{mobileHeading}</span>
             <span className="hidden sm:inline">{current}</span>
           </h1>

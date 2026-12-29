@@ -340,17 +340,17 @@ export function OverviewView({
       {/* Clean Hairline KPI Row */}
       <section
         aria-label="Inventory KPIs"
-        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-2.5 md:gap-3 lg:grid-cols-4"
       >
         {kpiCards.map((card) => (
           <Link
             key={card.label}
             href={card.href}
             className={cn(
-              "group flex items-center justify-between gap-3 rounded-xl border bg-white px-4 py-3 transition-colors hover:bg-slate-50/70",
+              "group flex items-center justify-between gap-2 rounded-[14px] bg-white px-3 py-2.5 ring-1 transition-colors active:bg-slate-50 hover:bg-slate-50/70 md:gap-3 md:rounded-xl md:border md:px-4 md:py-3 md:ring-0",
               card.warning
-                ? "border-amber-300 bg-amber-50/20 hover:border-amber-400"
-                : "border-slate-200/85 hover:border-slate-300",
+                ? "ring-amber-300/90 bg-amber-50/30 md:border-amber-300 md:bg-amber-50/20 md:hover:border-amber-400"
+                : "ring-black/[0.04] md:border-slate-200/85 md:hover:border-slate-300",
             )}
           >
             <div className="min-w-0">

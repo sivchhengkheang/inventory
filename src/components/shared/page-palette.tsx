@@ -194,7 +194,7 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-3",
+        "flex flex-wrap items-center justify-between gap-2 md:gap-3",
         className,
       )}
     >
@@ -204,7 +204,7 @@ export function PageHeader({
             href={backHref}
             className={cn(
               buttonVariants({ variant: "ghost", size: "sm" }),
-              "mb-1.5 -ml-2 text-slate-600",
+              "mb-1 -ml-2 text-slate-600 md:mb-1.5",
             )}
           >
             <ArrowLeft className="h-4 w-4" />
@@ -215,7 +215,7 @@ export function PageHeader({
           <div className="flex flex-wrap items-center gap-2">
             <h2
               className={cn(
-                "truncate text-lg font-semibold tracking-tight text-slate-900 sm:text-xl",
+                "truncate text-[16px] font-semibold tracking-[-0.015em] text-slate-900 sm:text-xl sm:tracking-tight",
                 monoTitle && "font-mono",
               )}
             >
@@ -296,7 +296,7 @@ export function OverviewStrip({
   return (
     <section
       className={cn(
-        "grid grid-cols-2 divide-y divide-slate-200/75 overflow-hidden rounded-xl border border-slate-200/85 bg-white lg:divide-x lg:divide-y-0",
+        "grid grid-cols-2 divide-y divide-slate-200/60 overflow-hidden rounded-[14px] bg-white ring-1 ring-black/[0.04] md:rounded-xl md:border md:border-slate-200/85 md:ring-0 lg:divide-x lg:divide-y-0 lg:divide-slate-200/75",
         columns === 4 && "lg:grid-cols-4",
         columns === 3 && "lg:grid-cols-3",
         columns === 2 && "lg:grid-cols-2",
@@ -341,9 +341,9 @@ export function OverviewStrip({
         );
 
         const cellClass = cn(
-          "flex items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3",
-          idx % 2 === 1 && "border-l border-slate-200/75 lg:border-l-0",
-          item.href && "transition-colors hover:bg-slate-50/70",
+          "flex items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-3",
+          idx % 2 === 1 && "border-l border-slate-200/60 lg:border-l-0",
+          item.href && "transition-colors active:bg-slate-50 hover:bg-slate-50/70",
         );
 
         return item.href ? (
@@ -391,18 +391,18 @@ export function TableSection({
   return (
     <section
       className={cn(
-        "min-w-0 overflow-hidden rounded-xl border border-slate-200/85 bg-white",
+        "min-w-0 overflow-hidden rounded-[14px] bg-white ring-1 ring-black/[0.04] md:rounded-xl md:border md:border-slate-200/85 md:ring-0",
         className,
       )}
     >
       {commandBar ? (
-        <div className="flex flex-col gap-2 border-b border-slate-100 px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5 sm:px-4">
+        <div className="flex flex-col gap-1.5 border-b border-slate-200/60 px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5 sm:border-slate-100 sm:px-4 sm:py-2.5">
           {commandBar}
         </div>
       ) : null}
 
       {filterBar ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/45 px-3 py-2.5 sm:gap-2.5 sm:px-4">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-200/60 bg-slate-50/45 px-3 py-2 sm:gap-2.5 sm:border-slate-100 sm:px-4 sm:py-2.5">
           {filterBar}
         </div>
       ) : null}
@@ -465,12 +465,12 @@ export function SurfaceSection({
   return (
     <section
       className={cn(
-        "min-w-0 overflow-hidden rounded-xl border border-slate-200/85 bg-white",
+        "min-w-0 overflow-hidden rounded-[14px] bg-white ring-1 ring-black/[0.04] md:rounded-xl md:border md:border-slate-200/85 md:ring-0",
         className,
       )}
     >
       {showHeader ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 px-3.5 py-2 sm:border-slate-100 sm:px-4 sm:py-2.5">
           <div className="flex items-center gap-2">
             {icon ? <span className="text-slate-400">{icon}</span> : null}
             {title ? (

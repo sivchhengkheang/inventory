@@ -44,10 +44,12 @@ function DialogContent({
   children,
   showCloseButton = true,
   mobileFullScreen = false,
+  showMobileGrabber = true,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
   mobileFullScreen?: boolean
+  showMobileGrabber?: boolean
 }) {
   return (
     <DialogPortal>
@@ -55,14 +57,20 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "clay-surface fixed z-50 grid w-full max-w-none gap-4 overflow-y-auto border border-white/80 p-4 text-sm text-popover-foreground duration-150 outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[90dvh] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:p-6 data-open:animate-in data-open:fade-in-0 sm:data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 sm:data-closed:zoom-out-95",
+          "clay-surface fixed z-50 grid w-full max-w-none gap-3.5 overflow-y-auto border border-white/80 p-4 text-sm text-popover-foreground duration-200 outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[90dvh] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:gap-4 sm:rounded-3xl sm:border sm:p-6 data-open:animate-in data-open:fade-in-0 sm:data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 sm:data-closed:zoom-out-95",
           mobileFullScreen
-            ? "inset-0 h-dvh max-h-dvh rounded-none border-0 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] data-open:slide-in-from-bottom-4 data-closed:slide-out-to-bottom-4 sm:pt-6 sm:pb-6"
-            : "inset-x-0 bottom-0 top-auto left-auto max-h-[92dvh] rounded-t-2xl rounded-b-none border-b-0 pb-[calc(1rem+env(safe-area-inset-bottom))] data-open:slide-in-from-bottom-8 data-closed:slide-out-to-bottom-8 sm:pb-6",
+            ? "inset-0 h-dvh max-h-dvh rounded-none border-0 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] data-open:slide-in-from-bottom-4 data-closed:slide-out-to-bottom-4 sm:pt-6 sm:pb-6"
+            : "inset-x-0 bottom-0 top-auto left-auto max-h-[92dvh] rounded-t-[20px] rounded-b-none border-x-0 border-b-0 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-8px_30px_rgba(15,23,42,0.12)] data-open:slide-in-from-bottom-8 data-closed:slide-out-to-bottom-8 sm:pt-6 sm:pb-6 sm:shadow-none",
           className
         )}
         {...props}
       >
+        {!mobileFullScreen && showMobileGrabber ? (
+          <div
+            aria-hidden="true"
+            className="mx-auto -mb-1 h-[5px] w-9 shrink-0 rounded-full bg-slate-300/90 sm:hidden"
+          />
+        ) : null}
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close
@@ -70,7 +78,7 @@ function DialogContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-2 right-2 size-10 sm:top-3 sm:right-3 sm:size-7 print:hidden"
+                className="absolute top-3 right-3 size-8 rounded-full bg-slate-100/90 text-slate-500 hover:bg-slate-200/80 sm:top-3 sm:right-3 sm:size-7 sm:bg-transparent print:hidden"
                 size="icon-sm"
               />
             }

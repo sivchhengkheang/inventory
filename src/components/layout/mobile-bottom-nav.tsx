@@ -26,9 +26,9 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="ui-header fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+      className="ios-glass-bar fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden print:hidden"
     >
-      <div className="grid h-16 grid-cols-5 items-stretch px-1">
+      <div className="grid h-[54px] grid-cols-5 items-stretch px-1">
         {MOBILE_BOTTOM_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = isRouteActive(
@@ -47,32 +47,27 @@ export function MobileBottomNav({
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[11px] font-medium transition-colors active:scale-[0.97]",
+                "relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10.5px] font-medium tracking-[-0.01em] transition-colors active:opacity-60",
                 active
-                  ? "text-sky-700"
-                  : "text-slate-500 hover:text-slate-900",
+                  ? "font-semibold text-[#021C3C]"
+                  : "text-slate-400 hover:text-slate-700",
               )}
             >
-              {active ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-0 h-[2.5px] w-8 rounded-b-full bg-sky-600"
-                />
-              ) : null}
               <span className="relative flex items-center justify-center">
                 <Icon
+                  strokeWidth={active ? 2.25 : 1.75}
                   className={cn(
-                    "h-5 w-5 shrink-0",
-                    active ? "text-sky-600" : "text-slate-400",
+                    "h-[22px] w-[22px] shrink-0 transition-colors",
+                    active ? "text-[#38A7C8]" : "text-slate-400",
                   )}
                 />
                 {badge !== undefined ? (
-                  <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] leading-4 font-semibold text-white tabular-nums">
+                  <span className="absolute -top-1 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-[#F16179] px-1 text-[10px] leading-4 font-semibold text-white tabular-nums ring-2 ring-white/90">
                     {badge > 99 ? "99+" : badge}
                   </span>
                 ) : null}
               </span>
-              <span className="max-w-full truncate leading-tight">
+              <span className="max-w-full truncate leading-none">
                 {item.label}
               </span>
             </Link>
@@ -84,25 +79,20 @@ export function MobileBottomNav({
           onClick={onOpenMore}
           aria-label="Open more navigation options"
           className={cn(
-            "relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[11px] font-medium transition-colors active:scale-[0.97]",
+            "relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10.5px] font-medium tracking-[-0.01em] transition-colors active:opacity-60",
             isMoreActive
-              ? "text-sky-700"
-              : "text-slate-500 hover:text-slate-900",
+              ? "font-semibold text-[#021C3C]"
+              : "text-slate-400 hover:text-slate-700",
           )}
         >
-          {isMoreActive ? (
-            <span
-              aria-hidden="true"
-              className="absolute top-0 h-[2.5px] w-8 rounded-b-full bg-sky-600"
-            />
-          ) : null}
           <Menu
+            strokeWidth={isMoreActive ? 2.25 : 1.75}
             className={cn(
-              "h-5 w-5 shrink-0",
-              isMoreActive ? "text-sky-600" : "text-slate-400",
+              "h-[22px] w-[22px] shrink-0 transition-colors",
+              isMoreActive ? "text-[#38A7C8]" : "text-slate-400",
             )}
           />
-          <span className="max-w-full truncate leading-tight">More</span>
+          <span className="max-w-full truncate leading-none">More</span>
         </button>
       </div>
     </nav>

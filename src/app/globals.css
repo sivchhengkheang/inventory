@@ -1114,12 +1114,37 @@ html[data-layout-style="modern"] * {
   }
 }
 
-/* Prevent iOS Safari auto-zoom on form field focus below md (768px) */
+/* Prevent iOS Safari auto-zoom on form field focus below md (768px) & apply iOS grouped mobile chrome */
 @media (max-width: 767px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
   textarea,
   select {
     font-size: 16px;
+  }
+
+  .ui-canvas {
+    background-color: #f2f2f7;
+  }
+
+  .ios-glass-bar {
+    background-color: rgba(255, 255, 255, 0.82) !important;
+    border-color: rgba(60, 60, 67, 0.12) !important;
+    backdrop-filter: saturate(180%) blur(20px) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+    box-shadow: none !important;
+  }
+
+  html[data-layout-style="modern"] .clay-inset,
+  html[data-layout-style="flat"] .clay-inset {
+    background-color: rgba(118, 118, 128, 0.09);
+    border-color: transparent;
+    border-radius: 10px;
+  }
+
+  html[data-layout-style="modern"] [data-slot="input"]:focus-visible,
+  html[data-layout-style="flat"] [data-slot="input"]:focus-visible {
+    background-color: #ffffff;
+    border-color: var(--brand-secondary);
   }
 }
 
