@@ -466,11 +466,30 @@ export function DeploymentsView({
         </span>
       );
     }
+    if (!canManageInventory) {
+      return (
+        <span
+          title="Manager or Admin access required"
+          className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-amber-700 ring-1 ring-inset ring-amber-600/20"
+        >
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+          <span>Unsigned</span>
+        </span>
+      );
+    }
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-amber-700 ring-1 ring-inset ring-amber-600/20">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          openDeliveryNote(d);
+        }}
+        title="Tap to confirm delivery & sign"
+        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-amber-700 ring-1 ring-inset ring-amber-600/20 transition-all hover:bg-amber-100/90 active:scale-95"
+      >
         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
         <span>Unsigned</span>
-      </span>
+      </button>
     );
   }
 
@@ -861,7 +880,13 @@ export function DeploymentsView({
                             <MobileRecordCard
                               key={`m-${d.id}`}
                               muted={Boolean(d.cancelledAt)}
-                              onClick={() => openPrintDialog(d)}
+                              onClick={() => {
+                                if (d.school) {
+                                  router.push(`/schools/${d.school.id}`);
+                                } else {
+                                  openPrintDialog(d);
+                                }
+                              }}
                             >
                               <div className="flex items-start justify-between gap-2.5">
                                 <div className="min-w-0">
