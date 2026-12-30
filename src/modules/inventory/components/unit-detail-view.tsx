@@ -111,33 +111,41 @@ export function UnitDetailView({
             backHref={backHref}
             mobileBackOnly
             badge={
-              <span className="hidden items-center gap-1.5 md:inline-flex">
+              <span className="inline-flex items-center gap-1.5">
                 <CopyButton value={unit.serialNumber} />
-                <StatusBadge value={unit.status} />
-                {unit.returnedAt ? <StatusBadge value="RETURNED" /> : null}
+                <span className="hidden items-center gap-1.5 md:inline-flex">
+                  <StatusBadge value={unit.status} />
+                  {unit.returnedAt ? <StatusBadge value="RETURNED" /> : null}
+                </span>
               </span>
             }
             subtitle={
               <span className="hidden md:inline">{subtitleText}</span>
             }
             actions={
-              unit.status === "DEPLOYED" ? (
-                <div className="hidden flex-wrap items-center gap-2 md:flex">
-                  <ReturnUnitButton
-                    componentUnitId={unit.id}
-                    serialNumber={unit.serialNumber}
-                  />
-                  <Link
-                    href={`/service/new?componentId=${unit.id}`}
-                    className={cn(
-                      buttonVariants({ size: "sm" }),
-                      "h-8.5 rounded-lg text-xs",
-                    )}
-                  >
-                    Collect Faulty
-                  </Link>
-                </div>
-              ) : undefined
+              <div className="flex flex-nowrap items-center gap-1.5 md:flex-wrap md:gap-2">
+                <span className="inline-flex items-center gap-1.5 md:hidden">
+                  <StatusBadge value={unit.status} />
+                  {unit.returnedAt ? <StatusBadge value="RETURNED" /> : null}
+                </span>
+                {unit.status === "DEPLOYED" ? (
+                  <div className="hidden flex-wrap items-center gap-2 md:flex">
+                    <ReturnUnitButton
+                      componentUnitId={unit.id}
+                      serialNumber={unit.serialNumber}
+                    />
+                    <Link
+                      href={`/service/new?componentId=${unit.id}`}
+                      className={cn(
+                        buttonVariants({ size: "sm" }),
+                        "h-8.5 rounded-lg text-xs",
+                      )}
+                    >
+                      Collect Faulty
+                    </Link>
+                  </div>
+                ) : null}
+              </div>
             }
           />
         </div>
@@ -146,18 +154,13 @@ export function UnitDetailView({
       </div>
 
       <div className="mx-auto w-full min-w-0 max-w-7xl space-y-3 md:space-y-4">
-        {/* Mobile: Identity, Status & Action Card (prevents crowding serial number header) */}
+        {/* Mobile: Product subtitle & Action Card */}
         <div className="space-y-2.5 rounded-2xl bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:hidden">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <CopyButton value={unit.serialNumber} />
-            <StatusBadge value={unit.status} />
-            {unit.returnedAt ? <StatusBadge value="RETURNED" /> : null}
-          </div>
-          <p className="break-words text-[12.5px] text-slate-600 [overflow-wrap:anywhere]">
+          <p className="break-words text-[13px] font-medium text-slate-700 [overflow-wrap:anywhere]">
             {subtitleText}
           </p>
           {unit.status === "DEPLOYED" ? (
-            <div className="flex items-center gap-2 pt-0.5">
+            <div className="flex items-center gap-2">
               <ReturnUnitButton
                 componentUnitId={unit.id}
                 serialNumber={unit.serialNumber}
