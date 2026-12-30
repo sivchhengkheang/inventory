@@ -115,13 +115,13 @@ export function MobileRecordCard({
   className?: string;
 }) {
   const baseClass = cn(
-    "relative flex min-h-[48px] w-full min-w-0 items-center gap-2 px-3 py-2 text-left text-xs transition-colors",
+    "relative flex min-h-[48px] w-full min-w-0 items-center gap-2 px-3.5 py-2.5 text-left text-xs transition-all duration-150 select-none md:px-3 md:py-2",
     selected
-      ? "bg-[#edf8fb] shadow-[inset_3px_0_0_var(--brand-secondary)]"
+      ? "bg-[#EBF6FA] shadow-[inset_3px_0_0_#0E7490]"
       : "bg-white",
     muted && "bg-slate-50/60 opacity-75",
     (href || onClick) &&
-      "cursor-pointer active:bg-slate-100/90 hover:bg-slate-50/70",
+      "cursor-pointer active:bg-[#F2F2F7] active:scale-[0.996] hover:bg-slate-50/70",
     className,
   );
 
@@ -129,7 +129,7 @@ export function MobileRecordCard({
     <>
       <div className="min-w-0 flex-1 space-y-0.5">{children}</div>
       {showChevron ? (
-        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" strokeWidth={2.2} />
+        <ChevronRight className="h-4 w-4 shrink-0 text-[#C7C7CC]" strokeWidth={2.2} />
       ) : null}
     </>
   );

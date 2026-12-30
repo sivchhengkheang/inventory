@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronLeft } from "lucide-react";
 import { InlineCopyIcon } from "@/components/shared/copy-button";
 import { SpecTagsPopover } from "@/components/shared/spec-tags-popover";
 import { buttonVariants } from "@/components/ui/button";
@@ -28,13 +28,13 @@ export function filterPillClassName(active: boolean): string {
 
 /** Clean segmented tab track container for plain-text filter tabs. */
 export const filterTabTrackClassName =
-  "inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-100/85 p-1";
+  "inline-flex flex-wrap items-center gap-0.5 rounded-[10px] bg-[#767680]/[0.12] p-[2px] sm:gap-1 sm:rounded-xl sm:border sm:border-slate-200/80 sm:bg-slate-100/85 sm:p-1";
 
 /** Segmented tab item inside `filterTabTrackClassName` (plain text, crisp active state). */
 export function filterTabClassName(active: boolean): string {
   return active
-    ? "inline-flex h-7 items-center justify-center rounded-lg bg-white px-3 text-xs font-semibold text-sky-700 shadow-xs ring-1 ring-slate-200/70 whitespace-nowrap transition-all"
-    : "inline-flex h-7 items-center justify-center rounded-lg px-3 text-xs font-medium text-slate-600 transition-colors hover:bg-white/60 hover:text-slate-900 whitespace-nowrap";
+    ? "inline-flex h-7 items-center justify-center rounded-[8px] bg-white px-3 text-xs font-semibold text-slate-900 shadow-[0_1px_3px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.06)] whitespace-nowrap transition-all duration-150 select-none sm:rounded-lg sm:text-sky-700 sm:shadow-xs sm:ring-1 sm:ring-slate-200/70"
+    : "inline-flex h-7 items-center justify-center rounded-[8px] px-3 text-xs font-medium text-slate-600 whitespace-nowrap transition-all duration-150 select-none active:opacity-60 hover:bg-white/60 hover:text-slate-900 sm:rounded-lg";
 }
 
 /** Shared compact monospace text + inline copy icon for serials, SKUs, and order codes. */
@@ -204,30 +204,41 @@ export function PageHeader({
             href={backHref}
             className={cn(
               buttonVariants({ variant: "ghost", size: "sm" }),
-              "mb-1 -ml-2 text-slate-600 md:mb-1.5",
+              "mb-1.5 -ml-2 hidden text-slate-600 md:inline-flex",
             )}
           >
             <ArrowLeft className="h-4 w-4" />
             Back
           </Link>
         ) : null}
-        <div className="min-w-0 max-w-full">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2
-              className={cn(
-                "truncate text-[17px] font-semibold tracking-[0.02em] text-slate-900 uppercase sm:text-xl",
-                monoTitle && "font-mono",
-              )}
+        <div className="flex w-full min-w-0 max-w-full items-center gap-2.5 md:block">
+          {backHref ? (
+            <Link
+              href={backHref}
+              aria-label="Back"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/[0.06] bg-white text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 select-none active:scale-95 active:bg-slate-100 md:hidden"
             >
-              {title}
-            </h2>
-            {badge}
-          </div>
-          {subtitle ? (
-            <p className="mt-0.5 truncate text-[13px] text-slate-500">
-              {subtitle}
-            </p>
+              <ChevronLeft className="h-5 w-5 -ml-0.5" strokeWidth={2.2} />
+            </Link>
           ) : null}
+          <div className="min-w-0 max-w-full flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2
+                className={cn(
+                  "truncate text-[17px] font-semibold tracking-[0.02em] text-slate-900 uppercase sm:text-xl",
+                  monoTitle && "font-mono",
+                )}
+              >
+                {title}
+              </h2>
+              {badge}
+            </div>
+            {subtitle ? (
+              <p className="mt-0.5 truncate text-[12.5px] text-slate-500 md:text-[13px]">
+                {subtitle}
+              </p>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -299,7 +310,7 @@ export function OverviewStrip({
   return (
     <section
       className={cn(
-        "grid grid-cols-2 divide-y divide-slate-200/55 overflow-hidden rounded-[14px] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.04] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0 lg:divide-x lg:divide-y-0 lg:divide-slate-200/75",
+        "grid grid-cols-2 divide-y divide-slate-200/55 overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0 lg:divide-x lg:divide-y-0 lg:divide-slate-200/75",
         columns === 4 && "lg:grid-cols-4",
         columns === 3 && "lg:grid-cols-3",
         columns === 2 && "lg:grid-cols-2",
@@ -402,7 +413,7 @@ export function TableSection({
   return (
     <section
       className={cn(
-        "min-w-0 overflow-hidden rounded-[14px] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.04] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0",
+        "min-w-0 overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0",
         className,
       )}
     >
@@ -476,7 +487,7 @@ export function SurfaceSection({
   return (
     <section
       className={cn(
-        "min-w-0 overflow-hidden rounded-[14px] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.04] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0",
+        "min-w-0 overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0",
         className,
       )}
     >

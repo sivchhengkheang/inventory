@@ -71,7 +71,7 @@ export function ResponsiveFilterTabs<T extends string = string>({
             <SelectTrigger
               aria-label={ariaLabel}
               className={cn(
-                "!h-9 w-full rounded-[10px] border-0 bg-[#767680]/[0.08] px-2.5 text-[13px] font-medium text-slate-900 shadow-none md:!h-8.5 md:rounded-lg md:border md:border-slate-200/90 md:bg-slate-50/75 md:px-3 md:text-xs md:text-slate-800",
+                "!h-9 w-full rounded-[11px] border-0 bg-[#767680]/[0.09] px-3 text-[13px] font-medium text-slate-900 shadow-none md:!h-8.5 md:rounded-lg md:border md:border-slate-200/90 md:bg-slate-50/75 md:px-3 md:text-xs md:text-slate-800",
                 triggerClassName,
               )}
             >
@@ -145,7 +145,7 @@ export function ResponsiveFilterTabs<T extends string = string>({
                 <span
                   className={cn(
                     "font-mono text-[10.5px] tabular-nums",
-                    active ? "text-sky-600/80" : "text-slate-400",
+                    active ? "text-[#0E7490] sm:text-sky-600/80" : "text-slate-400",
                   )}
                 >
                   {opt.count}
