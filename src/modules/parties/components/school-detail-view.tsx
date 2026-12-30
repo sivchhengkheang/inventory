@@ -298,7 +298,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-3 overflow-x-hidden md:space-y-4">
       <div className="grid grid-cols-1 items-start gap-2 min-[1740px]:grid-cols-[1fr_minmax(0,80rem)_1fr] min-[1740px]:gap-4">
         <div className="hidden md:block min-[1740px]:flex min-[1740px]:justify-start">
           <Link
@@ -313,42 +313,49 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
           </Link>
         </div>
 
-        <div className="mx-auto w-full max-w-7xl">
+        <div className="mx-auto w-full min-w-0 max-w-7xl">
           <PageHeader
             title={school.name}
             backHref="/schools"
             mobileBackOnly
             badge={
               school.province ? (
-                <StatusBadge value="INFO" label={school.province} tone="gray" />
+                <span className="hidden md:inline-flex">
+                  <StatusBadge value="INFO" label={school.province} tone="gray" />
+                </span>
               ) : undefined
             }
             subtitle={
-              [school.focalPerson, school.phone].filter(Boolean).join(" · ") ||
-              undefined
+              [school.focalPerson, school.phone].filter(Boolean).length > 0 ? (
+                <span className="hidden md:inline">
+                  {[school.focalPerson, school.phone].filter(Boolean).join(" · ")}
+                </span>
+              ) : undefined
             }
             actions={
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-nowrap items-center gap-1.5 md:gap-2">
                 {schoolMapUrl ? (
                   <a
                     href={schoolMapUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    aria-label="Open Map"
                     className={cn(
                       buttonVariants({ variant: "outline", size: "sm" }),
-                      "h-8.5 gap-1.5 rounded-lg text-xs text-emerald-700",
+                      "h-9 w-9 rounded-full border-black/[0.06] bg-white p-0 text-emerald-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:h-8.5 md:w-auto md:gap-1.5 md:rounded-lg md:border-slate-200/90 md:px-3 md:text-xs md:shadow-none",
                     )}
                   >
-                    <MapPin className="h-3.5 w-3.5" />
-                    Open Map
-                    <ExternalLink className="h-3 w-3 opacity-70" />
+                    <MapPin className="h-4 w-4 md:h-3.5 md:w-3.5" />
+                    <span className="hidden md:inline">Open Map</span>
+                    <ExternalLink className="hidden h-3 w-3 opacity-70 md:inline" />
                   </a>
                 ) : null}
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-8.5 rounded-lg text-xs"
+                  aria-label="Edit Contacts"
+                  className="h-9 w-9 rounded-full border-black/[0.06] bg-white p-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:h-8.5 md:w-auto md:rounded-lg md:border-slate-200/90 md:px-3 md:text-xs md:shadow-none"
                   disabled={!canManageInventory}
                   title={
                     !canManageInventory
@@ -357,8 +364,8 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
                   }
                   onClick={() => setContactOpen(true)}
                 >
-                  <Pencil className="h-3.5 w-3.5" />
-                  Edit Contacts
+                  <Pencil className="h-4 w-4 md:h-3.5 md:w-3.5" />
+                  <span className="hidden md:inline">Edit Contacts</span>
                 </Button>
               </div>
             }
@@ -368,7 +375,21 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
         <div className="hidden min-[1740px]:block" aria-hidden="true" />
       </div>
 
-      <div className="mx-auto w-full max-w-7xl space-y-4">
+      {/* Mobile: Clean school location & contact info strip */}
+      {school.province || school.focalPerson || school.phone ? (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-2xl bg-white px-3.5 py-2.5 text-[12px] text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:hidden">
+          {school.province ? (
+            <StatusBadge value="INFO" label={school.province} tone="gray" />
+          ) : null}
+          {school.focalPerson || school.phone ? (
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+              {[school.focalPerson, school.phone].filter(Boolean).join(" · ")}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="mx-auto w-full min-w-0 max-w-7xl space-y-3 md:space-y-4">
 
       <Dialog open={contactOpen} onOpenChange={setContactOpen}>
         <DialogContent className="sm:max-w-md">

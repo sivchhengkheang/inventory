@@ -4,14 +4,17 @@ import { useTransition } from "react";
 import { RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { returnComponentToStockAction } from "@/modules/inventory/inventory.actions";
 
 export function ReturnUnitButton({
   componentUnitId,
   serialNumber,
+  className,
 }: {
   componentUnitId: string;
   serialNumber: string;
+  className?: string;
 }) {
   const [pending, startTransition] = useTransition();
 
@@ -38,7 +41,7 @@ export function ReturnUnitButton({
       type="button"
       variant="outline"
       size="sm"
-      className="h-8 text-xs"
+      className={cn("h-8 text-xs", className)}
       disabled={pending}
       onClick={handleReturn}
     >

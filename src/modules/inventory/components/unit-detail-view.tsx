@@ -89,7 +89,7 @@ export function UnitDetailView({
   const supplierFromItemDefault = !unit.supplier && Boolean(unit.item.supplier);
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-3 overflow-x-hidden md:space-y-4">
       <div className="grid grid-cols-1 items-start gap-2 min-[1740px]:grid-cols-[1fr_minmax(0,80rem)_1fr] min-[1740px]:gap-4">
         <div className="hidden md:block min-[1740px]:flex min-[1740px]:justify-start">
           <Link
@@ -104,23 +104,25 @@ export function UnitDetailView({
           </Link>
         </div>
 
-        <div className="mx-auto w-full max-w-7xl">
+        <div className="mx-auto w-full min-w-0 max-w-7xl">
           <PageHeader
             title={unit.serialNumber}
             monoTitle
             backHref={backHref}
             mobileBackOnly
             badge={
-              <>
+              <span className="hidden items-center gap-1.5 md:inline-flex">
                 <CopyButton value={unit.serialNumber} />
                 <StatusBadge value={unit.status} />
                 {unit.returnedAt ? <StatusBadge value="RETURNED" /> : null}
-              </>
+              </span>
             }
-            subtitle={subtitleText}
+            subtitle={
+              <span className="hidden md:inline">{subtitleText}</span>
+            }
             actions={
               unit.status === "DEPLOYED" ? (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="hidden flex-wrap items-center gap-2 md:flex">
                   <ReturnUnitButton
                     componentUnitId={unit.id}
                     serialNumber={unit.serialNumber}
@@ -143,8 +145,171 @@ export function UnitDetailView({
         <div className="hidden min-[1740px]:block" aria-hidden="true" />
       </div>
 
-      <div className="mx-auto w-full max-w-7xl space-y-4">
-        <SurfaceSection bodyClassName="space-y-4 p-4 sm:p-5 text-xs">
+      <div className="mx-auto w-full min-w-0 max-w-7xl space-y-3 md:space-y-4">
+        {/* Mobile: Identity, Status & Action Card (prevents crowding serial number header) */}
+        <div className="space-y-2.5 rounded-2xl bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:hidden">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <CopyButton value={unit.serialNumber} />
+            <StatusBadge value={unit.status} />
+            {unit.returnedAt ? <StatusBadge value="RETURNED" /> : null}
+          </div>
+          <p className="break-words text-[12.5px] text-slate-600 [overflow-wrap:anywhere]">
+            {subtitleText}
+          </p>
+          {unit.status === "DEPLOYED" ? (
+            <div className="flex items-center gap-2 pt-0.5">
+              <ReturnUnitButton
+                componentUnitId={unit.id}
+                serialNumber={unit.serialNumber}
+                className="h-10 flex-1 rounded-xl text-[12.5px] font-medium"
+              />
+              <Link
+                href={`/service/new?componentId=${unit.id}`}
+                className={cn(
+                  buttonVariants({ size: "sm" }),
+                  "h-10 flex-1 rounded-xl text-[12.5px] font-semibold",
+                )}
+              >
+                Collect Faulty
+              </Link>
+            </div>
+          ) : null}
+        </div>
+
+        {/* Mobile: iOS Inset Grouped Info Card */}
+        <div className="divide-y divide-slate-200/70 overflow-hidden rounded-2xl bg-white text-[12.5px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] sm:hidden">
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <span className="shrink-0 text-slate-500">Location</span>
+            <span className="min-w-0 truncate text-right font-medium text-slate-900">
+              {unit.location.school ? (
+                <Link
+                  href={`/schools/${unit.location.school.id}`}
+                  className="text-[#0E7490] hover:underline"
+                >
+                  {locationLabel}
+                </Link>
+              ) : (
+                locationLabel
+              )}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <span className="shrink-0 text-slate-500">Sponsor</span>
+            <span className="min-w-0 truncate text-right font-medium">
+              {unit.funder ? (
+                <Link
+                  href={`/funders/${unit.funder.id}`}
+                  className="text-[#0E7490] hover:underline"
+                >
+                  {unit.funder.name}
+                </Link>
+              ) : (
+                <span className="text-slate-400">—</span>
+              )}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <span className="shrink-0 text-slate-500">Warranty</span>
+            {unit.warrantyEnd ? (
+              <StatusBadge
+                value={warranty.valid ? "VALID" : "EXPIRED"}
+                label={warranty.label}
+                tone={warranty.valid ? "green" : "red"}
+              />
+            ) : (
+              <span className="font-medium text-slate-500">Not started</span>
+            )}
+          </div>
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <span className="shrink-0 text-slate-500">Dates</span>
+            <span className="min-w-0 text-right text-[12px] tabular-nums text-slate-700">
+              <span>In {formatDate(unit.receivedAt)}</span>
+              {unit.warrantyStart ? (
+                <span className="block text-[11px] text-slate-400">
+                  Sent {formatDate(unit.warrantyStart)}
+                </span>
+              ) : null}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <span className="shrink-0 text-slate-500">Recipient</span>
+            <span className="min-w-0 truncate text-right font-medium text-slate-900">
+              {recipientLabel}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <span className="shrink-0 text-slate-500">Order</span>
+            {unit.deployment ? (
+              <CodePill
+                href={`/deployments?q=${encodeURIComponent(unit.deployment.deploymentNo)}`}
+                className="text-[11.5px]"
+              >
+                {unit.deployment.deploymentNo}
+              </CodePill>
+            ) : (
+              <span className="text-slate-400">—</span>
+            )}
+          </div>
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <span className="shrink-0 text-slate-500">Buy / Sale</span>
+            <span className="font-mono font-medium tabular-nums text-slate-900">
+              {buyCost ? formatCurrency(buyCost) : "—"}
+              <span className="mx-1 font-sans text-slate-300">/</span>
+              {salePrice ? formatCurrency(salePrice) : "—"}
+            </span>
+          </div>
+          {supplier ? (
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <span className="shrink-0 text-slate-500">Supplier</span>
+              <span className="min-w-0 truncate text-right">
+                <Link
+                  href="/purchasing?tab=suppliers"
+                  className="font-medium text-[#0E7490] hover:underline"
+                >
+                  {supplier.name}
+                </Link>
+                {supplier.phone ? (
+                  <a
+                    href={`tel:${supplier.phone.replace(/\s+/g, "")}`}
+                    className="block font-mono text-[11px] text-slate-500"
+                  >
+                    {supplier.phone}
+                  </a>
+                ) : null}
+              </span>
+            </div>
+          ) : null}
+          {unit.remark || unit.notes ? (
+            <div className="space-y-1 px-3.5 py-2.5">
+              <p className="text-[11px] font-medium text-slate-500">Note</p>
+              <p className="break-words text-slate-800 [overflow-wrap:anywhere]">
+                {unit.remark ?? unit.notes}
+              </p>
+            </div>
+          ) : null}
+          {supplier?.rmaTerms ? (
+            <div className="space-y-1 px-3.5 py-2.5">
+              <p className="text-[11px] font-medium text-slate-500">
+                Supplier RMA Terms
+              </p>
+              <p className="break-words text-slate-700 [overflow-wrap:anywhere]">
+                {supplier.rmaTerms}
+              </p>
+            </div>
+          ) : null}
+          {specTags.length > 0 ? (
+            <div className="space-y-1.5 px-3.5 py-3">
+              <p className="text-[11px] font-medium text-slate-500">Specs</p>
+              <SpecTags tags={specTags} inline />
+            </div>
+          ) : null}
+        </div>
+
+        {/* Desktop Metadata Card */}
+        <SurfaceSection
+          className="hidden sm:block"
+          bodyClassName="space-y-4 p-4 sm:p-5 text-xs"
+        >
           <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
             <div className="min-w-0">
               <p className="text-[11px] font-medium text-slate-400">Location</p>
@@ -362,7 +527,9 @@ export function UnitDetailView({
                     </span>
                     <span>{m.performedBy.name}</span>
                     {refText ? (
-                      <span className="truncate text-slate-400">{refText}</span>
+                      <span className="break-words text-slate-400 [overflow-wrap:anywhere]">
+                        {refText}
+                      </span>
                     ) : null}
                   </MobileCardMeta>
                 </MobileRecordCard>

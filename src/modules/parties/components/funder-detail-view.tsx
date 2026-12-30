@@ -127,7 +127,7 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
   }, [funder.components, selectedCategory, q]);
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-3 overflow-x-hidden md:space-y-4">
       <div className="grid grid-cols-1 items-start gap-2 min-[1740px]:grid-cols-[1fr_minmax(0,80rem)_1fr] min-[1740px]:gap-4">
         <div className="hidden md:block print:hidden min-[1740px]:flex min-[1740px]:justify-start">
           <Link
@@ -142,26 +142,32 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
           </Link>
         </div>
 
-        <div className="mx-auto w-full max-w-7xl print:max-w-none">
+        <div className="mx-auto w-full min-w-0 max-w-7xl print:max-w-none">
           <PageHeader
             title={funder.name}
             backHref="/funders"
             mobileBackOnly
             subtitle={
-              [funder.organization, funder.phone, funder.email]
-                .filter(Boolean)
-                .join(" · ") || undefined
+              [funder.organization, funder.phone, funder.email].filter(Boolean)
+                .length > 0 ? (
+                <span className="hidden md:inline">
+                  {[funder.organization, funder.phone, funder.email]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              ) : undefined
             }
             actions={
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8.5 rounded-lg text-xs print:hidden"
+                aria-label="Print"
+                className="h-9 w-9 rounded-full border-black/[0.06] bg-white p-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:h-8.5 md:w-auto md:rounded-lg md:border-slate-200/90 md:px-3 md:text-xs md:shadow-none print:hidden"
                 onClick={() => window.print()}
               >
-                <Printer className="h-3.5 w-3.5" />
-                Print
+                <Printer className="h-4 w-4 md:h-3.5 md:w-3.5" />
+                <span className="hidden md:inline">Print</span>
               </Button>
             }
           />
@@ -170,11 +176,23 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
         <div className="hidden min-[1740px]:block" aria-hidden="true" />
       </div>
 
-      <div className="mx-auto w-full max-w-7xl space-y-4 print:max-w-none">
+      {/* Mobile: Clean funder contact info strip */}
+      {[funder.organization, funder.phone, funder.email].filter(Boolean).length >
+      0 ? (
+        <div className="rounded-2xl bg-white px-3.5 py-2.5 text-[12px] text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:hidden print:hidden">
+          <p className="break-words [overflow-wrap:anywhere]">
+            {[funder.organization, funder.phone, funder.email]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+      ) : null}
+
+      <div className="mx-auto w-full min-w-0 max-w-7xl space-y-3 md:space-y-4 print:max-w-none">
       {funder.notes ? (
         <SurfaceSection
           title="Funder Notes"
-          bodyClassName="text-xs text-slate-700"
+          bodyClassName="break-words text-xs text-slate-700 [overflow-wrap:anywhere]"
         >
           {funder.notes}
         </SurfaceSection>
