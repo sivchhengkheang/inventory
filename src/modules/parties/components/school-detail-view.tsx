@@ -300,7 +300,7 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 items-start gap-2 min-[1740px]:grid-cols-[1fr_minmax(0,80rem)_1fr] min-[1740px]:gap-4">
-        <div className="min-[1740px]:flex min-[1740px]:justify-start">
+        <div className="hidden md:block min-[1740px]:flex min-[1740px]:justify-start">
           <Link
             href="/schools"
             className={cn(
@@ -316,6 +316,8 @@ export function SchoolDetailView({ school }: SchoolDetailProps) {
         <div className="mx-auto w-full max-w-7xl">
           <PageHeader
             title={school.name}
+            backHref="/schools"
+            mobileBackOnly
             badge={
               school.province ? (
                 <StatusBadge value="INFO" label={school.province} tone="gray" />

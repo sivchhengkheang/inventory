@@ -176,6 +176,8 @@ interface PageHeaderProps {
   subtitle?: ReactNode;
   badge?: ReactNode;
   backHref?: string;
+  /** When true, only renders the circular `<` back button on mobile (desktop uses its own outer Back link). */
+  mobileBackOnly?: boolean;
   actions?: ReactNode;
   monoTitle?: boolean;
   className?: string;
@@ -187,6 +189,7 @@ export function PageHeader({
   subtitle,
   badge,
   backHref,
+  mobileBackOnly = false,
   actions,
   monoTitle = false,
   className,
@@ -199,7 +202,7 @@ export function PageHeader({
       )}
     >
       <div className="flex min-w-0 flex-1 flex-col items-start">
-        {backHref ? (
+        {backHref && !mobileBackOnly ? (
           <Link
             href={backHref}
             className={cn(

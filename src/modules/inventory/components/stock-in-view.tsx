@@ -735,6 +735,8 @@ export function StockInView({
     <div className="mx-auto w-full max-w-7xl space-y-2.5 md:space-y-4">
       <PageHeader
         title="Stock In"
+        backHref="/inventory"
+        mobileBackOnly
         badge={
           draftSavedAt ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/15 sm:px-2 sm:text-[11px]">
@@ -790,7 +792,7 @@ export function StockInView({
         onSubmit={(e) => {
           e.preventDefault();
         }}
-        className="space-y-5 rounded-xl border border-slate-200/85 bg-white p-4 sm:p-5"
+        className="mb-14 space-y-5 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] sm:p-5 md:mb-0 md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0"
       >
           {/* Section 1: Item, Model & Table Specs */}
           <div className="space-y-3">
@@ -1209,25 +1211,25 @@ export function StockInView({
             </div>
           </div>
 
-          {/* Footer Action Bar */}
-          <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+          {/* Footer Action Bar (sticky frosted bar above bottom tab bar on mobile) */}
+          <div className="ios-glass-bar fixed inset-x-0 bottom-[calc(52px+env(safe-area-inset-bottom))] z-20 flex flex-row items-center gap-2 border-t border-black/[0.08] bg-white/85 px-3 py-2.5 backdrop-blur-2xl backdrop-saturate-[190%] md:static md:inset-auto md:bottom-auto md:justify-between md:border-t md:border-slate-200/80 md:bg-transparent md:px-0 md:py-0 md:pt-4 md:backdrop-blur-none">
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="h-9 w-full text-xs sm:w-auto"
+              className="h-10 rounded-xl bg-slate-100/80 px-4 text-[13px] font-medium text-slate-700 hover:bg-slate-200/70 md:h-9 md:w-auto md:rounded-lg md:bg-transparent md:px-3 md:text-xs md:text-slate-600"
               onClick={() => router.push("/inventory")}
             >
               Cancel
             </Button>
 
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+            <div className="flex flex-1 flex-row items-center justify-end gap-2 md:flex-none">
               {SHOW_SAVE_AND_ADD_ANOTHER ? (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-9 w-full text-xs sm:w-auto"
+                  className="h-10 flex-1 text-xs md:h-9 md:w-auto md:flex-none"
                   disabled={
                     pending ||
                     !canManageInventory ||
@@ -1248,7 +1250,7 @@ export function StockInView({
               <Button
                 type="button"
                 size="sm"
-                className="h-9 w-full text-xs sm:w-auto"
+                className="h-10 flex-1 rounded-xl text-[13px] font-semibold md:h-9 md:w-auto md:flex-none md:rounded-lg md:text-xs"
                 disabled={
                   pending ||
                   !canManageInventory ||

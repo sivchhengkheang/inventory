@@ -129,7 +129,7 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 items-start gap-2 min-[1740px]:grid-cols-[1fr_minmax(0,80rem)_1fr] min-[1740px]:gap-4">
-        <div className="print:hidden min-[1740px]:flex min-[1740px]:justify-start">
+        <div className="hidden md:block print:hidden min-[1740px]:flex min-[1740px]:justify-start">
           <Link
             href="/funders"
             className={cn(
@@ -145,6 +145,8 @@ export function FunderDetailView({ funder }: FunderDetailProps) {
         <div className="mx-auto w-full max-w-7xl print:max-w-none">
           <PageHeader
             title={funder.name}
+            backHref="/funders"
+            mobileBackOnly
             subtitle={
               [funder.organization, funder.phone, funder.email]
                 .filter(Boolean)
