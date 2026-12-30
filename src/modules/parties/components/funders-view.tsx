@@ -18,6 +18,10 @@ import { toast } from "sonner";
 import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  MobileCardList,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
+import {
   gridTableClassName,
   OverviewStrip,
   PageHeader,
@@ -375,7 +379,62 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
             />
           </div>
         ) : (
-          <Table compact className={gridTableClassName}>
+          <>
+            <MobileCardList>
+              {filtered.map((f) => {
+                const contact =
+                  [f.phone, f.email].filter(Boolean).join(" · ") || null;
+                return (
+                  <MobileRecordCard
+                    key={`m-${f.id}`}
+                    href={`/funders/${f.id}`}
+                    showChevron
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <p className="truncate text-[13px] font-semibold text-slate-900">
+                          {f.name}
+                        </p>
+                        {f.organization ? (
+                          <p className="truncate text-[10.5px] text-slate-400">
+                            {f.organization}
+                          </p>
+                        ) : null}
+                        <div className="flex flex-wrap items-center gap-x-2 text-[10.5px] text-slate-500">
+                          <span className="tabular-nums">
+                            {f._count.deployments}{" "}
+                            {f._count.deployments === 1 ? "order" : "orders"}
+                          </span>
+                          <span className="font-medium text-slate-700 tabular-nums">
+                            {f._count.components}{" "}
+                            {f._count.components === 1 ? "item" : "items"}
+                          </span>
+                          {contact ? (
+                            <span className="truncate text-slate-400">{contact}</span>
+                          ) : null}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Edit ${f.name} contacts`}
+                        disabled={!canManageInventory}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          openEditFunder(f);
+                        }}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-600 transition-colors active:bg-slate-100 disabled:opacity-40"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </MobileRecordCard>
+                );
+              })}
+            </MobileCardList>
+
+            <div className="hidden md:block">
+            <Table compact className={gridTableClassName}>
                 <TableHeader>
                   <TableRow className="h-8.5 bg-transparent">
                     <SortableTableHead
@@ -476,6 +535,8 @@ export function FundersView({ funders }: { funders: FunderRow[] }) {
                   })}
                 </TableBody>
               </Table>
+            </div>
+          </>
         )}
       </TableSection>
 

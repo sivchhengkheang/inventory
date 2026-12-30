@@ -18,6 +18,9 @@ const PUBLIC_PATHS = [
   "/api/auth/",
   "/api/health",
   "/api/alerts/digest",
+  "/manifest.webmanifest",
+  "/sw.js",
+  "/offline",
 ];
 
 function isPublicPath(pathname: string): boolean {

@@ -22,6 +22,13 @@ import { CustomSegmentDialog } from "@/components/shared/custom-segment-dialog";
 import { EditProductPricesDialog } from "@/components/shared/edit-product-prices-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  MobileCardActions,
+  MobileCardList,
+  MobileCardMeta,
+  MobileGroupHeader,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
+import {
   buildSpecTags,
   gridTableClassName,
   gridTableDenseClassName,
@@ -448,20 +455,40 @@ export function StockListsView({
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4">
+    <div className="mx-auto w-full max-w-7xl space-y-2.5 md:space-y-4">
       <PageHeader
         title="Product"
         actions={
-          <Link
-            href="/inventory/stock-in"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
-            )}
-          >
-            <PackagePlus className="h-3.5 w-3.5" />
-            Go to Stock In
-          </Link>
+          <>
+            {activeTab === "items" ? (
+              <Button
+                type="button"
+                size="sm"
+                className="h-8.5 gap-1 rounded-xl px-3 text-[12px] font-medium shadow-xs md:hidden"
+                disabled={!canManageInventory}
+                title={
+                  !canManageInventory
+                    ? "Admin or Warehouse role required"
+                    : undefined
+                }
+                onClick={openNewItemDialog}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Item
+              </Button>
+            ) : null}
+            <Link
+              href="/inventory/stock-in"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "hidden h-8 gap-1.5 rounded-lg border-slate-200/90 bg-white px-2.5 text-[11.5px] font-medium text-slate-700 shadow-none hover:bg-slate-50 sm:h-8.5 sm:px-3 sm:text-xs md:inline-flex",
+              )}
+            >
+              <PackagePlus className="h-3.5 w-3.5" />
+              <span className="sm:hidden">Stock In</span>
+              <span className="hidden sm:inline">Go to Stock In</span>
+            </Link>
+          </>
         }
       />
 
@@ -538,7 +565,7 @@ export function StockListsView({
                   <Button
                     type="button"
                     size="sm"
-                    className="h-8 w-full rounded-lg px-3 text-xs font-medium shadow-xs sm:w-auto"
+                    className="hidden h-8 rounded-lg px-3 text-xs font-medium shadow-xs md:inline-flex"
                     disabled={!canManageInventory}
                     title={
                       !canManageInventory
@@ -548,7 +575,8 @@ export function StockListsView({
                     onClick={openNewItemDialog}
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    New Item
+                    <span className="sm:hidden">Item</span>
+                    <span className="hidden sm:inline">New Item</span>
                   </Button>
 
                   <ResponsiveFilterTabs
@@ -566,14 +594,14 @@ export function StockListsView({
                   />
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative w-full sm:w-64">
+                <div className="flex w-full flex-nowrap items-center gap-2 sm:w-auto sm:flex-wrap">
+                  <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
                     <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                     <Input
                       value={itemQuery}
                       onChange={(e) => setItemQuery(e.target.value)}
-                      placeholder="Search item, brand, model..."
-                      className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
+                      placeholder="Search items…"
+                      className="h-9 w-full rounded-[10px] border-0 bg-[#767680]/[0.08] pl-8 text-xs placeholder:text-[#526071] focus-visible:bg-white md:h-8 md:rounded-lg md:border md:border-slate-200/80 md:bg-slate-50/70"
                     />
                   </div>
                   {!selectionMode ? (
@@ -581,7 +609,7 @@ export function StockListsView({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-8 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50"
+                      className="h-9 shrink-0 rounded-[10px] border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50 md:h-8 md:rounded-lg"
                       onClick={enterSelectionMode}
                     >
                       Select
@@ -681,7 +709,142 @@ export function StockListsView({
                 }
               />
             ) : (
-              <Table compact className={gridTableDenseClassName}>
+              <>
+                <MobileCardList>
+                  {groupedItems.map((group) => {
+                    const isCollapsed = Boolean(collapsedYears[group.key]);
+                    const gStock = group.items.reduce(
+                      (sum, i) => sum + (i.hqQuantity || 0),
+                      0,
+                    );
+                    const gDeployed = group.items.reduce(
+                      (sum, i) => sum + (i.deployedQuantity || 0),
+                      0,
+                    );
+                    return (
+                      <Fragment key={`m-it-${group.key}`}>
+                        <MobileGroupHeader
+                          label={group.label}
+                          count={group.items.length}
+                          unitLabel="items"
+                          collapsed={isCollapsed}
+                          onToggle={() =>
+                            setCollapsedYears((prev) => ({
+                              ...prev,
+                              [group.key]: !prev[group.key],
+                            }))
+                          }
+                          summary={
+                            <>
+                              <span className="font-medium text-slate-700">
+                                {gStock} in
+                              </span>
+                              {gDeployed > 0 ? (
+                                <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10.5px] font-medium text-sky-700">
+                                  {gDeployed} out
+                                </span>
+                              ) : null}
+                            </>
+                          }
+                        />
+                        {isCollapsed
+                          ? null
+                          : group.items.map((item) => {
+                              const modelBrand = [item.model, item.brand]
+                                .filter(Boolean)
+                                .join(" · ");
+                              const selected = selectedItemSet.has(item.id);
+                              const hasDeployed = item.deployedQuantity > 0;
+                              const unitProfitLoss =
+                                hasDeployed && item.deployedProfitLoss !== null
+                                  ? item.deployedProfitLoss
+                                  : computeProfitLoss(
+                                      item.unitPrice,
+                                      item.saleCost,
+                                    );
+                              return (
+                                <MobileRecordCard
+                                  key={`m-item-${item.id}`}
+                                  selected={selected}
+                                  onClick={
+                                    selectionMode
+                                      ? () => toggleItemSelection(item.id)
+                                      : undefined
+                                  }
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <p className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-slate-900">
+                                        {item.name}
+                                      </p>
+                                      <p className="truncate text-[11px] text-slate-500">
+                                        {item.categoryLabel || item.category}
+                                        {modelBrand ? ` · ${modelBrand}` : ""}
+                                      </p>
+                                    </div>
+                                    {!selectionMode ? (
+                                      <div
+                                        className="flex shrink-0 items-center gap-1"
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="icon-sm"
+                                          className="size-8 rounded-full bg-slate-100/80 text-slate-600 hover:bg-slate-200/80"
+                                          aria-label={`Edit ${item.name}`}
+                                          disabled={!canManageInventory}
+                                          onClick={() => openEditItemDialog(item)}
+                                        >
+                                          <Pencil className="h-3.5 w-3.5" />
+                                        </Button>
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="icon-sm"
+                                          className="size-8 rounded-full text-rose-500 hover:bg-rose-50 hover:text-rose-700"
+                                          aria-label={`Delete ${item.name}`}
+                                          disabled={
+                                            !canManageInventory ||
+                                            !item.canDelete
+                                          }
+                                          onClick={() => setDeletingItem(item)}
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                        </Button>
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                  <MobileCardMeta className="pt-0.5">
+                                    <span className="font-mono font-semibold text-slate-800 tabular-nums">
+                                      In {item.hqQuantity}
+                                    </span>
+                                    <span className="font-mono text-[#185e74] tabular-nums">
+                                      Out {item.deployedQuantity}
+                                    </span>
+                                    {item.unitPrice ? (
+                                      <span className="tabular-nums">
+                                        {formatCurrency(item.unitPrice)}
+                                        {item.saleCost ? ` → ${formatCurrency(item.saleCost)}` : ""}
+                                      </span>
+                                    ) : item.saleCost ? (
+                                      <span className="tabular-nums">
+                                        Sale {formatCurrency(item.saleCost)}
+                                      </span>
+                                    ) : null}
+                                    {unitProfitLoss !== null ? (
+                                      <ProfitLossPill diff={unitProfitLoss} />
+                                    ) : null}
+                                  </MobileCardMeta>
+                                </MobileRecordCard>
+                              );
+                            })}
+                      </Fragment>
+                    );
+                  })}
+                </MobileCardList>
+                <div className="hidden md:block">
+                <Table compact className={gridTableDenseClassName}>
                     <TableHeader>
                       <TableRow className="h-8.5 bg-transparent">
                         <SortableTableHead
@@ -902,6 +1065,8 @@ export function StockListsView({
                       })}
                     </TableBody>
                   </Table>
+                </div>
+              </>
             )}
           </TableSection>
         </TabsContent>
@@ -965,7 +1130,66 @@ export function StockListsView({
                 />
               </div>
             ) : (
-              <Table className={gridTableClassName}>
+              <>
+                <MobileCardList>
+                  {segments.map((seg) => (
+                    <MobileRecordCard key={`m-seg-${seg.id}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-semibold text-slate-900">
+                            {seg.name}
+                          </p>
+                          <p className="truncate text-[11px] text-slate-500">
+                            {seg.deliveryTitle}
+                          </p>
+                        </div>
+                        <StatusBadge
+                          value={seg.active ? "ACTIVE" : "INACTIVE"}
+                          label={seg.active ? "Active" : "Hidden"}
+                          className="shrink-0"
+                        />
+                      </div>
+                      <MobileCardMeta>
+                        <span>
+                          {seg.segmentType === "SET" ? "Bundled Set" : "Item"}
+                        </span>
+                        <span className="font-mono font-semibold text-slate-700 tabular-nums">
+                          {seg.defaultSetPrice
+                            ? formatCurrency(seg.defaultSetPrice)
+                            : "From item(s)"}
+                        </span>
+                      </MobileCardMeta>
+                      <MobileCardActions>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!canManageInventory}
+                          onClick={() => {
+                            setEditingSegment(seg);
+                            setSegmentDialogOpen(true);
+                          }}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                          disabled={!canManageInventory}
+                          onClick={() => setDeletingSegment(seg)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
+                        </Button>
+                      </MobileCardActions>
+                    </MobileRecordCard>
+                  ))}
+                </MobileCardList>
+                <div className="hidden md:block">
+                <Table className={gridTableClassName}>
                     <TableHeader>
                       <TableRow className="h-8.5 bg-transparent">
                         <TableHead className="w-[17%]">Segment</TableHead>
@@ -1054,6 +1278,8 @@ export function StockListsView({
                       ))}
                     </TableBody>
                   </Table>
+                </div>
+              </>
             )}
           </TableSection>
         </TabsContent>
@@ -1061,7 +1287,7 @@ export function StockListsView({
 
       {/* Item Add / Edit Dialog */}
       <Dialog open={itemDialogOpen} onOpenChange={setItemDialogOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="sm:max-h-[90vh] sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-sm font-semibold">
               {editingItem ? `Edit Item · ${editingItem.name}` : "New Item"}

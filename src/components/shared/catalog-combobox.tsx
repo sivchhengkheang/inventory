@@ -220,13 +220,15 @@ export function CatalogCombobox({
           disabled={disabled}
           data-testid={testId}
           className={cn(
-            "clay-inset flex h-9 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-white/75 px-3 text-left text-xs transition-colors outline-none focus-visible:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+            "clay-inset flex h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded-[10px] border border-transparent px-3 text-left text-[13px] transition-colors outline-none focus-visible:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-500/20 disabled:cursor-not-allowed disabled:opacity-50 md:h-9 md:rounded-xl md:border-white/75 md:text-xs"
           )}
         >
           <span
             className={cn(
               "truncate",
-              selectedOption ? "font-medium text-slate-900" : "text-slate-400"
+              selectedOption
+                ? "font-medium text-slate-900"
+                : "font-normal text-[#64748b] md:text-slate-400"
             )}
           >
             {selectedOption ? selectedOption.label : placeholder}

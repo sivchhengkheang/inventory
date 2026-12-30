@@ -7,6 +7,8 @@ import { usePathname } from "next/navigation";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import {
   BOTTOM_NAV_ITEMS,
+  isRouteActive,
+  MOBILE_BOTTOM_NAV_ITEMS,
   SIDEBAR_GROUPS,
   type NavItem,
 } from "@/components/layout/nav-config";
@@ -19,26 +21,7 @@ interface AppSidebarProps {
   onToggleCollapse: () => void;
   openTicketsCount?: number;
   onNavigate?: () => void;
-}
-
-/**
- * A route is active when the pathname matches it exactly or is nested under it,
- * unless a more specific sibling route claims the pathname.
- */
-function isRouteActive(
-  pathname: string,
-  href: string,
-  siblings: Array<{ href: string }>
-): boolean {
-  if (href === "/") return pathname === "/";
-  if (pathname === href) return true;
-  if (!pathname.startsWith(`${href}/`)) return false;
-  return !siblings.some(
-    (s) =>
-      s.href !== href &&
-      s.href.length > href.length &&
-      (pathname === s.href || pathname.startsWith(`${s.href}/`))
-  );
+  mobileMore?: boolean;
 }
 
 function CountChip({ value, active }: { value: number; active: boolean }) {
@@ -80,12 +63,12 @@ function NavLink({
       title={collapsed ? label : undefined}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group relative flex items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors duration-150",
-        nested ? "h-7.5 px-2.5 text-[12.5px]" : "h-8",
+        "group relative flex items-center gap-2.5 rounded-lg px-2.5 text-[14px] font-medium transition-colors duration-150 md:text-[13px]",
+        nested ? "min-h-10 px-2.5 text-[13px] md:h-7.5 md:min-h-0 md:text-[12.5px]" : "min-h-11 md:h-8 md:min-h-0",
         active
           ? "ui-nav-active bg-sky-50 text-slate-900"
           : "text-slate-600 hover:bg-slate-100/70 hover:text-slate-900",
-        collapsed && "h-9 justify-center px-0",
+        collapsed && "h-9 min-h-0 justify-center px-0",
       )}
     >
       {active && !collapsed && !nested ? (
@@ -164,7 +147,7 @@ function NavEntry({
         onClick={() => setManualOpen((prev) => !(prev ?? groupActive))}
         aria-expanded={expanded}
         className={cn(
-          "group relative flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] font-medium transition-colors duration-150",
+          "group relative flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[14px] font-medium transition-colors duration-150 md:h-8 md:min-h-0 md:text-[13px]",
           groupActive
             ? "bg-sky-50/70 text-slate-900"
             : "text-slate-600 hover:bg-slate-100/70 hover:text-slate-900",
@@ -214,12 +197,20 @@ export function AppSidebar({
   onToggleCollapse,
   openTicketsCount = 0,
   onNavigate,
+  mobileMore = false,
 }: AppSidebarProps) {
   const pathname = usePathname();
   const { canManageTeam } = useStaffRole();
+  const primaryMobileHrefs = mobileMore
+    ? new Set(MOBILE_BOTTOM_NAV_ITEMS.map((item) => item.href))
+    : null;
   const visibleGroups = SIDEBAR_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => !item.ownerOnly || canManageTeam),
+    items: group.items.filter(
+      (item) =>
+        (!item.ownerOnly || canManageTeam) &&
+        !(primaryMobileHrefs?.has(item.href)),
+    ),
   })).filter((group) => group.items.length > 0);
   const allItems = [
     ...visibleGroups.flatMap((g) => g.items),
@@ -229,8 +220,8 @@ export function AppSidebar({
   return (
     <aside
       className={cn(
-        "ui-sidebar flex h-full flex-col border-r transition-[width] duration-200 ease-out",
-        collapsed ? "w-[68px]" : "w-60"
+        "ui-sidebar flex h-full flex-col transition-[width] duration-200 ease-out",
+        mobileMore ? "w-full" : collapsed ? "w-[68px] border-r" : "w-60 border-r"
       )}
     >
       <div

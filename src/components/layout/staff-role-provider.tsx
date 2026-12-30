@@ -10,6 +10,7 @@ export type ClientStaffRole =
 
 interface StaffRoleContextValue {
   role: ClientStaffRole;
+  staffId?: string;
   isAdmin: boolean;
   canManageTeam: boolean;
   canManageInventory: boolean;
@@ -17,6 +18,7 @@ interface StaffRoleContextValue {
 
 const StaffRoleContext = createContext<StaffRoleContextValue>({
   role: "ADMIN",
+  staffId: undefined,
   isAdmin: true,
   canManageTeam: true,
   canManageInventory: true,
@@ -24,15 +26,18 @@ const StaffRoleContext = createContext<StaffRoleContextValue>({
 
 export function StaffRoleProvider({
   role,
+  staffId,
   canManageTeam = false,
   children,
 }: {
   role: ClientStaffRole;
+  staffId?: string;
   canManageTeam?: boolean;
   children: ReactNode;
 }) {
   const value: StaffRoleContextValue = {
     role,
+    staffId,
     isAdmin: role === "ADMIN",
     canManageTeam,
     canManageInventory: role === "ADMIN" || role === "MANAGER",

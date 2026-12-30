@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { CommandSearch } from "@/components/layout/command-search";
 import { GlobalYearProvider } from "@/components/layout/global-year-provider";
+import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
+import { MobileMoreSheet } from "@/components/layout/mobile-more-sheet";
+import { PullToRefresh } from "@/components/layout/pull-to-refresh";
 import { SessionKeepAlive } from "@/components/layout/session-keep-alive";
 import { StaffRoleProvider } from "@/components/layout/staff-role-provider";
 import { TopHeader } from "@/components/layout/top-header";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import type { SessionStaff } from "@/lib/auth";
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = "koompi:sidebar-collapsed";
@@ -31,6 +33,7 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
+  const mainScrollRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     try {
@@ -59,7 +62,11 @@ export function AppShell({
   }
 
   return (
-    <StaffRoleProvider role={staff.role} canManageTeam={canManageTeam}>
+    <StaffRoleProvider
+      role={staff.role}
+      staffId={staff.id || staff.sub || staff.email || undefined}
+      canManageTeam={canManageTeam}
+    >
       <GlobalYearProvider availableYears={availableYears}>
       <div className="ui-canvas flex h-dvh overflow-hidden print:h-auto print:overflow-visible print:bg-white">
         <div className="hidden h-full md:block print:hidden">
@@ -70,21 +77,11 @@ export function AppShell({
           />
         </div>
 
-        <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-          <SheetContent
-            side="left"
-            className="ui-sidebar w-[264px] max-w-[85vw] border-none p-0 print:hidden"
-            showCloseButton={false}
-          >
-            <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
-            <AppSidebar
-              collapsed={false}
-              onToggleCollapse={() => {}}
-              openTicketsCount={openTicketsCount}
-              onNavigate={() => setMobileOpen(false)}
-            />
-          </SheetContent>
-        </Sheet>
+        <MobileMoreSheet
+          open={mobileOpen}
+          onOpenChange={setMobileOpen}
+          staff={staff}
+        />
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden print:overflow-visible">
           <div className="print:hidden">
@@ -92,13 +89,22 @@ export function AppShell({
               staff={staff}
               onOpenSearch={() => setSearchOpen(true)}
               onOpenScan={() => setScanOpen(true)}
-              onOpenMobileMenu={() => setMobileOpen(true)}
             />
           </div>
-          <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-4 sm:py-5 md:px-6 md:py-6 print:overflow-visible print:p-0">
-            <div className="mx-auto w-full max-w-[1600px] space-y-5 print:max-w-none print:space-y-0">{children}</div>
+          <main
+            ref={mainScrollRef}
+            className="flex-1 overflow-y-auto overscroll-y-contain px-3 py-3 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-4 sm:py-4 sm:pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-6 md:py-6 md:pb-6 md:overscroll-y-auto print:overflow-visible print:p-0"
+          >
+            <PullToRefresh scrollRef={mainScrollRef}>
+              <div className="mx-auto w-full max-w-[1600px] space-y-2.5 md:space-y-5 print:max-w-none print:space-y-0">{children}</div>
+            </PullToRefresh>
           </main>
         </div>
+
+        <MobileBottomNav
+          openTicketsCount={openTicketsCount}
+          onOpenMore={() => setMobileOpen(true)}
+        />
 
         <CommandSearch
           open={searchOpen}

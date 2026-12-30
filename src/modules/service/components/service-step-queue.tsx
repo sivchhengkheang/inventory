@@ -168,6 +168,8 @@ export function ServiceStepQueue({
       <PageHeader
         title={meta.title}
         subtitle={meta.subtitle}
+        backHref="/service"
+        mobileBackOnly
         badge={
           <StatusBadge
             value={tickets.length > 0 ? "INSPECTING" : "CLOSED"}
@@ -491,8 +493,8 @@ export function ServiceStepQueue({
                 </div>
 
                 {/* History notes from earlier steps */}
-                <div className="space-y-1 rounded-lg border border-slate-100 bg-slate-50/55 px-3 py-2 text-[11.5px]">
-                  <p className="text-slate-800">
+                <div className="min-w-0 space-y-1 rounded-lg border border-slate-100 bg-slate-50/55 px-3 py-2 text-[11.5px]">
+                  <p className="min-w-0 break-words [overflow-wrap:anywhere] text-slate-800">
                     <span className="font-medium text-slate-500">Problem:</span>{" "}
                     {activeTicket.reportedIssue}
                   </p>
@@ -532,7 +534,7 @@ export function ServiceStepQueue({
                     );
                   })()}
                   {activeTicket.inspectionNotes && stage !== "INSPECT" ? (
-                    <p className="text-slate-600">
+                    <p className="min-w-0 break-words [overflow-wrap:anywhere] text-slate-600">
                       <span className="font-medium text-slate-500">
                         Check Note:
                       </span>{" "}
@@ -541,7 +543,7 @@ export function ServiceStepQueue({
                   ) : null}
                   {activeTicket.schoolNotificationNote &&
                   (stage === "REPAIR" || stage === "RETURN") ? (
-                    <p className="text-slate-600">
+                    <p className="min-w-0 break-words [overflow-wrap:anywhere] text-slate-600">
                       <span className="font-medium text-slate-500">
                         Call Note:
                       </span>{" "}
@@ -550,7 +552,7 @@ export function ServiceStepQueue({
                   ) : null}
                   {(activeTicket.qcNotes || activeTotalCharge > 0) &&
                   stage === "RETURN" ? (
-                    <p className="text-emerald-700">
+                    <p className="min-w-0 break-words [overflow-wrap:anywhere] text-emerald-700">
                       <span className="font-medium">Test Note:</span>{" "}
                       {activeTicket.qcNotes ?? "Passed"}
                       {activeTotalCharge > 0

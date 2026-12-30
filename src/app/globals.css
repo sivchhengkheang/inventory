@@ -1114,6 +1114,99 @@ html[data-layout-style="modern"] * {
   }
 }
 
+/* Prevent iOS Safari auto-zoom on form field focus below md (768px) & apply iOS grouped mobile chrome */
+@media (max-width: 767px) {
+  button,
+  a,
+  [role="button"],
+  [role="tab"],
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  [role="button"],
+  [role="tab"] {
+    touch-action: manipulation;
+  }
+
+  nav a,
+  nav button,
+  [role="tab"] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  .ui-canvas {
+    background-color: #f2f2f7;
+  }
+
+  .ios-glass-bar {
+    background-color: rgba(255, 255, 255, 0.78) !important;
+    border-color: rgba(60, 60, 67, 0.14) !important;
+    backdrop-filter: saturate(190%) blur(24px) !important;
+    -webkit-backdrop-filter: saturate(190%) blur(24px) !important;
+    box-shadow: none !important;
+  }
+
+  html[data-layout-style="modern"] .clay-inset,
+  html[data-layout-style="flat"] .clay-inset {
+    background-color: rgba(118, 118, 128, 0.09);
+    border-color: transparent;
+    border-radius: 10px;
+  }
+
+  html[data-layout-style="modern"] [data-slot="input"]:focus-visible,
+  html[data-layout-style="flat"] [data-slot="input"]:focus-visible {
+    background-color: #ffffff;
+    border-color: var(--brand-secondary);
+  }
+
+  /* Hide scrollbars on sleek horizontal mobile action rails */
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Consistent 13px muted placeholder vs dark selected text (keeps 16px <input> size to prevent iOS zoom) */
+  input::placeholder,
+  textarea::placeholder,
+  [data-slot="select-trigger"][data-placeholder],
+  [data-slot="select-trigger"][data-placeholder] [data-slot="select-value"],
+  .clay-inset[data-placeholder] {
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 400;
+    opacity: 1;
+  }
+}
+
+/* Match bare Search & Scan header icons for compact mobile date filter trigger (< sm) */
+@media (max-width: 639px) {
+  .clay-pill[data-compact-mobile="true"] {
+    background: transparent !important;
+    background-image: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .clay-pill[data-compact-mobile="true"]:hover {
+    background-color: rgba(226, 232, 240, 0.5) !important;
+  }
+}
+
 #koompi-print-root {
   display: none;
 }

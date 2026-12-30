@@ -12,6 +12,11 @@ import {
   Send,
 } from "lucide-react";
 import {
+  MobileCardList,
+  MobileCardMeta,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
+import {
   gridTableClassName,
   gridTableDenseClassName,
   OverviewStrip,
@@ -156,7 +161,7 @@ export function ReportsView({
                 : formatCurrency(reconciled.bulkHqValue),
             sublabel:
               reconciled.bulkHqCount > 0 && reconciled.bulkHqValue === 0
-                ? `${reconciled.bulkHqCount} pcs · missing buy cost`
+                ? `${reconciled.bulkHqCount} pcs unpriced`
                 : `${reconciled.bulkHqCount} pcs`,
             icon: <Package className="h-3.5 w-3.5" />,
             tone: "sky",
@@ -181,6 +186,47 @@ export function ReportsView({
       />
 
       <TableSection title="Items Valuation (Current Snapshot)" count={skuMatrix.length}>
+        <MobileCardList>
+          {skuMatrix.map((row) => (
+            <MobileRecordCard key={`m-sku-${row.id}`}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-semibold text-slate-900">
+                    {row.name}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {formatCategoryLabel(row.category)}
+                  </p>
+                </div>
+                <span className="shrink-0 font-semibold tabular-nums text-emerald-700">
+                  {row.hqValue > 0 ? formatCurrency(row.hqValue) : "—"}
+                </span>
+              </div>
+              <MobileCardMeta>
+                <span className="font-mono font-semibold text-slate-800 tabular-nums">
+                  In: {row.hqQuantity}
+                </span>
+                <span className="font-mono text-sky-700 tabular-nums">
+                  Out: {row.schoolQuantity}
+                </span>
+                {row.repairQuantity > 0 ? (
+                  <span className="font-mono text-amber-700 tabular-nums">
+                    Repair: {row.repairQuantity}
+                  </span>
+                ) : null}
+                {row.scrappedQuantity > 0 ? (
+                  <span className="font-mono text-slate-400 tabular-nums">
+                    Broken: {row.scrappedQuantity}
+                  </span>
+                ) : null}
+                {row.schoolQuantity > 0 ? (
+                  <ProfitLossPill diff={row.profitLoss} />
+                ) : null}
+              </MobileCardMeta>
+            </MobileRecordCard>
+          ))}
+        </MobileCardList>
+        <div className="hidden md:block">
         <Table compact className={gridTableDenseClassName}>
           <TableHeader>
             <TableRow className="h-8.5 bg-transparent">
@@ -235,9 +281,44 @@ export function ReportsView({
             ))}
           </TableBody>
         </Table>
+        </div>
       </TableSection>
 
       <TableSection title="Funder Summary" count={funderImpact.length}>
+        <MobileCardList>
+          {funderImpact.map((f) => (
+            <MobileRecordCard
+              key={`m-f-${f.id}`}
+              href={`/funders/${f.id}`}
+              showChevron
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-semibold text-slate-900">
+                    {f.name}
+                  </p>
+                  {f.organization ? (
+                    <p className="truncate text-[11px] text-slate-500">
+                      {f.organization}
+                    </p>
+                  ) : null}
+                </div>
+                <span className="shrink-0 font-semibold tabular-nums text-emerald-700">
+                  {formatCurrency(f.totalValue)}
+                </span>
+              </div>
+              <MobileCardMeta>
+                <span className="font-mono tabular-nums">
+                  {f.deployments} orders
+                </span>
+                <span className="font-mono font-semibold text-sky-700 tabular-nums">
+                  {f.activeOut} active out
+                </span>
+              </MobileCardMeta>
+            </MobileRecordCard>
+          ))}
+        </MobileCardList>
+        <div className="hidden md:block">
         <Table className={gridTableClassName}>
           <TableHeader>
             <TableRow className="h-8.5 bg-transparent">
@@ -285,6 +366,7 @@ export function ReportsView({
             ))}
           </TableBody>
         </Table>
+        </div>
       </TableSection>
 
       {yearlyDeployments.length > 0 ? (
@@ -292,6 +374,37 @@ export function ReportsView({
           title="Deployments by Year"
           count={yearlyDeployments.length}
         >
+          <MobileCardList>
+            {yearlyDeployments.map((yr) => (
+              <MobileRecordCard
+                key={`m-yr-${yr.year}`}
+                href={`/deployments?range=year_${yr.year}`}
+                showChevron
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-mono text-sm font-semibold text-slate-900 tabular-nums">
+                    {yr.year}
+                  </p>
+                  <span className="shrink-0 font-semibold tabular-nums text-emerald-700">
+                    {formatCurrency(yr.totalValue)}
+                  </span>
+                </div>
+                <MobileCardMeta>
+                  <span className="font-mono tabular-nums">{yr.orders} orders</span>
+                  <span className="font-mono text-sky-700 tabular-nums">
+                    School: {yr.schoolOrders}
+                  </span>
+                  <span className="font-mono text-violet-700 tabular-nums">
+                    Sale: {yr.saleOrders}
+                  </span>
+                  <span className="font-mono font-semibold text-slate-800 tabular-nums">
+                    {yr.units} items
+                  </span>
+                </MobileCardMeta>
+              </MobileRecordCard>
+            ))}
+          </MobileCardList>
+          <div className="hidden md:block">
           <Table className={gridTableClassName}>
             <TableHeader>
               <TableRow className="h-8.5 bg-transparent">
@@ -357,6 +470,7 @@ export function ReportsView({
               ))}
             </TableBody>
           </Table>
+          </div>
         </TableSection>
       ) : null}
     </div>

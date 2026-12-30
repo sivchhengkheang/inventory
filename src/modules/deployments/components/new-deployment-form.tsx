@@ -1979,7 +1979,7 @@ export function NewDeploymentForm({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 items-start gap-2 min-[1740px]:grid-cols-[1fr_minmax(0,80rem)_1fr] min-[1740px]:gap-4 print:hidden">
-        <div className="min-[1740px]:flex min-[1740px]:justify-start">
+        <div className="hidden md:block min-[1740px]:flex min-[1740px]:justify-start">
           <Link
             href="/deployments"
             className={cn(
@@ -1995,6 +1995,8 @@ export function NewDeploymentForm({
         <div className="mx-auto w-full max-w-7xl">
           <PageHeader
             title="New Deployment"
+            backHref="/deployments"
+            mobileBackOnly
             badge={
               !createdReceipt && draftSavedAt ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/15">
@@ -3965,7 +3967,7 @@ export function NewDeploymentForm({
           if (!v) setCancelledNoteData(null);
         }}
       >
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl print:max-h-none print:max-w-none print:overflow-visible">
+        <DialogContent mobileFullScreen className="overflow-y-auto sm:max-h-[92vh] sm:max-w-5xl print:max-h-none print:max-w-none print:overflow-visible">
           <DialogHeader className="print:hidden">
             <DialogTitle className="flex flex-wrap items-center justify-between gap-2 pr-8 text-sm">
               <span>

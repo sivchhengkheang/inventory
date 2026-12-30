@@ -27,6 +27,7 @@ interface DateRangeFilterProps {
   preserveParams?: Record<string, string | undefined>;
   align?: "start" | "end";
   className?: string;
+  compactMobile?: boolean;
 }
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -72,6 +73,7 @@ export function DateRangeFilter({
   preserveParams,
   align = "start",
   className,
+  compactMobile = false,
 }: DateRangeFilterProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -217,21 +219,31 @@ export function DateRangeFilter({
     <Popover.Root open={open} onOpenChange={handleOpenChange}>
       <Popover.Trigger
         aria-label="Filter by date or year"
+        data-compact-mobile={compactMobile ? "true" : undefined}
         className={cn(
-          "clay-pill inline-flex h-8.5 items-center gap-1.5 rounded-full border border-white/85 px-2.5 text-xs text-slate-700 transition-all hover:text-slate-900 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2 sm:px-3",
+          "clay-pill relative inline-flex h-8.5 items-center justify-center gap-1.5 rounded-full border border-white/85 px-2.5 text-xs text-slate-700 transition-all hover:text-slate-900 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2 sm:px-3",
+          compactMobile && "size-11 rounded-full border-transparent bg-transparent p-0 shadow-none hover:bg-slate-100/80 sm:h-8.5 sm:w-auto sm:rounded-full sm:border-white/85 sm:px-3",
           active.preset !== "all" && "border-sky-200 bg-sky-50/90 text-sky-900",
           className
         )}
       >
         <CalendarDays
           className={cn(
-            "h-3.5 w-3.5 shrink-0",
+            compactMobile ? "h-4.5 w-4.5 sm:h-3.5 sm:w-3.5" : "h-3.5 w-3.5",
+            "shrink-0",
             active.preset !== "all" ? "text-sky-600" : "text-zinc-500"
           )}
         />
+        {compactMobile && active.preset !== "all" ? (
+          <span
+            aria-hidden="true"
+            className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-sky-600 sm:hidden"
+          />
+        ) : null}
         <span
           className={cn(
             "font-medium whitespace-nowrap",
+            compactMobile && "hidden sm:inline",
             active.preset !== "all" ? "text-sky-900" : "text-zinc-900"
           )}
         >
@@ -251,7 +263,12 @@ export function DateRangeFilter({
             </span>
           </>
         ) : null}
-        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+        <ChevronDown
+          className={cn(
+            "h-3.5 w-3.5 shrink-0 text-zinc-400",
+            compactMobile && "hidden sm:block",
+          )}
+        />
       </Popover.Trigger>
 
       <Popover.Portal>
@@ -261,7 +278,7 @@ export function DateRangeFilter({
           sideOffset={6}
           className="z-50"
         >
-          <Popover.Popup className="clay-surface w-[min(94vw,660px)] overflow-hidden rounded-2xl border border-white/85 outline-none">
+          <Popover.Popup className="clay-surface max-h-[85dvh] w-[min(94vw,660px)] overflow-y-auto rounded-2xl border border-white/85 outline-none sm:overflow-hidden">
             <div className="flex flex-col sm:flex-row">
               {/* Left Preset Sidebar */}
               <div className="flex shrink-0 flex-wrap gap-1 border-b border-slate-200/60 bg-slate-50/50 p-2.5 sm:w-44 sm:flex-col sm:border-r sm:border-b-0">
@@ -273,7 +290,7 @@ export function DateRangeFilter({
                       type="button"
                       onClick={() => selectPreset(preset.value)}
                       className={cn(
-                        "flex h-7.5 items-center justify-between rounded-xl px-2.5 text-left text-xs transition-all",
+                        "flex min-h-10 items-center justify-between rounded-xl px-3 text-left text-xs transition-all sm:h-7.5 sm:min-h-0 sm:px-2.5",
                         isSelected
                           ? "clay-pill ui-nav-active rounded-xl border border-white/85 font-semibold text-slate-900"
                           : "text-slate-600 hover:bg-slate-200/50 hover:text-slate-900"
@@ -411,7 +428,7 @@ export function DateRangeFilter({
                               <div
                                 key={dayStart.toISOString()}
                                 className={cn(
-                                  "relative flex h-7 items-center justify-center",
+                                  "relative flex h-9 items-center justify-center sm:h-7",
                                   inRange && "bg-blue-50",
                                   isStart &&
                                     rangeEnd &&
@@ -428,7 +445,7 @@ export function DateRangeFilter({
                                   disabled={isFuture}
                                   onClick={() => handleDayClick(cell)}
                                   className={cn(
-                                    "relative z-10 flex h-7 w-7 items-center justify-center rounded-full font-mono text-[11px] tabular-nums transition-colors",
+                                    "relative z-10 flex h-9 w-9 items-center justify-center rounded-full font-mono text-xs tabular-nums transition-colors sm:h-7 sm:w-7 sm:text-[11px]",
                                     isEdge
                                       ? "bg-blue-600 font-semibold text-white"
                                       : isFuture

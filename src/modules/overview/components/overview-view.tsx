@@ -17,6 +17,11 @@ import {
 } from "lucide-react";
 import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { PageHeader } from "@/components/shared/page-palette";
+import {
+  MobileCardList,
+  MobileGroupHeader,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
 import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -204,22 +209,23 @@ export function OverviewView({
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5 md:space-y-4">
       <PageHeader
         title="Overview"
+        className="flex-col items-stretch md:flex-row md:items-center"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="no-scrollbar -mx-2.5 flex w-[calc(100%+1.25rem)] flex-nowrap items-center gap-1.5 overflow-x-auto px-2.5 pb-0.5 md:mx-0 md:w-auto md:flex-wrap md:gap-2 md:overflow-visible md:px-0 md:pb-0">
             <DropdownMenu>
               <DropdownMenuTrigger
                 className={cn(
                   buttonVariants({ variant: "outline", size: "sm" }),
-                  "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+                  "h-8 shrink-0 gap-1 rounded-full border-slate-200/90 bg-white px-2.5 text-[11.5px] font-medium text-slate-700 shadow-none hover:bg-slate-50 md:h-8.5 md:gap-1.5 md:rounded-lg md:px-3 md:text-xs",
                 )}
                 data-testid="overview-export-menu"
               >
                 <Download className="h-3.5 w-3.5 text-slate-500" />
                 Export
-                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                <ChevronDown className="h-3 w-3 text-slate-400 md:h-3.5 md:w-3.5" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-40">
                 <DropdownMenuItem
@@ -265,7 +271,7 @@ export function OverviewView({
                 href="/deployments/new"
                 className={cn(
                   buttonVariants({ variant: "outline", size: "sm" }),
-                  "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+                  "h-8 shrink-0 gap-1 rounded-full border-slate-200/90 bg-white px-2.5 text-[11.5px] font-medium text-slate-700 shadow-none hover:bg-slate-50 md:h-8.5 md:gap-1.5 md:rounded-lg md:px-3 md:text-xs",
                 )}
               >
                 <Send className="h-3.5 w-3.5 text-slate-500" />
@@ -278,7 +284,7 @@ export function OverviewView({
                 size="sm"
                 disabled
                 title="Manager or Admin access required"
-                className="h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none"
+                className="h-8 shrink-0 gap-1 rounded-full border-slate-200/90 bg-white px-2.5 text-[11.5px] font-medium text-slate-700 shadow-none md:h-8.5 md:gap-1.5 md:rounded-lg md:px-3 md:text-xs"
               >
                 <Send className="h-3.5 w-3.5 text-slate-500" />
                 Deploy
@@ -288,17 +294,18 @@ export function OverviewView({
               href="/purchasing"
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
-                "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+                "h-8 shrink-0 gap-1 rounded-full border-slate-200/90 bg-white px-2.5 text-[11.5px] font-medium text-slate-700 shadow-none hover:bg-slate-50 md:h-8.5 md:gap-1.5 md:rounded-lg md:px-3 md:text-xs",
               )}
             >
               <ClipboardPlus className="h-3.5 w-3.5 text-slate-500" />
-              New PO
+              <span className="md:hidden">PO</span>
+              <span className="hidden md:inline">New PO</span>
             </Link>
             <Link
               href="/service/new"
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
-                "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50",
+                "h-8 shrink-0 gap-1 rounded-full border-slate-200/90 bg-white px-2.5 text-[11.5px] font-medium text-slate-700 shadow-none hover:bg-slate-50 md:h-8.5 md:gap-1.5 md:rounded-lg md:px-3 md:text-xs",
               )}
             >
               <Wrench className="h-3.5 w-3.5 text-slate-500" />
@@ -309,11 +316,12 @@ export function OverviewView({
                 href="/inventory/stock-in"
                 className={cn(
                   buttonVariants({ size: "sm" }),
-                  "h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs",
+                  "order-first h-8 shrink-0 rounded-full px-3 text-[11.5px] font-medium shadow-xs md:order-last md:h-8.5 md:rounded-lg md:px-3.5 md:text-xs",
                 )}
               >
                 <Plus className="h-3.5 w-3.5" />
-                Stock In
+                <span className="md:hidden">Stock</span>
+                <span className="hidden md:inline">Stock In</span>
               </Link>
             ) : (
               <Button
@@ -321,10 +329,11 @@ export function OverviewView({
                 size="sm"
                 disabled
                 title="Manager or Admin access required"
-                className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
+                className="order-first h-8 shrink-0 rounded-full px-3 text-[11.5px] font-medium shadow-xs md:order-last md:h-8.5 md:rounded-lg md:px-3.5 md:text-xs"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Stock In
+                <span className="md:hidden">Stock</span>
+                <span className="hidden md:inline">Stock In</span>
               </Button>
             )}
           </div>
@@ -334,33 +343,33 @@ export function OverviewView({
       {/* Clean Hairline KPI Row */}
       <section
         aria-label="Inventory KPIs"
-        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4"
       >
         {kpiCards.map((card) => (
           <Link
             key={card.label}
             href={card.href}
             className={cn(
-              "group flex items-center justify-between gap-3 rounded-xl border bg-white px-4 py-3 transition-colors hover:bg-slate-50/70",
+              "group flex items-center justify-between gap-1.5 rounded-[14px] bg-white px-2.5 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 transition-colors active:bg-slate-50 hover:bg-slate-50/70 md:gap-3 md:rounded-xl md:border md:px-4 md:py-3 md:shadow-none md:ring-0",
               card.warning
-                ? "border-amber-300 bg-amber-50/20 hover:border-amber-400"
-                : "border-slate-200/85 hover:border-slate-300",
+                ? "ring-amber-300/75 bg-amber-50/35 md:border-amber-300 md:bg-amber-50/20 md:hover:border-amber-400"
+                : "ring-black/[0.04] md:border-slate-200/85 md:hover:border-slate-300",
             )}
           >
             <div className="min-w-0">
-              <p className="text-[11px] font-medium text-slate-500">
+              <p className="text-[10.5px] font-medium text-slate-500 md:text-[11px]">
                 {card.label}
               </p>
-              <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5">
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-1 md:gap-1.5">
                 <span
                   className={cn(
-                    "text-lg font-semibold tracking-tight tabular-nums",
+                    "text-[17px] leading-tight font-bold tracking-[-0.025em] tabular-nums md:text-lg md:font-semibold md:tracking-tight",
                     card.warning ? "text-rose-600" : "text-slate-900",
                   )}
                 >
                   {card.value}
                 </span>
-                <span className="truncate text-[11px] text-slate-400 tabular-nums">
+                <span className="truncate text-[10px] text-slate-400 tabular-nums md:text-[11px]">
                   {card.meta}
                 </span>
               </div>
@@ -373,13 +382,14 @@ export function OverviewView({
       {yearlyDeployments.length > 0 ? (
         <section
           aria-label="Deployments by year"
-          className="overflow-hidden rounded-xl border border-slate-200/85 bg-white"
+          className="overflow-hidden rounded-[14px] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.04] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0"
         >
-          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-1.5 md:px-4 md:py-2">
             <div className="flex items-center gap-1.5">
               <CalendarRange className="h-3.5 w-3.5 text-slate-400" />
-              <h3 className="text-xs font-semibold text-slate-900">
-                Deployments by Year
+              <h3 className="text-[11.5px] font-semibold text-slate-900 md:text-xs">
+                <span className="sm:hidden">By Year</span>
+                <span className="hidden sm:inline">Deployments by Year</span>
               </h3>
             </div>
             <Link
@@ -838,6 +848,65 @@ export function OverviewView({
               </div>
             ) : (
               <div className="min-h-0 flex-1 overflow-auto overscroll-contain">
+                <MobileCardList>
+                  {movementGroups.flatMap((group) => [
+                    <MobileGroupHeader
+                      key={`m-hdr-${group.key}`}
+                      label={group.label}
+                    />,
+                    ...group.items.map((m) => {
+                      const unitHref =
+                        m.collapsedCount <= 1 && m.componentUnit
+                          ? `/inventory/units/${encodeURIComponent(m.componentUnit.serialNumber)}`
+                          : undefined;
+                      return (
+                        <MobileRecordCard
+                          key={`m-${m.id}`}
+                          href={unitHref}
+                          showChevron={Boolean(unitHref)}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-[13px] font-medium text-slate-900">
+                                {m.item.name}
+                                {m.collapsedCount > 1 || !m.componentUnit ? (
+                                  <span className="ml-1 font-mono text-xs text-slate-500">
+                                    ×{m.quantity}
+                                  </span>
+                                ) : null}
+                              </p>
+                              {m.collapsedCount <= 1 && m.componentUnit ? (
+                                <p className="truncate font-mono text-[11px] text-slate-400">
+                                  {m.componentUnit.serialNumber}
+                                </p>
+                              ) : null}
+                            </div>
+                            <StatusBadge
+                              value={m.movementType}
+                              className="shrink-0"
+                            />
+                          </div>
+                          <div className="space-y-0.5 pt-0.5 text-[10.5px] text-slate-500">
+                            <p className="truncate">
+                              {m.fromLocation?.name ?? "Office"} →{" "}
+                              {m.toLocation?.name ?? "Used"}
+                            </p>
+                            <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400">
+                              <span className="truncate">
+                                {m.performedBy.name}
+                              </span>
+                              <span className="shrink-0 font-mono tabular-nums">
+                                {formatRelativeTime(m.createdAt)}
+                              </span>
+                            </div>
+                          </div>
+                        </MobileRecordCard>
+                      );
+                    }),
+                  ])}
+                </MobileCardList>
+
+                <div className="hidden md:block">
                 <Table compact className="w-full min-w-[440px] xl:min-w-0 xl:table-fixed">
                   <TableHeader className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur-xs">
                     <TableRow className="h-8 bg-transparent">
@@ -927,6 +996,7 @@ export function OverviewView({
                     ])}
                   </TableBody>
                 </Table>
+                </div>
               </div>
             )}
           </section>

@@ -5,7 +5,10 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   Check,
+  CheckCircle2,
+  ChevronDown,
   Clock,
+  Info,
   MoreHorizontal,
   Printer,
   XCircle,
@@ -44,6 +47,7 @@ import {
 } from "@/modules/service/service-workflow";
 
 const STEPS = ["Receive", "Inspect", "Notify", "Repair & Test", "Return"] as const;
+const SHORT_STEPS = ["Recv", "Inspect", "Notify", "Repair", "Return"] as const;
 
 function resolveStepIndex(ticket: ServiceTicketDetailData): number {
   const stage = resolveTicketStage(ticket);
@@ -111,6 +115,7 @@ export function TicketDetailView({
 
   const [cancelOpen, setCancelOpen] = useState(false);
   const [slipOpen, setSlipOpen] = useState(false);
+  const [historyExpanded, setHistoryExpanded] = useState(activeStep === 5);
 
   const isClosedOrCancelled =
     ticket.status === "CLOSED" || Boolean(ticket.cancelledAt);
@@ -124,13 +129,13 @@ export function TicketDetailView({
   const feeAmount = ticket.repairFee ? Number(ticket.repairFee) : 0;
 
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-3 overflow-x-hidden">
       <PageHeader
         title={ticket.ticketNo}
         monoTitle
         backHref="/service"
         badge={
-          <>
+          <span className="hidden items-center gap-1.5 md:inline-flex">
             <StatusBadge
               value={ticket.cancelledAt ? "CANCELLED" : ticket.status}
             />
@@ -142,10 +147,10 @@ export function TicketDetailView({
                 value={ticket.componentUnit.deployment.allocationType}
               />
             ) : null}
-          </>
+          </span>
         }
         subtitle={
-          <>
+          <span className="hidden md:inline">
             {holderName}
             {ticket.station ? ` · ${ticket.station.stationCode}` : ""} ·{" "}
             <Link
@@ -154,19 +159,20 @@ export function TicketDetailView({
             >
               {ticket.componentUnit.serialNumber}
             </Link>
-          </>
+          </span>
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-nowrap items-center gap-1.5 md:gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="h-8.5 rounded-lg text-xs"
+              aria-label="Print Slip"
+              className="h-9 w-9 rounded-full border-black/[0.06] bg-white p-0 text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:h-8.5 md:w-auto md:rounded-lg md:border-slate-200/90 md:px-3 md:text-xs md:shadow-none"
               onClick={() => setSlipOpen(true)}
             >
-              <Printer className="h-3.5 w-3.5" />
-              Print Slip
+              <Printer className="h-4 w-4 md:h-3.5 md:w-3.5" />
+              <span className="hidden md:inline">Print Slip</span>
             </Button>
 
             {!isClosedOrCancelled ? (
@@ -175,7 +181,7 @@ export function TicketDetailView({
                   aria-label="Ticket menu"
                   className={cn(
                     buttonVariants({ variant: "outline", size: "icon-sm" }),
-                    "h-8.5 w-8.5 rounded-lg",
+                    "h-9 w-9 rounded-full border-black/[0.06] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:h-8.5 md:w-8.5 md:rounded-lg md:border-slate-200/90 md:shadow-none",
                   )}
                 >
                   <MoreHorizontal className="h-4 w-4" />
@@ -195,22 +201,114 @@ export function TicketDetailView({
         }
       />
 
+      {/* Mobile-only clean badges & full serial row (avoids crowding header) */}
+      <div className="space-y-1.5 rounded-2xl bg-white px-3.5 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:hidden">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StatusBadge
+            value={ticket.cancelledAt ? "CANCELLED" : ticket.status}
+          />
+          {ticket.decision !== "PENDING" ? (
+            <StatusBadge value={ticket.decision} />
+          ) : null}
+          {ticket.componentUnit.deployment ? (
+            <StatusBadge
+              value={ticket.componentUnit.deployment.allocationType}
+            />
+          ) : null}
+        </div>
+        <p className="min-w-0 break-words text-[12px] text-slate-600 [overflow-wrap:anywhere]">
+          <span className="font-medium text-slate-800">{holderName}</span>
+          {ticket.station ? ` · ${ticket.station.stationCode}` : ""} ·{" "}
+          <Link
+            href={`/inventory/units/${encodeURIComponent(ticket.componentUnit.serialNumber)}`}
+            className="font-mono font-medium text-[#0E7490] hover:underline"
+          >
+            {ticket.componentUnit.serialNumber}
+          </Link>
+        </p>
+      </div>
+
       {/* Next required action banner */}
       <div
         className={cn(
-          "flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium",
+          "flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-[12px] leading-snug font-medium md:items-center md:rounded-xl md:py-2",
           ticket.cancelledAt
-            ? "border-rose-200 bg-rose-50/70 text-rose-900"
+            ? "border-rose-200/80 bg-rose-50/80 text-rose-900"
             : activeStep === 5
-              ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
-              : "border-sky-200 bg-sky-50/75 text-sky-950",
+              ? "border-emerald-200/80 bg-emerald-50/80 text-emerald-900"
+              : "border-sky-200/80 bg-sky-50/80 text-sky-950",
         )}
       >
-        <span>{resolveNextActionMessage(ticket, activeStep)}</span>
+        {ticket.cancelledAt ? (
+          <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 md:mt-0" />
+        ) : activeStep === 5 ? (
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 md:mt-0" />
+        ) : (
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0E7490] md:mt-0" />
+        )}
+        <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
+          {resolveNextActionMessage(ticket, activeStep)}
+        </span>
       </div>
 
-      {/* Unified 5-step progress strip */}
-      <div className="grid grid-cols-2 divide-y divide-slate-200/75 overflow-hidden rounded-xl border border-slate-200/85 bg-white sm:grid-cols-5 sm:divide-x sm:divide-y-0">
+      {/* Mobile: Sleek Horizontal 5-Step iOS Progress Rail */}
+      <div className="rounded-2xl bg-white px-3 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] sm:hidden">
+        <div className="relative flex items-start justify-between">
+          <span
+            aria-hidden="true"
+            className="absolute top-3 right-[10%] left-[10%] h-[2px] bg-slate-200"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute top-3 left-[10%] h-[2px] bg-emerald-500 transition-all duration-300"
+            style={{
+              width: `${Math.min(100, Math.max(0, ((activeStep - 1) / (STEPS.length - 1)) * 80))}%`,
+            }}
+          />
+          {SHORT_STEPS.map((label, idx) => {
+            const done = idx < activeStep;
+            const current = idx === activeStep;
+            return (
+              <div
+                key={label}
+                className="relative z-10 flex w-1/5 flex-col items-center gap-1.5"
+              >
+                <span
+                  className={cn(
+                    "flex h-6 w-6 items-center justify-center rounded-full font-mono text-[10.5px] font-semibold ring-2 ring-white transition-colors",
+                    done
+                      ? "bg-emerald-500 text-white"
+                      : current
+                        ? "bg-[#0E7490] text-white"
+                        : "bg-slate-100 text-slate-400",
+                  )}
+                >
+                  {done ? (
+                    <Check className="h-3 w-3" strokeWidth={2.8} />
+                  ) : (
+                    idx + 1
+                  )}
+                </span>
+                <span
+                  className={cn(
+                    "truncate text-[10px] leading-none",
+                    current
+                      ? "font-semibold text-slate-900"
+                      : done
+                        ? "font-medium text-slate-700"
+                        : "font-medium text-slate-400",
+                  )}
+                >
+                  {label}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Desktop: Unified 5-step progress strip */}
+      <div className="hidden grid-cols-5 divide-x divide-slate-200/75 overflow-hidden rounded-xl border border-slate-200/85 bg-white sm:grid">
         {STEPS.map((label, idx) => {
           const done = idx < activeStep;
           const current = idx === activeStep;
@@ -244,8 +342,88 @@ export function TicketDetailView({
         })}
       </div>
 
-      {/* Metadata strip */}
-      <div className="grid gap-3 rounded-xl border border-slate-200/85 bg-white p-4 text-xs sm:grid-cols-4">
+      {/* Mobile: iOS Inset Grouped Unit Info Card */}
+      <div className="divide-y divide-slate-200/70 overflow-hidden rounded-2xl bg-white text-[12.5px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] sm:hidden">
+        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+          <span className="shrink-0 text-slate-500">Product</span>
+          <span className="min-w-0 truncate text-right font-medium text-slate-900">
+            {ticket.componentUnit.item.name}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+          <span className="shrink-0 text-slate-500">Warranty</span>
+          <StatusBadge
+            value={warrantySummary.valid ? "VALID" : "EXPIRED"}
+            label={warrantySummary.label}
+            tone={warrantySummary.valid ? "green" : "red"}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+          <span className="shrink-0 text-slate-500">Contact</span>
+          <span className="min-w-0 truncate text-right font-medium text-slate-900">
+            {contactLabel || "—"}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+          <span className="shrink-0 text-slate-500">Staff</span>
+          <div className="min-w-0 text-right">
+            <p className="truncate font-medium text-slate-900">
+              {!isClosedOrCancelled && currentStaff
+                ? currentStaff.name
+                : (ticket.technician?.name ?? "Unassigned")}
+            </p>
+            {!isClosedOrCancelled &&
+            currentStaff &&
+            ticket.technician?.name &&
+            ticket.technician.name !== currentStaff.name ? (
+              <p className="truncate text-[10.5px] text-slate-400">
+                Last: {ticket.technician.name}
+              </p>
+            ) : null}
+          </div>
+        </div>
+        {unitSupplier ? (
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <span className="shrink-0 text-slate-500">Supplier</span>
+            <div className="min-w-0 truncate text-right">
+              <Link
+                href="/purchasing?tab=suppliers"
+                className="font-medium text-[#0E7490] hover:underline"
+              >
+                {unitSupplier.name}
+              </Link>
+              {unitSupplier.phone ? (
+                <span className="text-slate-400"> · {unitSupplier.phone}</span>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+        <div className="space-y-1.5 px-3.5 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-medium text-slate-500">
+              Problem · {formatDateTime(ticket.collectedAt)}
+            </p>
+            {ticket.intakePhoto ? (
+              <ProofPhotoViewerButton
+                src={ticket.intakePhoto}
+                deploymentNo={`${ticket.ticketNo}-intake`}
+                signedBy={`Collected ${formatDate(ticket.collectedAt)}`}
+              />
+            ) : null}
+          </div>
+          <p className="break-words text-[12.5px] leading-relaxed text-slate-900 [overflow-wrap:anywhere]">
+            {ticket.reportedIssue}
+          </p>
+          {ticket.createdBy ? (
+            <p className="text-[10.5px] text-slate-400">
+              Received by {ticket.createdBy.name}
+            </p>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Desktop: Metadata strip */}
+      <div className="hidden gap-3 rounded-xl border border-slate-200/85 bg-white p-4 text-xs sm:grid sm:grid-cols-4">
         <div>
           <p className="text-muted-foreground">Product</p>
           <p className="mt-0.5 font-medium">
@@ -283,13 +461,15 @@ export function TicketDetailView({
           ) : null}
         </div>
         <div className="flex flex-wrap items-start justify-between gap-2 border-t pt-2 sm:col-span-4">
-          <div className="min-w-0 space-y-1.5">
+          <div className="min-w-0 flex-1 space-y-1.5">
             <div>
               <p className="text-muted-foreground">
                 Problem · Received {formatDateTime(ticket.collectedAt)}
                 {ticket.createdBy ? ` by ${ticket.createdBy.name}` : ""}
               </p>
-              <p className="mt-0.5 text-zinc-900">{ticket.reportedIssue}</p>
+              <p className="mt-0.5 break-words text-zinc-900 [overflow-wrap:anywhere]">
+                {ticket.reportedIssue}
+              </p>
             </div>
             {unitSupplier ? (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600">
@@ -329,18 +509,20 @@ export function TicketDetailView({
       </div>
 
       {/* Active step + right-side Audit Trail */}
-      <div className="grid items-start gap-4 lg:grid-cols-5">
-        <div className="space-y-3 lg:col-span-3">
+      <div className="grid min-w-0 items-start gap-3 md:gap-4 lg:grid-cols-5">
+        <div className="min-w-0 space-y-3 lg:col-span-3">
           {activeStep === 1 ? (
-            <div className="space-y-2.5 rounded-xl border border-slate-200/85 bg-white p-4">
-              <p className="text-xs font-semibold">Inspect</p>
+            <div className="min-w-0 space-y-2.5 overflow-hidden rounded-2xl bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:rounded-xl md:border md:border-slate-200/85 md:p-4 md:shadow-none md:ring-0">
+              <p className="text-[13.5px] font-semibold text-slate-900 md:text-xs">
+                Inspect
+              </p>
               <InspectTicketActionPanel ticket={ticket} />
             </div>
           ) : null}
 
           {activeStep === 2 ? (
-            <div className="space-y-2.5 rounded-xl border border-slate-200/85 bg-white p-4">
-              <p className="text-xs font-semibold">
+            <div className="min-w-0 space-y-2.5 overflow-hidden rounded-2xl bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:rounded-xl md:border md:border-slate-200/85 md:p-4 md:shadow-none md:ring-0">
+              <p className="text-[13.5px] font-semibold text-slate-900 md:text-xs">
                 Notify ({ticket.decision.replaceAll("_", " ")})
               </p>
               <NotifyTicketActionPanel ticket={ticket} />
@@ -348,8 +530,10 @@ export function TicketDetailView({
           ) : null}
 
           {activeStep === 3 && inRepairBench ? (
-            <div className="space-y-2.5 rounded-xl border border-slate-200/85 bg-white p-4">
-              <p className="text-xs font-semibold">Repair &amp; Test</p>
+            <div className="min-w-0 space-y-2.5 overflow-hidden rounded-2xl bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:rounded-xl md:border md:border-slate-200/85 md:p-4 md:shadow-none md:ring-0">
+              <p className="text-[13.5px] font-semibold text-slate-900 md:text-xs">
+                Repair &amp; Test
+              </p>
               <RepairBenchActionPanel
                 ticket={ticket}
                 bulkSpareParts={bulkSpareParts}
@@ -360,8 +544,10 @@ export function TicketDetailView({
           ) : null}
 
           {activeStep === 3 && !inRepairBench ? (
-            <div className="space-y-2.5 rounded-xl border border-slate-200/85 bg-white p-4">
-              <p className="text-xs font-semibold">Repair &amp; Test</p>
+            <div className="min-w-0 space-y-2.5 overflow-hidden rounded-2xl bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:rounded-xl md:border md:border-slate-200/85 md:p-4 md:shadow-none md:ring-0">
+              <p className="text-[13.5px] font-semibold text-slate-900 md:text-xs">
+                Repair &amp; Test
+              </p>
               <ReplaceTicketActionPanel
                 ticket={ticket}
                 replacementCandidates={replacementCandidates}
@@ -370,27 +556,29 @@ export function TicketDetailView({
           ) : null}
 
           {activeStep === 4 ? (
-            <div className="space-y-2.5 rounded-xl border border-slate-200/85 bg-white p-4">
-              <p className="text-xs font-semibold">Return</p>
+            <div className="min-w-0 space-y-2.5 overflow-hidden rounded-2xl bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:rounded-xl md:border md:border-slate-200/85 md:p-4 md:shadow-none md:ring-0">
+              <p className="text-[13.5px] font-semibold text-slate-900 md:text-xs">
+                Return
+              </p>
               <ReturnTicketActionPanel ticket={ticket} />
             </div>
           ) : null}
 
           {activeStep === 5 ? (
-            <div className="space-y-2 rounded-xl border border-slate-200/85 bg-white p-4 text-xs">
+            <div className="min-w-0 space-y-2 overflow-hidden rounded-2xl bg-white p-3.5 text-xs shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:rounded-xl md:border md:border-slate-200/85 md:p-4 md:shadow-none md:ring-0">
               <p className="font-semibold text-zinc-900">
                 {ticket.cancelledAt
                   ? `Cancelled · ${formatDateTime(ticket.cancelledAt)}`
                   : `Closed · ${formatDateTime(ticket.closedAt)}`}
               </p>
               {ticket.cancelledAt ? (
-                <p className="text-muted-foreground">
+                <p className="break-words text-muted-foreground [overflow-wrap:anywhere]">
                   Reason:{" "}
                   {ticket.cancelReason ??
                     "Cancelled and restored to origin location."}
                 </p>
               ) : ticket.replacement ? (
-                <p className="text-muted-foreground">
+                <p className="break-words text-muted-foreground [overflow-wrap:anywhere]">
                   Replaced with{" "}
                   <Link
                     href={`/inventory/units/${encodeURIComponent(ticket.replacement.newComponent.serialNumber)}`}
@@ -401,13 +589,13 @@ export function TicketDetailView({
                   ({ticket.replacement.replacementType.replaceAll("_", " ")})
                 </p>
               ) : (
-                <p className="text-muted-foreground">
+                <p className="break-words text-muted-foreground [overflow-wrap:anywhere]">
                   {ticket.qcNotes ?? "Completed and returned."}
                 </p>
               )}
               {ticket.returnSignedBy || ticket.returnProofImage ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-                  <p className="text-slate-700">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
+                  <p className="min-w-0 flex-1 break-words text-slate-700 [overflow-wrap:anywhere]">
                     Received by{" "}
                     <span className="font-medium text-slate-900">
                       {ticket.returnSignedBy ?? "Recipient"}
@@ -429,12 +617,37 @@ export function TicketDetailView({
           ) : null}
         </div>
 
-        {/* Right column: Parts Cost & Activity History */}
-        <div className="space-y-3 rounded-xl border border-slate-200/85 bg-white p-4 text-xs lg:col-span-2">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold text-slate-900">
-              History
-            </h3>
+        {/* Right column: Parts Cost & Activity History (collapsed by default on mobile during steps 1–4) */}
+        <div className="min-w-0 overflow-hidden rounded-2xl bg-white text-xs shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0 lg:col-span-2">
+          {/* Mobile tap-to-toggle header */}
+          <button
+            type="button"
+            onClick={() => setHistoryExpanded((prev) => !prev)}
+            aria-expanded={historyExpanded}
+            className="flex min-h-[48px] w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors active:bg-slate-50 lg:hidden"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="text-[13.5px] font-semibold text-slate-900">
+                History
+              </span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10.5px] font-medium tabular-nums text-slate-600">
+                {auditLogs.length}
+              </span>
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-slate-500">
+              {historyExpanded ? "Hide" : "Show"}
+              <ChevronDown
+                className={cn(
+                  "h-4 w-4 text-slate-400 transition-transform duration-200",
+                  historyExpanded && "rotate-180",
+                )}
+              />
+            </span>
+          </button>
+
+          {/* Desktop always-visible header */}
+          <div className="hidden items-center justify-between px-4 pt-4 pb-3 lg:flex">
+            <h3 className="text-xs font-semibold text-slate-900">History</h3>
             <Link
               href="/audit-log"
               className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-700 hover:underline"
@@ -444,60 +657,79 @@ export function TicketDetailView({
             </Link>
           </div>
 
-          {ticket.partUsages.length > 0 || feeAmount > 0 ? (
-            <div className="space-y-1.5 border-b pb-2.5">
-              {ticket.partUsages.length > 0 ? (
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-muted-foreground">
-                    Parts ({ticket.partUsages.length})
-                  </span>
-                  <span className="text-right font-medium text-zinc-900 tabular-nums">
-                    {partsTotalCost > 0
-                      ? formatCurrency(partsTotalCost)
-                      : `${ticket.partUsages.reduce((s, p) => s + p.quantity, 0)} used`}
-                  </span>
-                </div>
-              ) : null}
-              {feeAmount > 0 || partsTotalCost > 0 ? (
-                <div className="flex items-center justify-between font-medium">
-                  <span className="text-muted-foreground">Total Cost</span>
-                  <span className="tabular-nums text-slate-900">
-                    {formatCurrency(partsTotalCost + feeAmount)}
-                  </span>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          <div className="space-y-2">
-            {auditLogs.length === 0 ? (
-              <p className="text-[11px] text-slate-400">No logged events yet</p>
-            ) : (
-              <div className="space-y-2">
-                {auditLogs.map((log) => (
-                  <div
-                    key={log.id}
-                    className="rounded-lg border border-slate-100 bg-slate-50/75 p-2 text-[11px]"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-1 text-slate-500">
-                      <span className="font-semibold text-slate-800">
-                        {log.performedBy.name}
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-mono text-[10px] tabular-nums">
-                        <Clock className="h-2.5 w-2.5" />
-                        {formatDateTime(log.createdAt)}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-slate-700">{log.summary}</p>
-                    {log.reason ? (
-                      <p className="mt-0.5 text-[10.5px] text-rose-700">
-                        Reason: {log.reason}
-                      </p>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
+          <div
+            className={cn(
+              "space-y-3 border-t border-slate-200/70 px-3.5 pt-3 pb-3.5 lg:block lg:border-t-0 lg:px-4 lg:pt-0 lg:pb-4",
+              historyExpanded ? "block" : "hidden",
             )}
+          >
+            <div className="flex justify-end lg:hidden">
+              <Link
+                href="/audit-log"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0E7490] hover:underline"
+              >
+                Full Log
+                <ArrowUpRight className="h-3 w-3" />
+              </Link>
+            </div>
+
+            {ticket.partUsages.length > 0 || feeAmount > 0 ? (
+              <div className="space-y-1.5 border-b border-slate-200/70 pb-2.5">
+                {ticket.partUsages.length > 0 ? (
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-muted-foreground">
+                      Parts ({ticket.partUsages.length})
+                    </span>
+                    <span className="text-right font-medium text-zinc-900 tabular-nums">
+                      {partsTotalCost > 0
+                        ? formatCurrency(partsTotalCost)
+                        : `${ticket.partUsages.reduce((s, p) => s + p.quantity, 0)} used`}
+                    </span>
+                  </div>
+                ) : null}
+                {feeAmount > 0 || partsTotalCost > 0 ? (
+                  <div className="flex items-center justify-between font-medium">
+                    <span className="text-muted-foreground">Total Cost</span>
+                    <span className="tabular-nums text-slate-900">
+                      {formatCurrency(partsTotalCost + feeAmount)}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className="min-w-0 space-y-2">
+              {auditLogs.length === 0 ? (
+                <p className="text-[11px] text-slate-400">No logged events yet</p>
+              ) : (
+                <div className="min-w-0 space-y-2">
+                  {auditLogs.map((log) => (
+                    <div
+                      key={log.id}
+                      className="min-w-0 rounded-xl border border-slate-100 bg-slate-50/80 p-2.5 text-[11px] md:rounded-lg md:p-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-slate-500">
+                        <span className="min-w-0 truncate font-semibold text-slate-800">
+                          {log.performedBy.name}
+                        </span>
+                        <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] tabular-nums">
+                          <Clock className="h-2.5 w-2.5" />
+                          {formatDateTime(log.createdAt)}
+                        </span>
+                      </div>
+                      <p className="mt-1 break-words leading-relaxed text-slate-700 [overflow-wrap:anywhere]">
+                        {log.summary}
+                      </p>
+                      {log.reason ? (
+                        <p className="mt-0.5 break-words text-[10.5px] text-rose-700 [overflow-wrap:anywhere]">
+                          Reason: {log.reason}
+                        </p>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>

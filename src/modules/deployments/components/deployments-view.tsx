@@ -27,6 +27,11 @@ import {
   triggerDeliveryNotePrint,
 } from "@/components/shared/delivery-note-sheet";
 import { EmptyState } from "@/components/shared/empty-state";
+import {
+  MobileCardList,
+  MobileGroupHeader,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
 import { PageHeader } from "@/components/shared/page-palette";
 import { ResponsiveFilterTabs } from "@/components/shared/responsive-filter-tabs";
 import {
@@ -461,11 +466,30 @@ export function DeploymentsView({
         </span>
       );
     }
+    if (!canManageInventory) {
+      return (
+        <span
+          title="Manager or Admin access required"
+          className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-amber-700 ring-1 ring-inset ring-amber-600/20"
+        >
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+          <span>Unsigned</span>
+        </span>
+      );
+    }
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-amber-700 ring-1 ring-inset ring-amber-600/20">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          openDeliveryNote(d);
+        }}
+        title="Tap to confirm delivery & sign"
+        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-amber-700 ring-1 ring-inset ring-amber-600/20 transition-all hover:bg-amber-100/90 active:scale-95"
+      >
         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
         <span>Unsigned</span>
-      </span>
+      </button>
     );
   }
 
@@ -481,7 +505,7 @@ export function DeploymentsView({
             href={`/schools/${d.school.id}`}
             className="inline-flex items-center gap-0.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-sky-700"
           >
-            <span>View</span>
+            <span className="hidden md:inline">View</span>
             <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
           </Link>
         ) : (
@@ -490,7 +514,7 @@ export function DeploymentsView({
             onClick={() => openPrintDialog(d)}
             className="inline-flex items-center gap-0.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-sky-700"
           >
-            <span>{d.cancelledAt ? "Cancel Note" : "Note"}</span>
+            <span className="hidden md:inline">{d.cancelledAt ? "Cancel Note" : "Note"}</span>
             <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
           </button>
         )}
@@ -569,7 +593,7 @@ export function DeploymentsView({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5 md:space-y-4">
       <PageHeader
         title="Deployments"
         actions={
@@ -593,7 +617,8 @@ export function DeploymentsView({
                 )}
               >
                 <Plus className="h-3.5 w-3.5" />
-                New Deployment
+                <span className="md:hidden">New</span>
+                <span className="hidden md:inline">New Deployment</span>
               </Link>
             ) : (
               <Button
@@ -604,7 +629,8 @@ export function DeploymentsView({
                 className="h-8.5 rounded-lg px-3.5 text-xs font-medium shadow-xs"
               >
                 <Plus className="h-3.5 w-3.5" />
-                New Deployment
+                <span className="md:hidden">New</span>
+                <span className="hidden md:inline">New Deployment</span>
               </Button>
             )}
           </div>
@@ -612,74 +638,79 @@ export function DeploymentsView({
       />
 
       {/* Unified Overview Strip */}
-      <section className="grid grid-cols-2 divide-y divide-slate-200/75 overflow-hidden rounded-xl border border-slate-200/85 bg-white lg:grid-cols-4 lg:divide-x lg:divide-y-0">
-        <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <section className="grid grid-cols-2 divide-y divide-slate-200/55 overflow-hidden rounded-[14px] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.04] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0 lg:grid-cols-4 lg:divide-x lg:divide-y-0 lg:divide-slate-200/75">
+        <div className="flex items-center justify-between gap-2 px-3 py-2 md:gap-3 md:px-4 md:py-3">
           <div>
-            <p className="text-[11px] font-medium text-slate-500">Orders</p>
+            <p className="text-[10.5px] font-medium text-slate-500 md:text-[11px]">Orders</p>
             <div className="mt-0.5 flex items-baseline gap-1.5">
-              <span className="text-lg font-semibold tracking-tight tabular-nums text-slate-900">
+              <span className="text-[17px] leading-tight font-bold tracking-[-0.02em] tabular-nums text-slate-900 md:text-lg md:font-semibold md:tracking-tight">
                 {filtered.length}
               </span>
               {filtered.length !== deployments.length ? (
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[10.5px] text-slate-400 md:text-[11px]">
                   of {deployments.length}
                 </span>
               ) : null}
             </div>
           </div>
-          <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg bg-slate-100/80 text-slate-500">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100/80 text-slate-500 md:h-7.5 md:w-7.5">
             <Send className="h-3.5 w-3.5" />
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-l border-slate-200/75 px-4 py-3 lg:border-l-0">
+        <div className="flex items-center justify-between gap-2 border-l border-slate-200/55 px-3 py-2 md:gap-3 md:border-slate-200/75 md:px-4 md:py-3 lg:border-l-0">
           <div>
-            <p className="text-[11px] font-medium text-slate-500">Items Out</p>
+            <p className="text-[10.5px] font-medium text-slate-500 md:text-[11px]">
+              <span className="md:hidden">Out</span>
+              <span className="hidden md:inline">Items Out</span>
+            </p>
             <div className="mt-0.5 flex items-baseline gap-1.5">
-              <span className="text-lg font-semibold tracking-tight tabular-nums text-slate-900">
+              <span className="text-[17px] leading-tight font-bold tracking-[-0.02em] tabular-nums text-slate-900 md:text-lg md:font-semibold md:tracking-tight">
                 {totalUnits}
               </span>
               {totalScrapped > 0 ? (
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[10.5px] text-slate-400 md:text-[11px]">
                   +{totalScrapped} RMA
                 </span>
               ) : null}
             </div>
           </div>
-          <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600 md:h-7.5 md:w-7.5">
             <Boxes className="h-3.5 w-3.5" />
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-3 px-4 py-3">
+        <div className="flex items-center justify-between gap-2 px-3 py-2 md:gap-3 md:px-4 md:py-3">
           <div>
-            <p className="text-[11px] font-medium text-slate-500">
-              Total Value
+            <p className="text-[10.5px] font-medium text-slate-500 md:text-[11px]">
+              <span className="md:hidden">Value</span>
+              <span className="hidden md:inline">Total Value</span>
             </p>
-            <p className="mt-0.5 text-lg font-semibold tracking-tight tabular-nums text-slate-900">
+            <p className="mt-0.5 text-[17px] leading-tight font-bold tracking-[-0.02em] tabular-nums text-slate-900 md:text-lg md:font-semibold md:tracking-tight">
               {formatCurrency(totalValue)}
             </p>
           </div>
-          <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 md:h-7.5 md:w-7.5">
             <DollarSign className="h-3.5 w-3.5" />
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-l border-slate-200/75 px-4 py-3 lg:border-l-0">
+        <div className="flex items-center justify-between gap-2 border-l border-slate-200/55 px-3 py-2 md:gap-3 md:border-slate-200/75 md:px-4 md:py-3 lg:border-l-0">
           <div>
-            <p className="text-[11px] font-medium text-slate-500">
-              Awaiting Sign
+            <p className="text-[10.5px] font-medium text-slate-500 md:text-[11px]">
+              <span className="md:hidden">Unsigned</span>
+              <span className="hidden md:inline">Awaiting Sign</span>
             </p>
-            <div className="mt-0.5 flex items-baseline gap-1.5">
+            <div className="mt-0.5 flex items-baseline gap-1 md:gap-1.5">
               <span
                 className={cn(
-                  "text-lg font-semibold tracking-tight tabular-nums",
+                  "text-[17px] leading-tight font-bold tracking-[-0.02em] tabular-nums md:text-lg md:font-semibold md:tracking-tight",
                   unsignedCount > 0 ? "text-amber-600" : "text-emerald-600",
                 )}
               >
                 {unsignedCount}
               </span>
-              <span className="text-[11px] text-slate-400">
+              <span className="hidden text-[11px] text-slate-400 md:inline">
                 {returnedCount > 0
                   ? `${returnedCount} returned`
                   : activeTesting > 0
@@ -690,7 +721,7 @@ export function DeploymentsView({
           </div>
           <span
             className={cn(
-              "flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg",
+              "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg md:h-7.5 md:w-7.5",
               unsignedCount > 0
                 ? "bg-amber-50 text-amber-600"
                 : "bg-emerald-50 text-emerald-600",
@@ -702,9 +733,9 @@ export function DeploymentsView({
       </section>
 
       {/* Unified Table Workspace */}
-      <section className="overflow-hidden rounded-xl border border-slate-200/85 bg-white">
-        <div className="flex flex-col gap-2 border-b border-slate-100 px-3 py-2.5 sm:px-4">
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5">
+      <section className="overflow-hidden rounded-[14px] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.04] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0">
+        <div className="flex flex-col gap-1.5 border-b border-slate-200/60 px-2.5 py-2 sm:px-4 sm:py-2.5">
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5">
             <ResponsiveFilterTabs
               value={typeFilter}
               onValueChange={setTypeFilter}
@@ -723,8 +754,8 @@ export function DeploymentsView({
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search order, recipient, school..."
-                className="h-8 w-full rounded-lg border-slate-200/80 bg-slate-50/70 pr-7 pl-8 text-xs placeholder:text-slate-400 focus-visible:bg-white"
+                placeholder="Search orders…"
+                className="h-9 w-full rounded-[10px] border-0 bg-[#767680]/[0.08] pr-7 pl-8 text-xs placeholder:text-[#526071] focus-visible:bg-white md:h-8 md:rounded-lg md:border md:border-slate-200/80 md:bg-slate-50/70"
               />
               {query ? (
                 <button
@@ -780,6 +811,147 @@ export function DeploymentsView({
           </div>
         ) : (
           <>
+            <MobileCardList>
+              {groupedByYear.map((group) => {
+                const isCollapsed = Boolean(collapsedYears[group.key]);
+                const gUnits = group.items.reduce(
+                  (sum, d) =>
+                    sum +
+                    (d.activeUnitsOut ??
+                      (d._count.components || d.stationCount)),
+                  0,
+                );
+                const gValue = group.items.reduce(
+                  (sum, d) =>
+                    sum +
+                    (d.cancelledAt && typeFilter !== "CANCELLED"
+                      ? 0
+                      : d.totalAmount
+                        ? Number(d.totalAmount)
+                        : 0),
+                  0,
+                );
+
+                return (
+                  <Fragment key={`m-${group.key}`}>
+                    <MobileGroupHeader
+                      label={group.label}
+                      count={group.items.length}
+                      collapsed={isCollapsed}
+                      onToggle={() => toggleYearCollapse(group.key)}
+                      summary={
+                        <>
+                          <span className="font-medium text-slate-700">
+                            {gUnits} {gUnits === 1 ? "item" : "items"}
+                          </span>
+                          <span className="font-semibold text-emerald-700">
+                            {formatCurrency(gValue)}
+                          </span>
+                        </>
+                      }
+                    />
+                    {isCollapsed
+                      ? null
+                      : group.items.map((d) => {
+                          const warrantyEnd = calculateWarrantyEnd(
+                            new Date(d.handoverDate),
+                            d.warrantyMonths,
+                          );
+                          const summary = formatWarrantySummary(warrantyEnd);
+                          const qty =
+                            d.activeUnitsOut ??
+                            (d._count.components || d.stationCount);
+                          const recipient =
+                            d.recipientName ?? d.funder?.name ?? "—";
+                          const destinationPrimary = d.school
+                            ? d.school.name
+                            : (d.labLocation?.name ?? "External");
+                          const canReturn =
+                            !d.returnedAt &&
+                            !d.cancelledAt &&
+                            d.allocationType !== "SCHOOL" &&
+                            qty > 0;
+                          const canCancel =
+                            !d.handoverSignedBy &&
+                            !d.returnedAt &&
+                            !d.cancelledAt;
+
+                          return (
+                            <MobileRecordCard
+                              key={`m-${d.id}`}
+                              muted={Boolean(d.cancelledAt)}
+                              onClick={() => {
+                                if (d.school) {
+                                  router.push(`/schools/${d.school.id}`);
+                                } else {
+                                  openPrintDialog(d);
+                                }
+                              }}
+                            >
+                              <div className="flex items-start justify-between gap-2.5">
+                                <div className="min-w-0">
+                                  <p className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-slate-900">
+                                    {destinationPrimary}
+                                  </p>
+                                  <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                                    <span className="font-mono font-medium text-[#185e74]">
+                                      {d.deploymentNo}
+                                    </span>
+                                    {" · "}
+                                    {recipient}
+                                    {" · "}
+                                    <span className="tabular-nums">
+                                      {formatDate(d.handoverDate)}
+                                    </span>
+                                  </p>
+                                </div>
+                                <div className="shrink-0 pt-0.5">
+                                  {renderDeliveryStatusCell(d)}
+                                </div>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 pt-0.5">
+                                <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[10.5px]">
+                                  <span
+                                    className={cn(
+                                      "font-semibold tabular-nums",
+                                      d.cancelledAt
+                                        ? "text-slate-400 line-through"
+                                        : "text-slate-900",
+                                    )}
+                                  >
+                                    {d.totalAmount
+                                      ? formatCurrency(d.totalAmount)
+                                      : "—"}
+                                  </span>
+                                  <span className="text-slate-400 tabular-nums">
+                                    · {qty} {qty === 1 ? "pc" : "pcs"}
+                                  </span>
+                                  {renderWarrantyCell(d, summary)}
+                                </div>
+                                <div
+                                  className="flex shrink-0 items-center gap-1"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {d.handoverProofImage ? (
+                                    <ProofPhotoViewerButton
+                                      src={d.handoverProofImage}
+                                      deploymentNo={d.deploymentNo}
+                                      signedBy={d.handoverSignedBy}
+                                      compact
+                                    />
+                                  ) : null}
+                                  {renderRowActions(d, canReturn, canCancel)}
+                                </div>
+                              </div>
+                            </MobileRecordCard>
+                          );
+                        })}
+                  </Fragment>
+                );
+              })}
+            </MobileCardList>
+
+            <div className="hidden md:block">
             <Table className="w-full min-w-[1100px] 2xl:min-w-0 2xl:table-fixed [&_td]:px-2.5 2xl:[&_td]:px-3 [&_td:first-child]:pl-4 2xl:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 2xl:[&_td:last-child]:pr-5 [&_th]:px-2.5 2xl:[&_th]:px-3 [&_th:first-child]:pl-4 2xl:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 2xl:[&_th:last-child]:pr-5">
                 <TableHeader className="bg-slate-50/90 [&_tr]:border-b [&_tr]:border-slate-200/75">
                   <TableRow className="h-8.5 bg-transparent">
@@ -1093,6 +1265,7 @@ export function DeploymentsView({
                   })}
                 </TableBody>
               </Table>
+            </div>
 
             {/* Subtle Dribbble-style table summary footer */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/50 px-4 py-2 text-[11px] text-slate-500">
@@ -1127,7 +1300,7 @@ export function DeploymentsView({
           if (!v) setSlipDeployment(null);
         }}
       >
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl print:max-h-none print:max-w-none print:overflow-visible">
+        <DialogContent mobileFullScreen className="overflow-y-auto sm:max-h-[92vh] sm:max-w-5xl print:max-h-none print:max-w-none print:overflow-visible">
           <DialogHeader className="print:hidden">
             <DialogTitle className="flex flex-wrap items-center justify-between gap-2 pr-8 text-sm">
               <span>Delivery Note · {slipDeployment?.deploymentNo}</span>
@@ -1238,7 +1411,7 @@ export function DeploymentsView({
           if (!v) setCancelSlipDeployment(null);
         }}
       >
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl print:max-h-none print:max-w-none print:overflow-visible">
+        <DialogContent mobileFullScreen className="overflow-y-auto sm:max-h-[92vh] sm:max-w-5xl print:max-h-none print:max-w-none print:overflow-visible">
           <DialogHeader className="print:hidden">
             <DialogTitle className="flex flex-wrap items-center justify-between gap-2 pr-8 text-sm">
               <span>

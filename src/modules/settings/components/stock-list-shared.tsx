@@ -6,6 +6,12 @@ import { toast } from "sonner";
 import { useStaffRole } from "@/components/layout/staff-role-provider";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  MobileCardActions,
+  MobileCardList,
+  MobileCardMeta,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
+import {
   gridTableClassName,
   TableSection,
   rowActionClassName,
@@ -285,7 +291,113 @@ export function LookupTabPanel({
             />
           </div>
         ) : (
-          <Table compact className={gridTableClassName}>
+          <>
+            <MobileCardList>
+              {filteredRows.map((row) => {
+                const isEditing = editingId === row.id;
+                return (
+                  <MobileRecordCard key={`m-lkp-${row.id}`}>
+                    {isEditing ? (
+                      <div className="flex items-center gap-2">
+                        <Input
+                          autoFocus
+                          value={editingLabel}
+                          onChange={(e) => setEditingLabel(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleSaveEdit(row.id);
+                            } else if (e.key === "Escape") {
+                              setEditingId(null);
+                            }
+                          }}
+                          className="flex-1"
+                        />
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="outline"
+                          disabled={pending || !editingLabel.trim()}
+                          onClick={() => handleSaveEdit(row.id)}
+                          aria-label="Save name"
+                        >
+                          <Check className="h-4 w-4 text-emerald-600" />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => setEditingId(null)}
+                          aria-label="Cancel edit"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <p className="truncate text-[13px] font-semibold text-slate-900">
+                              {row.label}
+                            </p>
+                            {row.isCore ? (
+                              <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+                                Core
+                              </span>
+                            ) : null}
+                          </div>
+                          <span className="shrink-0 font-mono text-xs text-slate-600 tabular-nums">
+                            {row.usedCount} used
+                          </span>
+                        </div>
+                        <MobileCardMeta>
+                          <span>{usageColumnLabel}</span>
+                        </MobileCardMeta>
+                        <MobileCardActions>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={pending || !canManageInventory}
+                            onClick={() => {
+                              setEditingId(row.id);
+                              setEditingLabel(row.label);
+                            }}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Edit
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                            disabled={
+                              pending || !canManageInventory || !row.canDelete
+                            }
+                            onClick={() => {
+                              if (!row.canDelete) return;
+                              if (
+                                window.confirm(
+                                  `Delete "${row.label}"? This cannot be undone.`,
+                                )
+                              ) {
+                                handleDelete(row);
+                              }
+                            }}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete
+                          </Button>
+                        </MobileCardActions>
+                      </>
+                    )}
+                  </MobileRecordCard>
+                );
+              })}
+            </MobileCardList>
+            <div className="hidden md:block">
+            <Table compact className={gridTableClassName}>
                 <TableHeader>
                   <TableRow className="h-8.5 bg-transparent">
                     <TableHead className="w-[55%]">Name</TableHead>
@@ -411,6 +523,8 @@ export function LookupTabPanel({
                   })}
                 </TableBody>
               </Table>
+            </div>
+          </>
         )}
       </TableSection>
 

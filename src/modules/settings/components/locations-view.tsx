@@ -17,6 +17,10 @@ import {
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  MobileCardList,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
+import {
   gridTableClassName,
   PageHeader,
   TableSection,
@@ -283,20 +287,39 @@ export function LocationsView({
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4">
+    <div className="mx-auto w-full max-w-7xl space-y-2.5 md:space-y-4">
       <PageHeader
         title="Locations"
         actions={
-          <Link
-            href="/schools"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50"
-            )}
-          >
-            <School className="h-3.5 w-3.5" />
-            Go to Schools
-          </Link>
+          <>
+            {activeTab === "locations" ? (
+              <Button
+                type="button"
+                size="sm"
+                className="h-8.5 gap-1 rounded-xl px-3 text-[12px] font-medium shadow-xs md:hidden"
+                disabled={!canManageInventory}
+                title={
+                  !canManageInventory
+                    ? "Admin or Warehouse role required"
+                    : undefined
+                }
+                onClick={openNewLocationDialog}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Location
+              </Button>
+            ) : null}
+            <Link
+              href="/schools"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "hidden h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50 md:inline-flex"
+              )}
+            >
+              <School className="h-3.5 w-3.5" />
+              Go to Schools
+            </Link>
+          </>
         }
       />
 
@@ -329,11 +352,11 @@ export function LocationsView({
           <TableSection
             commandBar={
               <>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                   <Button
                     type="button"
                     size="sm"
-                    className="h-9 px-4 text-[13px]"
+                    className="hidden h-9 px-4 text-[13px] md:inline-flex"
                     disabled={!canManageInventory}
                     title={
                       !canManageInventory
@@ -345,7 +368,7 @@ export function LocationsView({
                     <Plus className="h-4 w-4" />
                     New Location
                   </Button>
-                  <div className="relative min-w-[200px] sm:w-64">
+                  <div className="relative w-full sm:w-64">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                     <Input
                       value={query}
@@ -369,7 +392,77 @@ export function LocationsView({
                 <EmptyState icon={MapPin} title="No matching locations" />
               </div>
             ) : (
-              <Table compact className={gridTableClassName}>
+              <>
+                <MobileCardList>
+                  {filteredLocations.map((loc) => (
+                    <MobileRecordCard key={`m-loc-${loc.id}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            {loc.school ? (
+                              <Link
+                                href={`/schools/${loc.school.id}`}
+                                className="truncate text-[13px] font-semibold text-sky-700 hover:underline"
+                              >
+                                {loc.school.name}
+                              </Link>
+                            ) : (
+                              <p className="truncate text-[13px] font-semibold text-slate-900">
+                                {loc.name}
+                              </p>
+                            )}
+                            <StatusBadge
+                              value={loc.type}
+                              label={loc.typeLabel || typeLabelByCode.get(loc.type)}
+                              className="shrink-0"
+                            />
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-2 text-[10.5px] text-slate-500">
+                            {loc.school ? (
+                              <span className="truncate">{loc.name}</span>
+                            ) : null}
+                            <span className="font-mono font-semibold text-slate-700 tabular-nums">
+                              {loc.stockQuantity} in stock
+                            </span>
+                            {loc.mapUrl ? (
+                              <a
+                                href={loc.mapUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-0.5 font-medium text-emerald-700"
+                              >
+                                <MapPin className="h-2.5 w-2.5" />
+                                Map
+                              </a>
+                            ) : null}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            aria-label={`Edit ${loc.name}`}
+                            disabled={pending || !canManageInventory}
+                            onClick={() => openEditLocationDialog(loc)}
+                            className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-600 transition-colors active:bg-slate-100 disabled:opacity-40"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Delete ${loc.name}`}
+                            disabled={pending || !canManageInventory}
+                            onClick={() => setDeletingLocation(loc)}
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-rose-500 transition-colors active:bg-rose-50 disabled:opacity-40"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </MobileRecordCard>
+                  ))}
+                </MobileCardList>
+                <div className="hidden md:block">
+                <Table compact className={gridTableClassName}>
                     <TableHeader>
                       <TableRow className="h-8.5 bg-transparent">
                         <SortableTableHead
@@ -529,6 +622,8 @@ export function LocationsView({
                       ))}
                     </TableBody>
                   </Table>
+                </div>
+              </>
             )}
           </TableSection>
         </TabsContent>

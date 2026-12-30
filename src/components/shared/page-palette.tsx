@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronLeft } from "lucide-react";
 import { InlineCopyIcon } from "@/components/shared/copy-button";
 import { SpecTagsPopover } from "@/components/shared/spec-tags-popover";
 import { buttonVariants } from "@/components/ui/button";
@@ -28,13 +28,13 @@ export function filterPillClassName(active: boolean): string {
 
 /** Clean segmented tab track container for plain-text filter tabs. */
 export const filterTabTrackClassName =
-  "inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-100/85 p-1";
+  "inline-flex flex-wrap items-center gap-0.5 rounded-[10px] bg-[#767680]/[0.12] p-[2px] sm:gap-1 sm:rounded-xl sm:border sm:border-slate-200/80 sm:bg-slate-100/85 sm:p-1";
 
 /** Segmented tab item inside `filterTabTrackClassName` (plain text, crisp active state). */
 export function filterTabClassName(active: boolean): string {
   return active
-    ? "inline-flex h-7 items-center justify-center rounded-lg bg-white px-3 text-xs font-semibold text-sky-700 shadow-xs ring-1 ring-slate-200/70 whitespace-nowrap transition-all"
-    : "inline-flex h-7 items-center justify-center rounded-lg px-3 text-xs font-medium text-slate-600 transition-colors hover:bg-white/60 hover:text-slate-900 whitespace-nowrap";
+    ? "inline-flex h-7 items-center justify-center rounded-[8px] bg-white px-3 text-xs font-semibold text-slate-900 shadow-[0_1px_3px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.06)] whitespace-nowrap transition-all duration-150 select-none sm:rounded-lg sm:text-sky-700 sm:shadow-xs sm:ring-1 sm:ring-slate-200/70"
+    : "inline-flex h-7 items-center justify-center rounded-[8px] px-3 text-xs font-medium text-slate-600 whitespace-nowrap transition-all duration-150 select-none active:opacity-60 hover:bg-white/60 hover:text-slate-900 sm:rounded-lg";
 }
 
 /** Shared compact monospace text + inline copy icon for serials, SKUs, and order codes. */
@@ -176,6 +176,8 @@ interface PageHeaderProps {
   subtitle?: ReactNode;
   badge?: ReactNode;
   backHref?: string;
+  /** When true, only renders the circular `<` back button on mobile (desktop uses its own outer Back link). */
+  mobileBackOnly?: boolean;
   actions?: ReactNode;
   monoTitle?: boolean;
   className?: string;
@@ -187,6 +189,7 @@ export function PageHeader({
   subtitle,
   badge,
   backHref,
+  mobileBackOnly = false,
   actions,
   monoTitle = false,
   className,
@@ -194,45 +197,58 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-3",
+        "flex items-center justify-between gap-2 md:flex-wrap md:gap-3",
         className,
       )}
     >
-      <div className="flex min-w-0 flex-col items-start">
-        {backHref ? (
+      <div className="flex min-w-0 flex-1 flex-col items-start">
+        {backHref && !mobileBackOnly ? (
           <Link
             href={backHref}
             className={cn(
               buttonVariants({ variant: "ghost", size: "sm" }),
-              "mb-1.5 -ml-2 text-slate-600",
+              "mb-1.5 -ml-2 hidden text-slate-600 md:inline-flex",
             )}
           >
             <ArrowLeft className="h-4 w-4" />
             Back
           </Link>
         ) : null}
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2
-              className={cn(
-                "truncate text-lg font-semibold tracking-tight text-slate-900 sm:text-xl",
-                monoTitle && "font-mono",
-              )}
+        <div className="flex w-full min-w-0 max-w-full items-center gap-2.5 md:block">
+          {backHref ? (
+            <Link
+              href={backHref}
+              aria-label="Back"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/[0.06] bg-white text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 select-none active:scale-95 active:bg-slate-100 md:hidden"
             >
-              {title}
-            </h2>
-            {badge}
-          </div>
-          {subtitle ? (
-            <p className="mt-0.5 truncate text-[13px] text-slate-500">
-              {subtitle}
-            </p>
+              <ChevronLeft className="h-5 w-5 -ml-0.5" strokeWidth={2.2} />
+            </Link>
           ) : null}
+          <div className="min-w-0 max-w-full flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2
+                className={cn(
+                  "truncate text-[17px] font-semibold tracking-[0.02em] text-slate-900 uppercase sm:text-xl",
+                  monoTitle && "font-mono",
+                )}
+              >
+                {title}
+              </h2>
+              {badge}
+            </div>
+            {subtitle ? (
+              <p className="mt-0.5 truncate text-[12.5px] text-slate-500 md:text-[13px]">
+                {subtitle}
+              </p>
+            ) : null}
+          </div>
         </div>
       </div>
 
       {actions ? (
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <div className="flex shrink-0 items-center gap-1.5 md:flex-wrap md:gap-2">
+          {actions}
+        </div>
       ) : null}
     </div>
   );
@@ -267,6 +283,7 @@ export function PageToolbar({ left, right, className }: PageToolbarProps) {
 
 export interface OverviewStripItem {
   label: string;
+  mobileLabel?: string;
   value: ReactNode;
   sublabel?: ReactNode;
   icon: ReactNode;
@@ -296,7 +313,7 @@ export function OverviewStrip({
   return (
     <section
       className={cn(
-        "grid grid-cols-2 divide-y divide-slate-200/75 overflow-hidden rounded-xl border border-slate-200/85 bg-white lg:divide-x lg:divide-y-0",
+        "grid grid-cols-2 divide-y divide-slate-200/55 overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0 lg:divide-x lg:divide-y-0 lg:divide-slate-200/75",
         columns === 4 && "lg:grid-cols-4",
         columns === 3 && "lg:grid-cols-3",
         columns === 2 && "lg:grid-cols-2",
@@ -310,20 +327,27 @@ export function OverviewStrip({
         const inner = (
           <>
             <div className="min-w-0">
-              <p className="truncate text-[11px] font-medium text-slate-500">
-                {item.label}
+              <p className="truncate text-[10.5px] font-medium text-slate-500 md:text-[11px]">
+                {item.mobileLabel ? (
+                  <>
+                    <span className="md:hidden">{item.mobileLabel}</span>
+                    <span className="hidden md:inline">{item.label}</span>
+                  </>
+                ) : (
+                  item.label
+                )}
               </p>
-              <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5">
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-1 md:gap-1.5">
                 <span
                   className={cn(
-                    "text-base font-semibold tracking-tight tabular-nums sm:text-lg",
+                    "text-[17px] leading-tight font-bold tracking-[-0.025em] tabular-nums md:text-lg md:font-semibold md:tracking-tight",
                     item.alert ? "text-rose-600" : "text-slate-900",
                   )}
                 >
                   {item.value}
                 </span>
                 {item.sublabel ? (
-                  <span className="text-[10.5px] text-slate-400 sm:text-[11px]">
+                  <span className="text-[10px] text-slate-400 md:text-[11px]">
                     {item.sublabel}
                   </span>
                 ) : null}
@@ -341,9 +365,10 @@ export function OverviewStrip({
         );
 
         const cellClass = cn(
-          "flex items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3",
-          idx % 2 === 1 && "border-l border-slate-200/75 lg:border-l-0",
-          item.href && "transition-colors hover:bg-slate-50/70",
+          "flex items-center justify-between gap-1.5 px-2.5 py-2 sm:gap-3 sm:px-4 sm:py-3",
+          items.length === 3 && idx === 2 && "col-span-2 lg:col-span-1",
+          idx % 2 === 1 && "border-l border-slate-200/60 lg:border-l-0",
+          item.href && "transition-colors active:bg-slate-50 hover:bg-slate-50/70",
         );
 
         return item.href ? (
@@ -391,18 +416,18 @@ export function TableSection({
   return (
     <section
       className={cn(
-        "min-w-0 overflow-hidden rounded-xl border border-slate-200/85 bg-white",
+        "min-w-0 overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0",
         className,
       )}
     >
       {commandBar ? (
-        <div className="flex flex-col gap-2 border-b border-slate-100 px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5 sm:px-4">
+        <div className="flex flex-col gap-1.5 border-b border-slate-200/60 px-2.5 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5 sm:border-slate-100 sm:px-4 sm:py-2.5">
           {commandBar}
         </div>
       ) : null}
 
       {filterBar ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/45 px-3 py-2.5 sm:gap-2.5 sm:px-4">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-200/60 bg-slate-50/45 px-2.5 py-1.5 sm:gap-2.5 sm:border-slate-100 sm:px-4 sm:py-2.5">
           {filterBar}
         </div>
       ) : null}
@@ -465,12 +490,12 @@ export function SurfaceSection({
   return (
     <section
       className={cn(
-        "min-w-0 overflow-hidden rounded-xl border border-slate-200/85 bg-white",
+        "min-w-0 overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:rounded-xl md:border md:border-slate-200/85 md:shadow-none md:ring-0",
         className,
       )}
     >
       {showHeader ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 px-3.5 py-2 sm:border-slate-100 sm:px-4 sm:py-2.5">
           <div className="flex items-center gap-2">
             {icon ? <span className="text-slate-400">{icon}</span> : null}
             {title ? (

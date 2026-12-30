@@ -71,18 +71,56 @@ export function TablePagination({
   const pageTokens = buildPageTokens(page, totalPages);
 
   return (
-    <div className="flex flex-col gap-2.5 border-t border-slate-200/75 bg-slate-50/40 px-3 py-2.5 text-xs text-slate-500 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4 xl:px-5">
-      <span className="tabular-nums">
-        Showing{" "}
-        <strong className="font-semibold text-slate-800">
-          {start}–{end}
-        </strong>{" "}
-        of <strong className="font-semibold text-slate-800">{total}</strong>{" "}
-        {unitLabel}
-      </span>
+    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-t border-slate-200/75 bg-slate-50/40 px-2.5 py-2 text-[11px] text-slate-500 sm:px-4 sm:py-2.5 sm:text-xs xl:px-5">
+      <div className="flex items-center gap-1.5">
+        <span className="tabular-nums sm:hidden">
+          <strong className="font-semibold text-slate-800">
+            {start}–{end}
+          </strong>
+          /{total}
+        </span>
+        <span className="hidden tabular-nums sm:inline">
+          Showing{" "}
+          <strong className="font-semibold text-slate-800">
+            {start}–{end}
+          </strong>{" "}
+          of <strong className="font-semibold text-slate-800">{total}</strong>{" "}
+          {unitLabel}
+        </span>
 
-      <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end sm:gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:hidden">
+          <Select
+            value={String(pageSize)}
+            onValueChange={(next) => {
+              if (next !== null) onPageSizeChange(Number(next));
+            }}
+          >
+            <SelectTrigger
+              aria-label="Rows per page"
+              size="sm"
+              className="!h-6.5 w-[50px] gap-0.5 rounded-md border-slate-200/85 bg-white !py-0 !pr-1 !pl-1.5 !text-[11px] font-medium text-slate-700 shadow-none [&_svg]:size-3"
+            >
+              <SelectValue>
+                {pageSize === 0 ? "All" : String(pageSize)}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent align="start" className="min-w-[76px]">
+              {pageSizeOptions.map((size) => (
+                <SelectItem
+                  key={size}
+                  value={String(size)}
+                  className="text-xs tabular-nums"
+                >
+                  {size === 0 ? "All" : size}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-end gap-2 sm:gap-3">
+        <div className="hidden items-center gap-2 sm:flex">
           <span className="whitespace-nowrap text-slate-500">Rows</span>
           <Select
             value={String(pageSize)}

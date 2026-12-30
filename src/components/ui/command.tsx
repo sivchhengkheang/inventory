@@ -54,8 +54,9 @@ function CommandDialog({
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <DialogContent
+        showMobileGrabber={false}
         className={cn(
-          "top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0",
+          "inset-x-0 top-0 bottom-auto rounded-t-none rounded-b-[20px]! overflow-hidden p-0 pt-[env(safe-area-inset-top)] data-open:slide-in-from-top-6 data-closed:slide-out-to-top-6 sm:inset-auto sm:top-1/3 sm:left-1/2 sm:-translate-x-1/2 sm:translate-y-0 sm:rounded-xl! sm:pt-0",
           className
         )}
         showCloseButton={showCloseButton}
@@ -79,7 +80,7 @@ function CommandInput({
         <CommandPrimitive.Input
           data-slot="command-input"
           className={cn(
-            "w-full text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50",
+            "w-full text-base outline-hidden disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
             className
           )}
           {...props}

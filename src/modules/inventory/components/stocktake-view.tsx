@@ -14,6 +14,11 @@ import {
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  MobileCardList,
+  MobileCardMeta,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
+import {
   gridTableClassName,
   OverviewStrip,
   PageHeader,
@@ -424,12 +429,12 @@ export function StocktakeView({
         title="Step 2: Count Bulk Items"
         count={bulkItems.length}
         actions={
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-xs text-slate-700 md:min-h-0 md:gap-2">
             <input
               type="checkbox"
               checked={applyAdjustments}
               onChange={(e) => setApplyAdjustments(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-slate-300 accent-sky-600"
+              className="h-5 w-5 rounded border-slate-300 accent-sky-600 md:h-3.5 md:w-3.5"
             />
             Update bulk counts if different
           </label>
@@ -443,7 +448,74 @@ export function StocktakeView({
             />
           </div>
         ) : (
-          <Table compact className={gridTableClassName}>
+          <>
+            <MobileCardList>
+              {bulkItems.map((item) => {
+                const expected = expectedQtyFor(item);
+                const rawVal = countedMap[item.id];
+                const { countedQty, valid } = parseBulkCount(item);
+                const variance = valid ? countedQty - expected : null;
+                return (
+                  <MobileRecordCard key={`m-b-${item.id}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-[13px] font-medium text-slate-900">
+                          {item.name}
+                        </p>
+                        <p className="text-[11px] text-slate-500 tabular-nums">
+                          System: <span className="font-mono">{expected}</span>
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          "shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums",
+                          !valid
+                            ? "bg-rose-50 text-rose-700"
+                            : variance === 0
+                              ? "bg-slate-100 text-slate-500"
+                              : (variance ?? 0) > 0
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-rose-50 text-rose-700",
+                        )}
+                      >
+                        {!valid
+                          ? "Invalid"
+                          : (variance ?? 0) > 0
+                            ? `+${variance}`
+                            : variance}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 pt-1">
+                      <Label
+                        htmlFor={`m-count-${item.id}`}
+                        className="shrink-0 text-xs text-slate-600"
+                      >
+                        Real Count
+                      </Label>
+                      <Input
+                        id={`m-count-${item.id}`}
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={rawVal ?? String(expected)}
+                        onChange={(e) =>
+                          setCountedMap((prev) => ({
+                            ...prev,
+                            [item.id]: e.target.value,
+                          }))
+                        }
+                        className={cn(
+                          "h-11 w-28 font-mono tabular-nums",
+                          !valid && "border-rose-300 bg-rose-50/40",
+                        )}
+                      />
+                    </div>
+                  </MobileRecordCard>
+                );
+              })}
+            </MobileCardList>
+            <div className="hidden md:block">
+            <Table compact className={gridTableClassName}>
             <TableHeader>
               <TableRow className="h-8.5 bg-transparent">
                 <TableHead className="w-[42%]">Item Name</TableHead>
@@ -507,10 +579,57 @@ export function StocktakeView({
               })}
             </TableBody>
           </Table>
+            </div>
+          </>
         )}
       </TableSection>
 
       <TableSection title="Past Counts">
+        <MobileCardList>
+          {recentSessions.length === 0 ? (
+            <p className="px-4 py-8 text-center text-xs text-muted-foreground">
+              No physical stocktake sessions recorded yet
+            </p>
+          ) : (
+            recentSessions.map((s) => {
+              const variances = s.entries.filter((e) => e.variance !== 0).length;
+              return (
+                <MobileRecordCard key={`m-s-${s.id}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-semibold text-slate-900">
+                        {s.location.name}
+                      </p>
+                      <p className="text-[11px] text-slate-500 tabular-nums">
+                        {formatDateTime(s.completedAt)}
+                      </p>
+                    </div>
+                    {variances === 0 ? (
+                      <StatusBadge value="MATCHED" label="Matched" tone="green" className="shrink-0" />
+                    ) : (
+                      <StatusBadge
+                        value="VARIANCE"
+                        label={`${variances} variance(s)`}
+                        tone="amber"
+                        className="shrink-0"
+                      />
+                    )}
+                  </div>
+                  <MobileCardMeta>
+                    <span>{s.createdBy.name}</span>
+                    <span className="font-mono tabular-nums">
+                      {s.entries.length} checked
+                    </span>
+                    {s.notes ? (
+                      <span className="truncate text-slate-400">{s.notes}</span>
+                    ) : null}
+                  </MobileCardMeta>
+                </MobileRecordCard>
+              );
+            })
+          )}
+        </MobileCardList>
+        <div className="hidden md:block">
         <Table compact className={gridTableClassName}>
           <TableHeader>
             <TableRow className="h-8.5 bg-transparent">
@@ -565,6 +684,7 @@ export function StocktakeView({
             )}
           </TableBody>
         </Table>
+        </div>
       </TableSection>
     </div>
   );

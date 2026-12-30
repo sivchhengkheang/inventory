@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, ChevronDown, LayoutGrid, Plus, Search, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useLayoutStyle } from "@/components/layout/layout-style-provider";
+import { InstallAppCard } from "@/components/pwa/install-app-card";
 import {
   CodePill,
   gridTableClassName,
@@ -156,6 +157,8 @@ export function AppearanceView() {
           </Button>
         }
       />
+
+      <InstallAppCard />
 
       <SurfaceSection
         title="Theme Presets"

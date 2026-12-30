@@ -286,7 +286,7 @@ export function InspectTicketActionPanel({
         />
       </div>
 
-      <div className="flex items-center justify-between gap-2 pt-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <ServiceDraftIndicator
           savedAt={draftSavedAt}
           onClear={handleClearDraft}
@@ -295,7 +295,7 @@ export function InspectTicketActionPanel({
         <Button
           type="submit"
           size="sm"
-          className="h-8 px-4 text-xs"
+          className="h-10 w-full rounded-xl px-4 text-[13px] font-semibold sm:h-8 sm:w-auto sm:rounded-lg sm:text-xs sm:font-medium"
           disabled={pending || !decision || notes.trim().length < 2}
         >
           {pending ? "Saving..." : "Save & Move to Notify →"}
@@ -513,7 +513,7 @@ export function NotifyTicketActionPanel({
         <Button
           type="submit"
           size="sm"
-          className="h-8 px-4 text-xs"
+          className="h-10 w-full rounded-xl px-4 text-[13px] font-semibold sm:h-8 sm:w-auto sm:rounded-lg sm:text-xs sm:font-medium"
           disabled={pending}
         >
           {pending ? "Saving..." : submitLabel}
@@ -766,12 +766,12 @@ function UnrepairableOutcomeFields({
             disabled={pending}
           />
           {showRestoreParts && ticket.partUsages.length > 0 ? (
-            <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-700">
+            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-xs text-slate-700 md:min-h-0 md:gap-1.5 md:text-[11px]">
               <input
                 type="checkbox"
                 checked={restoreParts}
                 onChange={(e) => setRestoreParts(e.target.checked)}
-                className="h-3.5 w-3.5 rounded accent-slate-900"
+                className="h-5 w-5 rounded accent-slate-900 md:h-3.5 md:w-3.5"
               />
               <span>
                 Return {ticket.partUsages.length} used part(s) back to stock
@@ -1549,7 +1549,7 @@ export function ReplaceTicketActionPanel({
             <Button
               type="submit"
               size="sm"
-              className="h-8 text-xs"
+              className="h-10 w-full rounded-xl px-4 text-[13px] font-semibold sm:h-8 sm:w-auto sm:rounded-lg sm:text-xs sm:font-medium"
               disabled={pending || !newComponentId || !handoverReady}
             >
               {pending ? "Saving..." : "Give New Unit & Close →"}
@@ -1828,7 +1828,7 @@ export function ServiceSlipDialog({
   if (!ticket) return null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-[720px]">
+      <DialogContent mobileFullScreen className="overflow-y-auto sm:max-h-[92vh] sm:max-w-[720px]">
         <DialogHeader className="flex-row items-center justify-between gap-3 space-y-0 pr-8">
           <DialogTitle className="text-sm font-semibold">
             Service Slip · {ticket.ticketNo}
@@ -1932,12 +1932,12 @@ export function CancelTicketDialog({
               className="h-9 text-xs"
             />
           </div>
-          <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-rose-200/80 bg-rose-50/50 p-2.5 text-[11.5px] text-rose-900">
+          <label className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border border-rose-200/80 bg-rose-50/50 p-3 text-xs text-rose-900 md:min-h-0 md:gap-2 md:p-2.5 md:text-[11.5px]">
             <input
               type="checkbox"
               checked={confirmed}
               onChange={(e) => setConfirmed(e.target.checked)}
-              className="mt-0.5 h-3.5 w-3.5 accent-rose-600"
+              className="mt-0.5 h-5 w-5 shrink-0 accent-rose-600 md:h-3.5 md:w-3.5"
             />
             <span>
               I confirm cancelling {ticket.ticketNo} and returning this unit to{" "}

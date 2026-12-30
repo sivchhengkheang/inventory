@@ -22,6 +22,7 @@ interface StyledSelectProps {
   disabled?: boolean;
   className?: string;
   name?: string;
+  compact?: boolean;
 }
 
 export function StyledSelect({
@@ -32,6 +33,7 @@ export function StyledSelect({
   disabled,
   className,
   name,
+  compact = false,
 }: StyledSelectProps) {
   const selected = options.find((opt) => opt.value === value);
 
@@ -44,18 +46,30 @@ export function StyledSelect({
         disabled={disabled}
       >
         <SelectTrigger
+          size={compact ? "sm" : "default"}
           className={cn(
-            "clay-inset h-9 w-full rounded-xl border-white/75 text-xs",
+            compact
+              ? "!h-7 w-auto gap-1 rounded-lg border border-slate-200/80 bg-slate-50/90 !py-0 !pr-1.5 !pl-2 !text-[11px] font-medium text-slate-700 shadow-none [&_svg]:size-3"
+              : "clay-inset h-10 w-full rounded-[10px] border-white/75 text-[13px] md:h-9 md:rounded-xl md:text-xs",
             className
           )}
         >
           <SelectValue placeholder={placeholder}>
-            <span className="truncate">{selected?.label ?? placeholder}</span>
+            <span
+              className={cn(
+                "truncate",
+                selected
+                  ? "font-medium text-slate-900"
+                  : "font-normal text-[#64748b]"
+              )}
+            >
+              {selected?.label ?? placeholder}
+            </span>
           </SelectValue>
         </SelectTrigger>
         <SelectContent align="start" className="max-h-72">
           {options.map((opt) => (
-            <SelectItem key={opt.value} value={opt.value} className="text-xs">
+            <SelectItem key={opt.value} value={opt.value} className="text-sm md:text-xs">
               {opt.label}
             </SelectItem>
           ))}

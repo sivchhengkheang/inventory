@@ -26,7 +26,7 @@ function PaginationContent({
   return (
     <ul
       data-slot="pagination-content"
-      className={cn("flex flex-row items-center gap-1", className)}
+      className={cn("flex flex-row items-center gap-0.5 sm:gap-1", className)}
       {...props}
     />
   );
@@ -59,7 +59,7 @@ function PaginationLink({
           variant: isActive ? "outline" : "ghost",
           size,
         }),
-        "rounded-lg text-xs font-medium tabular-nums shadow-none",
+        "size-6.5 rounded-md p-0 text-[11px] font-medium tabular-nums shadow-none sm:size-7 sm:rounded-lg sm:text-xs",
         isActive
           ? "border-slate-200/90 bg-white font-semibold text-slate-900 hover:bg-white"
           : "text-slate-600 hover:bg-slate-200/60 hover:text-slate-900",
@@ -78,7 +78,7 @@ function PaginationPrevious({
     <PaginationLink
       aria-label="Go to previous page"
       size="sm"
-      className={cn("gap-1 px-2 text-xs", className)}
+      className={cn("h-6.5 w-6.5 gap-1 p-0 text-[11px] sm:h-7 sm:w-auto sm:px-2 sm:text-xs", className)}
       {...props}
     >
       <ChevronLeftIcon className="h-3.5 w-3.5" />
@@ -95,7 +95,7 @@ function PaginationNext({
     <PaginationLink
       aria-label="Go to next page"
       size="sm"
-      className={cn("gap-1 px-2 text-xs", className)}
+      className={cn("h-6.5 w-6.5 gap-1 p-0 text-[11px] sm:h-7 sm:w-auto sm:px-2 sm:text-xs", className)}
       {...props}
     >
       <span className="hidden sm:inline">Next</span>
@@ -113,7 +113,7 @@ function PaginationEllipsis({
       aria-hidden
       data-slot="pagination-ellipsis"
       className={cn(
-        "flex size-7 items-center justify-center text-slate-400",
+        "flex size-5 items-center justify-center text-slate-400 sm:size-7",
         className,
       )}
       {...props}

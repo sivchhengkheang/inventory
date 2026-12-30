@@ -16,6 +16,12 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  MobileCardList,
+  MobileCardMeta,
+  MobileGroupHeader,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
+import {
   CodePill,
   gridTableClassName,
   PageHeader,
@@ -266,7 +272,7 @@ export function ServiceBoard({
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5 md:space-y-4">
       <PageHeader
         title="Service"
         actions={
@@ -412,7 +418,10 @@ export function ServiceBoard({
                 >
                   <Link
                     href={col.href}
-                    className="mb-1.5 flex items-center justify-between px-1 hover:opacity-80"
+                    className={cn(
+                      "flex items-center justify-between px-1 hover:opacity-80",
+                      colTickets.length > 0 ? "mb-1.5" : "md:mb-1.5",
+                    )}
                   >
                     <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">
                       {col.title}
@@ -424,7 +433,12 @@ export function ServiceBoard({
                       ) : null}
                     </span>
                   </Link>
-                  <div className="space-y-1.5">
+                  <div
+                    className={cn(
+                      "space-y-1.5",
+                      colTickets.length === 0 && "hidden md:block",
+                    )}
+                  >
                     {colTickets.length === 0 ? (
                       <p className="py-4 text-center text-[11px] text-slate-400">
                         Empty
@@ -493,7 +507,93 @@ export function ServiceBoard({
             />
           </div>
         ) : (
-          <Table compact className={gridTableClassName}>
+          <>
+            <MobileCardList>
+              {groupedByYear.map((group) => {
+                const isCollapsed = Boolean(collapsedYears[group.key]);
+                const gOpen = group.items.filter(
+                  (t) => !t.cancelledAt && resolveTicketStage(t) !== "CLOSED",
+                ).length;
+
+                return (
+                  <Fragment key={`m-${group.key}`}>
+                    <MobileGroupHeader
+                      label={group.label}
+                      count={group.items.length}
+                      unitLabel="tickets"
+                      collapsed={isCollapsed}
+                      onToggle={() => toggleYearCollapse(group.key)}
+                      summary={
+                        gOpen > 0 ? (
+                          <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-medium text-amber-700">
+                            {gOpen} open
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">All closed</span>
+                        )
+                      }
+                    />
+                    {isCollapsed
+                      ? null
+                      : group.items.map((t) => {
+                          const warranty = formatWarrantySummary(
+                            t.componentUnit.warrantyEnd
+                              ? new Date(t.componentUnit.warrantyEnd)
+                              : null,
+                          );
+                          const holder = getTicketHolder(t);
+                          return (
+                            <MobileRecordCard
+                              key={`m-${t.id}`}
+                              href={`/service/${t.id}`}
+                              muted={Boolean(t.cancelledAt)}
+                              showChevron
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="font-mono text-xs font-semibold text-sky-700">
+                                    {t.ticketNo}
+                                  </p>
+                                  <p className="mt-0.5 truncate text-[13px] font-medium text-slate-900">
+                                    {t.componentUnit.item.name}
+                                  </p>
+                                  <p className="truncate font-mono text-[11px] text-slate-400">
+                                    {t.componentUnit.serialNumber}
+                                  </p>
+                                </div>
+                                <StatusBadge
+                                  value={t.cancelledAt ? "CANCELLED" : t.status}
+                                  className="shrink-0"
+                                />
+                              </div>
+                              <MobileCardMeta>
+                                <span className="truncate">{holder}</span>
+                                <span className="tabular-nums">
+                                  {formatDate(t.collectedAt)}
+                                </span>
+                                {t.technician?.name ? (
+                                  <span className="truncate text-slate-400">
+                                    {t.technician.name}
+                                  </span>
+                                ) : null}
+                                {t.componentUnit.warrantyEnd ? (
+                                  <StatusBadge
+                                    value={warranty.valid ? "VALID" : "EXPIRED"}
+                                    label={warranty.label}
+                                    tone={warranty.valid ? "green" : "red"}
+                                  />
+                                ) : null}
+                              </MobileCardMeta>
+                            </MobileRecordCard>
+                          );
+                        })}
+                  </Fragment>
+                );
+              })}
+            </MobileCardList>
+
+            <div className="hidden md:block">
+            <Table compact className={gridTableClassName}>
             <TableHeader>
               <TableRow className="h-8.5 bg-transparent">
                 <SortableTableHead
@@ -653,6 +753,8 @@ export function ServiceBoard({
               })}
             </TableBody>
           </Table>
+            </div>
+          </>
         )}
       </TableSection>
     </div>

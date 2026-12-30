@@ -25,6 +25,13 @@ import { BarcodeScannerDialog } from "@/components/shared/barcode-scanner-dialog
 import { CatalogCombobox } from "@/components/shared/catalog-combobox";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  MobileCardActions,
+  MobileCardList,
+  MobileCardMeta,
+  MobileGroupHeader,
+  MobileRecordCard,
+} from "@/components/shared/mobile-record-card";
+import {
   CodePill,
   gridTableClassName,
   OverviewStrip,
@@ -555,7 +562,7 @@ export function PurchasingView({
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5 md:space-y-4">
       <PageHeader
         title="Purchasing"
         actions={
@@ -564,7 +571,8 @@ export function PurchasingView({
               type="button"
               variant={activeTab === "suppliers" ? "default" : "outline"}
               size="sm"
-              className="h-8.5 rounded-lg px-3 text-xs font-medium shadow-xs"
+              aria-label="Add Supplier"
+              className="h-8.5 rounded-lg px-2.5 text-xs font-medium shadow-xs sm:px-3"
               disabled={!canManageInventory}
               title={
                 !canManageInventory
@@ -580,7 +588,7 @@ export function PurchasingView({
               }
             >
               <Building2 className="h-3.5 w-3.5" />
-              Add Supplier
+              <span className="hidden sm:inline">Add Supplier</span>
             </Button>
             <Button
               type="button"
@@ -749,7 +757,7 @@ export function PurchasingView({
               ) : null}
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label className="text-xs">Purchase Date</Label>
                 <Input
@@ -1307,7 +1315,83 @@ export function PurchasingView({
               />
             </div>
           ) : (
-            <Table className={gridTableClassName}>
+            <>
+              <MobileCardList>
+                {filteredSuppliers.map((sup) => {
+                  const linkCount =
+                    sup._count.purchaseOrders +
+                    sup._count.catalogItems +
+                    sup._count.components;
+                  return (
+                    <MobileRecordCard
+                      key={`m-sup-${sup.id}`}
+                      onClick={() => setDetailSupplier(sup)}
+                      showChevron
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-semibold text-slate-900">
+                            {sup.name}
+                          </p>
+                          <p className="truncate text-[11px] text-slate-500">
+                            {sup.contactName ?? "No contact person"}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700 tabular-nums">
+                          {sup._count.purchaseOrders} PO
+                        </span>
+                      </div>
+                      <MobileCardMeta>
+                        {sup.phone ? (
+                          <span className="font-mono text-slate-700">
+                            {sup.phone}
+                          </span>
+                        ) : null}
+                        {sup.email ? (
+                          <span className="truncate">{sup.email}</span>
+                        ) : null}
+                      </MobileCardMeta>
+                      <MobileCardActions>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!canManageInventory}
+                          onClick={() => startNewOrderForSupplier(sup.id)}
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          Order
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!canManageInventory}
+                          onClick={() =>
+                            setSupplierDialogState({ open: true, supplier: sup })
+                          }
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          className="text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          disabled={!canManageInventory || linkCount > 0}
+                          aria-label={`Delete ${sup.name}`}
+                          onClick={() => setDeletingSupplier(sup)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </MobileCardActions>
+                    </MobileRecordCard>
+                  );
+                })}
+              </MobileCardList>
+              <div className="hidden md:block">
+              <Table className={gridTableClassName}>
               <TableHeader>
                 <TableRow className="h-8.5 bg-transparent">
                   <TableHead className="w-[19%]">Supplier</TableHead>
@@ -1480,6 +1564,8 @@ export function PurchasingView({
                 })}
               </TableBody>
             </Table>
+              </div>
+            </>
           )}
         </TableSection>
       ) : (
@@ -1575,6 +1661,100 @@ export function PurchasingView({
           </div>
         ) : (
           <>
+            <MobileCardList>
+              {groupedOrders.map((group) => {
+                const isCollapsed = Boolean(collapsedYears[group.key]);
+                const gCost = group.items
+                  .filter((po) => po.status !== "CANCELLED")
+                  .reduce(
+                    (sum, po) =>
+                      sum +
+                      po.items.reduce(
+                        (s, l) => s + l.orderedQty * Number(l.unitCost),
+                        0,
+                      ),
+                    0,
+                  );
+                const gWaiting = group.items.filter(
+                  (po) => po.status !== "RECEIVED" && po.status !== "CANCELLED",
+                ).length;
+
+                return (
+                  <Fragment key={`m-${group.key}`}>
+                    <MobileGroupHeader
+                      label={group.label}
+                      count={group.items.length}
+                      unitLabel="orders"
+                      collapsed={isCollapsed}
+                      onToggle={() => toggleYearCollapse(group.key)}
+                      summary={
+                        <>
+                          {gWaiting > 0 ? (
+                            <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10.5px] font-medium text-sky-700">
+                              {gWaiting} waiting
+                            </span>
+                          ) : null}
+                          <span className="font-semibold text-emerald-700">
+                            {formatCurrency(gCost)}
+                          </span>
+                        </>
+                      }
+                    />
+                    {isCollapsed
+                      ? null
+                      : group.items.map((po) => {
+                          const poTotal = po.items.reduce(
+                            (s, l) => s + l.orderedQty * Number(l.unitCost),
+                            0,
+                          );
+                          const totalOrdered = po.items.reduce(
+                            (s, l) => s + l.orderedQty,
+                            0,
+                          );
+                          const totalReceived = po.items.reduce(
+                            (s, l) => s + l.receivedQty,
+                            0,
+                          );
+                          return (
+                            <MobileRecordCard
+                              key={`m-po-${po.id}`}
+                              onClick={() => setDetailOrder(po)}
+                              showChevron
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="font-mono text-xs font-semibold text-slate-900">
+                                    {po.poNumber}
+                                  </p>
+                                  <p className="truncate text-[12.5px] font-medium text-slate-700">
+                                    {po.supplier?.name ?? "No supplier"}
+                                  </p>
+                                </div>
+                                <StatusBadge value={po.status} className="shrink-0" />
+                              </div>
+                              <p className="truncate text-[11.5px] text-slate-500">
+                                {po.items.map((l) => l.item.name).join(", ")}
+                              </p>
+                              <MobileCardMeta>
+                                <span className="tabular-nums">
+                                  {formatDate(po.orderDate)}
+                                </span>
+                                <span className="font-mono tabular-nums text-slate-700">
+                                  {totalReceived}/{totalOrdered} rcvd
+                                </span>
+                                <span className="ml-auto font-semibold tabular-nums text-slate-900">
+                                  {formatCurrency(poTotal)}
+                                </span>
+                              </MobileCardMeta>
+                            </MobileRecordCard>
+                          );
+                        })}
+                  </Fragment>
+                );
+              })}
+            </MobileCardList>
+
+            <div className="hidden md:block">
             <Table className={gridTableClassName}>
                 <TableHeader>
                   <TableRow className="h-8.5 bg-transparent">
@@ -1805,6 +1985,7 @@ export function PurchasingView({
                   })}
                 </TableBody>
               </Table>
+            </div>
 
             <TablePagination
               start={startIdx + 1}
@@ -2043,6 +2224,66 @@ export function PurchasingView({
                 ) : null}
 
                 <div className="overflow-hidden rounded-xl border border-slate-200/80">
+                  <MobileCardList>
+                    {detailOrder.items.map((line) => {
+                      const remaining = Math.max(0, line.orderedQty - line.receivedQty);
+                      const isLineSerialized = line.item.trackingMode === "SERIALIZED";
+                      const isReceivable =
+                        detailOrder.status !== "CANCELLED" &&
+                        remaining > 0 &&
+                        canManageInventory;
+                      const openLineReceive = () => {
+                        const po = detailOrder;
+                        setDetailOrder(null);
+                        openReceiveModal(
+                          po.id,
+                          po.poNumber,
+                          line,
+                          po.supplier?.name ?? null,
+                        );
+                      };
+                      return (
+                        <MobileRecordCard
+                          key={`m-line-${line.id}`}
+                          onClick={isReceivable ? openLineReceive : undefined}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-[13px] font-medium text-slate-900">
+                                {line.item.name}
+                              </p>
+                              <p className="text-[11px] text-slate-400">
+                                {isLineSerialized ? "Serialized" : "Bulk"} · {line.item.uom}
+                              </p>
+                            </div>
+                            <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-slate-800">
+                              {line.receivedQty}/{line.orderedQty}
+                            </span>
+                          </div>
+                          <MobileCardMeta>
+                            <span className="font-mono tabular-nums">
+                              {formatCurrency(line.unitCost)}/ea
+                            </span>
+                            <span className="font-mono font-semibold tabular-nums text-slate-900">
+                              {formatCurrency(line.orderedQty * Number(line.unitCost))}
+                            </span>
+                            {detailOrder.status === "CANCELLED" ? (
+                              <span className="ml-auto text-slate-400">Cancelled</span>
+                            ) : remaining > 0 ? (
+                              <span className="ml-auto font-medium text-sky-700">
+                                Tap to receive ({remaining})
+                              </span>
+                            ) : (
+                              <span className="ml-auto font-medium text-emerald-600">
+                                Complete
+                              </span>
+                            )}
+                          </MobileCardMeta>
+                        </MobileRecordCard>
+                      );
+                    })}
+                  </MobileCardList>
+                  <div className="hidden md:block">
                   <Table compact>
                     <TableHeader>
                       <TableRow className="h-8 bg-slate-50/90">
@@ -2154,6 +2395,7 @@ export function PurchasingView({
                       })}
                     </TableBody>
                   </Table>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
