@@ -467,6 +467,8 @@ export function CollectFaultyForm({
     <div className="space-y-4">
       <PageHeader
         title="Receive"
+        backHref="/service"
+        mobileBackOnly
         badge={
           draftSavedAt ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/15">

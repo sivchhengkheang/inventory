@@ -168,6 +168,8 @@ export function ServiceStepQueue({
       <PageHeader
         title={meta.title}
         subtitle={meta.subtitle}
+        backHref="/service"
+        mobileBackOnly
         badge={
           <StatusBadge
             value={tickets.length > 0 ? "INSPECTING" : "CLOSED"}

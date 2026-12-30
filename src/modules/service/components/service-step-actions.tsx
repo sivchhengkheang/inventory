@@ -286,7 +286,7 @@ export function InspectTicketActionPanel({
         />
       </div>
 
-      <div className="flex items-center justify-between gap-2 pt-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <ServiceDraftIndicator
           savedAt={draftSavedAt}
           onClear={handleClearDraft}
@@ -295,7 +295,7 @@ export function InspectTicketActionPanel({
         <Button
           type="submit"
           size="sm"
-          className="h-8 px-4 text-xs"
+          className="h-10 w-full rounded-xl px-4 text-[13px] font-semibold sm:h-8 sm:w-auto sm:rounded-lg sm:text-xs sm:font-medium"
           disabled={pending || !decision || notes.trim().length < 2}
         >
           {pending ? "Saving..." : "Save & Move to Notify →"}
