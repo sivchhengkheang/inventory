@@ -513,7 +513,7 @@ export function NotifyTicketActionPanel({
         <Button
           type="submit"
           size="sm"
-          className="h-8 px-4 text-xs"
+          className="h-10 w-full rounded-xl px-4 text-[13px] font-semibold sm:h-8 sm:w-auto sm:rounded-lg sm:text-xs sm:font-medium"
           disabled={pending}
         >
           {pending ? "Saving..." : submitLabel}
@@ -1549,7 +1549,7 @@ export function ReplaceTicketActionPanel({
             <Button
               type="submit"
               size="sm"
-              className="h-8 text-xs"
+              className="h-10 w-full rounded-xl px-4 text-[13px] font-semibold sm:h-8 sm:w-auto sm:rounded-lg sm:text-xs sm:font-medium"
               disabled={pending || !newComponentId || !handoverReady}
             >
               {pending ? "Saving..." : "Give New Unit & Close →"}
