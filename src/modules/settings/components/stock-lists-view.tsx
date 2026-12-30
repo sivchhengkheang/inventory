@@ -459,17 +459,36 @@ export function StockListsView({
       <PageHeader
         title="Product"
         actions={
-          <Link
-            href="/inventory/stock-in"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "hidden h-8 gap-1.5 rounded-lg border-slate-200/90 bg-white px-2.5 text-[11.5px] font-medium text-slate-700 shadow-none hover:bg-slate-50 sm:h-8.5 sm:px-3 sm:text-xs md:inline-flex",
-            )}
-          >
-            <PackagePlus className="h-3.5 w-3.5" />
-            <span className="sm:hidden">Stock In</span>
-            <span className="hidden sm:inline">Go to Stock In</span>
-          </Link>
+          <>
+            {activeTab === "items" ? (
+              <Button
+                type="button"
+                size="sm"
+                className="h-8.5 gap-1 rounded-xl px-3 text-[12px] font-medium shadow-xs md:hidden"
+                disabled={!canManageInventory}
+                title={
+                  !canManageInventory
+                    ? "Admin or Warehouse role required"
+                    : undefined
+                }
+                onClick={openNewItemDialog}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Item
+              </Button>
+            ) : null}
+            <Link
+              href="/inventory/stock-in"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "hidden h-8 gap-1.5 rounded-lg border-slate-200/90 bg-white px-2.5 text-[11.5px] font-medium text-slate-700 shadow-none hover:bg-slate-50 sm:h-8.5 sm:px-3 sm:text-xs md:inline-flex",
+              )}
+            >
+              <PackagePlus className="h-3.5 w-3.5" />
+              <span className="sm:hidden">Stock In</span>
+              <span className="hidden sm:inline">Go to Stock In</span>
+            </Link>
+          </>
         }
       />
 
@@ -546,7 +565,7 @@ export function StockListsView({
                   <Button
                     type="button"
                     size="sm"
-                    className="h-8 w-full rounded-lg px-3 text-xs font-medium shadow-xs sm:w-auto"
+                    className="hidden h-8 rounded-lg px-3 text-xs font-medium shadow-xs md:inline-flex"
                     disabled={!canManageInventory}
                     title={
                       !canManageInventory
@@ -575,8 +594,8 @@ export function StockListsView({
                   />
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative w-full sm:w-64">
+                <div className="flex w-full flex-nowrap items-center gap-2 sm:w-auto sm:flex-wrap">
+                  <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
                     <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                     <Input
                       value={itemQuery}
@@ -590,7 +609,7 @@ export function StockListsView({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-8 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50"
+                      className="h-9 shrink-0 rounded-[10px] border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50 md:h-8 md:rounded-lg"
                       onClick={enterSelectionMode}
                     >
                       Select

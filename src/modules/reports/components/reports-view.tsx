@@ -161,7 +161,7 @@ export function ReportsView({
                 : formatCurrency(reconciled.bulkHqValue),
             sublabel:
               reconciled.bulkHqCount > 0 && reconciled.bulkHqValue === 0
-                ? `${reconciled.bulkHqCount} pcs · missing buy cost`
+                ? `${reconciled.bulkHqCount} pcs unpriced`
                 : `${reconciled.bulkHqCount} pcs`,
             icon: <Package className="h-3.5 w-3.5" />,
             tone: "sky",

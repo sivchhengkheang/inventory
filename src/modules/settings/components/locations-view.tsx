@@ -291,16 +291,35 @@ export function LocationsView({
       <PageHeader
         title="Locations"
         actions={
-          <Link
-            href="/schools"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "hidden h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50 md:inline-flex"
-            )}
-          >
-            <School className="h-3.5 w-3.5" />
-            Go to Schools
-          </Link>
+          <>
+            {activeTab === "locations" ? (
+              <Button
+                type="button"
+                size="sm"
+                className="h-8.5 gap-1 rounded-xl px-3 text-[12px] font-medium shadow-xs md:hidden"
+                disabled={!canManageInventory}
+                title={
+                  !canManageInventory
+                    ? "Admin or Warehouse role required"
+                    : undefined
+                }
+                onClick={openNewLocationDialog}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Location
+              </Button>
+            ) : null}
+            <Link
+              href="/schools"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "hidden h-8.5 gap-1.5 rounded-lg border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-none hover:bg-slate-50 md:inline-flex"
+              )}
+            >
+              <School className="h-3.5 w-3.5" />
+              Go to Schools
+            </Link>
+          </>
         }
       />
 
@@ -333,11 +352,11 @@ export function LocationsView({
           <TableSection
             commandBar={
               <>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                   <Button
                     type="button"
                     size="sm"
-                    className="h-9 px-4 text-[13px]"
+                    className="hidden h-9 px-4 text-[13px] md:inline-flex"
                     disabled={!canManageInventory}
                     title={
                       !canManageInventory
@@ -349,7 +368,7 @@ export function LocationsView({
                     <Plus className="h-4 w-4" />
                     New Location
                   </Button>
-                  <div className="relative min-w-[200px] sm:w-64">
+                  <div className="relative w-full sm:w-64">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                     <Input
                       value={query}

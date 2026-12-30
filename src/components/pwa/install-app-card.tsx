@@ -127,7 +127,7 @@ export function InstallAppCard() {
       {/* Mobile (< md): Compact interactive Install App card */}
       <section
         aria-label="Install mobile app"
-        className="flex items-center justify-between gap-3 rounded-[14px] bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.04] md:hidden"
+        className="flex items-center justify-between gap-3 rounded-2xl bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] ring-1 ring-black/[0.05] md:hidden"
       >
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-50 ring-1 ring-slate-200/80">
@@ -145,8 +145,8 @@ export function InstallAppCard() {
               {installed
                 ? "Installed on this device"
                 : deferredPrompt
-                  ? "Ready for one-tap install"
-                  : "Install directly on your phone"}
+                  ? "Ready to install"
+                  : "Add to home screen"}
             </p>
           </div>
         </div>
