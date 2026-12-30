@@ -437,7 +437,7 @@ export function CollectFaultyForm({
   if (components.length === 0 && !createdBanner) {
     return (
       <div className="space-y-4">
-        <PageHeader title="Receive" />
+        <PageHeader title="Receive" backHref="/service" mobileBackOnly />
         <EmptyState
           icon={Wrench}
           title="No deployed units in service range"
