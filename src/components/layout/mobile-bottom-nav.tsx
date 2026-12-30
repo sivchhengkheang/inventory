@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import {
   isRouteActive,
   MOBILE_BOTTOM_NAV_ITEMS,
@@ -26,9 +26,9 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="ios-glass-bar fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden print:hidden"
+      className="ios-glass-bar fixed inset-x-0 bottom-0 z-30 border-t border-black/[0.08] bg-white/78 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl backdrop-saturate-[190%] md:hidden print:hidden"
     >
-      <div className="grid h-[50px] grid-cols-5 items-stretch px-1">
+      <div className="grid h-[52px] grid-cols-5 items-stretch px-1">
         {MOBILE_BOTTOM_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = isRouteActive(
@@ -47,22 +47,19 @@ export function MobileBottomNav({
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-medium tracking-[-0.01em] transition-colors active:opacity-60",
+                "relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] tracking-[-0.01em] transition-all duration-150 select-none active:scale-[0.93] active:opacity-70",
                 active
-                  ? "font-semibold text-[#021C3C]"
-                  : "text-slate-400 hover:text-slate-700",
+                  ? "font-semibold text-[#0E7490]"
+                  : "font-medium text-[#8E8E93]",
               )}
             >
               <span className="relative flex items-center justify-center">
                 <Icon
                   strokeWidth={active ? 2.25 : 1.75}
-                  className={cn(
-                    "h-5 w-5 shrink-0 transition-colors",
-                    active ? "text-[#38A7C8]" : "text-slate-400",
-                  )}
+                  className="h-[22px] w-[22px] shrink-0 transition-colors"
                 />
                 {badge !== undefined ? (
-                  <span className="absolute -top-1 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-[#F16179] px-1 text-[10px] leading-4 font-semibold text-white tabular-nums ring-2 ring-white/90">
+                  <span className="absolute -top-1 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-[#FF3B30] px-1 text-[10px] leading-4 font-semibold text-white tabular-nums ring-2 ring-white/90">
                     {badge > 99 ? "99+" : badge}
                   </span>
                 ) : null}
@@ -79,18 +76,15 @@ export function MobileBottomNav({
           onClick={onOpenMore}
           aria-label="Open more navigation options"
           className={cn(
-            "relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-medium tracking-[-0.01em] transition-colors active:opacity-60",
+            "relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] tracking-[-0.01em] transition-all duration-150 select-none active:scale-[0.93] active:opacity-70",
             isMoreActive
-              ? "font-semibold text-[#021C3C]"
-              : "text-slate-400 hover:text-slate-700",
+              ? "font-semibold text-[#0E7490]"
+              : "font-medium text-[#8E8E93]",
           )}
         >
-          <Menu
-            strokeWidth={isMoreActive ? 2.25 : 1.75}
-            className={cn(
-              "h-5 w-5 shrink-0 transition-colors",
-              isMoreActive ? "text-[#38A7C8]" : "text-slate-400",
-            )}
+          <MoreHorizontal
+            strokeWidth={isMoreActive ? 2.25 : 1.9}
+            className="h-[22px] w-[22px] shrink-0 transition-colors"
           />
           <span className="max-w-full truncate leading-none">More</span>
         </button>

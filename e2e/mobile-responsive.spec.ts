@@ -77,7 +77,7 @@ test.describe("Mobile & desktop responsive layout", () => {
       expect(btnBox?.height ?? 0, `Bottom nav item ${i} tap height`).toBeGreaterThanOrEqual(44);
     }
     await bottomNav.getByRole("button", { name: /more/i }).click();
-    await expect(page.getByRole("dialog", { name: "Navigation Menu" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "More" })).toBeVisible();
     await page.keyboard.press("Escape");
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, "mobile-overview.png"),
