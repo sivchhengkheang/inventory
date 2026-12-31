@@ -600,6 +600,24 @@ export function UnitDetailView({
                       <p className="truncate text-[12.5px] text-slate-700">
                         {t.school?.name ?? t.recipientName ?? "External"}
                       </p>
+                      {t.replacement ? (
+                        <p className="mt-0.5 break-words font-mono text-[11px] text-amber-700 [overflow-wrap:anywhere]">
+                          Replaced {t.replacement.oldComponent.serialNumber} →{" "}
+                          {t.replacement.newComponent.serialNumber}
+                        </p>
+                      ) : null}
+                      {t.partUsages.length > 0 ? (
+                        <p className="mt-0.5 break-words font-mono text-[11px] text-slate-500 [overflow-wrap:anywhere]">
+                          Parts:{" "}
+                          {t.partUsages
+                            .map((p) =>
+                              p.componentUnit?.serialNumber
+                                ? `${p.item.name} (${p.componentUnit.serialNumber})`
+                                : `${p.item.name} ×${p.quantity}`,
+                            )
+                            .join(", ")}
+                        </p>
+                      ) : null}
                     </div>
                     <StatusBadge value={t.status} className="shrink-0" />
                   </div>
@@ -616,11 +634,12 @@ export function UnitDetailView({
             <Table compact className={gridTableClassName}>
               <TableHeader>
                 <TableRow className="h-8.5 bg-transparent">
-                  <TableHead className="w-[18%]">Ticket</TableHead>
-                  <TableHead className="w-[30%]">Holder</TableHead>
-                  <TableHead className="w-[18%]">Status</TableHead>
-                  <TableHead className="w-[18%]">Action</TableHead>
-                  <TableHead className="w-[16%] text-right">Date</TableHead>
+                  <TableHead className="w-[15%]">Ticket</TableHead>
+                  <TableHead className="w-[20%]">Holder</TableHead>
+                  <TableHead className="w-[29%]">Parts / Replacement</TableHead>
+                  <TableHead className="w-[12%]">Status</TableHead>
+                  <TableHead className="w-[12%]">Action</TableHead>
+                  <TableHead className="w-[12%] text-right">Date</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -631,6 +650,56 @@ export function UnitDetailView({
                     </TableCell>
                     <TableCell className="truncate text-slate-700">
                       {t.school?.name ?? t.recipientName ?? "External"}
+                    </TableCell>
+                    <TableCell className="min-w-0">
+                      {t.replacement || t.partUsages.length > 0 ? (
+                        <div className="space-y-0.5">
+                          {t.replacement ? (
+                            <p className="font-mono text-[11px] text-amber-700">
+                              Replaced{" "}
+                              <Link
+                                href={`/inventory/units/${encodeURIComponent(t.replacement.oldComponent.serialNumber)}`}
+                                className="hover:underline"
+                              >
+                                {t.replacement.oldComponent.serialNumber}
+                              </Link>
+                              {" → "}
+                              <Link
+                                href={`/inventory/units/${encodeURIComponent(t.replacement.newComponent.serialNumber)}`}
+                                className="hover:underline"
+                              >
+                                {t.replacement.newComponent.serialNumber}
+                              </Link>
+                            </p>
+                          ) : null}
+                          {t.partUsages.length > 0 ? (
+                            <p className="font-mono text-[11px] text-slate-500">
+                              Parts:{" "}
+                              {t.partUsages.map((p, idx) => (
+                                <span key={p.id}>
+                                  {idx > 0 ? ", " : ""}
+                                  {p.componentUnit?.serialNumber ? (
+                                    <>
+                                      {p.item.name} (
+                                      <Link
+                                        href={`/inventory/units/${encodeURIComponent(p.componentUnit.serialNumber)}`}
+                                        className="text-sky-700 hover:underline"
+                                      >
+                                        {p.componentUnit.serialNumber}
+                                      </Link>
+                                      )
+                                    </>
+                                  ) : (
+                                    `${p.item.name} ×${p.quantity}`
+                                  )}
+                                </span>
+                              ))}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <StatusBadge value={t.status} />

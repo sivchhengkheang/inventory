@@ -1112,7 +1112,22 @@ const COMPONENT_DETAIL_INCLUDE = {
     orderBy: { createdAt: "desc" as const },
   },
   tickets: {
-    include: { school: { select: { name: true } } },
+    include: {
+      school: { select: { name: true } },
+      partUsages: {
+        include: {
+          item: { select: { name: true } },
+          componentUnit: { select: { serialNumber: true } },
+        },
+        orderBy: { createdAt: "asc" as const },
+      },
+      replacement: {
+        include: {
+          oldComponent: { select: { serialNumber: true } },
+          newComponent: { select: { serialNumber: true } },
+        },
+      },
+    },
     orderBy: { createdAt: "desc" as const },
   },
   replacedAsOld: {

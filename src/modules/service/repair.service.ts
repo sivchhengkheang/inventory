@@ -17,6 +17,7 @@ import type {
   removeRepairPartSchema,
   returnComponentSchema,
 } from "@/modules/service/service.schema";
+import { formatPartUsageLabel } from "@/modules/service/service-workflow";
 import type { z } from "zod";
 
 type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
@@ -27,6 +28,7 @@ export interface RestorablePartUsage {
   componentUnitId: string | null;
   quantity: number;
   item: { name: string };
+  componentUnit?: { serialNumber: string } | null;
 }
 
 export function parseOptionalFee(
@@ -38,13 +40,31 @@ export function parseOptionalFee(
   return Number(clean).toFixed(2);
 }
 
+function serializePartUsageForAudit(usage: {
+  itemId: string;
+  componentUnitId: string | null;
+  quantity: number;
+  item: { name: string };
+  componentUnit?: { serialNumber: string } | null;
+}) {
+  return {
+    itemId: usage.itemId,
+    itemName: usage.item.name,
+    componentUnitId: usage.componentUnitId,
+    serialNumber: usage.componentUnit?.serialNumber ?? null,
+    quantity: usage.quantity,
+  };
+}
+
 export async function restorePartUsagesToStock(
   tx: TxClient,
   params: {
+    ticketId?: string;
     ticketNo: string;
     usages: RestorablePartUsage[];
     staffId: string;
     notePrefix: string;
+    reason?: string | null;
   },
 ) {
   if (params.usages.length === 0) return;
@@ -81,7 +101,7 @@ export async function restorePartUsagesToStock(
       quantity: usage.quantity,
       referenceType: "SERVICE_TICKET",
       referenceId: params.ticketNo,
-      note: `${params.notePrefix} ${usage.quantity}x ${usage.item.name} back to stock`,
+      note: `${params.notePrefix} ${formatPartUsageLabel(usage)} back to stock`,
       performedById: params.staffId,
     });
   }
@@ -89,6 +109,22 @@ export async function restorePartUsagesToStock(
   await tx.repairPartUsage.deleteMany({
     where: { id: { in: params.usages.map((u) => u.id) } },
   });
+
+  if (params.ticketId) {
+    const labels = params.usages.map(formatPartUsageLabel);
+    await recordAuditLog(tx, {
+      entityType: "ServiceTicket",
+      entityId: params.ticketId,
+      action: "SERVICE_PART_RESTORED",
+      summary: `Restored ${labels.join(", ")} back to stock (${params.ticketNo})`,
+      afterData: {
+        count: params.usages.length,
+        parts: params.usages.map(serializePartUsageForAudit),
+      },
+      reason: params.reason ?? null,
+      performedById: params.staffId,
+    });
+  }
 }
 
 export async function consumeRepairPart(
@@ -116,6 +152,7 @@ export async function consumeRepairPart(
 
     let consumedQty = input.quantity;
     let partUnitId: string | null = null;
+    let partSerialNumber: string | null = null;
     let sourceLocationId = hqStock.id;
     let unitCost = item.unitCost;
     let summaryLabel = `${consumedQty}x ${item.name}`;
@@ -135,6 +172,7 @@ export async function consumeRepairPart(
       }
       consumedQty = 1;
       partUnitId = partUnit.id;
+      partSerialNumber = partUnit.serialNumber;
       sourceLocationId = partUnit.locationId;
       unitCost = partUnit.unitCost ?? item.unitCost;
       summaryLabel = `${item.name} (${partUnit.serialNumber})`;
@@ -223,7 +261,9 @@ export async function consumeRepairPart(
       summary: `Consumed ${summaryLabel} on ${ticket.ticketNo}`,
       afterData: {
         itemId: item.id,
+        itemName: item.name,
         componentUnitId: partUnitId,
+        serialNumber: partSerialNumber,
         quantity: consumedQty,
       },
       performedById: staffId,
@@ -241,6 +281,7 @@ export async function removeRepairPart(
       include: {
         serviceTicket: true,
         item: { select: { name: true } },
+        componentUnit: { select: { serialNumber: true } },
       },
     });
     if (!usage || usage.serviceTicketId !== input.ticketId) {
@@ -272,12 +313,8 @@ export async function removeRepairPart(
       entityType: "ServiceTicket",
       entityId: usage.serviceTicket.id,
       action: "SERVICE_PART_REMOVED",
-      summary: `Removed ${usage.quantity}x ${usage.item.name} on ${usage.serviceTicket.ticketNo}`,
-      afterData: {
-        itemId: usage.itemId,
-        componentUnitId: usage.componentUnitId,
-        quantity: usage.quantity,
-      },
+      summary: `Removed ${formatPartUsageLabel(usage)} on ${usage.serviceTicket.ticketNo}`,
+      afterData: serializePartUsageForAudit(usage),
       performedById: staffId,
     });
   }, DB_TX_OPTIONS);
@@ -367,7 +404,10 @@ export async function returnRepairedComponent(
         station: true,
         school: { select: { name: true } },
         partUsages: {
-          include: { item: { select: { name: true } } },
+          include: {
+            item: { select: { name: true } },
+            componentUnit: { select: { serialNumber: true } },
+          },
         },
       },
     });
@@ -376,12 +416,19 @@ export async function returnRepairedComponent(
       throw new Error("Ticket is already closed");
     }
 
-    if (input.restoreParts && ticket.partUsages.length > 0) {
+    const restoredPartsCount =
+      input.restoreParts && ticket.partUsages.length > 0
+        ? ticket.partUsages.length
+        : 0;
+    if (restoredPartsCount > 0) {
       await restorePartUsagesToStock(tx, {
+        ticketId: ticket.id,
         ticketNo: ticket.ticketNo,
         usages: ticket.partUsages,
         staffId,
         notePrefix: "Returned unused test part:",
+        reason:
+          input.notes?.trim() || "Returned unused test parts before closing",
       });
     }
 
@@ -573,20 +620,31 @@ export async function returnRepairedComponent(
       },
     });
 
+    const installedParts = input.restoreParts ? [] : ticket.partUsages;
+    const partsSuffix =
+      installedParts.length > 0
+        ? ` · parts: ${installedParts.map(formatPartUsageLabel).join(", ")}`
+        : "";
+
     await recordAuditLog(tx, {
       entityType: "ServiceTicket",
       entityId: ticket.id,
       action: "SERVICE_CLOSED",
       summary:
-        input.destination === "ORIGINAL_STATION"
+        (input.destination === "ORIGINAL_STATION"
           ? `Returned unit (${ticket.ticketNo}) to ${ticket.station?.stationCode ?? ticket.school?.name ?? ticket.recipientName ?? "origin"}${signedByClean ? ` (signed by ${signedByClean})` : ""}`
           : input.destination === "SCRAP"
             ? `Moved unit (${ticket.ticketNo}) to Scrap/RMA`
-            : `Moved repaired unit (${ticket.ticketNo}) to refurbished stock`,
+            : `Moved repaired unit (${ticket.ticketNo}) to refurbished stock`) +
+        partsSuffix,
       beforeData: { status: ticket.status },
       afterData: {
         status: TicketStatus.CLOSED,
         destination: input.destination,
+        ...(installedParts.length > 0
+          ? { partsUsed: installedParts.map(serializePartUsageForAudit) }
+          : {}),
+        ...(restoredPartsCount > 0 ? { restoredPartsCount } : {}),
         ...(input.destination === "ORIGINAL_STATION"
           ? {
               returnSignedBy: signedByClean,

@@ -252,7 +252,10 @@ export async function cancelServiceTicket(
         componentUnit: true,
         station: true,
         partUsages: {
-          include: { item: { select: { name: true } } },
+          include: {
+            item: { select: { name: true } },
+            componentUnit: { select: { serialNumber: true } },
+          },
         },
         replacement: { select: { id: true } },
       },
@@ -265,12 +268,16 @@ export async function cancelServiceTicket(
       throw new Error("Closed or replaced tickets cannot be cancelled");
     }
 
+    const cleanReason = input.reason?.trim() || "Ticket cancelled";
+
     // Restore any spare parts consumed on this cancelled ticket
     await restorePartUsagesToStock(tx, {
+      ticketId: ticket.id,
       ticketNo: ticket.ticketNo,
       usages: ticket.partUsages,
       staffId,
       notePrefix: "Returned from cancelled ticket:",
+      reason: cleanReason,
     });
 
     const schoolLoc = ticket.schoolId
@@ -312,7 +319,6 @@ export async function cancelServiceTicket(
       });
     }
 
-    const cleanReason = input.reason?.trim() || "Ticket cancelled";
     await recordMovement(tx, {
       itemId: ticket.componentUnit.itemId,
       componentUnitId: ticket.componentUnitId,

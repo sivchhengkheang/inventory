@@ -16,6 +16,7 @@ import {
   restorePartUsagesToStock,
 } from "@/modules/service/repair.service";
 import type { replaceWithNewSchema } from "@/modules/service/service.schema";
+import { formatPartUsageLabel } from "@/modules/service/service-workflow";
 import type { z } from "zod";
 
 export async function replaceWithNewComponent(
@@ -29,7 +30,10 @@ export async function replaceWithNewComponent(
         componentUnit: true,
         station: true,
         partUsages: {
-          include: { item: { select: { name: true } } },
+          include: {
+            item: { select: { name: true } },
+            componentUnit: { select: { serialNumber: true } },
+          },
         },
       },
     });
@@ -54,13 +58,24 @@ export async function replaceWithNewComponent(
     const oldLocId = oldUnit.locationId;
     const newSourceLocId = newUnit.locationId;
 
+    const restoredPartsCount =
+      ticket.partUsages.length > 0 && input.restoreParts
+        ? ticket.partUsages.length
+        : 0;
+    const scrappedParts =
+      ticket.partUsages.length > 0 && !input.restoreParts
+        ? ticket.partUsages
+        : [];
+
     if (ticket.partUsages.length > 0) {
       if (input.restoreParts) {
         await restorePartUsagesToStock(tx, {
+          ticketId: ticket.id,
           ticketNo: ticket.ticketNo,
           usages: ticket.partUsages,
           staffId,
           notePrefix: "Returned unused test part before replacement:",
+          reason: "Returned unused test parts before unit replacement",
         });
       } else {
         const serializedPartIds = ticket.partUsages
@@ -214,23 +229,41 @@ export async function replaceWithNewComponent(
       },
     });
 
+    const scrappedPartsSuffix =
+      scrappedParts.length > 0
+        ? ` · test parts scrapped: ${scrappedParts.map(formatPartUsageLabel).join(", ")}`
+        : "";
+
     await recordAuditLog(tx, {
       entityType: "ServiceTicket",
       entityId: ticket.id,
       action: "SERVICE_REPLACED",
-      summary: `Replaced ${oldUnit.serialNumber} with ${newUnit.serialNumber} (${ticket.ticketNo}) · received by ${signedByClean}`,
+      summary: `Replaced ${oldUnit.serialNumber} with ${newUnit.serialNumber} (${ticket.ticketNo}) · received by ${signedByClean}${scrappedPartsSuffix}`,
       beforeData: {
         status: ticket.status,
         oldSerial: oldUnit.serialNumber,
       },
       afterData: {
         status: TicketStatus.CLOSED,
+        oldSerial: oldUnit.serialNumber,
         newSerial: newUnit.serialNumber,
         replacementType: input.replacementType,
         repairFee: parsedFee ?? null,
         returnSignedBy: signedByClean,
         returnContactPhone: contactPhoneClean,
         hasProofPhoto: Boolean(proofImageClean),
+        ...(restoredPartsCount > 0 ? { restoredPartsCount } : {}),
+        ...(scrappedParts.length > 0
+          ? {
+              scrappedParts: scrappedParts.map((u) => ({
+                itemId: u.itemId,
+                itemName: u.item.name,
+                componentUnitId: u.componentUnitId,
+                serialNumber: u.componentUnit?.serialNumber ?? null,
+                quantity: u.quantity,
+              })),
+            }
+          : {}),
       },
       performedById: staffId,
     });

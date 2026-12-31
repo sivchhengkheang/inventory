@@ -29,6 +29,7 @@ import {
   ServiceSlipDialog,
 } from "@/modules/service/components/service-step-actions";
 import {
+  formatPartUsageLabel,
   getTicketContactSummary,
   getTicketHolderLabel,
   type BulkSparePartOption,
@@ -558,6 +559,56 @@ export function ServiceStepQueue({
                       {activeTotalCharge > 0
                         ? ` · ${formatCurrency(activeTotalCharge)}`
                         : ""}
+                    </p>
+                  ) : null}
+                  {activeTicket.replacement ? (
+                    <p className="min-w-0 break-words [overflow-wrap:anywhere] text-amber-800">
+                      <span className="font-medium">Replacement:</span>{" "}
+                      {activeTicket.replacement.oldComponent ? (
+                        <>
+                          <span className="font-mono">
+                            {activeTicket.replacement.oldComponent.serialNumber}
+                          </span>
+                          {" → "}
+                        </>
+                      ) : null}
+                      <Link
+                        href={`/inventory/units/${encodeURIComponent(activeTicket.replacement.newComponent.serialNumber)}`}
+                        className="font-mono font-medium text-sky-700 hover:underline"
+                      >
+                        {activeTicket.replacement.newComponent.serialNumber}
+                      </Link>
+                    </p>
+                  ) : null}
+                  {activeTicket.partUsages.length > 0 ? (
+                    <p className="min-w-0 break-words [overflow-wrap:anywhere] text-slate-600">
+                      <span className="font-medium text-slate-500">
+                        Parts Used:
+                      </span>{" "}
+                      {activeTicket.partUsages.map((p, idx) => (
+                        <span key={p.id}>
+                          {idx > 0 ? ", " : ""}
+                          {p.componentUnit ? (
+                            <>
+                              <span>{p.item.name} (</span>
+                              <Link
+                                href={`/inventory/units/${encodeURIComponent(p.componentUnit.serialNumber)}`}
+                                className="font-mono text-sky-700 hover:underline"
+                              >
+                                S/N {p.componentUnit.serialNumber}
+                              </Link>
+                              <span>)</span>
+                            </>
+                          ) : (
+                            formatPartUsageLabel(p)
+                          )}
+                        </span>
+                      ))}
+                      {activePartsCost > 0 ? (
+                        <span className="ml-1 font-mono text-slate-500 tabular-nums">
+                          · {formatCurrency(activePartsCost)}
+                        </span>
+                      ) : null}
                     </p>
                   ) : null}
                 </div>

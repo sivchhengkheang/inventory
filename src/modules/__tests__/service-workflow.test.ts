@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   computeStepCounts,
+  formatPartUsageLabel,
+  getServiceAuditActionMeta,
   resolveTicketStage,
 } from "@/modules/service/service-workflow";
 
@@ -104,6 +106,47 @@ describe("service-workflow", () => {
       notify: 1,
       repair: 2,
       returnReady: 1,
+    });
+  });
+
+  it("formats spare part usage labels for bulk and serialized parts", () => {
+    expect(
+      formatPartUsageLabel({
+        quantity: 2,
+        item: { name: "Power Adapter" },
+        componentUnit: null,
+      }),
+    ).toBe("2x Power Adapter");
+
+    expect(
+      formatPartUsageLabel({
+        quantity: 1,
+        item: { name: "SSD 512GB" },
+        componentUnit: { serialNumber: "SSD2600042" },
+      }),
+    ).toBe("SSD 512GB (S/N SSD2600042)");
+  });
+
+  it("maps service audit actions to readable labels and tones", () => {
+    expect(getServiceAuditActionMeta("SERVICE_PART_CONSUMED")).toEqual({
+      label: "Part Used",
+      tone: "amber",
+    });
+    expect(getServiceAuditActionMeta("SERVICE_PART_REMOVED")).toEqual({
+      label: "Part Removed",
+      tone: "gray",
+    });
+    expect(getServiceAuditActionMeta("SERVICE_PART_RESTORED")).toEqual({
+      label: "Part Restored",
+      tone: "green",
+    });
+    expect(getServiceAuditActionMeta("SERVICE_REPLACED")).toEqual({
+      label: "Unit Replaced",
+      tone: "amber",
+    });
+    expect(getServiceAuditActionMeta("SERVICE_CUSTOM_STEP")).toEqual({
+      label: "Custom Step",
+      tone: "gray",
     });
   });
 });

@@ -95,11 +95,17 @@ export interface ServiceTicketDetailData {
     id: string;
     quantity: number;
     unitCost: string | null;
+    createdAt?: Date | string;
     item: { name: string };
     componentUnit?: { id: string; serialNumber: string } | null;
   }>;
   replacement: {
     replacementType: string;
+    notes?: string | null;
+    oldComponent?: {
+      id: string;
+      serialNumber: string;
+    } | null;
     newComponent: {
       id: string;
       serialNumber: string;
@@ -276,3 +282,54 @@ export const REPLACEMENT_TYPE_OPTIONS = [
   { value: "FIRST_YEAR_WARRANTY", label: "1-Yr Warranty" },
   { value: "PAID", label: "Paid Replacement" },
 ];
+
+export type ServiceAuditTone = "green" | "amber" | "red" | "blue" | "gray";
+
+const SERVICE_AUDIT_ACTION_META: Record<
+  string,
+  { label: string; tone: ServiceAuditTone }
+> = {
+  SERVICE_COLLECTED: { label: "Received", tone: "amber" },
+  SERVICE_ASSIGNED: { label: "Assigned", tone: "gray" },
+  SERVICE_INSPECTED: { label: "Inspected", tone: "blue" },
+  SERVICE_SCHOOL_NOTIFIED: { label: "Notified", tone: "blue" },
+  SERVICE_REPAIR_APPROVED: { label: "Repair Approved", tone: "blue" },
+  SERVICE_PART_CONSUMED: { label: "Part Used", tone: "amber" },
+  SERVICE_PART_REMOVED: { label: "Part Removed", tone: "gray" },
+  SERVICE_PART_RESTORED: { label: "Part Restored", tone: "green" },
+  SERVICE_QC_FAILED: { label: "QC Failed", tone: "red" },
+  SERVICE_QC_PASSED: { label: "QC Passed", tone: "green" },
+  SERVICE_REPLACED: { label: "Unit Replaced", tone: "amber" },
+  SERVICE_SCRAPPED: { label: "Scrapped", tone: "red" },
+  SERVICE_CLOSED: { label: "Closed", tone: "green" },
+  SERVICE_CANCELLED: { label: "Cancelled", tone: "red" },
+};
+
+export function getServiceAuditActionMeta(action: string): {
+  label: string;
+  tone: ServiceAuditTone;
+} {
+  const mapped = SERVICE_AUDIT_ACTION_META[action];
+  if (mapped) return mapped;
+  return {
+    label: action
+      .replace(/^SERVICE_/, "")
+      .toLowerCase()
+      .split("_")
+      .filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(" "),
+    tone: "gray",
+  };
+}
+
+export function formatPartUsageLabel(usage: {
+  quantity: number;
+  item: { name: string };
+  componentUnit?: { serialNumber: string } | null;
+}): string {
+  if (usage.componentUnit?.serialNumber) {
+    return `${usage.item.name} (S/N ${usage.componentUnit.serialNumber})`;
+  }
+  return `${usage.quantity}x ${usage.item.name}`;
+}

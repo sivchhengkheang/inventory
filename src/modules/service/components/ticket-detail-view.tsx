@@ -35,6 +35,7 @@ import {
   ServiceSlipDialog,
 } from "@/modules/service/components/service-step-actions";
 import {
+  getServiceAuditActionMeta,
   getTicketContactSummary,
   getTicketHolderLabel,
   resolveTicketStage,
@@ -127,6 +128,8 @@ export function TicketDetailView({
     0,
   );
   const feeAmount = ticket.repairFee ? Number(ticket.repairFee) : 0;
+  const partsAndReplacementCount =
+    ticket.partUsages.length + (ticket.replacement ? 1 : 0);
 
   return (
     <div className="min-w-0 space-y-3 overflow-x-hidden">
@@ -633,6 +636,12 @@ export function TicketDetailView({
               <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10.5px] font-medium tabular-nums text-slate-600">
                 {auditLogs.length}
               </span>
+              {partsAndReplacementCount > 0 ? (
+                <span className="rounded-full bg-amber-50 px-2 py-0.5 font-mono text-[10.5px] font-medium tabular-nums text-amber-800 ring-1 ring-inset ring-amber-200/80">
+                  {partsAndReplacementCount}{" "}
+                  {partsAndReplacementCount === 1 ? "item" : "items"}
+                </span>
+              ) : null}
             </span>
             <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-slate-500">
               {historyExpanded ? "Hide" : "Show"}
@@ -673,26 +682,132 @@ export function TicketDetailView({
               </Link>
             </div>
 
-            {ticket.partUsages.length > 0 || feeAmount > 0 ? (
-              <div className="space-y-1.5 border-b border-slate-200/70 pb-2.5">
-                {ticket.partUsages.length > 0 ? (
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-muted-foreground">
-                      Parts ({ticket.partUsages.length})
-                    </span>
-                    <span className="text-right font-medium text-zinc-900 tabular-nums">
-                      {partsTotalCost > 0
-                        ? formatCurrency(partsTotalCost)
-                        : `${ticket.partUsages.reduce((s, p) => s + p.quantity, 0)} used`}
-                    </span>
+            {ticket.replacement || ticket.partUsages.length > 0 || feeAmount > 0 ? (
+              <div className="space-y-2.5 border-b border-slate-200/70 pb-3">
+                {ticket.replacement ? (
+                  <div className="space-y-1 rounded-xl border border-amber-200/80 bg-amber-50/55 p-2.5 text-[11px] md:rounded-lg">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="font-semibold text-amber-950">
+                        Unit Replaced
+                      </span>
+                      <StatusBadge
+                        value="SERVICE_REPLACED"
+                        label={
+                          ticket.replacement.replacementType ===
+                          "FIRST_YEAR_WARRANTY"
+                            ? "1-Yr Warranty"
+                            : "Paid"
+                        }
+                        tone="amber"
+                        dot={false}
+                      />
+                    </div>
+                    <p className="min-w-0 break-words text-slate-700 [overflow-wrap:anywhere]">
+                      {ticket.replacement.oldComponent ? (
+                        <>
+                          <Link
+                            href={`/inventory/units/${encodeURIComponent(ticket.replacement.oldComponent.serialNumber)}`}
+                            className="font-mono font-medium text-slate-700 hover:text-sky-700 hover:underline"
+                          >
+                            {ticket.replacement.oldComponent.serialNumber}
+                          </Link>
+                          <span className="mx-1 text-slate-400">→</span>
+                        </>
+                      ) : (
+                        <span className="text-slate-500">New unit: </span>
+                      )}
+                      <Link
+                        href={`/inventory/units/${encodeURIComponent(ticket.replacement.newComponent.serialNumber)}`}
+                        className="font-mono font-semibold text-sky-700 hover:underline"
+                      >
+                        {ticket.replacement.newComponent.serialNumber}
+                      </Link>
+                    </p>
+                    <p className="truncate text-[10.5px] text-slate-500">
+                      {ticket.replacement.newComponent.item.name}
+                    </p>
+                    {ticket.replacement.notes ? (
+                      <p className="break-words text-[10.5px] text-slate-600 [overflow-wrap:anywhere]">
+                        Note: {ticket.replacement.notes}
+                      </p>
+                    ) : null}
                   </div>
                 ) : null}
+
+                {ticket.partUsages.length > 0 ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-800">
+                        Parts Used ({ticket.partUsages.length})
+                      </span>
+                      <span className="text-right font-mono text-[11px] font-medium text-slate-900 tabular-nums">
+                        {partsTotalCost > 0
+                          ? formatCurrency(partsTotalCost)
+                          : `${ticket.partUsages.reduce((s, p) => s + p.quantity, 0)} used`}
+                      </span>
+                    </div>
+                    <ul className="space-y-1.5">
+                      {ticket.partUsages.map((part) => {
+                        const lineCost = part.unitCost
+                          ? Number(part.unitCost) * part.quantity
+                          : null;
+                        return (
+                          <li
+                            key={part.id}
+                            className="flex items-start justify-between gap-2 rounded-lg border border-slate-200/75 bg-slate-50/75 px-2.5 py-1.5 text-[11px]"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="break-words font-medium text-slate-900 [overflow-wrap:anywhere]">
+                                {part.item.name}
+                              </p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-slate-500">
+                                {part.componentUnit ? (
+                                  <Link
+                                    href={`/inventory/units/${encodeURIComponent(part.componentUnit.serialNumber)}`}
+                                    className="font-mono font-medium text-sky-700 hover:underline"
+                                  >
+                                    S/N {part.componentUnit.serialNumber}
+                                  </Link>
+                                ) : (
+                                  <span className="font-mono tabular-nums">
+                                    × {part.quantity}
+                                  </span>
+                                )}
+                                {part.createdAt ? (
+                                  <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+                                    {formatDateTime(part.createdAt)}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
+                            <span className="shrink-0 font-mono text-[10.5px] font-medium text-slate-700 tabular-nums">
+                              {lineCost !== null
+                                ? formatCurrency(lineCost)
+                                : "—"}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ) : null}
+
                 {feeAmount > 0 || partsTotalCost > 0 ? (
-                  <div className="flex items-center justify-between font-medium">
-                    <span className="text-muted-foreground">Total Cost</span>
-                    <span className="tabular-nums text-slate-900">
-                      {formatCurrency(partsTotalCost + feeAmount)}
-                    </span>
+                  <div className="space-y-1 border-t border-slate-100 pt-2">
+                    {feeAmount > 0 && partsTotalCost > 0 ? (
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                        <span>Service Fee</span>
+                        <span className="font-mono tabular-nums">
+                          {formatCurrency(feeAmount)}
+                        </span>
+                      </div>
+                    ) : null}
+                    <div className="flex items-center justify-between font-medium">
+                      <span className="text-muted-foreground">Total Cost</span>
+                      <span className="font-mono tabular-nums text-slate-900">
+                        {formatCurrency(partsTotalCost + feeAmount)}
+                      </span>
+                    </div>
                   </div>
                 ) : null}
               </div>
@@ -703,30 +818,41 @@ export function TicketDetailView({
                 <p className="text-[11px] text-slate-400">No logged events yet</p>
               ) : (
                 <div className="min-w-0 space-y-2">
-                  {auditLogs.map((log) => (
-                    <div
-                      key={log.id}
-                      className="min-w-0 rounded-xl border border-slate-100 bg-slate-50/80 p-2.5 text-[11px] md:rounded-lg md:p-2"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-1 text-slate-500">
-                        <span className="min-w-0 truncate font-semibold text-slate-800">
-                          {log.performedBy.name}
-                        </span>
-                        <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] tabular-nums">
-                          <Clock className="h-2.5 w-2.5" />
-                          {formatDateTime(log.createdAt)}
-                        </span>
-                      </div>
-                      <p className="mt-1 break-words leading-relaxed text-slate-700 [overflow-wrap:anywhere]">
-                        {log.summary}
-                      </p>
-                      {log.reason ? (
-                        <p className="mt-0.5 break-words text-[10.5px] text-rose-700 [overflow-wrap:anywhere]">
-                          Reason: {log.reason}
+                  {auditLogs.map((log) => {
+                    const actionMeta = getServiceAuditActionMeta(log.action);
+                    return (
+                      <div
+                        key={log.id}
+                        className="min-w-0 rounded-xl border border-slate-100 bg-slate-50/80 p-2.5 text-[11px] md:rounded-lg md:p-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-slate-500">
+                          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                            <StatusBadge
+                              value={log.action}
+                              label={actionMeta.label}
+                              tone={actionMeta.tone}
+                              dot={false}
+                            />
+                            <span className="min-w-0 truncate font-semibold text-slate-800">
+                              {log.performedBy.name}
+                            </span>
+                          </span>
+                          <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] tabular-nums">
+                            <Clock className="h-2.5 w-2.5" />
+                            {formatDateTime(log.createdAt)}
+                          </span>
+                        </div>
+                        <p className="mt-1 break-words leading-relaxed text-slate-700 [overflow-wrap:anywhere]">
+                          {log.summary}
                         </p>
-                      ) : null}
-                    </div>
-                  ))}
+                        {log.reason ? (
+                          <p className="mt-0.5 break-words text-[10.5px] text-rose-700 [overflow-wrap:anywhere]">
+                            Reason: {log.reason}
+                          </p>
+                        ) : null}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
